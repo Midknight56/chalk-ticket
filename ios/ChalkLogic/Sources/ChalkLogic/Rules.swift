@@ -50,11 +50,32 @@ public struct Rules: Sendable {
     public var OPEN_STATES: [String]
   }
 
+  public struct GarmentRow: Decodable, Sendable {
+    public var shown: String
+    public var plural: String
+    public var drawing: String
+    public var parts: [String]
+  }
+
+  public struct PinRow: Decodable, Sendable {
+    public var colour: String
+    public var stage: String?
+    public var text: String?
+    public var sameNumber: String?
+    public var answers: [String]
+  }
+
   public var words: Words
   public var limits: Limits
   public var ops: [String: OpRow]
   public var parts: [String: PartRow]
   public var enums: Enums
+  public var garments: [String: GarmentRow]
+  public var pins: [String: PinRow]
+  /// Pin precedence (16.A1b): a line shows its first open red pin.
+  public var pinOrder: [String]
+  /// Ops that need no word of their own in the clause.
+  public var groundExempt: [String]
   /// English strings from `shared/rules/strings.en.json`, by key.
   public var strings: [String: String]
   public let shared: URL
@@ -64,8 +85,16 @@ public struct Rules: Sendable {
     let decoder = JSONDecoder()
     words = try decoder.decode(Words.self, from: Data(contentsOf: shared.appending(path: "rules/words.json")))
     limits = try decoder.decode(Limits.self, from: Data(contentsOf: shared.appending(path: "rules/limits.json")))
-    struct OpsFile: Decodable { var ops: [String: OpRow] }
-    ops = try decoder.decode(OpsFile.self, from: Data(contentsOf: shared.appending(path: "rules/ops.json"))).ops
+    struct OpsFile: Decodable { var ops: [String: OpRow]; var groundExempt: [String]? }
+    let opsFile = try decoder.decode(OpsFile.self, from: Data(contentsOf: shared.appending(path: "rules/ops.json")))
+    ops = opsFile.ops
+    groundExempt = opsFile.groundExempt ?? ["other"]
+    struct GarmentsFile: Decodable { var garments: [String: GarmentRow] }
+    garments = try decoder.decode(GarmentsFile.self, from: Data(contentsOf: shared.appending(path: "rules/garments.json"))).garments
+    struct PinsFile: Decodable { var order: [String]; var pins: [String: PinRow] }
+    let pinsFile = try decoder.decode(PinsFile.self, from: Data(contentsOf: shared.appending(path: "rules/pins.json")))
+    pins = pinsFile.pins
+    pinOrder = pinsFile.order
     struct PartsFile: Decodable { var parts: [String: PartRow] }
     parts = try decoder.decode(PartsFile.self, from: Data(contentsOf: shared.appending(path: "rules/parts.json"))).parts
     enums = try decoder.decode(Enums.self, from: Data(contentsOf: shared.appending(path: "rules/enums.json")))
