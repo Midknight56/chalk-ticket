@@ -15,7 +15,7 @@ struct ModelGateScreen: View {
               .font(.title)
               .foregroundStyle(app.gateState == .ready ? Tokens.leaf : Tokens.pinRed)
               .accessibilityHidden(true)
-            Text(app.gateSentence).font(Tokens.heading(22)).foregroundStyle(Tokens.ink)
+            Text(app.gateSentence).font(Tokens.Fonts.screenTitle).foregroundStyle(Tokens.ink)
           }
           Text("What this means").font(.headline).foregroundStyle(Tokens.ink)
           Text(meaning).foregroundStyle(Tokens.ink)
@@ -33,7 +33,7 @@ struct ModelGateScreen: View {
               next.deviceOnly = on
               app.saveShop(next)
             })) {
-              VStack(alignment: .leading, spacing: 4) {
+              VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                 Text("Device model only").foregroundStyle(Tokens.ink)
                 Text("Models run only on this device. Your tickets still sync to your account.")
                   .font(.footnote).foregroundStyle(Tokens.inkSoft)

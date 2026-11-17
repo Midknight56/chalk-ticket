@@ -16,16 +16,16 @@ struct HistoryScreen: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: Tokens.gap) {
         TextField(T("s12.search"), text: $search)
-          .padding(.horizontal, 12).frame(minHeight: Tokens.touch)
+          .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
           .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-          .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+          .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
         if all.isEmpty { Text(T("s12.empty")).foregroundStyle(Tokens.inkSoft) }
         ForEach(all.prefix(shown)) { t in
           NavigationLink(value: t.id) {
             RowBox {
-              GarmentIcon(garment: t.garment, size: 26).accessibilityHidden(true)
-              VStack(alignment: .leading, spacing: 2) {
-                Text(t.number).font(Tokens.number(20)).monospaced()
+              GarmentIcon(garment: t.garment, size: Tokens.Size.rowIcon).accessibilityHidden(true)
+              VStack(alignment: .leading, spacing: Tokens.Space.hair) {
+                Text(t.number).font(Tokens.Fonts.numberField).monospaced()
                 Text(t.label.isEmpty ? t.garment.title : t.label).font(.subheadline).lineLimit(1)
               }
               Spacer()
@@ -55,7 +55,7 @@ struct PricesScreen: View {
 
   var body: some View {
     let rows = app.priceRows
-    VStack(spacing: 0) {
+    VStack(spacing: Tokens.Space.none) {
       TopBar(title: T("s13.title"), showGate: showGate)
       ScrollView {
         LazyVStack(alignment: .leading, spacing: Tokens.gap) {
@@ -99,12 +99,12 @@ struct PricesScreen: View {
   private func card(_ r: PriceRow) -> some View {
     let rules = app.rules
     return Button { editing = r } label: {
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: Tokens.Space.s) {
         HStack(alignment: .firstTextBaseline) {
           Text(r.label?.isEmpty == false ? r.label! : (rules.ops[r.op]?.shown ?? r.op).capitalizedFirst).font(.headline)
           Spacer()
           Text(Price.formatMoney(r.priceMinor, currency: r.currency ?? app.shop?.currency ?? "CAD"))
-            .font(Tokens.amount(18))
+            .font(Tokens.Fonts.amountRow)
         }
         Text([any(r.garment, Garment(rawValue: r.garment)?.title), any(r.part, rules.parts[r.part]?.shown),
               (rules.ops[r.op]?.shown ?? r.op), T("chargeScope.\(r.chargeScope)")].joined(separator: " · "))
@@ -114,7 +114,7 @@ struct PricesScreen: View {
       .padding(Tokens.gap)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
     }
     .buttonStyle(.plain)
     .contextMenu { Button(T("common.remove"), role: .destructive) { removing = r } }
@@ -159,7 +159,7 @@ struct PriceRowSheet: View {
         Section(T("s13.col.price")) {
           TextField(T("s13.col.price"), text: $price, prompt: Text("25.00").foregroundStyle(Tokens.inkSoft))
             .keyboardType(.decimalPad)
-            .font(Tokens.number(20))
+            .font(Tokens.Fonts.numberField)
           if error { Text(T("s11.err")).font(.footnote).foregroundStyle(Tokens.pinRed) }
           Picker(T("s13.col.scope"), selection: $scope) {
             ForEach(["each_side", "both", "whole_garment"], id: \.self) { Text(T("chargeScope.\($0)")).tag($0) }

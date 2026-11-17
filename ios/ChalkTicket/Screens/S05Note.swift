@@ -23,23 +23,23 @@ struct NoteScreen: View {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         ZStack(alignment: .topLeading) {
           if text.isEmpty {
-            Text(T("s5.hint")).foregroundStyle(Tokens.inkSoft).padding(.horizontal, 5).padding(.vertical, 8)
+            Text(T("s5.hint")).foregroundStyle(Tokens.inkSoft).padding(.horizontal, Tokens.Space.editorInset).padding(.vertical, Tokens.Space.m)
               .accessibilityHidden(true)
           }
           TextEditor(text: $text)
             .focused($focused)
             .scrollContentBackground(.hidden)
             .foregroundStyle(Tokens.ink)
-            .frame(minHeight: 220)
+            .frame(minHeight: Tokens.Size.noteEditor)
             .accessibilityLabel(T("s5.title", ["n": "\(fitting?.seq ?? 0)"]))
             .onChange(of: text) { _, new in
               clip(new)
               saved = false
             }
         }
-        .padding(8)
+        .padding(Tokens.Space.m)
         .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
         HStack {
           Text(saved ? (fitting == nil ? "" : T("s5.saved")) : T("s5.saving")).font(.footnote).foregroundStyle(Tokens.leaf)
           Spacer()
@@ -60,11 +60,11 @@ struct NoteScreen: View {
     .navigationBarBackButtonHidden(true)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button { back() } label: { Label(T("common.back"), systemImage: "chevron.left") }
+        Button { back() } label: { Label(T("common.back"), systemImage: Tokens.Icon.back) }
       }
       ToolbarItemGroup(placement: .keyboard) {
         ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: 8) {
+          HStack(spacing: Tokens.Space.m) {
             ForEach(chips, id: \.self) { chipButton($0) }
           }
         }
@@ -105,9 +105,9 @@ struct NoteScreen: View {
   private func chipButton(_ chip: String) -> some View {
     Button(chip) { add(chip) }
       .font(.subheadline)
-      .padding(.horizontal, 10).frame(minHeight: 36)
+      .padding(.horizontal, Tokens.Space.row).frame(minHeight: Tokens.Size.chipHeight)
       .background(Capsule().fill(Tokens.card))
-      .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1))
+      .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
       .foregroundStyle(Tokens.ink)
       .accessibilityLabel("Type " + chip)
   }

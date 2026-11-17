@@ -16,15 +16,15 @@ struct FirstRunScreen: View {
   ]
 
   var body: some View {
-    VStack(spacing: 0) {
+    VStack(spacing: Tokens.Space.none) {
       RulerStrip()
       if page < cards.count {
         TabView(selection: $page) {
           ForEach(cards.indices, id: \.self) { i in
-            VStack(spacing: 24) {
+            VStack(spacing: Tokens.Space.huge) {
               Spacer()
-              Image(systemName: cards[i].0).font(.system(size: 72)).foregroundStyle(Tokens.ink).accessibilityHidden(true)
-              Text(cards[i].1).font(Tokens.heading(26)).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
+              Image(systemName: cards[i].0).font(Tokens.Fonts.tourIcon).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+              Text(cards[i].1).font(Tokens.Fonts.tourTitle).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
               Spacer()
             }
             .padding(Tokens.edge)
@@ -47,8 +47,8 @@ struct FirstRunScreen: View {
 
   private var choices: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
-        Text("Chalk Ticket").font(Tokens.heading(30)).foregroundStyle(Tokens.ink)
+      VStack(alignment: .leading, spacing: Tokens.Space.xxl) {
+        Text("Chalk Ticket").font(Tokens.Fonts.firstRunTitle).foregroundStyle(Tokens.ink)
         SectionTitle(text: "Your unit")
         HStack(spacing: Tokens.gap) {
           ForEach(ChalkLogic.Unit.allCases, id: \.self) { u in
