@@ -47,7 +47,7 @@ fun Core.sheetLines(ticketId: String, overrides: Map<String, Long> = emptyMap())
             Match.None -> 0L
         }
         val price = overrides[key] ?: auto
-        SheetLine(l, key, Sentences.sentenceFor(l), l.op == Op.shorten && l.kind != EntryKind.job, price, match != Match.None || key in overrides)
+        SheetLine(l, key, Sentences.sentenceFor(l), l.op == Op.shorten && l.kind == EntryKind.change, price, match != Match.None || key in overrides)
     }
 }
 
