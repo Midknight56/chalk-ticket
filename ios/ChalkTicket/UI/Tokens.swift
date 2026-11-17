@@ -69,6 +69,7 @@ enum Tokens {
     static let priceField: CGFloat = 120
     static let holdBar: CGFloat = 56
     static let garmentMap: CGFloat = 200
+    static let mapMarker: CGFloat = 14
     static let garmentMapIcon: CGFloat = 150
     static let rowIcon: CGFloat = 26
     static let headerIcon: CGFloat = 22
