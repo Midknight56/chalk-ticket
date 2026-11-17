@@ -28,8 +28,35 @@ public struct Rules: Sendable {
     public var rushPctMax: Int
   }
 
+  public struct OpRow: Decodable, Sendable {
+    public var shown: String
+    public var family: String
+    public var sign: Int
+    public var needsAmount: Bool
+    public var words: [String]
+  }
+
+  public struct PartRow: Decodable, Sendable {
+    public var shown: String
+    public var plural: String?
+    public var sided: String
+    public var words: [String]
+  }
+
+  public struct Enums: Decodable, Sendable {
+    public var PARTS: [String]
+    public var OPS: [String]
+    public var GARMENTS: [String]
+    public var OPEN_STATES: [String]
+  }
+
   public var words: Words
   public var limits: Limits
+  public var ops: [String: OpRow]
+  public var parts: [String: PartRow]
+  public var enums: Enums
+  /// English strings from `shared/rules/strings.en.json`, by key.
+  public var strings: [String: String]
   public let shared: URL
 
   public init(shared: URL) throws {
@@ -37,5 +64,12 @@ public struct Rules: Sendable {
     let decoder = JSONDecoder()
     words = try decoder.decode(Words.self, from: Data(contentsOf: shared.appending(path: "rules/words.json")))
     limits = try decoder.decode(Limits.self, from: Data(contentsOf: shared.appending(path: "rules/limits.json")))
+    struct OpsFile: Decodable { var ops: [String: OpRow] }
+    ops = try decoder.decode(OpsFile.self, from: Data(contentsOf: shared.appending(path: "rules/ops.json"))).ops
+    struct PartsFile: Decodable { var parts: [String: PartRow] }
+    parts = try decoder.decode(PartsFile.self, from: Data(contentsOf: shared.appending(path: "rules/parts.json"))).parts
+    enums = try decoder.decode(Enums.self, from: Data(contentsOf: shared.appending(path: "rules/enums.json")))
+    let en = try JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "rules/strings.en.json")))
+    strings = (en as? [String: Any])?.compactMapValues { $0 as? String } ?? [:]
   }
 }
