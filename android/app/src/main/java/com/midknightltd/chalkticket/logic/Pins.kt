@@ -240,6 +240,7 @@ object Pins {
                             "where" to where,
                             "a" to Units.amountText(o.nm, oUnit),
                             "b" to Units.amountText(l.nm, lUnit),
+                            "other" to o.id,
                         )))
                         break
                     }
@@ -249,6 +250,7 @@ object Pins {
                             "where" to where,
                             "opA" to oOpShown,
                             "opB" to opShown.lowercase(),
+                            "other" to o.id,
                         )))
                         break
                     }
