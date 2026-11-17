@@ -135,11 +135,11 @@ export function pinsFor(input: PinInput): PinResult {
         const shared = keysOf(o).some((k) => keys.includes(k));
         if (!shared) continue;
         if (o.op === l.op && o.nm !== l.nm) {
-          add(l, pin('R7', { where, a: amountText(o.nm, unitOf(o) ?? shopUnit), b: amountText(l.nm, unit ?? shopUnit) }));
+          add(l, pin('R7', { where, a: amountText(o.nm, unitOf(o) ?? shopUnit), b: amountText(l.nm, unit ?? shopUnit), other: o.id }));
           break;
         }
         if (familyOf(o.op) === fam && signOf(o.op) !== signOf(l.op)) {
-          add(l, pin('R8', { where, opA: OPS[o.op].shown, opB: OPS[l.op].shown.toLowerCase() }));
+          add(l, pin('R8', { where, opA: OPS[o.op].shown, opB: OPS[l.op].shown.toLowerCase(), other: o.id }));
           break;
         }
       }

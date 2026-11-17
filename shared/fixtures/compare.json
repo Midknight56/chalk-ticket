@@ -1,0 +1,587 @@
+{
+ "$comment": "Second reader compare (spec 16.A3). a = first reading, b = second reader (null = failed answer). Diff ids are d1, d2, ... in order.",
+ "cases": [
+  {
+   "name": "equal readings agree",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "status": "agreed",
+   "diffs": []
+  },
+  {
+   "name": "a key only in B is extra",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "q",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    },
+    {
+     "id": "b2",
+     "part": "waist",
+     "op": "take_in",
+     "side": "none",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "waist in 1 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 1,
+     "nm": 10000000
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "extra",
+     "a": null,
+     "b": "b2",
+     "quote": "waist in 1 cm"
+    }
+   ]
+  },
+  {
+   "name": "a key only in A is missing",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    },
+    {
+     "id": "a2",
+     "part": "waist",
+     "op": "take_in",
+     "side": "none",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "waist in 1",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 1,
+     "nm": 10000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "q",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "missing",
+     "a": "a2",
+     "b": null,
+     "quote": "waist in 1"
+    }
+   ]
+  },
+  {
+   "name": "opposite operation is meaning",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "lengthen",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "let down 2",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "meaning",
+     "a": "a1",
+     "b": "b1",
+     "quote": "let down 2"
+    }
+   ]
+  },
+  {
+   "name": "finished against change is meaning",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "finished",
+     "quote": "finish at 70",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 70,
+     "nm": 700000000
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "meaning",
+     "a": "a1",
+     "b": "b1",
+     "quote": "finish at 70"
+    }
+   ]
+  },
+  {
+   "name": "a missing amount is incomplete",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "none",
+     "basis": "unstated",
+     "quote": "shorten hems",
+     "status": "proposed",
+     "origin": "device"
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "incomplete",
+     "a": "a1",
+     "b": "b1",
+     "quote": "shorten hems"
+    }
+   ]
+  },
+  {
+   "name": "a different number is amount, once for a both line",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "3 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 3,
+     "nm": 30000000
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "amount",
+     "a": "a1",
+     "b": "b1",
+     "quote": "3 cm"
+    }
+   ]
+  },
+  {
+   "name": "the same number in another unit is unit",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "in",
+     "basis": "unstated",
+     "quote": "2 in",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 50800000
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "unit",
+     "a": "a1",
+     "b": "b1",
+     "quote": "2 in"
+    }
+   ]
+  },
+  {
+   "name": "a different taper extent is meaning",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "taper",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "q",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000,
+     "extent": "knee",
+     "measurementScope": "each_seam"
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "taper",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "taper whole leg",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000,
+     "extent": "whole",
+     "measurementScope": "each_seam"
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "meaning",
+     "a": "a1",
+     "b": "b1",
+     "quote": "taper whole leg"
+    }
+   ]
+  },
+  {
+   "name": "jobs with no amount agree",
+   "a": [
+    {
+     "id": "a1",
+     "part": "zipper",
+     "op": "replace",
+     "side": "none",
+     "unit": "none",
+     "basis": "unstated",
+     "quote": "q",
+     "status": "proposed",
+     "origin": "device"
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "zipper",
+     "op": "replace",
+     "side": "none",
+     "unit": "none",
+     "basis": "unstated",
+     "quote": "q",
+     "status": "proposed",
+     "origin": "device"
+    }
+   ],
+   "status": "agreed",
+   "diffs": []
+  },
+  {
+   "name": "rejected lines are not compared",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    },
+    {
+     "id": "a2",
+     "part": "waist",
+     "op": "take_in",
+     "side": "none",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "q",
+     "status": "rejected",
+     "origin": "device",
+     "amount": 1,
+     "nm": 10000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "q",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "status": "agreed",
+   "diffs": []
+  },
+  {
+   "name": "an empty answer is never agreement",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "missing",
+     "a": "a1",
+     "b": null,
+     "quote": "shorten both hems 2 cm"
+    }
+   ]
+  },
+  {
+   "name": "a failed answer is failed",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": null,
+   "status": "failed",
+   "diffs": []
+  },
+  {
+   "name": "one side differs on a both line",
+   "a": [
+    {
+     "id": "a1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "both",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "shorten both hems 2 cm",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    }
+   ],
+   "b": [
+    {
+     "id": "b1",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "left",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "left 2",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 2,
+     "nm": 20000000
+    },
+    {
+     "id": "b2",
+     "part": "leg_hem",
+     "op": "shorten",
+     "side": "right",
+     "unit": "cm",
+     "basis": "unstated",
+     "quote": "right 3",
+     "status": "proposed",
+     "origin": "device",
+     "amount": 3,
+     "nm": 30000000
+    }
+   ],
+   "status": "differs",
+   "diffs": [
+    {
+     "kind": "amount",
+     "a": "a1",
+     "b": "b2",
+     "quote": "right 3"
+    }
+   ]
+  }
+ ]
+}
