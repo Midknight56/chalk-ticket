@@ -50,3 +50,30 @@ struct SentenceTests {
     }
   }
 }
+
+/// One and many forms in the shared strings: {n|pin|pins} is "pin" when n is 1, else "pins".
+struct PluralTests {
+  let s = rules.strings
+
+  @Test func footerReadsRightForZeroOneAndTwo() {
+    #expect(Sentences.fill(s["s6.footer"]!, ["lines": "0", "pins": "0", "dropped": "0"]) == "0 lines. 0 pins left. 0 dropped.")
+    #expect(Sentences.fill(s["s6.footer"]!, ["lines": "1", "pins": "1", "dropped": "1"]) == "1 line. 1 pin left. 1 dropped.")
+    #expect(Sentences.fill(s["s6.footer"]!, ["lines": "2", "pins": "2", "dropped": "2"]) == "2 lines. 2 pins left. 2 dropped.")
+  }
+
+  @Test func otherCountsReadRight() {
+    let one = [
+      "s4.lineCount": "1 line", "s4.pinCount": "1 pin", "s6.signalLost": "Signal lost. 1 sentence not read.",
+      "s15.backupSummary": "1 ticket, 1 newer on this device", "s17.size": "Size: 1 byte.",
+      "s17.appText": "Application text: 1 byte.", "s19.tickets": "1 ticket", "s21.movePreview": "1 ticket will move.",
+    ]
+    for (k, want) in one { #expect(Sentences.fill(s[k]!, ["n": "1", "newer": "1"]) == want, "\(k)") }
+    #expect(Sentences.fill(s["s13.done"]!, ["added": "1", "dropped": "0"]) == "1 row added. 0 dropped.")
+    #expect(Sentences.fill(s["s19.tickets"]!, ["n": "2"]) == "2 tickets")
+    #expect(Sentences.fill(s["s4.pinCount"]!, ["n": "0"]) == "0 pins")
+  }
+
+  @Test func aMissingCountLeavesTheFormAsItWas() {
+    #expect(Sentences.fill("{n} {n|pin|pins}", [:]) == "{n} {n|pin|pins}")
+  }
+}
