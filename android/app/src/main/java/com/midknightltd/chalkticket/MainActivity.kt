@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
                 put("cloud_enabled", "false")
             }
             val kit = KitFirebase(applicationContext, BuildConfig.DEBUG, defaults).also { it.start() }
+            if (BuildConfig.DEBUG) com.midknightltd.chalkticket.data.RunTrace.sink = { android.util.Log.w("ChalkRun", it) }
             val engine = FirebaseEngine()
             val prefs = PrefsKeyValueStore(applicationContext)
             val deviceId = prefs.getString("device.id") ?: UUID.randomUUID().toString().also { prefs.putString("device.id", it) }

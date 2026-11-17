@@ -76,7 +76,7 @@ suspend fun Core.runSecondRead(ticketId: String, fittingId: String, ask: Boolean
         Features.SECOND, KitPrompt(prompt),
         KitSchema(ReadWholeAnswer.serializer(), "schemas/ai/read-whole.wire.json") { ReadWholeAnswer.firebaseAISchema() },
         Side.CLOUD,
-    ).map { it.lines }
+    ).map { it.lines }.capped(com.midknightltd.chalkticket.ai.MAX_LINES)
     return when (r) {
         is Mapped.Failed -> when (r.kind) {
             FailureKind.OFFLINE, FailureKind.RATE_LIMITED, FailureKind.SERVER_BUSY, FailureKind.TIMEOUT -> {

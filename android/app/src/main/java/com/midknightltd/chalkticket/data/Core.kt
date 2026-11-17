@@ -575,7 +575,7 @@ class Core(val env: Env) {
                     .map { it.lines }
             } else {
                 router.obj(Features.READ, prompt, KitSchema(ReadWholeAnswer.serializer(), "schemas/ai/read-whole.wire.json") { ReadWholeAnswer.firebaseAISchema() }, force)
-                    .map { it.lines }
+                    .map { it.lines }.capped(com.midknightltd.chalkticket.ai.MAX_LINES)
             }
             when (result) {
                 is Mapped.Ok -> {
@@ -615,13 +615,28 @@ class Core(val env: Env) {
     internal fun setRead(ticketId: String, p: ReadProgress?) = readsFlow.update { if (p == null) it - ticketId else it + (ticketId to p) }
 }
 
+/** Debug builds only: MainActivity sets a sink that logs why a model call failed. Release builds leave it null. */
+object RunTrace {
+    @Volatile var sink: ((String) -> Unit)? = null
+}
+
 /** A model result reduced to what the screens need. */
 sealed interface Mapped<out T> {
     data class Ok<T>(val value: T, val side: Side, val model: String?) : Mapped<T>
     data class Failed(val kind: FailureKind) : Mapped<Nothing>
 }
 
+/** A list over the shared cap is a bad answer, as the full schema says (the model schema leaves the cap out). */
+fun <T> Mapped<List<T>>.capped(max: Int): Mapped<List<T>> =
+    if (this is Mapped.Ok && value.size > max) Mapped.Failed(FailureKind.BAD_OUTPUT) else this
+
 fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
     is RunResult.Ok -> Mapped.Ok(f(reply.value), reply.side, reply.cloudModel ?: reply.deviceModelName)
-    is RunResult.Failed -> Mapped.Failed(failure.kind)
+    is RunResult.Failed -> {
+        RunTrace.sink?.invoke(
+            "${failure.kind.word} http=${failure.httpStatus} tried=$triedModels | " +
+                generateSequence(failure as Throwable) { it.cause }.take(6).joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message?.take(300)}" },
+        )
+        Mapped.Failed(failure.kind)
+    }
 }

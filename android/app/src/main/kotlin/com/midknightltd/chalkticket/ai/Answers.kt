@@ -37,9 +37,11 @@ data class ReadAnswer(
 }
 
 @Serializable
+// No list limit in the model schema for the long lists: the server refuses a long nested limit ("too many states
+// for serving"). Code keeps the cap: MAX_LINES and MAX_PRICE_ROWS below.
 @Generable(description = "The alterations in a whole fitting note")
 data class ReadWholeAnswer(
-    @Guide(description = "One line per alteration", maxItems = 24)
+    @Guide(description = "One line per alteration")
     val lines: List<ReadLine>,
 ) {
     companion object
@@ -67,7 +69,7 @@ data class PriceLine(
 @Serializable
 @Generable(description = "The rows of a price list")
 data class PricesAnswer(
-    @Guide(description = "One row per priced job", maxItems = 60)
+    @Guide(description = "One row per priced job")
     val rows: List<PriceLine>,
 ) {
     companion object
@@ -81,3 +83,6 @@ data class CopyAnswer(
 ) {
     companion object
 }
+
+const val MAX_LINES = 24
+const val MAX_PRICE_ROWS = 60

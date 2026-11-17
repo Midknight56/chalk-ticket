@@ -165,7 +165,7 @@ suspend fun Core.importPrices(text: String): ImportResult {
         return ImportResult.Queued
     }
     val r = router.obj(Features.PRICES, KitPrompt(prompt), KitSchema(PricesAnswer.serializer(), "schemas/ai/prices.wire.json") { PricesAnswer.firebaseAISchema() })
-    return when (val m = r.map { it.rows }) {
+    return when (val m = r.map { it.rows }.capped(com.midknightltd.chalkticket.ai.MAX_PRICE_ROWS)) {
         is Mapped.Failed -> ImportResult.Failed(m.kind)
         is Mapped.Ok -> {
             val digits = Price.currencyDigits(shop?.currency ?: "USD")
