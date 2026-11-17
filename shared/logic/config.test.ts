@@ -23,7 +23,7 @@ describe('Remote Config template', () => {
   it('every model name in the template is on the allow list', () => {
     const names = JSON.stringify(template).match(/gemini-[a-z0-9.-]+/g) ?? [];
     expect(names.length).toBeGreaterThan(0);
-    for (const n of names) expect(models.allow).toContain(n);
+    for (const n of names) expect(models.models).toContain(n);
   });
   it('the template model defaults match models.allow.json defaults', () => {
     for (const [k, v] of Object.entries(models.defaults)) {

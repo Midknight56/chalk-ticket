@@ -36,9 +36,3 @@ ui-debug.log
 .vscode/
 .DS_Store
 Thumbs.db
-AGENTS.md
-CLAUDE.md
-.claude/
-.codex/
-.gemini/
-.cursor/
