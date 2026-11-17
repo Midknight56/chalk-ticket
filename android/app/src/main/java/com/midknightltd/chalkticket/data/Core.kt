@@ -553,9 +553,11 @@ class Core(val env: Env) {
     }
 
     private suspend fun readParts(ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?) {
-        val note = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId }?.noteText ?: return
+        val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
+        val note = fit.noteText
         val garment = Garment.fromString(ws.value.tickets[ticketId]?.garment ?: "other")
-        val clauses = Chunk.splitClauses(note).mapIndexed { i, c -> Clause("c$i", c.start, c.end) }
+        // The fitting's own clause ids, so each line's sourceClauseIds point at stored clauses and fit the schema.
+        val clauses = fit.review?.clauses.orEmpty().map { Clause(it.id, it.start, it.end) }
         var lost = 0
         var sides = mutableSetOf<Side>()
         var lastFailure: FailureKind? = null
