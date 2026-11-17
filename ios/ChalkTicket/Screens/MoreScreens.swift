@@ -5,15 +5,16 @@ import SwiftUI
 struct MoreScreen: View {
   @Environment(AppModel.self) private var app
   var showGate: () -> Void
-  @State private var path: [Page] = []
+  @State private var path = NavigationPath()
 
-  enum Page: Hashable { case settings, about, customers }
+  enum Page: Hashable { case history, settings, about, customers }
 
   var body: some View {
     NavigationStack(path: $path) {
       VStack(spacing: 0) {
         TopBar(title: "More", showGate: showGate)
         List {
+          NavigationLink(T("s12.title"), value: Page.history)
           NavigationLink("Settings", value: Page.settings)
           NavigationLink("About", value: Page.about)
           Button("Model") { showGate() }
@@ -24,37 +25,24 @@ struct MoreScreen: View {
       .toolbar(.hidden, for: .navigationBar)
       .navigationDestination(for: Page.self) { page in
         switch page {
+        case .history: HistoryScreen()
         case .settings: SettingsScreen(showGate: showGate)
         case .about: AboutScreen()
         case .customers: CustomersScreen()
         }
       }
+      .workRoutes($path, showGate: showGate)
     }
     .onAppear {
       guard path.isEmpty else { return }
       switch Launch.screen {
-      case "S15": path = [.settings]
-      case "S16": path = [.about]
-      case "S19": path = [.settings, .customers]
+      case "S12": path.append(Page.history)
+      case "S15": path.append(Page.settings)
+      case "S16": path.append(Page.about)
+      case "S19": path.append(Page.settings); path.append(Page.customers)
       default: break
       }
     }
-  }
-}
-
-/// S13 until the price rows land: the empty state only.
-struct PricesScreen: View {
-  var showGate: () -> Void
-  var body: some View {
-    VStack(spacing: 0) {
-      TopBar(title: "Prices", showGate: showGate)
-      VStack(spacing: Tokens.gap) {
-        Notice(text: "No prices yet. Add one, or paste your list.")
-      }
-      .padding(Tokens.edge)
-      Spacer()
-    }
-    .background(Tokens.paper)
   }
 }
 

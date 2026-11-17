@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of shared/logic/types.ts and shared/logic/state.ts (spec 6e with 16.A2). Parts and ops stay strings: the
+// Port of shared/logic/types.ts and shared/logic/state.ts. Parts and ops stay strings: the
 // lists live in shared/rules and grow there.
 
 /// One line of a fitting. Optional fields are left out, never null.
@@ -47,6 +47,10 @@ public struct Line: Codable, Equatable, Sendable {
     self.basis = basis
     self.status = status
     self.origin = origin
+    // A line with no place in the note: an empty quote at -1, as the web writes it.
+    quote = ""
+    quoteStart = -1
+    quoteEnd = -1
   }
 }
 
@@ -57,24 +61,77 @@ public struct ClauseReview: Codable, Equatable, Sendable {
   /// pending, work_shown, remark.
   public var decision: String
   public var lineIds: [String]
+
+  public init(id: String, start: Int, end: Int, decision: String, lineIds: [String]) {
+    self.id = id
+    self.start = start
+    self.end = end
+    self.decision = decision
+    self.lineIds = lineIds
+  }
 }
 
 public struct Fitting: Codable, Equatable, Sendable {
   public struct Review: Codable, Equatable, Sendable {
     public var noteDigest: String
     public var clauses: [ClauseReview]
+
+    public init(noteDigest: String, clauses: [ClauseReview]) {
+      self.noteDigest = noteDigest
+      self.clauses = clauses
+    }
   }
 
+  public struct SecondReader: Codable, Equatable, Sendable {
+    public struct Diff: Codable, Equatable, Sendable {
+      public var id: String
+      /// extra, missing, meaning, incomplete, amount, unit.
+      public var kind: String
+      public var key: String
+      public var text: String
+      public var quote: String
+      public var kept: Bool
+      public var candidate: Line?
+      public var confirmedLineId: String?
+    }
+
+    /// off, waiting, agreed, differs, failed.
+    public var status: String
+    public var model: String?
+    public var at: String?
+    public var kept: Bool?
+    public var sameModel: Bool?
+    public var diffs: [Diff]
+
+    public init(status: String, diffs: [Diff] = []) {
+      self.status = status
+      self.diffs = diffs
+    }
+  }
+
+  public var schemaVersion: Int?
   public var id: String
   public var seq: Int
+  public var basedOn: String?
+  public var mergedFrom: [String]?
   /// draft or confirmed.
   public var status: String
   public var noteText: String?
+  /// device, cloud, mixed, manual, none.
+  public var readBy: String?
+  public var readAt: String?
   public var lines: [Line]
   public var remarks: [String]?
+  public var dropped: [Dropped]?
   public var removedKeys: [String]?
   public var asymOk: [String]?
+  public var secondReader: SecondReader?
   public var review: Review?
+  /// web, android, ios.
+  public var createdOn: String?
+  public var confirmedAt: String?
+  public var createdAt: String?
+  public var updatedAt: String?
 
   public init(id: String, seq: Int, status: String, lines: [Line]) {
     self.id = id
@@ -162,7 +219,7 @@ public struct ComputedState: Sendable {
   public var issues: [StateIssue]
 }
 
-public struct TicketState: Sendable {
+public struct StateEngine: Sendable {
   let rules: Rules
 
   public init(_ rules: Rules) { self.rules = rules }
@@ -172,7 +229,7 @@ public struct TicketState: Sendable {
   public func sidedOf(_ part: String) -> String { rules.parts[part]?.sided ?? "may" }
   public static func isMeasured(_ family: String) -> Bool { ["LENGTH", "WIDTH", "TAPER"].contains(family) }
 
-  /// The key sides a line stands for: `both` is left and right on a part that can have a side (6a).
+  /// The key sides a line stands for: `both` is left and right on a part that can have a side.
   public func sidesOf(_ part: String, _ side: Side) -> [Side] {
     if side == .both { return sidedOf(part) == "never" ? [.none] : [.left, .right] }
     if sidedOf(part) == "never" { return [.none] }
@@ -184,7 +241,7 @@ public struct TicketState: Sendable {
     return b == "unstated" ? "total" : b
   }
 
-  /// The keys of a line: part|side|family, part|side|op (JOB) or part|side|finished (6a).
+  /// The keys of a line: part|side|family, part|side|op (JOB) or part|side|finished.
   public func keysOf(part: String, side: Side, op: String, basis: String, basisResolved: String? = nil) -> [String] {
     let fam = familyOf(op)
     if fam == "NONE" { return [] }
@@ -201,7 +258,7 @@ public struct TicketState: Sendable {
 
   /// Applies one fitting's lines to `entries` (used for Before and After by the pins).
   public func applyFitting(_ entries: inout EntryMap, _ f: Fitting, shopUnit: Unit, issues: inout [StateIssue],
-                           lineFilter: (Line) -> Bool = TicketState.isLive) {
+                           lineFilter: (Line) -> Bool = StateEngine.isLive) {
     for k in f.removedKeys ?? [] { entries[k] = nil }
     for l in f.lines {
       if !lineFilter(l) || l.op == "cancel" { continue }

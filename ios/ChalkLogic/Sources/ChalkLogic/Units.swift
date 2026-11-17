@@ -1,6 +1,6 @@
 import Foundation
 
-// Numbers and units (spec 6b, 16.A5), a port of shared/logic/units.ts. Exact integer arithmetic only: amounts are
+// Numbers and units, a port of shared/logic/units.ts. Exact integer arithmetic only: amounts are
 // rationals, lengths are whole nm. Positions are UTF-16 offsets, the same as the web, so quotes line up.
 
 public enum Unit: String, Codable, Sendable, CaseIterable { case cm, `in` }
@@ -151,7 +151,7 @@ public struct Units: Sendable {
     return ((total * 2 + value.den) / (2 * value.den), false)
   }
 
-  /// Shows a length. Never shows a positive value as zero (16.A5).
+  /// Shows a length. Never shows a positive value as zero.
   public static func showNm(_ nm: Int, _ unit: Unit) -> (text: String, approx: Bool) {
     if nm <= 0 { return ("0", false) }
     if unit == .cm {
@@ -187,7 +187,7 @@ public struct Units: Sendable {
 
   // MARK: Finding numbers
 
-  /// Every number in a text, left to right, no overlaps (6b), with ranges and minus signs marked ambiguous (16.A5).
+  /// Every number in a text, left to right, no overlaps, with ranges and minus signs marked ambiguous.
   public func parseNumbers(_ string: String) -> [FoundNumber] {
     let text = string as NSString
     var out: [FoundNumber] = []
@@ -263,7 +263,7 @@ public struct Units: Sendable {
     return out
   }
 
-  /// The unit written right after a number: skip up to 2 spaces, then a unit word (6b). Nil means none.
+  /// The unit written right after a number: skip up to 2 spaces, then a unit word. Nil means none.
   public func unitAfter(_ string: String, _ numberEnd: Int) -> Unit? {
     let text = string as NSString
     var i = numberEnd
@@ -279,7 +279,7 @@ public struct Units: Sendable {
     return regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)) != nil
   }
 
-  /// Side words in a text (6b).
+  /// Side words in a text.
   public func sideIn(_ text: String) -> Side {
     let lower = text.lowercased()
     let has: (String) -> Bool = { key in (words.sideWords[key] ?? []).contains { Self.hasWord(lower, $0) } }
@@ -300,7 +300,7 @@ public struct Units: Sendable {
     return groups(m, text as NSString)
   }
 
-  /// A full amount field: exactly one positive token, at most 4 decimals, at most 500 (16.A5).
+  /// A full amount field: exactly one positive token, at most 4 decimals, at most 500.
   public func parseAmountField(_ raw: String) -> FieldResult {
     let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     if t.isEmpty { return .failed("empty") }
@@ -328,7 +328,7 @@ public struct Units: Sendable {
     return .ok(value)
   }
 
-  /// A price typed by the tailor, to whole minor units with decimal digits, never binary floats (16.A5).
+  /// A price typed by the tailor, to whole minor units with decimal digits, never binary floats.
   public static func parsePriceField(_ raw: String, digits: Int) -> PriceResult {
     let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     var intPart: String

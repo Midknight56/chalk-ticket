@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-// Port of shared/logic/digest.ts: canonical JSON (16.A4) and SHA-256.
+// Port of shared/logic/digest.ts: canonical JSON and SHA-256.
 
 public enum Digest {
   public enum Failure: Error { case notWhole, unsupported }
@@ -11,7 +11,7 @@ public enum Digest {
     SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 
-  /// Canonical JSON: keys sorted by UTF-16 code unit, no spaces, arrays in order, whole numbers only (16.A4).
+  /// Canonical JSON: keys sorted by UTF-16 code unit, no spaces, arrays in order, whole numbers only.
   /// `value` is what JSONSerialization gives: NSNull, NSNumber, String, arrays and dictionaries.
   public static func canonicalJson(_ value: Any) throws -> String {
     switch value {

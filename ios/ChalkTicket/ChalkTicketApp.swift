@@ -46,8 +46,8 @@ struct RootView: View {
   private func applyLaunchArguments() {
     switch Launch.screen {
     case "S0": showGate = true
-    case "S13": tab = .prices
-    case "More", "S15", "S16", "S19": tab = .more
+    case "S13", "S13e": tab = .prices
+    case "More", "S12", "S15", "S16", "S19": tab = .more
     default: break
     }
   }

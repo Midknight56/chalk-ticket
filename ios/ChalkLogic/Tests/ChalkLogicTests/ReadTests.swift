@@ -78,7 +78,7 @@ struct CheckTests {
     }
   }
 
-  /// spec 6d: the same quote twice takes the next unused place, so two equal clauses give two lines.
+  /// The same quote twice takes the next unused place, so two equal clauses give two lines.
   @Test func aRepeatedQuoteTakesTheNextPlace() {
     let note = "Take in waist 2 cm. Take in waist 2 cm."
     let w = WireLine(part: "waist", op: "take_in", side: "none", amount: 2, unit: "cm", basis: "unstated", quote: "take in waist 2 cm")
@@ -165,7 +165,7 @@ struct PinsTests {
     }
   }
 
-  /// 16.A1 step 10: a clause no line reads is boxed (R6).
+  /// A clause no line reads is boxed (R6).
   @Test func aClauseWithNoLineIsBoxed() {
     let note = "Shorten hem 2 cm. Replace zipper."
     var line = Line(id: "a", part: "hem", op: "shorten", side: .none, nm: 20_000_000, unit: "cm", basis: "unstated",

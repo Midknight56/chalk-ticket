@@ -30,7 +30,7 @@ struct MaskTests {
 }
 
 extension MaskTests {
-  /// spec 6h: a phone is 7 or more digits with a run of 3. Six digits stay as typed.
+  /// A phone is 7 or more digits with a run of 3. Six digits stay as typed.
   @Test func sevenDigitsIsTheEdge() {
     #expect(Mask.mask("call 555 1234 after 5") == "call [phone] after 5")
     #expect(Mask.mask("hem 555 123 seams") == "hem 555 123 seams")

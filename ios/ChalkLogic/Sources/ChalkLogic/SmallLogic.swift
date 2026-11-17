@@ -8,7 +8,7 @@ func secureIndex(_ n: Int) -> Int {
   return Int.random(in: 0..<n, using: &r)
 }
 
-/// Ticket numbers (spec 6i): four signs from 30 (no vowels, no L), drawn again while taken on this device.
+/// Ticket numbers: four signs from 30 (no vowels, no L), drawn again while taken on this device.
 public enum TicketNumber {
   public static let alphabet = "0123456789BCDFGHJKMNPQRSTVWXYZ"
 
@@ -25,7 +25,7 @@ public enum TicketNumber {
   }
 }
 
-/// The version's short code (spec 6j): first 4 hex characters, upper case, of SHA-256 over whole numbers only.
+/// The version's short code: first 4 hex characters, upper case, of SHA-256 over whole numbers only.
 public enum VersionCode {
   public struct Line: Sendable {
     public var key: String
@@ -55,7 +55,7 @@ public enum VersionCode {
   }
 }
 
-/// Dates (spec 6n). Due dates are `YYYY-MM-DD` in the device's calendar; stored times are ISO 8601 UTC.
+/// Dates. Due dates are `YYYY-MM-DD` in the device's calendar; stored times are ISO 8601 UTC.
 public enum Dates {
   public static let openStates: Set<String> = ["draft", "fitted", "approved", "in_work", "ready"]
 

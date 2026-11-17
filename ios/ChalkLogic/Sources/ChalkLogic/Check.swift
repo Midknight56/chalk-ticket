@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of shared/logic/check.ts (spec 6d, 16.A1 steps 3 to 7). The model proposes; code grounds.
+// Port of shared/logic/check.ts. The model proposes; code grounds.
 
 /// One line as a model sends it, before any check.
 public struct WireLine: Codable, Equatable, Sendable {
@@ -27,6 +27,11 @@ public struct Dropped: Codable, Equatable, Sendable {
   /// quote_not_in_note, bad_shape, duplicate.
   public var reason: String
   public var quote: String
+
+  public init(reason: String, quote: String) {
+    self.reason = reason
+    self.quote = quote
+  }
 }
 
 public struct Clause: Equatable, Sendable {
@@ -98,7 +103,7 @@ public struct Checker: Sendable {
     return out
   }
 
-  /// The basis written in the clause; several classes or none give `unstated` (16.A1 step 7).
+  /// The basis written in the clause; several classes or none give `unstated`.
   public func basisIn(_ text: String) -> String {
     let lower = text.lowercased()
     let found = rules.words.basisWords.filter { _, ws in ws.contains { Units.hasWord(lower, $0) } }.map(\.key)

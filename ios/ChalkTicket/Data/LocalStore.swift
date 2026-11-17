@@ -1,7 +1,7 @@
 import Foundation
 import HybridKit
 
-/// A JSON file in `Application Support/local/`, kept out of phone backups (16.A8). The workspace holds the records
+/// A JSON file in `Application Support/local/`, kept out of phone backups. The workspace holds the records
 /// made before the first sign in, keyed `<record kind>/<record id>`; the customer file never leaves the device.
 /// A save writes the whole file atomically, and only then does the screen say "Saved on this device."
 final class LocalStore {

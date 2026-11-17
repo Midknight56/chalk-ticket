@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Palette A, "Tape" (spec 11b), the default until the owner picks. One file, so a swap is one edit.
+/// Palette A, "Tape", the default until the owner picks. One file, so a swap is one edit.
 /// No grey anywhere: quiet states use ink at lower strength on paper.
 enum Tokens {
   static let paper = Color(hex: 0xFBF7EC)

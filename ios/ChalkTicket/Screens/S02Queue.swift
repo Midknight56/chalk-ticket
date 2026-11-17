@@ -8,7 +8,7 @@ struct QueueScreen: View {
   @State private var filter = Filter.allOpen
   @State private var search = ""
   @State private var newTicket = false
-  @State private var path: [String] = []
+  @State private var path = NavigationPath()
   @State private var cancelling: Ticket?
 
   enum Filter: String, CaseIterable {
@@ -75,11 +75,14 @@ struct QueueScreen: View {
       }
       .background(Tokens.paper)
       .toolbar(.hidden, for: .navigationBar)
-      .navigationDestination(for: String.self) { id in TicketScreen(ticketId: id, showGate: showGate) }
+      .workRoutes($path, showGate: showGate)
       .sheet(isPresented: $newTicket) {
         NewTicketScreen { saved, writeNote in
           newTicket = false
-          if let saved { path.append(saved.id); _ = writeNote }
+          if let saved {
+            path.append(saved.id)
+            if writeNote { path.append(Route.note(ticketId: saved.id, fittingId: nil)) }
+          }
         }
       }
       .confirmationDialog(cancelling.map { "Cancel ticket \($0.number)?" } ?? "", isPresented: Binding(
@@ -89,7 +92,9 @@ struct QueueScreen: View {
       }
     }
     .onAppear {
-      if path.isEmpty, Launch.screen == "S4", let first = app.tickets.first { path = [first.id] }
+      if path.isEmpty, let first = app.tickets.first, let screen = Launch.screen {
+        Launch.open(screen, ticket: first, app: app, path: &path)
+      }
       if Launch.screen == "S3" { newTicket = true }
     }
   }

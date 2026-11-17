@@ -1,8 +1,9 @@
 import Foundation
 
-// Port of shared/logic/price.ts (spec 6g with 16.A5). Whole minor units; percentages as integer thousandths.
+// Port of shared/logic/price.ts. Whole minor units; percentages as integer thousandths.
 
 public struct PriceRow: Codable, Equatable, Sendable {
+  public var schemaVersion: Int?
   public var id: String
   public var label: String?
   /// A garment name or "any".
@@ -14,7 +15,28 @@ public struct PriceRow: Codable, Equatable, Sendable {
   public var currency: String?
   /// each_side, both, whole_garment.
   public var chargeScope: String
+  public var quote: String?
+  public var importId: String?
+  /// manual or cloud.
+  public var origin: String?
+  public var createdAt: String?
   public var updatedAt: String?
+
+  public init(id: String, label: String?, garment: String, part: String, op: String, priceMinor: Int, currency: String?,
+              chargeScope: String, origin: String? = "manual", now: String? = nil) {
+    schemaVersion = 1
+    self.id = id
+    self.label = label
+    self.garment = garment
+    self.part = part
+    self.op = op
+    self.priceMinor = priceMinor
+    self.currency = currency
+    self.chargeScope = chargeScope
+    self.origin = origin
+    createdAt = now
+    updatedAt = now
+  }
 }
 
 public enum PriceMatch: Equatable, Sendable {
@@ -32,7 +54,7 @@ public struct Totals: Equatable, Sendable {
 }
 
 public enum Price {
-  /// Best row for a line: exact garment scores 2, exact part 1; equal best rows ask the tailor (16.A5).
+  /// Best row for a line: exact garment scores 2, exact part 1; equal best rows ask the tailor.
   public static func matchRow(_ rows: [PriceRow], garment: String, part: String, op: String) -> PriceMatch {
     let scored = rows
       .filter { $0.op == op && ($0.garment == garment || $0.garment == "any") && ($0.part == part || $0.part == "any") }
@@ -61,7 +83,7 @@ public enum Price {
     return Totals(subtotalMinor: subtotal, rushMinor: rushMinor, taxMinor: taxMinor, totalMinor: total, capOk: capOk)
   }
 
-  /// Decimal digits of a currency from the platform's own data, 2 when unknown (6g step 2).
+  /// Decimal digits of a currency from the platform's own data, 2 when unknown.
   public static func currencyDigits(_ code: String) -> Int {
     guard Locale.commonISOCurrencyCodes.contains(code) else { return 2 }
     let f = NumberFormatter()

@@ -2,7 +2,7 @@ import ChalkLogic
 import Foundation
 import Testing
 
-/// T-01, T-02: the boundary values of spec 6b and 16.A5 in `shared/fixtures/units.json`.
+/// The boundary values of amounts and units in `shared/fixtures/units.json`.
 @Suite struct UnitsTests {
   let units = Units(rules)
 
