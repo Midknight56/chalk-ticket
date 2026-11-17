@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of shared/logic/chunk.ts (spec 6c, 16.A1 steps 1 and 2). Offsets are UTF-16 code units, end excluded, in the
+// Port of shared/logic/chunk.ts. Offsets are UTF-16 code units, end excluded, in the
 // normalized masked note, so the work is done on NSString.
 
 public struct TextSpan: Equatable, Sendable {
@@ -43,7 +43,7 @@ public struct Chunker: Sendable {
     units = Units(rules)
   }
 
-  /// CRLF to LF, NFC, trimmed (16.A1 step 1). The result is stored as `noteText`.
+  /// CRLF to LF, NFC, trimmed. The result is stored as `noteText`.
   public static func normalizeNote(_ raw: String) -> String {
     let lf = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     return jsTrim(lf.precomposedStringWithCanonicalMapping)
@@ -65,7 +65,7 @@ public struct Chunker: Sendable {
     return b > a ? TextSpan(text: note.substring(with: NSRange(location: a, length: b - a)), start: a, end: b) : nil
   }
 
-  /// A sentence over the clause limit is cut at the last comma or space before it, again and again (6c step 3).
+  /// A sentence over the clause limit is cut at the last comma or space before it, again and again.
   func cutLong(_ note: NSString, _ s: TextSpan) -> [TextSpan] {
     let max = rules.limits.clauseMaxChars
     var out: [TextSpan] = []
@@ -185,7 +185,7 @@ public struct Chunker: Sendable {
     return splitSentences(noteText).flatMap { clausesOf(note, $0) }
   }
 
-  /// Small shape: one sentence, or two in a row when their joined length is within the clause limit (6c step 4).
+  /// Small shape: one sentence, or two in a row when their joined length is within the clause limit.
   public func smallChunks(_ noteText: String) -> [TextSpan] {
     let note = noteText as NSString
     let s = splitSentences(noteText)
@@ -205,7 +205,7 @@ public struct Chunker: Sendable {
     return out
   }
 
-  /// Whole shape: the whole note as one chunk (6c step 5).
+  /// Whole shape: the whole note as one chunk.
   public static func wholeChunk(_ note: String) -> [TextSpan] {
     note.isEmpty ? [] : [TextSpan(text: note, start: 0, end: (note as NSString).length)]
   }

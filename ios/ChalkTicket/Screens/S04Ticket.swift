@@ -9,14 +9,15 @@ struct TicketScreen: View {
   var showGate: () -> Void
   @State private var editing = false
   @State private var askCancel = false
+  @State private var linked: String?
 
   var body: some View {
     if let ticket = app.ticket(ticketId) {
       content(ticket)
     } else {
       VStack(spacing: Tokens.gap) {
-        Notice(text: "This ticket could not be opened.", error: true)
-        Button("Back to queue") { dismiss() }.buttonStyle(StitchButtonStyle())
+        Notice(text: T("s4.error"), error: true)
+        Button(T("s4.backToQueue")) { dismiss() }.buttonStyle(StitchButtonStyle())
       }
       .padding(Tokens.edge)
       .background(Tokens.paper)
@@ -24,39 +25,67 @@ struct TicketScreen: View {
   }
 
   private func content(_ ticket: Ticket) -> some View {
-    ScrollView {
+    let fittings = app.fittings(ticket.id)
+    let versions = app.versions(ticket.id)
+    let draft = fittings.last { $0.status == "draft" }
+    let closed = ticket.state == .pickedUp || ticket.state == .cancelled
+    let state = app.currentState(ticket.id)
+    return ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         header(ticket)
         if ticket.stale {
-          CardBox {
-            Notice(text: "A later fitting changed this ticket. Approve again.", error: true)
+          CardBox { Notice(text: T("pin.R13"), error: true) }
+        }
+        GarmentMap(garment: ticket.garment, marked: Set(state.lines.map(\.part)))
+        SectionTitle(text: T("s4.now"))
+        nowSection(ticket, fittings: fittings, draft: draft, closed: closed)
+        SectionTitle(text: T("s4.fittings"))
+        if fittings.isEmpty {
+          Text(T("s4.empty")).foregroundStyle(Tokens.inkSoft)
+        }
+        ForEach(fittings, id: \.id) { f in
+          NavigationLink(value: f.status == "draft" ? Route.note(ticketId: ticket.id, fittingId: f.id)
+            : Route.review(ticketId: ticket.id, fittingId: f.id)) {
+            RowBox {
+              Text(T("s4.fittingRow", ["n": "\(f.seq)"])).font(.headline)
+              Spacer()
+              Text(f.status == "draft" ? T("state.draft") : T("s4.lineCount", ["n": "\(f.lines.filter { $0.status != "rejected" }.count)"]))
+                .font(.subheadline)
+            }
           }
+          .buttonStyle(.plain)
         }
-        GarmentMap(garment: ticket.garment)
-        SectionTitle(text: "Now")
-        if ticket.fittingCount == 0 {
-          Text("Write the first fitting note.").foregroundStyle(Tokens.ink)
+        if fittings.filter({ $0.status == "confirmed" }).count >= 2 {
+          NavigationLink(T("s4.compare"), value: Route.compare(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
         }
-        Button("New fitting") {}.buttonStyle(StitchButtonStyle())
-          .disabled(true)
-          .accessibilityHint("The note screen comes in the next build")
-        SectionTitle(text: "Fittings")
-        Text(ticket.fittingCount == 0 ? "No fittings yet." : counted(ticket.fittingCount, "fitting")).foregroundStyle(Tokens.inkSoft)
-        SectionTitle(text: "Ticket")
-        Text(ticket.currentVersion == 0 ? "Not approved yet." : "v\(ticket.currentVersion) current").foregroundStyle(Tokens.inkSoft)
-        SectionTitle(text: "Price")
-        Text("No lines priced yet.").foregroundStyle(Tokens.inkSoft)
+        SectionTitle(text: T("s4.ticket"))
+        if versions.isEmpty { Text(T("fixed.notApproved")).foregroundStyle(Tokens.inkSoft) }
+        ForEach(versions.reversed()) { v in
+          NavigationLink(value: Route.paper(ticketId: ticket.id, versionId: v.id)) {
+            RowBox {
+              Text(T("s10.version", ["n": "\(v.n)", "code": v.code])).font(Tokens.number(17))
+              Spacer()
+              Text(v.id == ticket.currentVersionId && !ticket.stale ? T("s4.versionCurrent", ["n": "\(v.n)"])
+                : T("s4.versionOld", ["n": "\(v.n)"]))
+                .font(.subheadline)
+                .foregroundStyle(v.id == ticket.currentVersionId && !ticket.stale ? Tokens.leaf : Tokens.pinRed)
+            }
+          }
+          .buttonStyle(.plain)
+        }
+        SectionTitle(text: T("s4.price"))
+        priceSection(ticket, versions: versions)
       }
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle("Ticket \(ticket.number)")
+    .navigationTitle("\(T("s10.title")) \(ticket.number)")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Menu {
-          Button("Edit garment and due date") { editing = true }
-          Button("Cancel ticket", role: .destructive) { askCancel = true }
+          Button(T("s4.menu.editGarment")) { editing = true }
+          if !closed { Button(T("s4.menu.cancel"), role: .destructive) { askCancel = true } }
         } label: {
           Image(systemName: "ellipsis.circle").frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
         }
@@ -66,10 +95,72 @@ struct TicketScreen: View {
     .sheet(isPresented: $editing) {
       NewTicketScreen(editing: ticket) { _, _ in editing = false }
     }
-    .confirmationDialog("Cancel ticket \(ticket.number)?", isPresented: $askCancel, titleVisibility: .visible) {
-      Button("Yes", role: .destructive) { app.cancelTicket(ticket); dismiss() }
-      Button("No", role: .cancel) {}
+    .navigationDestination(item: $linked) { TicketScreen(ticketId: $0, showGate: showGate) }
+    .confirmationDialog(T("s4.cancelAsk", ["number": ticket.number]), isPresented: $askCancel, titleVisibility: .visible) {
+      Button(T("common.yes"), role: .destructive) { app.cancelTicket(ticket); dismiss() }
+      Button(T("common.no"), role: .cancel) {}
     }
+  }
+
+  @ViewBuilder
+  private func nowSection(_ ticket: Ticket, fittings: [Fitting], draft: Fitting?, closed: Bool) -> some View {
+    if closed {
+      if ticket.state == .cancelled && fittings.isEmpty {
+        Button(T("s4.openAgain")) { app.setState(ticket, .draft) }.buttonStyle(StitchButtonStyle())
+      } else {
+        Text(ticket.state.word).foregroundStyle(Tokens.ink)
+        if ticket.state == .pickedUp {
+          Button(T("s4.startAnother")) { startAnother(ticket) }.buttonStyle(StitchButtonStyle())
+        }
+      }
+    } else {
+      if let draft {
+        NavigationLink(T("s4.resume"), value: Route.note(ticketId: ticket.id, fittingId: draft.id))
+          .buttonStyle(StitchButtonStyle())
+      } else if fittings.count < app.rules.limits.fittingsPerTicket {
+        NavigationLink(T("s4.newFitting"), value: Route.note(ticketId: ticket.id, fittingId: nil))
+          .buttonStyle(StitchButtonStyle(filled: fittings.isEmpty || ticket.state != .fitted))
+      }
+      if draft == nil && fittings.contains(where: { $0.status == "confirmed" })
+        && (ticket.state == .fitted || ticket.stale) {
+        NavigationLink(T("s4.approve"), value: Route.approve(ticketId: ticket.id)).buttonStyle(StitchButtonStyle())
+      }
+      if let id = ticket.currentVersionId, !ticket.stale {
+        NavigationLink(T("s10.title"), value: Route.paper(ticketId: ticket.id, versionId: id))
+          .buttonStyle(StitchButtonStyle(filled: false))
+      }
+    }
+  }
+
+  /// "Start another fitting" on a picked up ticket: a linked ticket for the garment as it is now.
+  private func startAnother(_ ticket: Ticket) {
+    var t = app.makeTicket(number: app.newNumber(), garment: ticket.garment, label: ticket.label, due: Dates.defaultDue(),
+                           rush: false, customerRef: ticket.customerRef)
+    t.previousTicketId = ticket.id
+    if app.saveTicket(t) { linked = t.id }
+  }
+
+  @ViewBuilder
+  private func priceSection(_ ticket: Ticket, versions: [Version]) -> some View {
+    if let v = versions.first(where: { $0.id == ticket.currentVersionId }) {
+      VStack(alignment: .leading, spacing: 4) {
+        moneyRow(T("s4.subtotal"), v.subtotalMinor, v.currency)
+        if v.rushMinor > 0 { moneyRow(T("s4.rush"), v.rushMinor, v.currency) }
+        moneyRow(T("s4.tax"), v.taxMinor, v.currency)
+        moneyRow(T("s4.total"), v.totalMinor, v.currency).font(.headline)
+      }
+    } else {
+      Text(T("s4.noPrice")).foregroundStyle(Tokens.inkSoft)
+    }
+  }
+
+  private func moneyRow(_ label: String, _ minor: Int, _ currency: String) -> some View {
+    HStack {
+      Text(label)
+      Spacer()
+      Text(Price.formatMoney(minor, currency: currency)).monospacedDigit()
+    }
+    .foregroundStyle(Tokens.ink)
   }
 
   private func header(_ ticket: Ticket) -> some View {
@@ -79,8 +170,11 @@ struct TicketScreen: View {
         Spacer()
         Text(ticket.state.word).font(.headline).foregroundStyle(Tokens.ink)
       }
-      HStack(spacing: 8) { GarmentIcon(garment: ticket.garment, size: 22).accessibilityHidden(true); Text(ticket.garment.title) }
-        .foregroundStyle(Tokens.ink)
+      HStack(spacing: 8) {
+        GarmentIcon(garment: ticket.garment, size: 22).accessibilityHidden(true)
+        Text(ticket.garment.title)
+      }
+      .foregroundStyle(Tokens.ink)
       if !ticket.label.isEmpty { Text(ticket.label).foregroundStyle(Tokens.ink) }
       HStack {
         Text("Due \(DueText.short(ticket.dueDate))")
@@ -94,10 +188,28 @@ struct TicketScreen: View {
   }
 }
 
-/// The garment map: a line drawing with a marker at each part that has a line. Stand in drawing until
-/// shared/garments lands; 200 pt tall on phones.
+/// A tappable row in a card with a chevron.
+struct RowBox<Content: View>: View {
+  @ViewBuilder var content: Content
+  var body: some View {
+    HStack {
+      content
+      Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+    }
+    .foregroundStyle(Tokens.ink)
+    .padding(.horizontal, 12)
+    .frame(minHeight: Tokens.touch)
+    .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+    .contentShape(Rectangle())
+  }
+}
+
+/// The garment map: a line drawing with a marker for each part that has a line. 200 pt tall on phones.
 struct GarmentMap: View {
   var garment: Garment
+  var marked: Set<String> = []
+
   var body: some View {
     ZStack {
       RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card)
@@ -111,9 +223,25 @@ struct GarmentMap: View {
       .foregroundStyle(Tokens.ink)
       .padding(Tokens.gap)
       .accessibilityHidden(true)
+      if !marked.isEmpty {
+        VStack {
+          Spacer()
+          HStack(spacing: 6) {
+            ForEach(marked.sorted(), id: \.self) { part in
+              Text(Words.shared?.parts[part]?.shown ?? part)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Tokens.tape))
+                .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1))
+            }
+          }
+          .foregroundStyle(Tokens.ink)
+          .padding(8)
+        }
+      }
     }
     .frame(height: 200)
     .accessibilityElement()
-    .accessibilityLabel("\(garment.title) map. No lines yet.")
+    .accessibilityLabel(garment.title + " map. " + (marked.isEmpty ? "No lines yet." : "Lines at " + marked.sorted().joined(separator: ", ") + "."))
   }
 }

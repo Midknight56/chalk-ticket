@@ -72,7 +72,7 @@ public struct Rules: Sendable {
   public var enums: Enums
   public var garments: [String: GarmentRow]
   public var pins: [String: PinRow]
-  /// Pin precedence (16.A1b): a line shows its first open red pin.
+  /// Pin precedence: a line shows its first open red pin.
   public var pinOrder: [String]
   /// Ops that need no word of their own in the clause.
   public var groundExempt: [String]

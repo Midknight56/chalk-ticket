@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of shared/logic/sentences.ts (spec 6m). The ticket's words in English, built by code, never by a model.
+// Port of shared/logic/sentences.ts. The ticket's words in English, built by code, never by a model.
 
 public struct Sentences: Sendable {
   let rules: Rules

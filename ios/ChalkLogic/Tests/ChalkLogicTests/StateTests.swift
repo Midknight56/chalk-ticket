@@ -7,7 +7,7 @@ func decode<T: Decodable>(_ value: Any, as: T.Type) -> T {
 }
 
 struct StateTests {
-  let state = TicketState(rules)
+  let state = StateEngine(rules)
 
   @Test(arguments: cases("state.json", "cases").map { $0["name"] as! String })
   func stateCase(_ name: String) {

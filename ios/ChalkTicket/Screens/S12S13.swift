@@ -1,0 +1,203 @@
+import ChalkLogic
+import SwiftUI
+
+/// S12. Find a closed ticket. Picked up and cancelled tickets, newest first, 50 at a time.
+struct HistoryScreen: View {
+  @Environment(AppModel.self) private var app
+  @State private var search = ""
+  @State private var shown = 50
+
+  var body: some View {
+    let all = app.history.filter { t in
+      let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+      return q.isEmpty || t.number.lowercased().contains(q) || t.label.lowercased().contains(q)
+        || t.garment.title.lowercased().contains(q)
+    }
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: Tokens.gap) {
+        TextField(T("s12.search"), text: $search)
+          .padding(.horizontal, 12).frame(minHeight: Tokens.touch)
+          .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+          .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+        if all.isEmpty { Text(T("s12.empty")).foregroundStyle(Tokens.inkSoft) }
+        ForEach(all.prefix(shown)) { t in
+          NavigationLink(value: t.id) {
+            RowBox {
+              GarmentIcon(garment: t.garment, size: 26).accessibilityHidden(true)
+              VStack(alignment: .leading, spacing: 2) {
+                Text(t.number).font(Tokens.number(20)).monospaced()
+                Text(t.label.isEmpty ? t.garment.title : t.label).font(.subheadline).lineLimit(1)
+              }
+              Spacer()
+              Text(t.state.word).font(.subheadline)
+            }
+          }
+          .buttonStyle(.plain)
+        }
+        if all.count > shown {
+          Button(T("s2.loadMore")) { shown += 50 }.buttonStyle(StitchButtonStyle(filled: false))
+        }
+      }
+      .padding(Tokens.edge)
+    }
+    .background(Tokens.paper)
+    .navigationTitle(T("s12.title"))
+    .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+/// S13. The shop's own price list, typed by hand. Pasting a list comes with the cloud price reader.
+struct PricesScreen: View {
+  @Environment(AppModel.self) private var app
+  var showGate: () -> Void
+  @State private var editing: PriceRow?
+  @State private var removing: PriceRow?
+
+  var body: some View {
+    let rows = app.priceRows
+    VStack(spacing: 0) {
+      TopBar(title: T("s13.title"), showGate: showGate)
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: Tokens.gap) {
+          Button(T("s13.add")) { editing = blank() }.buttonStyle(StitchButtonStyle())
+          if app.shop?.deviceOnly == true { Notice(text: T("s13.deviceOnly")) }
+          if rows.isEmpty { Notice(text: T("s13.empty")) }
+          ForEach(rows, id: \.id) { r in card(r) }
+        }
+        .padding(Tokens.edge)
+      }
+    }
+    .background(Tokens.paper)
+    .sheet(item: Binding(get: { editing.map(EditBox.init) }, set: { editing = $0?.row })) { box in
+      PriceRowSheet(row: box.row) { saved in
+        app.savePriceRow(saved)
+        editing = nil
+      }
+    }
+    .confirmationDialog(T("s13.removeAsk"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                        titleVisibility: .visible) {
+      Button(T("common.remove"), role: .destructive) { if let r = removing { app.removePriceRow(r) }; removing = nil }
+      Button(T("common.cancel"), role: .cancel) { removing = nil }
+    }
+    .onAppear {
+      if Launch.screen == "S13e", editing == nil { editing = rows.first ?? blank() }
+    }
+  }
+
+  private struct EditBox: Identifiable {
+    var row: PriceRow
+    var id: String { row.id }
+  }
+
+  private func blank() -> PriceRow {
+    PriceRow(id: ULID.make(), label: nil, garment: "any", part: "any", op: "shorten", priceMinor: 0,
+             currency: app.shop?.currency, chargeScope: "each_side", now: nil)
+  }
+
+  private func any(_ value: String, _ shown: String?) -> String { value == "any" ? T("s13.any") : (shown ?? value).capitalizedFirst }
+
+  private func card(_ r: PriceRow) -> some View {
+    let rules = app.rules
+    return Button { editing = r } label: {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .firstTextBaseline) {
+          Text(r.label?.isEmpty == false ? r.label! : (rules.ops[r.op]?.shown ?? r.op).capitalizedFirst).font(.headline)
+          Spacer()
+          Text(Price.formatMoney(r.priceMinor, currency: r.currency ?? app.shop?.currency ?? "CAD"))
+            .font(Tokens.amount(18))
+        }
+        Text([any(r.garment, Garment(rawValue: r.garment)?.title), any(r.part, rules.parts[r.part]?.shown),
+              (rules.ops[r.op]?.shown ?? r.op), T("chargeScope.\(r.chargeScope)")].joined(separator: " · "))
+          .font(.subheadline)
+      }
+      .foregroundStyle(Tokens.ink)
+      .padding(Tokens.gap)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+    }
+    .buttonStyle(.plain)
+    .contextMenu { Button(T("common.remove"), role: .destructive) { removing = r } }
+    .accessibilityAction(named: T("common.remove")) { removing = r }
+  }
+}
+
+/// The price row sheet: label, garment or Any, part or Any, operation, price and how it is charged.
+struct PriceRowSheet: View {
+  @Environment(AppModel.self) private var app
+  @Environment(\.dismiss) private var dismiss
+  var row: PriceRow
+  var save: (PriceRow) -> Void
+  @State private var label = ""
+  @State private var garment = "any"
+  @State private var part = "any"
+  @State private var op = "shorten"
+  @State private var price = ""
+  @State private var scope = "each_side"
+  @State private var error = false
+
+  var body: some View {
+    let rules = app.rules
+    let currency = row.currency ?? app.shop?.currency ?? "CAD"
+    NavigationStack {
+      Form {
+        Section {
+          TextField(T("s13.col.job"), text: $label, prompt: Text(T("s13.col.job")).foregroundStyle(Tokens.inkSoft))
+            .onChange(of: label) { _, v in if v.count > 60 { label = String(v.prefix(60)) } }
+          Picker(T("s13.col.garment"), selection: $garment) {
+            Text(T("s13.any")).tag("any")
+            ForEach(rules.enums.GARMENTS, id: \.self) { Text(Garment(rawValue: $0)?.title ?? $0).tag($0) }
+          }
+          Picker(T("s13.col.part"), selection: $part) {
+            Text(T("s13.any")).tag("any")
+            ForEach(rules.enums.PARTS, id: \.self) { Text((rules.parts[$0]?.shown ?? $0).capitalizedFirst).tag($0) }
+          }
+          Picker(T("s13.col.do"), selection: $op) {
+            ForEach(rules.enums.OPS.filter { $0 != "cancel" }, id: \.self) { Text(rules.ops[$0]?.shown ?? $0).tag($0) }
+          }
+        }
+        Section(T("s13.col.price")) {
+          TextField(T("s13.col.price"), text: $price, prompt: Text("25.00").foregroundStyle(Tokens.inkSoft))
+            .keyboardType(.decimalPad)
+            .font(Tokens.number(20))
+          if error { Text(T("s11.err")).font(.footnote).foregroundStyle(Tokens.pinRed) }
+          Picker(T("s13.col.scope"), selection: $scope) {
+            ForEach(["each_side", "both", "whole_garment"], id: \.self) { Text(T("chargeScope.\($0)")).tag($0) }
+          }
+        }
+      }
+      .scrollContentBackground(.hidden)
+      .background(Tokens.paper)
+      .tint(Tokens.leaf)
+      .navigationTitle(T("s13.title"))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button(T("common.cancel")) { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button(T("common.save")) {
+            guard case .ok(let minor) = Units.parsePriceField(price, digits: Price.currencyDigits(currency)) else {
+              error = true
+              return
+            }
+            var r = row
+            r.label = label.isEmpty ? nil : label
+            r.garment = garment
+            r.part = part
+            r.op = op
+            r.priceMinor = minor
+            r.chargeScope = scope
+            save(r)
+          }
+        }
+      }
+      .onAppear {
+        label = row.label ?? ""
+        garment = row.garment
+        part = row.part
+        op = row.op
+        scope = row.chargeScope
+        price = row.priceMinor == 0 && row.createdAt == nil ? "" : ApproveScreen.plain(row.priceMinor, digits: Price.currencyDigits(currency))
+      }
+    }
+  }
+}

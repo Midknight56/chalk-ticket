@@ -7,8 +7,11 @@ import { showNm, type Unit } from './units';
 const S = en as Record<string, string>;
 const P = parts.parts as Record<string, { shown: string; plural: string | null }>;
 
+/** Fills {name} and the one and many form {name|one|many} ("one" when the value is 1). */
 export function fill(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return template
+    .replace(/\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g, (m, k, one, many) => (k in vars ? (Number(vars[k]) === 1 ? one : many) : m))
+    .replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 
 export function whereOf(part: string, side: string): string {

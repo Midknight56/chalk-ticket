@@ -45,7 +45,7 @@ struct Chip: View {
   }
 }
 
-/// The source chip on every AI answer: leaf for the device, thread blue for the cloud (spec 11c).
+/// The source chip on every AI answer: leaf for the device, thread blue for the cloud.
 struct SourceChip: View {
   enum Side { case device, cloud, hand }
   var side: Side
@@ -66,7 +66,7 @@ struct SourceChip: View {
   }
 }
 
-/// A pin drawn as a pin: a round head and a point (spec 11c).
+/// A pin drawn as a pin: a round head and a point.
 nonisolated struct PinShape: Shape {
   func path(in rect: CGRect) -> Path {
     var p = Path()
@@ -89,7 +89,7 @@ struct PinIcon: View {
   }
 }
 
-/// The ruler strip under the top bar: a tick every 8 pt, a longer one each fifth, a number each tenth (spec 11b).
+/// The ruler strip under the top bar: a tick every 8 pt, a longer one each fifth, a number each tenth.
 struct RulerStrip: View {
   var body: some View {
     Canvas { context, size in
@@ -113,7 +113,7 @@ struct RulerStrip: View {
 }
 
 /// The top bar on every screen: the name, the ruler strip, then a status row with the sync chip and the model chip.
-/// At phone widths the chips get their own row (16.A15).
+/// At phone widths the chips get their own row.
 struct TopBar: View {
   @Environment(AppModel.self) private var app
   var title: String
@@ -189,7 +189,7 @@ struct SectionTitle: View {
   }
 }
 
-/// A one line notice with an icon, for errors and states (text and icon as well as colour, 16.A15).
+/// A one line notice with an icon, for errors and states (text and icon as well as colour).
 struct Notice: View {
   var text: String
   var error = false

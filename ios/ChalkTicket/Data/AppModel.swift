@@ -5,7 +5,7 @@ import HybridKit
 import Observation
 
 /// The app's state and its acts. Until Firebase config files arrive, every record lives in the local workspace
-/// (16.A8 step 1); the Firestore store takes over at the first sign in.
+///; the Firestore store takes over at the first sign in.
 @MainActor @Observable
 final class AppModel {
   static let firstRunKey = "chalk.firstRunDone"
@@ -24,11 +24,14 @@ final class AppModel {
   var firstRunDone: Bool
   var signedIn = false
   var lastError: String?
+  /// Bumped on every store write, so screens that read fittings, versions or prices redraw.
+  var revision = 0
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard,
        availability: @escaping @Sendable () -> DeviceAvailability = AppModel.appleAvailability) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     rules = try! Rules(shared: sharedURL)
+    Words.shared = rules
     units = Units(rules)
     guards = (try? SchemaGuard.folder(sharedURL.appending(path: "schemas"))) ?? [:]
     workspace = LocalStore(file: "workspace.json", folder: folder, guards: guards)
@@ -79,7 +82,7 @@ final class AppModel {
     }
   }
 
-  /// S0 words for iPhone (spec S0 table, iPhone row).
+  /// S0 words for iPhone.
   var gateSentence: String {
     switch gateState {
     case .ready: "This device reads your notes by itself."

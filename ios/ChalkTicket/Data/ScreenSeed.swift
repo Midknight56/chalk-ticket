@@ -1,5 +1,5 @@
 import ChalkLogic
-import Foundation
+import SwiftUI
 
 /// Launch flags for screen tests. `-screen S4` opens a screen; `-seed` (debug builds only) fills an empty
 /// install with a shop, one customer and four tickets.
@@ -13,33 +13,136 @@ enum Launch {
   static var seed: Bool { ProcessInfo.processInfo.arguments.contains("-seed") }
 }
 
+extension Launch {
+  /// Opens the screen a screen test names, on the Queue stack, with the seeded ticket that shows it best.
+  @MainActor
+  static func open(_ screen: String, ticket first: Ticket, app: AppModel, path: inout NavigationPath) {
+    func find(_ g: Garment) -> Ticket? { app.tickets.first { $0.garment == g } ?? first }
+    switch screen {
+    case "S4":
+      path.append(find(.trousers)!.id)
+    case "S5":
+      let t = find(.jacket)!
+      path.append(t.id)
+      path.append(Route.note(ticketId: t.id, fittingId: app.fittings(t.id).last?.id))
+    case "S6", "S7":
+      let t = find(.trousers)!
+      path.append(t.id)
+      if let f = app.fittings(t.id).last { path.append(Route.review(ticketId: t.id, fittingId: f.id)) }
+    case "S8":
+      let t = find(.dress)!
+      path.append(t.id)
+      path.append(Route.compare(ticketId: t.id))
+    case "S9":
+      let t = find(.dress)!
+      path.append(t.id)
+      path.append(Route.approve(ticketId: t.id))
+    case "S10", "S10o":
+      let t = find(screen == "S10" ? .shirt : .dress)!
+      path.append(t.id)
+      if let v = app.versions(t.id).last { path.append(Route.paper(ticketId: t.id, versionId: v.id)) }
+    case "S11":
+      let t = find(.shirt)!
+      path.append(t.id)
+      path.append(Route.pickup(ticketId: t.id))
+    default:
+      break
+    }
+  }
+}
+
 #if DEBUG
 extension AppModel {
+  /// A shop, one customer, price rows and five tickets: one being read (S6 with pins), one with a draft note (S5),
+  /// one approved then changed by a later fitting (S8, S9, S10 out of date), one ready (S10, S11), one picked up (S12).
   func seedForScreens() {
     if shop == nil { startShop(unit: .cm, currency: "CAD") }
     guard tickets.isEmpty else { return }
+    if var s = shop {
+      s.taxPct = 15
+      s.rushPct = 25
+      s.shopName = "Harbour Alterations"
+      saveShop(s)
+    }
     let now = Dates.stamp()
     let customer = Customer(id: ULID.make(), name: "Sam Okafor", phone: "902 555 0144", email: nil, createdAt: now, updatedAt: now)
     _ = saveCustomer(customer)
+    for (label, garment, part, op, minor, scope) in [
+      ("Hem trousers", "trousers", "leg_hem", "shorten", 1800, "both"), ("Take in waist", "any", "waist", "take_in", 2500, "whole_garment"),
+      ("Dress hem", "dress", "hem", "shorten", 3500, "whole_garment"), ("Shorten sleeves", "any", "sleeve_hem", "shorten", 2200, "both"),
+      ("Take in bust", "dress", "bust", "take_in", 3000, "whole_garment"),
+    ] {
+      savePriceRow(PriceRow(id: ULID.make(), label: label, garment: garment, part: part, op: op, priceMinor: minor,
+                            currency: shop?.currency, chargeScope: scope))
+    }
     let day = { (offset: Int) in Dates.today(now: Date().addingTimeInterval(Double(offset) * 86_400)) }
-    var hem = makeTicket(number: newNumber(), garment: .trousers, label: "Navy wool, hem", due: day(-1), rush: false,
+    func line(_ part: String, _ op: String, _ side: Side, _ cm: Double?, status: String = "confirmed") -> Line {
+      var l = Line(id: ULID.make(), part: part, op: op, side: side, nm: cm.map { Int($0 * 10_000_000) }, unit: cm == nil ? "none" : "cm",
+                   basis: "total", status: status, origin: "manual")
+      l.amount = cm
+      l.inputText = cm.map { Pins.jsNumber($0) }
+      l.meaningConfirmed = true
+      return l
+    }
+    func fitting(_ t: Ticket, _ note: String, _ lines: [Line], confirm: Bool) {
+      var f = newFitting(t, note: note)
+      f.lines = lines
+      f.readBy = "manual"
+      saveFitting(t, f)
+      if confirm, let t2 = ticket(t.id) { _ = confirmFitting(t2, f) }
+    }
+    func approveNow(_ id: String, cut: String? = nil) {
+      guard var t = ticket(id) else { return }
+      let lines = currentState(id).lines
+      if let cut {
+        for l in lines where l.op == "shorten" {
+          t.cutChoices.append(CutChoice(key: l.keys.joined(separator: ","), choice: cut, nm: l.nm ?? 1,
+                                        instructionDigest: instructionDigest(l)))
+        }
+        saveTicket(t)
+      }
+      let built = versionLines(t, lines) { l in let p = matchedPrice(t, l); return (p.minor, p.rowId) }
+      _ = approve(t, lines: built, totals: totals(t, subtotal: built.reduce(0) { $0 + $1.priceMinor }), agreedAt: now)
+    }
+
+    // Being read: a note typed, two lines added by hand; the hem has no side yet and the waist has no amount.
+    let hem = makeTicket(number: newNumber(), garment: .trousers, label: "Navy wool, hem", due: day(-1), rush: false,
                          customerRef: customer.id)
-    hem.fittingCount = 1
-    hem.state = .fitted
-    hem.openPins = 2
-    _ = saveTicket(hem)
-    var dress = makeTicket(number: newNumber(), garment: .dress, label: "Green silk, take in", due: day(2), rush: true,
+    saveTicket(hem)
+    var hemLine = line("leg_hem", "shorten", .none, 2.5, status: "proposed")
+    hemLine.quote = "hem up 2.5"
+    hemLine.quoteStart = 0
+    hemLine.quoteEnd = 10
+    fitting(hem, "hem up 2.5, take in waist a bit. cuffs stay", [hemLine, line("waist", "take_in", .none, nil, status: "proposed")],
+            confirm: false)
+
+    // Approved at fitting 1, then fitting 2 moved the hem: the paper is out of date.
+    let dress = makeTicket(number: newNumber(), garment: .dress, label: "Green silk, take in", due: day(2), rush: true,
                            customerRef: nil)
-    dress.state = .approved
-    dress.fittingCount = 2
-    dress.currentVersion = 1
-    dress.stale = true
-    _ = saveTicket(dress)
-    _ = saveTicket(makeTicket(number: newNumber(), garment: .jacket, label: "Grey tweed, sleeves", due: day(5), rush: false,
-                              customerRef: nil))
-    var shirt = makeTicket(number: newNumber(), garment: .shirt, label: "White cotton", due: day(1), rush: false, customerRef: nil)
-    shirt.state = .ready
-    _ = saveTicket(shirt)
+    saveTicket(dress)
+    fitting(dress, "take in bust 1.5, hem up 4", [line("bust", "take_in", .none, 1.5), line("hem", "shorten", .none, 4)], confirm: true)
+    approveNow(dress.id, cut: "cut")
+    fitting(dress, "hem up 5 not 4", [line("hem", "shorten", .none, 5)], confirm: true)
+
+    // A draft note only.
+    let jacket = makeTicket(number: newNumber(), garment: .jacket, label: "Grey tweed, sleeves", due: day(5), rush: false,
+                            customerRef: nil)
+    saveTicket(jacket)
+    saveFitting(jacket, newFitting(jacket, note: "sleeves up 1.5 both, keep buttons"))
+
+    // Approved and ready for pickup.
+    let shirt = makeTicket(number: newNumber(), garment: .shirt, label: "White cotton", due: day(1), rush: false, customerRef: nil)
+    saveTicket(shirt)
+    fitting(shirt, "sleeves up 1 both", [line("sleeve_hem", "shorten", .both, 1)], confirm: true)
+    approveNow(shirt.id, cut: "turn_up")
+    if let t = ticket(shirt.id) { setState(t, .ready) }
+
+    // Picked up last week.
+    let coat = makeTicket(number: newNumber(), garment: .coat, label: "Camel wool", due: day(-6), rush: false, customerRef: nil)
+    saveTicket(coat)
+    fitting(coat, "sleeves up 2 both", [line("sleeve_hem", "shorten", .both, 2)], confirm: true)
+    approveNow(coat.id, cut: "cut")
+    if let t = ticket(coat.id) { setState(t, .pickedUp, paidMinor: 5060) }
   }
 }
 #endif

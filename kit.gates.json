@@ -16,7 +16,8 @@
     "docs"
   ],
   "publicTextAllow": [
-    "Is this a creative, non-obvious use of Firebase AI Logic, and does the team show genuine understanding of the problem space?"
+    "Is this a creative, non-obvious use of Firebase AI Logic, and does the team show genuine understanding of the problem space?",
+    "Gemma 4 for Built-in AI"
   ],
   "receipts": "docs/receipts",
   "releaseScan": [

@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of shared/logic/mask.ts (spec 6h). Masking before any model call and before any save.
+// Port of shared/logic/mask.ts. Masking before any model call and before any save.
 
 public enum Mask {
   static let email = try! NSRegularExpression(pattern: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")

@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of shared/logic/pins.ts (spec 6f, 16.A1b, 16.A2) and clause coverage (16.A1 step 10). Code decides; the
+// Port of shared/logic/pins.ts and clause coverage. Code decides; the
 // tailor answers.
 
 public struct Pin: Equatable, Sendable {
@@ -65,13 +65,13 @@ public struct PinResult: Sendable {
 public struct Pins: Sendable {
   let rules: Rules
   let units: Units
-  let state: TicketState
+  let state: StateEngine
   let sentences: Sentences
 
   public init(_ rules: Rules) {
     self.rules = rules
     units = Units(rules)
-    state = TicketState(rules)
+    state = StateEngine(rules)
     sentences = Sentences(rules)
   }
 
@@ -83,7 +83,7 @@ public struct Pins: Sendable {
   static func isLive(_ l: Line) -> Bool { l.status != "rejected" }
 
   /// JavaScript's String(number): no ".0" on a whole number.
-  static func jsNumber(_ x: Double) -> String {
+  public static func jsNumber(_ x: Double) -> String {
     x.rounded() == x && abs(x) < 1e15 ? String(Int(x)) : String(x)
   }
 
@@ -137,7 +137,7 @@ public struct Pins: Sendable {
 
     for (idx, l) in lines.enumerated() {
       let fam = state.familyOf(l.op)
-      let basis = TicketState.effectiveBasis(l.basis, l.basisResolved)
+      let basis = StateEngine.effectiveBasis(l.basis, l.basisResolved)
       let lk = keys(l)
       let unit = Self.unitOf(l)
       let ctext = clauseText(l).lowercased()
@@ -148,7 +148,7 @@ public struct Pins: Sendable {
       let place = sentences.whereOf(part: l.part, side: l.side)
       let manual = l.origin == "manual"
 
-      // R21: negation or range in the clause, or no word of the op in it (16.A1 steps 8 and 9).
+      // R21: negation or range in the clause, or no word of the op in it.
       if !manual && l.meaningConfirmed != true {
         let ctextRange = NSRange(location: 0, length: (ctext as NSString).length)
         let negation = l.op != "cancel" && (rules.words.negationWords.contains { Units.hasWord(ctext, $0) }
@@ -189,10 +189,10 @@ public struct Pins: Sendable {
         }
       }
       // R7 and R8: against an earlier line of this fitting.
-      if TicketState.isMeasured(fam) && basis == "total", let nm = l.nm {
+      if StateEngine.isMeasured(fam) && basis == "total", let nm = l.nm {
         for o in lines.prefix(idx) {
-          guard TicketState.effectiveBasis(o.basis, o.basisResolved) == "total", let onm = o.nm,
-                TicketState.isMeasured(state.familyOf(o.op)) else { continue }
+          guard StateEngine.effectiveBasis(o.basis, o.basisResolved) == "total", let onm = o.nm,
+                StateEngine.isMeasured(state.familyOf(o.op)) else { continue }
           if !keys(o).contains(where: lk.contains) { continue }
           if o.op == l.op && onm != nm {
             add(l, pin("R7", ["where": place, "a": Units.amountText(onm, Self.unitOf(o) ?? shopUnit),
@@ -206,7 +206,7 @@ public struct Pins: Sendable {
         }
       }
       // R9: unstated on a key held before.
-      if TicketState.isMeasured(fam) && l.basis == "unstated" && l.basisResolved == nil, let nm = l.nm, let unit {
+      if StateEngine.isMeasured(fam) && l.basis == "unstated" && l.basisResolved == nil, let nm = l.nm, let unit {
         if let old = lk.compactMap({ before[$0] }).first(where: { $0.signedNm != nil }) {
           let sum = abs(old.signedNm! + state.signOf(l.op) * nm)
           add(l, pin("R9", [
@@ -228,7 +228,7 @@ public struct Pins: Sendable {
       if l.op == "let_out" || l.op == "lengthen" {
         var anyAllowance = false
         for k in lk {
-          let p = TicketState.parseKey(k)
+          let p = StateEngine.parseKey(k)
           guard let alw = allowanceNm(allowances, p.part, p.side.rawValue) else { continue }
           anyAllowance = true
           if let e = after[k], let s = e.signedNm, s > alw {
@@ -241,7 +241,7 @@ public struct Pins: Sendable {
       }
       // R19: a cancel needs its target.
       if l.op == "cancel" && (l.cancelTargets ?? []).isEmpty {
-        let targets = before.keys.filter { TicketState.parseKey($0).part == l.part }.map { "target:\($0)" }
+        let targets = before.keys.filter { StateEngine.parseKey($0).part == l.part }.map { "target:\($0)" }
         add(l, pin("R19", [:], targets + ["none_of_these"]))
       }
       // R20: as before with nothing planned.
@@ -250,7 +250,7 @@ public struct Pins: Sendable {
       }
       // R25: a finished key and a change key at one place.
       for k in lk {
-        let p = TicketState.parseKey(k)
+        let p = StateEngine.parseKey(k)
         let fin = after["\(p.part)|\(p.side.rawValue)|finished"]
         let chg = ["LENGTH", "WIDTH", "TAPER"].lazy.compactMap { after["\(p.part)|\(p.side.rawValue)|\($0)"] }.first
         if let fin, let chg {
@@ -293,7 +293,7 @@ public struct Pins: Sendable {
     }
     for l in lines where out[l.id] == nil { out[l.id] = [] }
 
-    // R6: clause coverage (16.A1 step 10).
+    // R6: clause coverage.
     var boxed: [String: Pin] = [:]
     for c in clauses where c.decision != "remark" {
       let inside = lines.filter { l in

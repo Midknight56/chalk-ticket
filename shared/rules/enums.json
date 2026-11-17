@@ -1,5 +1,5 @@
 {
-  "$comment": "Value lists used by every schema and rule. Source: spec section 4 (SPEC-HEMLEDGER.md, folded 17 Nov 2026).",
+  "$comment": "Value lists used by every schema and rule. Source: the Chalk Ticket build spec, section 4.",
   "PARTS": ["waist", "seat", "hip", "thigh", "knee", "leg_hem", "rise", "sleeve_hem", "sleeve_width", "shoulder", "chest", "back", "side_seam", "collar", "cuff", "hem", "bust", "strap", "zipper", "lining", "button", "pocket", "other"],
   "OPS": ["shorten", "lengthen", "take_in", "let_out", "taper", "replace", "repair", "move", "add", "remove", "cancel", "other"],
   "GARMENTS": ["trousers", "jeans", "skirt", "dress", "jacket", "coat", "shirt", "other"],
