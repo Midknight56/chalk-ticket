@@ -1,0 +1,120 @@
+// S15. Settings: shop choices, models, what goes up, the account and the data.
+import { useRef, useState } from 'preact/hooks';
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { Ask, Sheet, Switch, TopBar } from '../ui/parts';
+import { CURRENCIES } from '../ui/currency';
+import { makeBackup, mergeBackup, readBackup, summary, type Backup } from '../data/backup';
+import type { Shop } from '../data/types';
+
+export function S15Settings() {
+  const a = useApp();
+  const shop = a.repo.shop()!;
+  const [withCustomers, setWithCustomers] = useState(false);
+  const [note, setNote] = useState('');
+  const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
+  const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | null>(null);
+  const [typed, setTyped] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  const cloudOff = !a.cloudAllowed.value;
+  const set = (patch: Partial<Shop>) => a.work.updateShop(patch);
+
+  function num(v: string, max: number): number | null {
+    if (!/^\d{1,3}(\.\d{1,3})?$/.test(v.trim())) return null;
+    const n = Number(v);
+    return n >= 0 && n <= max ? n : null;
+  }
+
+  function saveBackup() {
+    const b = makeBackup(a.repo, withCustomers, a.work.stamp());
+    const url = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `chalk-ticket-backup-${b.exportedAt.slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNote(t('s15.backupSaved'));
+  }
+
+  async function openBackup(f: File) {
+    if (f.size > 50 * 1024 * 1024) { setNote(t('s15.backupTooBig')); return; }
+    const r = readBackup(await f.text());
+    if (!r.ok) { setNote(r.reason === 'too_big' ? t('s15.backupTooBig') : t('s15.backupMismatch')); return; }
+    setIncoming({ b: r.backup, ...summary(a.repo, r.backup) });
+  }
+
+  return (
+    <>
+      <TopBar title={t('s15.title')} back="/more" />
+      <div class="page">
+        <section class="card">
+          <h2>{t('s15.shop')}</h2>
+          <label class="field">{t('s15.shopName')}<input value={shop.shopName} maxLength={60} onChange={(e) => set({ shopName: (e.target as HTMLInputElement).value })} /></label>
+          <div class="chips" role="group" aria-label={t('s15.unit')}>
+            {(['cm', 'in'] as const).map((u) => <button key={u} type="button" class="chip" aria-pressed={shop.unit === u} onClick={() => set({ unit: u })}>{u}</button>)}
+          </div>
+          <label class="field">{t('s15.currency')}
+            <select value={shop.currency} onChange={(e) => set({ currency: (e.target as HTMLSelectElement).value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+          </label>
+          <label class="field">{t('s15.tax')}<input inputMode="decimal" defaultValue={String(shop.taxPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 30); if (n !== null) void set({ taxPct: n }); }} /></label>
+          <label class="field">{t('s15.rushPct')}<input inputMode="decimal" defaultValue={String(shop.rushPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 100); if (n !== null) void set({ rushPct: n }); }} /></label>
+          <Switch label={t('s15.printName')} checked={shop.printName} onChange={(v) => set({ printName: v })} />
+        </section>
+        <section class="card">
+          <h2>{t('s15.models')}</h2>
+          <div class="row"><span class="grow">{t('s0.title')}</span><button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button></div>
+          <Switch label={t('s15.deviceOnly')} checked={shop.deviceOnly || cloudOff} disabled={cloudOff} help={cloudOff ? t('s15.cloudOffRegion') : undefined} onChange={(v) => set({ deviceOnly: v })} />
+          <Switch label={t('s15.secondReader')} checked={shop.secondReader} onChange={(v) => set({ secondReader: v })} />
+          <p>{t('s15.cloudSteps')}: {cloudOff ? t('s15.cloudNotOffered') : t('s15.cloudOn')}</p>
+        </section>
+        <section class="card">
+          <h2>{t('s15.whatGoesUp')}</h2>
+          <p>{t('s15.whatGoesUp.text')}</p>
+          <button type="button" class="btn" onClick={() => a.go('/sent')}>{t('s15.showLast')}</button>
+        </section>
+        <section class="card">
+          <h2>{t('s15.account')}</h2>
+          <p class="soft">{a.sync.value.kind === 'notYet' ? t('chip.sync.notYet') : t('chip.sync.allSaved')}</p>
+          <div class="row">
+            <button type="button" class="btn" disabled={!a.online.value || !a.account.value} onClick={() => a.account.value?.link()}>{a.online.value ? t('s15.link') : t('common.needsSignal')}</button>
+            <button type="button" class="btn" disabled={!a.online.value || !a.account.value} onClick={() => a.account.value?.useExisting()}>{t('s15.useExisting')}</button>
+          </div>
+        </section>
+        <section class="card">
+          <h2>{t('s15.data')}</h2>
+          <button type="button" class="btn" onClick={() => a.go('/customers')}>{t('s15.customers')}</button>
+          <Switch label={t('s15.backupCustomers')} checked={withCustomers} onChange={setWithCustomers} />
+          <button type="button" class="btn" onClick={saveBackup}>{t('s15.backup')}</button>
+          <button type="button" class="btn" onClick={() => file.current?.click()}>{t('s15.openBackup')}</button>
+          <input ref={file} type="file" accept="application/json,.json" class="sr" aria-label={t('s15.openBackup')}
+            onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openBackup(f); }} />
+          <Switch label={t('s15.shareUsage')} checked={shop.shareUsage} onChange={(v) => set({ shareUsage: v })} />
+          <button type="button" class="btn" onClick={() => setAsk('clear')}>{t('s15.clear')}</button>
+          <button type="button" class="btn danger" disabled={!a.online.value && !!a.account.value} onClick={() => setAsk('delete1')}>{t('s15.delete')}</button>
+          {note && <p role="status" class="notice">{note}</p>}
+        </section>
+        <button type="button" class="btn" onClick={() => a.go('/about')}>{t('s15.about')}</button>
+      </div>
+      {incoming && (
+        <Sheet title={t('s15.openBackup')} onClose={() => setIncoming(null)}>
+          <p>{t('s15.backupSummary', { n: incoming.n, newer: incoming.newer })}</p>
+          <div class="row end">
+            <button type="button" class="btn" onClick={() => setIncoming(null)}>{t('common.cancel')}</button>
+            <button type="button" class="btn main" onClick={async () => { const c = await mergeBackup(a.repo, incoming.b); setIncoming(null); setNote(t('s15.backupCounts', { ...c })); }}>{t('s15.merge')}</button>
+          </div>
+        </Sheet>
+      )}
+      {ask === 'clear' && <Ask text={t('s15.clearAsk')} onNo={() => setAsk(null)} onYes={async () => { setAsk(null); await a.repo.clear(); a.go('/', true); }} />}
+      {ask === 'delete1' && <Ask text={t('s15.deleteAsk1')} onNo={() => setAsk(null)} onYes={() => setAsk('delete2')} />}
+      {ask === 'delete2' && (
+        <Sheet title={t('s15.deleteAsk2')} onClose={() => setAsk(null)}>
+          <input class="input" aria-label={t('s15.deleteAsk2')} value={typed} onInput={(e) => setTyped((e.target as HTMLInputElement).value)} />
+          <div class="row end">
+            <button type="button" class="btn" onClick={() => setAsk(null)}>{t('common.cancel')}</button>
+            <button type="button" class="btn danger" disabled={typed !== 'DELETE'} onClick={async () => { setAsk(null); await a.deleteAll(); a.go('/', true); }}>{t('s15.delete')}</button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}

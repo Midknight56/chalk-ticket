@@ -1,0 +1,21 @@
+// Starts the whole app on a memory store at a route, for screen tests.
+import { render } from '@testing-library/preact';
+import { createMemoryStore } from '@kit/index';
+import { createRepo } from '../../src/data/repo';
+import { createWork, type Work } from '../../src/data/work';
+import { makeApp } from '../../src/app/app';
+import { Root } from '../../src/app/Root';
+
+export const NOW = () => new Date('2026-11-17T16:00:00.000Z');
+
+export async function boot(path = '/', setup?: (w: Work) => Promise<void>, o: { shop?: boolean; online?: boolean } = {}) {
+  window.location.hash = path;
+  const repo = await createRepo(createMemoryStore());
+  let k = 0;
+  const work = createWork(repo, { now: NOW, pickNumber: () => (k++ * 7) % 31 });
+  if (o.shop !== false) await work.startShop({ unit: 'cm', currency: 'USD' });
+  if (setup) await setup(work);
+  const app = makeApp(repo, work, { online: o.online ?? true });
+  const view = render(<Root />);
+  return { repo, work, app, ...view };
+}

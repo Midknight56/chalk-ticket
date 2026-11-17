@@ -28,6 +28,8 @@ export interface Repo {
   saveCustomer(c: Customer): Promise<void>;
   deleteCustomer(id: string): Promise<void>;
   deleteTicket(id: string): Promise<void>;
+  /** Only a draft: a confirmed fitting never goes. */
+  deleteDraftFitting(ticketId: string, id: string): Promise<void>;
   /** Every key this store holds, for backup and delete. */
   clear(): Promise<void>;
   subscribe(cb: () => void): () => void;
@@ -103,6 +105,12 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
     async deletePriceRow(id) { await kv.delete(K.price(id)); prices.delete(id); tell(); },
     async saveCustomer(c) { check('customer.schema.json', c); await put(K.customer(c.id), c); customers.set(c.id, c); tell(); },
     async deleteCustomer(id) { await kv.delete(K.customer(id)); customers.delete(id); tell(); },
+    async deleteDraftFitting(t, fid) {
+      const f = fittings.get(t)?.get(fid);
+      if (!f) return;
+      if (f.status === 'confirmed') throw new Error(`fitting ${fid} is confirmed and never changes`);
+      await kv.delete(K.fitting(t, fid)); fittings.get(t)!.delete(fid); tell();
+    },
     async deleteTicket(id) {
       for (const f of fittings.get(id)?.keys() ?? []) await kv.delete(K.fitting(id, f));
       for (const v of versions.get(id)?.keys() ?? []) await kv.delete(K.version(id, v));

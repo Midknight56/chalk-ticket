@@ -503,5 +503,13 @@
   "fixed.title": "What we will do",
   "fixed.number": "No.",
   "fixed.ready": "Ready by",
-  "fixed.notApproved": "Not approved."
+  "fixed.notApproved": "Not approved.",
+  "s13.scope.whole_garment": "Whole garment",
+  "s13.scope.each_side": "Each side",
+  "s13.scope.both": "Both sides together",
+  "more.title": "More",
+  "s15.backupSaved": "Backup saved.",
+  "s15.cleared": "This device is clear.",
+  "s16.noLicences": "Open source licences are listed in the NOTICE file of the code.",
+  "s17.nothing": "Nothing has been sent from this device."
 }

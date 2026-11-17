@@ -28,7 +28,7 @@ const FILTER: Record<QueueFilter, TicketState[]> = {
 export interface LineInput {
   id?: string;
   part: Line['part']; op: Line['op']; side: Line['side'];
-  amount?: number; unit: Line['unit']; basis: Line['basis'];
+  amount?: number; amountText?: string; unit: Line['unit']; basis: Line['basis'];
   quote?: string; quoteStart?: number; quoteEnd?: number; remark?: string;
 }
 
@@ -90,6 +90,30 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       await repo.saveTicket(tk);
       return tk;
     },
+    /** "Start another fitting" on a closed ticket: a linked ticket for the garment as it is now (16.A2). */
+    async linkedTicket(old: Ticket): Promise<Ticket> {
+      const tk = await work.newTicket({ garment: old.garment, label: old.label, dueDate: work.defaultDue(), rush: false });
+      return save({ ...tk, previousTicketId: old.id, ...(old.customerRef ? { customerRef: old.customerRef } : {}) });
+    },
+    /** Sets, changes or clears the customer kept on this device for a ticket. */
+    async setCustomer(tk: Ticket, c: { name: string; phone?: string; email?: string }): Promise<Ticket> {
+      const name = c.name.trim();
+      if (!name) {
+        if (tk.customerRef) await repo.deleteCustomer(tk.customerRef);
+        const { customerRef: _gone, ...rest } = tk;
+        return save(rest as Ticket);
+      }
+      const cid = tk.customerRef ?? id();
+      const old = repo.customer(cid);
+      await repo.saveCustomer({ id: cid, name: name.slice(0, 80), ...(c.phone ? { phone: c.phone } : {}), ...(c.email ? { email: c.email } : {}), createdAt: old?.createdAt ?? stamp(), updatedAt: stamp() });
+      return save({ ...tk, customerRef: cid });
+    },
+    /** Cloth there to let out, per part and side (R12). One record per part and side. */
+    async setAllowance(tk: Ticket, al: { part: Line['part']; side: 'left' | 'right' | 'none'; amount: number; unit: 'cm' | 'in' }): Promise<Ticket> {
+      const cur = repo.ticket(tk.id) ?? tk;
+      const rest = cur.allowances.filter((x) => !(x.part === al.part && x.side === al.side));
+      return save({ ...cur, allowances: [...rest, al].slice(0, 20) });
+    },
     async editTicket(tk: Ticket, patch: Partial<Pick<Ticket, 'garment' | 'label' | 'dueDate' | 'rush'>>): Promise<Ticket> {
       return save({ ...tk, ...patch, label: (patch.label ?? tk.label).slice(0, 60) });
     },
@@ -111,13 +135,16 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       return { ...f, noteText: note, review: { noteDigest: sha256Hex(note), clauses } };
     },
     async saveFitting(tk: Ticket, f: FittingRec) { await repo.saveFitting(tk.id, { ...f, updatedAt: stamp() }); },
+    async discardDraft(tk: Ticket, fittingId: string) { await repo.deleteDraftFitting(tk.id, fittingId); },
+    /** The draft fitting still open on a ticket, if any. */
+    draftOf: (ticketId: string) => repo.fittings(ticketId).find((f) => f.status === 'draft'),
 
     /** Adds a line by hand, or changes one (S7). */
     putLine(f: FittingRec, p: LineInput): FittingRec {
       const old = p.id ? f.lines.find((l) => l.id === p.id) : undefined;
       let nm: number | undefined;
       if (p.amount !== undefined && p.unit !== 'none') {
-        const r = parseAmountField(String(p.amount));
+        const r = parseAmountField(p.amountText ?? String(p.amount));
         if (r.ok) nm = nmOf(r.value, p.unit).nm;
       }
       const start = p.quoteStart ?? old?.quoteStart ?? -1;
@@ -125,7 +152,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       const line: Line = {
         id: old?.id ?? id(), part: p.part, op: p.op, side: p.side, unit: p.unit, basis: p.basis,
         quote: start >= 0 ? f.noteText.slice(start, end) : (p.quote ?? ''), quoteStart: start, quoteEnd: end,
-        ...(p.amount !== undefined ? { amount: p.amount, inputText: String(p.amount), valueConfirmed: true } : {}),
+        ...(p.amount !== undefined ? { amount: p.amount, inputText: p.amountText ?? String(p.amount), valueConfirmed: true } : {}),
         ...(nm !== undefined ? { nm } : {}), ...(p.remark ? { remark: p.remark.slice(0, 120) } : {}),
         unitConfirmed: true, partConfirmed: true,
         status: old ? (old.status === 'proposed' ? 'proposed' : 'edited') : 'proposed',

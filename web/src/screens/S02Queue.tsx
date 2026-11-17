@@ -1,0 +1,92 @@
+// S2. Queue: every open ticket by due date, filters, search, and New ticket.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { Empty, GarmentIcon, PinIcon, TopBar } from '../ui/parts';
+import { dueText } from '../ui/format';
+import { isOverdue, todayLocal } from '@shared/logic/dates';
+import type { QueueFilter } from '../data/work';
+import type { Ticket } from '../data/types';
+
+const FILTERS: [QueueFilter, string][] = [['toRead', 's2.filter.toRead'], ['toApprove', 's2.filter.toApprove'], ['toSew', 's2.filter.toSew'], ['ready', 's2.filter.ready'], ['all', 's2.filter.all']];
+
+export function TicketCard({ tk, onOpen }: { tk: Ticket; onOpen: () => void }) {
+  const a = useApp();
+  const today = todayLocal(new Date(a.work.stamp()));
+  const out = a.work.isOutOfDate(tk);
+  return (
+    <button type="button" class="card click ticket-card slide-in" data-testid="ticket-card" onClick={onOpen}>
+      <GarmentIcon garment={tk.garment} />
+      <span class="stack tight grow">
+        <span class="row snug">
+          <span class="big-num mono num-card">{tk.number}</span>
+          {out && <span class="stamp">{t('s2.outOfDate')}</span>}
+        </span>
+        <span class="wrap">{tk.label || t(`garment.${tk.garment}`)}</span>
+        <span class={isOverdue(tk.dueDate, today, tk.state) ? 'overdue' : 'soft'}>{dueText(tk.dueDate)}</span>
+      </span>
+      <span class="stack snug end">
+        <span class="chip">{t(`state.${tk.state}`)}</span>
+        {tk.openPins > 0 && <span class="chip red"><PinIcon colour="red" size={14} />{tk.openPins}</span>}
+      </span>
+    </button>
+  );
+}
+
+export function S02Queue() {
+  const a = useApp();
+  const [filter, setFilter] = useState<QueueFilter>('all');
+  const [q, setQ] = useState('');
+  const [failed, setFailed] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
+  let list: Ticket[] = [];
+  try { list = a.work.queue(filter, q); } catch { if (!failed) setFailed(true); }
+  const any = a.repo.tickets().some((x) => x.state !== 'picked_up' && x.state !== 'cancelled');
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement)?.closest?.('input,textarea,select');
+      if (typing) return;
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); a.go('/new'); }
+      if (e.key === '/') { e.preventDefault(); search.current?.focus(); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+
+  return (
+    <>
+      <TopBar title={t('s2.title')} />
+      <div class="page">
+        {failed ? (
+          <Empty><p>{t('s2.error')}</p><button type="button" class="btn main" onClick={() => setFailed(false)}>{t('common.tryAgain')}</button></Empty>
+        ) : !any ? (
+          <Empty>
+            <svg viewBox="0 0 120 80" class="empty-art" aria-hidden="true">
+              <path d="M10 10 H95 L110 25 V70 H10 Z" fill="var(--card)" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+              <circle cx="96" cy="24" r="4" fill="none" stroke="currentColor" stroke-width="3" />
+              <path d="M22 34 H70 M22 46 H84 M22 58 H58" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" />
+            </svg>
+            <p>{t('s2.empty')}</p>
+            <button type="button" class="btn main" onClick={() => a.go('/new')}>{t('s2.new')}</button>
+          </Empty>
+        ) : (
+          <>
+            <div class="row">
+              <input ref={search} class="input grow search" type="search" placeholder={t('s2.search')} aria-label={t('s2.search')} value={q}
+                onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+              <button type="button" class="btn main" onClick={() => a.go('/new')}>{t('s2.new')}</button>
+            </div>
+            <div class="chips scroll" role="toolbar">
+              {FILTERS.map(([f, k]) => <button key={f} type="button" class="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(k)}</button>)}
+            </div>
+            <div class="stack">
+              {list.map((tk) => <TicketCard key={tk.id} tk={tk} onOpen={() => a.go(`/t/${tk.id}`)} />)}
+            </div>
+            <button type="button" class="btn" onClick={() => { a.rev.value++; }}>{t('s2.refresh')}</button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

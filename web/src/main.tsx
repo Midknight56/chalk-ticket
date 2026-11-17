@@ -1,0 +1,19 @@
+// Starts the app: palette, device store, actions, then the screens. Firebase and the model calls attach after.
+import { render } from 'preact';
+import { createIdbStore } from '@kit/index';
+import { createRepo } from './data/repo';
+import { createWork } from './data/work';
+import { makeApp } from './app/app';
+import { Root } from './app/Root';
+import { applyPalette } from './ui/tokens';
+import './ui/theme.css';
+
+async function start() {
+  applyPalette();
+  const repo = await createRepo(createIdbStore('chalk-ticket', 'records'));
+  const work = createWork(repo);
+  makeApp(repo, work);
+  render(<Root />, document.getElementById('app')!);
+}
+
+void start();
