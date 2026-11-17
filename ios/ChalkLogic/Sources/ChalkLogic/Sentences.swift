@@ -7,9 +7,16 @@ public struct Sentences: Sendable {
 
   public init(_ rules: Rules) { self.rules = rules }
 
+  /// Fills {name} and the one and many form {name|one|many}: "one" when the value is 1, else "many".
   public static func fill(_ template: String, _ vars: [String: String]) -> String {
+    let forms = try! NSRegularExpression(pattern: "\\{(\\w+)\\|([^|{}]*)\\|([^|{}]*)\\}")
+    let counted = Mask.replace(forms, in: template) { m in
+      let parts = m.dropFirst().dropLast().split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+      guard let v = vars[parts[0]] else { return m }
+      return Double(v) == 1 ? parts[1] : parts[2]
+    }
     let re = try! NSRegularExpression(pattern: "\\{(\\w+)\\}")
-    return Mask.replace(re, in: template) { m in vars[String(m.dropFirst().dropLast())] ?? m }
+    return Mask.replace(re, in: counted) { m in vars[String(m.dropFirst().dropLast())] ?? m }
   }
 
   public func whereOf(part: String, side: Side) -> String {

@@ -191,11 +191,7 @@ struct ApproveScreen: View {
 
   private func setCut(_ ticket: Ticket, _ l: StateLine, _ choice: String) {
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    var t = ticket
-    let key = l.keys.joined(separator: ",")
-    t.cutChoices.removeAll { $0.key == key }
-    t.cutChoices.append(CutChoice(key: key, choice: choice, nm: l.nm ?? 1, instructionDigest: app.instructionDigest(l)))
-    app.saveTicket(t)
+    app.setCut(ticket, l, choice)
   }
 
   private func choiceChip(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {

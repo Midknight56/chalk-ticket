@@ -196,11 +196,11 @@ public struct Pins: Sendable {
           if !keys(o).contains(where: lk.contains) { continue }
           if o.op == l.op && onm != nm {
             add(l, pin("R7", ["where": place, "a": Units.amountText(onm, Self.unitOf(o) ?? shopUnit),
-                              "b": Units.amountText(nm, unit ?? shopUnit)]))
+                              "b": Units.amountText(nm, unit ?? shopUnit), "other": o.id]))
             break
           }
           if state.familyOf(o.op) == fam && state.signOf(o.op) != state.signOf(l.op) {
-            add(l, pin("R8", ["where": place, "opA": rules.ops[o.op]!.shown, "opB": rules.ops[l.op]!.shown.lowercased()]))
+            add(l, pin("R8", ["where": place, "opA": rules.ops[o.op]!.shown, "opB": rules.ops[l.op]!.shown.lowercased(), "other": o.id]))
             break
           }
         }
