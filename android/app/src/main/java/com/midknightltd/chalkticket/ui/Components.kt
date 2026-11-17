@@ -68,6 +68,7 @@ fun TapeButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     val ink = if (enabled) Tokens.ink else Tokens.inkFaint
     Box(
         modifier
+            .testTag("btn:$tag")
             .heightIn(min = Tokens.touch)
             .widthIn(min = Tokens.touch)
             .background(fill, shape)
@@ -83,8 +84,7 @@ fun TapeButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
                 )
             }
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("btn:$tag"),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = Type.label.copy(color = ink), textAlign = TextAlign.Center)
@@ -101,13 +101,13 @@ fun PaperButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
     Box(
         modifier
+            .testTag("btn:$tag")
             .heightIn(min = Tokens.touch)
             .widthIn(min = Tokens.touch)
             .background(Tokens.card, shape)
             .border(1.5.dp, ink, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("btn:$tag"),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = Type.label.copy(color = ink), textAlign = TextAlign.Center)
@@ -119,10 +119,11 @@ fun PaperButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, tag: String = text) {
     Box(
         modifier
+            .testTag("btn:$tag")
             .heightIn(min = Tokens.touch)
+            .widthIn(min = Tokens.touch)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Tokens.inner, vertical = 12.dp)
-            .testTag("btn:$tag"),
+            .padding(horizontal = Tokens.inner, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(text, style = Type.label.copy(color = Tokens.thread))
@@ -134,14 +135,14 @@ fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, tag: String = text) {
     Box(
         modifier
+            .testTag("chip:$tag")
+            .semantics { contentDescription = if (selected) "$text, chosen" else text }
             .heightIn(min = Tokens.touch)
             .widthIn(min = Tokens.touch)
             .background(if (selected) Tokens.tape else Tokens.card, RoundedCornerShape(24.dp))
             .border(1.5.dp, Tokens.ink, RoundedCornerShape(24.dp))
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .semantics { contentDescription = if (selected) "$text, chosen" else text }
-            .testTag("chip:$tag"),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = Type.label, maxLines = 1)
@@ -206,14 +207,15 @@ fun RulerStrip(modifier: Modifier = Modifier) {
 /** A small chip in the top bar (sync state or model state). */
 @Composable
 fun BarChip(text: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier, tag: String, tone: Color = Tokens.ink) {
-    var m = modifier
-        .heightIn(min = Tokens.touch)
-        .padding(vertical = 6.dp)
-        .background(Tokens.card, RoundedCornerShape(18.dp))
-        .border(1.dp, tone, RoundedCornerShape(18.dp))
+    var m = modifier.testTag(tag).heightIn(min = Tokens.touch)
     if (onClick != null) m = m.clickable(role = Role.Button, onClick = onClick)
-    Box(m.padding(horizontal = 10.dp, vertical = 6.dp).testTag(tag), contentAlignment = Alignment.Center) {
-        Text(text, style = Type.small.copy(color = tone, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(m, contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.background(Tokens.card, RoundedCornerShape(18.dp)).border(1.dp, tone, RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, style = Type.small.copy(color = tone, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -221,11 +223,11 @@ fun BarChip(text: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier,
 @Composable
 fun PaperCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
     var m = modifier
-        .fillMaxWidth()
+    if (tag != null) m = m.testTag(tag)
+    m = m.fillMaxWidth()
         .background(Tokens.card, shape)
         .border(1.dp, Tokens.ink.copy(alpha = 0.35f), shape)
-    if (onClick != null) m = m.clickable(role = Role.Button, onClick = onClick)
-    if (tag != null) m = m.testTag(tag)
+    if (onClick != null) m = m.heightIn(min = Tokens.touch).clickable(role = Role.Button, onClick = onClick)
     Column(m.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
 }
 
@@ -285,11 +287,11 @@ fun InkField(
 fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, note: String? = null) {
     Row(
         modifier
+            .testTag("switch:$label")
             .fillMaxWidth()
             .heightIn(min = Tokens.touch)
             .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
-            .padding(vertical = 4.dp)
-            .testTag("switch:$label"),
+            .padding(horizontal = Tokens.inner, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -318,11 +320,11 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
 fun NavRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, value: String? = null, enabled: Boolean = true) {
     Row(
         modifier
+            .testTag("row:$label")
             .fillMaxWidth()
             .heightIn(min = Tokens.touch)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 4.dp)
-            .testTag("row:$label"),
+            .padding(horizontal = Tokens.inner, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = Type.body.copy(color = if (enabled) Tokens.ink else Tokens.inkSoft), modifier = Modifier.weight(1f))

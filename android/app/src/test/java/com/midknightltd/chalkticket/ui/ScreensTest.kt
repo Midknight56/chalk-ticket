@@ -1,0 +1,100 @@
+package com.midknightltd.chalkticket.ui
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.midknightltd.chalkticket.debug.DebugWorld
+import com.midknightltd.chalkticket.debug.FakeDeviceControl
+import com.midknightltd.chalkticket.logic.TestShared
+import com.midknightltd.hybridkit.gate.DeviceStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import kotlin.test.fail
+
+/** Every screen and state, on every phone size: a picture, and the layout rules measured on the live tree. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class ScreensTest(private val phone: Phone) {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun phones(): List<Array<Any>> = PHONES.map { arrayOf<Any>(it) }
+    }
+
+    @get:Rule val rule = createComposeRule()
+
+    @Before fun setUp() {
+        TestShared.install()
+        RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
+    }
+
+    private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private fun shoot(name: String, world: DebugWorld, start: Route, act: () -> Unit = {}) {
+        rule.setContent { ChalkApp(world.core, start) }
+        rule.waitForIdle()
+        act()
+        rule.waitForIdle()
+        CaptureKit.save(rule, "${phone.name}/$name")
+        val problems = CaptureKit.layoutProblems(rule, phone.w, rule.density.density)
+        if (problems.isNotEmpty()) fail("$name on ${phone.name}:\n" + problems.joinToString("\n"))
+    }
+
+    private fun shop(device: DeviceStatus = DeviceStatus.UNAVAILABLE, online: Boolean = true, cloud: Boolean = true) =
+        DebugWorld(scope(), FakeDeviceControl(device), online = online, config = mutableMapOf("cloud_enabled" to "$cloud")).also { Seed.shop(it.core) }
+
+    private fun tap(text: String) {
+        rule.onNodeWithText(text).performClick()
+    }
+
+    @Test fun s0GateNoModel() = shoot("S0-gate-nomodel", shop(), Route.Gate)
+    @Test fun s0GateCanDownload() = shoot("S0-gate-candownload", shop(DeviceStatus.DOWNLOADABLE), Route.Gate)
+    @Test fun s0GateReady() = shoot("S0-gate-ready", shop(DeviceStatus.AVAILABLE), Route.Gate)
+    @Test fun s0GateNotOffered() = shoot("S0-gate-notoffered", shop(cloud = false), Route.Gate)
+    @Test fun s0GateOffline() = shoot("S0-gate-offline", shop(online = false), Route.Gate)
+    @Test fun s1Tour() = shoot("S1-tour", DebugWorld(scope()), Route.Tour)
+    @Test fun s1TourLast() = shoot("S1-tour-last", DebugWorld(scope()), Route.Tour) { tap(S("common.next")); tap(S("common.next")) }
+    @Test fun s2QueueEmpty() = shoot("S2-queue-empty", shop(), Route.Queue)
+    @Test fun s2Queue() = shoot("S2-queue", shop().also { w ->
+        Seed.ticket(w.core, rush = true, customer = "Dana Reyes")
+        Seed.ticket(w.core, "jacket", "Grey tweed", due = "2026-11-12")
+        Seed.ticket(w.core, "dress", "Green silk", due = "2026-11-30").also { Seed.readFitting(w.core, it, confirm = false) }
+    }, Route.Queue)
+    @Test fun s3NewTicket() = shoot("S3-new-ticket", shop(), Route.NewTicket())
+    @Test fun s4TicketEmpty() = shop().let { w -> shoot("S4-ticket-empty", w, Route.Ticket(Seed.ticket(w.core))) }
+    @Test fun s4TicketApproved() = shop().let { w -> shoot("S4-ticket-approved", w, Route.Ticket(Seed.approved(w.core).first)) }
+    @Test fun s5NoteCloud() = shop().let { w -> shoot("S5-note-cloud", w, Route.Note(Seed.ticket(w.core))) }
+    @Test fun s5NoteDevice() = shop(DeviceStatus.AVAILABLE).let { w -> shoot("S5-note-device", w, Route.Note(Seed.ticket(w.core))) }
+    @Test fun s5NoteOffline() = shop(online = false).let { w -> shoot("S5-note-offline", w, Route.Note(Seed.ticket(w.core))) }
+    @Test fun s6Review() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S6-review", w, Route.Review(id, Seed.readFitting(w.core, id, false))) }
+    @Test fun s6ReviewConfirmed() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S6-review-confirmed", w, Route.Review(id, Seed.readFitting(w.core, id, true))) }
+    @Test fun s7LineEditor() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S7-line-editor", w, Route.LineEdit(id, Seed.readFitting(w.core, id, false))) }
+    @Test fun s8CompareEmpty() = shop().let { w -> shoot("S8-compare-empty", w, Route.Compare(Seed.ticket(w.core))) }
+    @Test fun s9Approve() = shop().let { w ->
+        Seed.prices(w.core)
+        val id = Seed.ticket(w.core, rush = true)
+        Seed.readFitting(w.core, id, confirm = true)
+        shoot("S9-approve", w, Route.Approve(id))
+    }
+    @Test fun s10JobTicket() = shop().let { w -> val (id, v) = Seed.approved(w.core); shoot("S10-job-ticket", w, Route.JobTicket(id, v)) }
+    @Test fun s11Pickup() = shop().let { w -> shoot("S11-pickup", w, Route.Pickup(Seed.approved(w.core).first)) }
+    @Test fun s12HistoryEmpty() = shoot("S12-history-empty", shop(), Route.History)
+    @Test fun s13PricesEmpty() = shoot("S13-prices-empty", shop(), Route.Prices)
+    @Test fun s13Prices() = shoot("S13-prices", shop().also { Seed.prices(it.core) }, Route.Prices)
+    @Test fun s13PricesNotOffered() = shoot("S13-prices-notoffered", shop(cloud = false), Route.Prices)
+    @Test fun s14Ledger() = shoot("S14-ledger", shop(), Route.Ledger)
+    @Test fun s15Settings() = shoot("S15-settings", shop(), Route.Settings)
+    @Test fun s15SettingsNotOffered() = shoot("S15-settings-notoffered", shop(cloud = false), Route.Settings)
+    @Test fun s16About() = shoot("S16-about", shop(), Route.About)
+    @Test fun s17SentEmpty() = shoot("S17-sent-empty", shop(), Route.Sent)
+    @Test fun s18Copy() = shop().let { w -> shoot("S18-copy", w, Route.Copy(Seed.approved(w.core).first)) }
+    @Test fun s19CustomersEmpty() = shoot("S19-customers-empty", shop(), Route.Customers)
+    @Test fun s19Customers() = shoot("S19-customers", shop().also { Seed.ticket(it.core, customer = "Dana Reyes") }, Route.Customers)
+    @Test fun more() = shoot("More", shop(), Route.More)
+}

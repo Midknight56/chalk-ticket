@@ -1,0 +1,60 @@
+package com.midknightltd.chalkticket.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import com.midknightltd.chalkticket.data.Core
+
+/** The whole app: one route on top of the stack, and the "What goes up" sheet over it when a request waits. */
+@Composable
+fun ChalkApp(core: Core, start: Route? = null) {
+    val w = core.workspace.value
+    val nav = remember { Nav(start ?: if (w.tourDone && w.shop != null) Route.Queue else Route.Tour) }
+    val sheet by core.sheet.collectAsState()
+    LaunchedEffect(Unit) { core.start() }
+    val online by core.env.signal.online.collectAsState()
+    LaunchedEffect(online) { if (online) core.onSignal() }
+    MaterialTheme(colorScheme = lightColorScheme(primary = Tokens.ink, background = Tokens.paper, surface = Tokens.paper, error = Tokens.pinRed)) {
+        Box(Modifier.fillMaxSize().background(Tokens.paper)) {
+            BackHandler(nav.stack.size > 1) { nav.back() }
+            RouteScreen(core, nav, nav.top)
+            sheet?.let { WhatGoesUpSheet(core, it) }
+        }
+    }
+}
+
+@Composable
+fun RouteScreen(core: Core, nav: Nav, r: Route) {
+    when (r) {
+        Route.Tour -> TourScreen(core, nav)
+        Route.Gate -> GateScreen(core, nav)
+        Route.Queue -> QueueScreen(core, nav)
+        is Route.NewTicket -> NewTicketScreen(core, nav, r.editId)
+        is Route.Ticket -> TicketScreen(core, nav, r.id)
+        is Route.Note -> NoteScreen(core, nav, r.id)
+        is Route.Review -> ReviewScreen(core, nav, r.id, r.fittingId)
+        is Route.LineEdit -> LineEditScreen(core, nav, r.id, r.fittingId, r.lineId, r.clauseId)
+        is Route.Compare -> CompareScreen(core, nav, r.id)
+        is Route.Approve -> ApproveScreen(core, nav, r.id)
+        is Route.JobTicket -> JobTicketScreen(core, nav, r.id, r.versionId)
+        is Route.Pickup -> PickupScreen(core, nav, r.id)
+        Route.History -> HistoryScreen(core, nav)
+        Route.Prices -> PricesScreen(core, nav)
+        Route.Ledger -> LedgerScreen(core, nav)
+        Route.Settings -> SettingsScreen(core, nav)
+        Route.About -> AboutScreen(core, nav)
+        Route.Sent -> SentScreen(core, nav)
+        is Route.Copy -> CopyScreen(core, nav, r.id)
+        Route.Customers -> CustomersScreen(core, nav)
+        Route.More -> MoreScreen(core, nav)
+    }
+}

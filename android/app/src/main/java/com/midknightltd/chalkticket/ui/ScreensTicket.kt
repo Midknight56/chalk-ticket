@@ -85,7 +85,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     Screen(t.number, barState(core, nav), onBack = { nav.back() }, tag = "S4",
         menu = {
             Box {
-                Box(Modifier.size(Tokens.touch).clickable(role = Role.Button) { menu = true }.testTag("btn:menu"), contentAlignment = Alignment.Center) { Text("⋯", style = Type.title) }
+                Box(Modifier.testTag("btn:menu").size(Tokens.touch).clickable(role = Role.Button) { menu = true }, contentAlignment = Alignment.Center) { Text("⋯", style = Type.title) }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text(S("s4.menu.editGarment")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
                     DropdownMenuItem(text = { Text(S("s4.menu.customer")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
@@ -221,7 +221,7 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
     fun leave() = if (field.text.isNotBlank()) askKeep = true else nav.back()
     Screen(S("s5.title", "n" to seq), barState(core, nav), onBack = { leave() }, tag = "S5",
         footer = {
-            FlowRow(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), maxLines = 1) {
+            FlowRow(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), maxLines = 1) {
                 for (c in S.list("s5.chips")) {
                     ChoiceChip(c, false, {
                         val ins = "$c "

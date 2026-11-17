@@ -42,20 +42,27 @@ data class BarState(val sync: String, val syncWarn: Boolean, val model: String, 
 fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().background(Tokens.paper).statusBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge - 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Tokens.gap - 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
             if (onBack != null) {
                 Box(
-                    Modifier.size(Tokens.touch).clickable(role = Role.Button, onClick = onBack).testTag("btn:back"),
+                    Modifier.testTag("btn:back").size(Tokens.touch).clickable(role = Role.Button, onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) { Text("‹", style = Type.title) }
             }
             Text(title, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack == null) 4.dp else 0.dp))
-            BarChip(bar.sync, null, tag = "chip:sync", tone = if (bar.syncWarn) Tokens.thread else Tokens.leaf, modifier = Modifier.widthIn(max = 120.dp))
-            BarChip(bar.model, bar.onModel, tag = "chip:model", modifier = Modifier.widthIn(max = 132.dp))
             menu?.invoke()
+        }
+        // The two status chips get their own row, so the screen name never loses its room on a small phone.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+        ) {
+            BarChip(bar.sync, null, tag = "chip:sync", tone = if (bar.syncWarn) Tokens.thread else Tokens.leaf, modifier = Modifier.weight(1f, fill = false))
+            BarChip(bar.model, bar.onModel, tag = "chip:model", modifier = Modifier.weight(1f, fill = false))
         }
         RulerStrip()
     }

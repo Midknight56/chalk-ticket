@@ -226,7 +226,7 @@ fun QueueScreen(core: Core, nav: Nav) {
         InkField(search, { search = it }, S("s2.search"))
         if (!online && w.openTickets.isNotEmpty()) Text(S("s2.searchOffline"), style = Type.small)
         if (w.openTickets.isEmpty()) {
-            EmptyState(S("s2.empty")) { TapeButton(S("s2.new"), { nav.go(Route.NewTicket()) }, tag = "empty:new") }
+            EmptyState(S("s2.empty"))
         }
         for (t in list) {
             TicketCard(t, Dates.isOverdue(t.dueDate, today, t.state), core.outOfDate(t.id)) { nav.go(Route.Ticket(t.id)) }

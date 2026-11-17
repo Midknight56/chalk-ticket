@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -185,7 +186,7 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .height(56.dp)
             .background(if (enabled) Tokens.tape else Tokens.paper, RoundedCornerShape(Tokens.corner))
             .border(Tokens.outline, if (enabled) Tokens.ink else Tokens.inkFaint, RoundedCornerShape(Tokens.corner))
             .semantics { role = Role.Button; contentDescription = S("s9.hold") }
@@ -205,7 +206,7 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Canvas(Modifier.matchParentSize().padding(horizontal = 12.dp)) {
             val p = progress.value
             if (p > 0f) {
                 val y = size.height * 0.62f
