@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:shared": "vitest run --project shared",
-    "test:rules": "firebase --config ../firebase/firebase.json emulators:exec --only firestore --project demo-chalk-ticket \"vitest run --project rules\"",
+    "test:rules": "node tools/test-rules.mjs",
     "e2e": "playwright test",
     "schemas": "node ../tools/build_schemas.mjs --check"
   },
@@ -31,6 +31,7 @@
     "jsdom": "31.0.1",
     "typescript": "7.0.2",
     "vite": "8.3.8",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "firebase-tools": "15.36.0"
   }
 }
