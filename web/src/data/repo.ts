@@ -1,0 +1,118 @@
+// The device store. Every record is checked by the schema guard before it is written (T-15). It works with no
+// signal and before the first sign in (16.A8); the sync layer copies it to Firestore when it can.
+import type { KeyValueStore } from '@kit/index';
+import { guard } from './schemas';
+import type { Customer, FittingRec, PriceRow, Shop, Ticket, VersionRec } from './types';
+
+export class GuardError extends Error {
+  constructor(public schema: string, public errors: { path: string; rule: string; message: string }[]) {
+    super(`${schema}: ${errors.map((e) => `${e.path} ${e.message}`).join('; ')}`);
+  }
+}
+
+export interface Repo {
+  shop(): Shop | null;
+  tickets(): Ticket[];
+  ticket(id: string): Ticket | undefined;
+  fittings(ticketId: string): FittingRec[];
+  versions(ticketId: string): VersionRec[];
+  priceRows(): PriceRow[];
+  customers(): Customer[];
+  customer(id: string): Customer | undefined;
+  saveShop(s: Shop): Promise<void>;
+  saveTicket(t: Ticket): Promise<void>;
+  saveFitting(ticketId: string, f: FittingRec): Promise<void>;
+  addVersion(ticketId: string, v: VersionRec): Promise<void>;
+  savePriceRow(p: PriceRow): Promise<void>;
+  deletePriceRow(id: string): Promise<void>;
+  saveCustomer(c: Customer): Promise<void>;
+  deleteCustomer(id: string): Promise<void>;
+  deleteTicket(id: string): Promise<void>;
+  /** Every key this store holds, for backup and delete. */
+  clear(): Promise<void>;
+  subscribe(cb: () => void): () => void;
+}
+
+const K = {
+  shop: 'shop',
+  ticket: (id: string) => `ticket/${id}`,
+  fitting: (t: string, id: string) => `fitting/${t}/${id}`,
+  version: (t: string, id: string) => `version/${t}/${id}`,
+  price: (id: string) => `price/${id}`,
+  customer: (id: string) => `customer/${id}`,
+};
+
+function check(schema: string, value: unknown): void {
+  const r = guard.check(schema, value);
+  if (!r.ok) throw new GuardError(schema, r.errors);
+}
+
+const bySeq = (a: { seq: number }, b: { seq: number }) => a.seq - b.seq;
+
+export async function createRepo(kv: KeyValueStore): Promise<Repo> {
+  let shop: Shop | null = null;
+  const tickets = new Map<string, Ticket>();
+  const fittings = new Map<string, Map<string, FittingRec>>();
+  const versions = new Map<string, Map<string, VersionRec>>();
+  const prices = new Map<string, PriceRow>();
+  const customers = new Map<string, Customer>();
+  const subs = new Set<() => void>();
+  const tell = () => { for (const s of [...subs]) s(); };
+  const under = <T>(m: Map<string, Map<string, T>>, t: string) => { let x = m.get(t); if (!x) m.set(t, (x = new Map())); return x; };
+
+  for (const key of await kv.keys()) {
+    const v = await kv.get<never>(key);
+    if (v == null) continue;
+    const [kind, a, b] = key.split('/');
+    if (kind === 'shop') shop = v;
+    else if (kind === 'ticket') tickets.set(a, v);
+    else if (kind === 'fitting') under(fittings, a).set(b, v);
+    else if (kind === 'version') under(versions, a).set(b, v);
+    else if (kind === 'price') prices.set(a, v);
+    else if (kind === 'customer') customers.set(a, v);
+  }
+
+  const put = async (key: string, v: unknown) => { await kv.set(key, structuredClone(v)); };
+  const needTicket = (id: string) => { if (!tickets.has(id)) throw new Error(`no ticket ${id}`); };
+
+  return {
+    shop: () => shop,
+    tickets: () => [...tickets.values()],
+    ticket: (id) => tickets.get(id),
+    fittings: (t) => [...(fittings.get(t)?.values() ?? [])].sort(bySeq),
+    versions: (t) => [...(versions.get(t)?.values() ?? [])].sort((a, b) => a.n - b.n),
+    priceRows: () => [...prices.values()],
+    customers: () => [...customers.values()],
+    customer: (id) => customers.get(id),
+    async saveShop(s) { check('shop.schema.json', s); await put(K.shop, s); shop = s; tell(); },
+    async saveTicket(t) { check('ticket.schema.json', t); await put(K.ticket(t.id), t); tickets.set(t.id, t); tell(); },
+    async saveFitting(t, f) {
+      needTicket(t);
+      check('fitting.schema.json', f);
+      const old = fittings.get(t)?.get(f.id);
+      if (old && old.status === 'confirmed') throw new Error(`fitting ${f.id} is confirmed and never changes`);
+      await put(K.fitting(t, f.id), f); under(fittings, t).set(f.id, f); tell();
+    },
+    async addVersion(t, v) {
+      needTicket(t);
+      check('version.schema.json', v);
+      if (versions.get(t)?.has(v.id)) throw new Error(`version ${v.id} never changes`);
+      await put(K.version(t, v.id), v); under(versions, t).set(v.id, v); tell();
+    },
+    async savePriceRow(p) { check('price-row.schema.json', p); await put(K.price(p.id), p); prices.set(p.id, p); tell(); },
+    async deletePriceRow(id) { await kv.delete(K.price(id)); prices.delete(id); tell(); },
+    async saveCustomer(c) { check('customer.schema.json', c); await put(K.customer(c.id), c); customers.set(c.id, c); tell(); },
+    async deleteCustomer(id) { await kv.delete(K.customer(id)); customers.delete(id); tell(); },
+    async deleteTicket(id) {
+      for (const f of fittings.get(id)?.keys() ?? []) await kv.delete(K.fitting(id, f));
+      for (const v of versions.get(id)?.keys() ?? []) await kv.delete(K.version(id, v));
+      await kv.delete(K.ticket(id));
+      fittings.delete(id); versions.delete(id); tickets.delete(id); tell();
+    },
+    async clear() {
+      for (const k of await kv.keys()) await kv.delete(k);
+      shop = null; tickets.clear(); fittings.clear(); versions.clear(); prices.clear(); customers.clear(); tell();
+    },
+    subscribe(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
+  };
+}
