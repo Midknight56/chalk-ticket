@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prices.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rows"
+  ],
+  "properties": {
+    "rows": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "garment",
+          "part",
+          "op",
+          "price",
+          "quote"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "garment": {
+            "enum": [
+              "any",
+              "trousers",
+              "jeans",
+              "skirt",
+              "dress",
+              "jacket",
+              "coat",
+              "shirt",
+              "other"
+            ]
+          },
+          "part": {
+            "enum": [
+              "any",
+              "waist",
+              "seat",
+              "hip",
+              "thigh",
+              "knee",
+              "leg_hem",
+              "rise",
+              "sleeve_hem",
+              "sleeve_width",
+              "shoulder",
+              "chest",
+              "back",
+              "side_seam",
+              "collar",
+              "cuff",
+              "hem",
+              "bust",
+              "strap",
+              "zipper",
+              "lining",
+              "button",
+              "pocket",
+              "other"
+            ]
+          },
+          "op": {
+            "enum": [
+              "shorten",
+              "lengthen",
+              "take_in",
+              "let_out",
+              "taper",
+              "replace",
+              "repair",
+              "move",
+              "add",
+              "remove",
+              "cancel",
+              "other"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100000
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          }
+        }
+      }
+    }
+  }
+}

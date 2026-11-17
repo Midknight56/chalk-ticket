@@ -1,0 +1,21 @@
+{
+  "$comment": "Fixed customer copy in Spanish (spec 6m and the 16.A17 dictionary). A labelled table, not sentences. Drafts: not read by a native speaker; shown with 'Check this translation' until a review receipt exists.",
+  "lang": "es",
+  "langName": "Español",
+  "reviewed": false,
+  "fixed": {
+    "cut": "La tela se cortará. No se podrá volver a alargar.",
+    "turn_up": "La tela se dobla hacia arriba, no se corta.",
+    "title": "Lo que haremos",
+    "number": "N.º",
+    "ready": "Listo para el",
+    "notApproved": "No aprobado.",
+    "checkTranslation": "Revise esta traducción."
+  },
+  "fields": { "part": "Parte", "action": "Trabajo", "side": "Lado", "change": "Cambio", "finished": "Medida final", "amount": "Medida" },
+  "sides": { "left": "izquierdo", "right": "derecho", "both": "ambos", "none": "no se aplica" },
+  "ops": { "shorten": "Acortar", "lengthen": "Alargar", "take_in": "Estrechar", "let_out": "Ensanchar", "taper": "Estrechar progresivamente", "replace": "Sustituir", "repair": "Reparar", "move": "Mover", "add": "Añadir", "remove": "Quitar", "other": "Otro trabajo" },
+  "scopes": { "total_reduction": "Reducción total", "each_seam": "En cada costura", "each_side": "En cada lado" },
+  "extents": { "from knee": "Desde la rodilla" },
+  "parts": { "waist": "cintura", "seat": "asiento", "hip": "cadera", "thigh": "muslo", "knee": "rodilla", "leg_hem": "bajo de la pernera", "rise": "tiro", "sleeve_hem": "largo de la manga", "sleeve_width": "ancho de la manga", "shoulder": "hombro", "chest": "pecho", "back": "espalda", "side_seam": "costura lateral", "collar": "cuello", "cuff": "puño", "hem": "bajo", "bust": "busto", "strap": "tirante", "zipper": "cremallera", "lining": "forro", "button": "botón", "pocket": "bolsillo", "other": "otra parte" }
+}

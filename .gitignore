@@ -1,0 +1,44 @@
+# Secrets and per machine config
+.env
+.env.*
+!.env.example
+.firebaserc
+google-services.json
+GoogleService-Info.plist
+*.keystore
+*.jks
+*.p8
+*.p12
+*.pem
+service-account*.json
+*-debug-token*
+.dev.vars
+
+# Build output and caches
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+*.tsbuildinfo
+.vite/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*.log
+
+# Vendored kit is written by the kit lane only; it is committed by that lane's vendor step
+# (do not hand edit web/kit/)
+
+# Editor and tool folders
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+AGENTS.md
+CLAUDE.md
+.claude/
+.codex/
+.gemini/
+.cursor/

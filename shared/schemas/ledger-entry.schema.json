@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ledger-entry.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "feature",
+    "source",
+    "ok",
+    "ms",
+    "bytesUp",
+    "at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "feature": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "source": {
+      "enum": [
+        "device",
+        "cloud",
+        "app"
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "rejectReason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 80
+    },
+    "failure": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 40
+    },
+    "modelName": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 60
+    },
+    "ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600000
+    },
+    "bytesUp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 200000
+    },
+    "at": {
+      "type": "integer"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "customer.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "phone": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "email": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    }
+  }
+}

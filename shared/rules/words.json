@@ -1,0 +1,22 @@
+{
+  "$comment": "Word lists read by code. Sources: spec 6b (units, sides), 16.A1 steps 2, 7 and 8 (split words, basis, negation). Whole words, case ignored.",
+  "unitWords": {
+    "cm": ["cm", "cms", "centimetre", "centimetres", "centimeter", "centimeters"],
+    "in": ["in", "ins", "inch", "inches", "\"", "″", "''"]
+  },
+  "sideWords": {
+    "left": ["left", "lt", "l"],
+    "right": ["right", "rt", "r"],
+    "both": ["both", "each", "l+r", "l & r", "l and r"],
+    "bothPlurals": ["legs", "sleeves", "cuffs", "shoulders", "straps", "sides", "hems", "knees", "thighs", "pockets"]
+  },
+  "basisWords": {
+    "total": ["total", "in all", "instead"],
+    "additional": ["another", "more", "extra", "further"],
+    "finished": ["finished"],
+    "same_as_before": ["as before", "same as before", "no change"]
+  },
+  "negationWords": ["not", "don't", "dont", "do not", "never", "leave", "keep", "skip", "unless"],
+  "rangeWords": ["to", "or"],
+  "fractionSigns": { "¼": 0.25, "½": 0.5, "¾": 0.75, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875 }
+}

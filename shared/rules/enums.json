@@ -1,0 +1,14 @@
+{
+  "$comment": "Value lists used by every schema and rule. Source: spec section 4 (SPEC-HEMLEDGER.md, folded 17 Nov 2026).",
+  "PARTS": ["waist", "seat", "hip", "thigh", "knee", "leg_hem", "rise", "sleeve_hem", "sleeve_width", "shoulder", "chest", "back", "side_seam", "collar", "cuff", "hem", "bust", "strap", "zipper", "lining", "button", "pocket", "other"],
+  "OPS": ["shorten", "lengthen", "take_in", "let_out", "taper", "replace", "repair", "move", "add", "remove", "cancel", "other"],
+  "GARMENTS": ["trousers", "jeans", "skirt", "dress", "jacket", "coat", "shirt", "other"],
+  "SIDES": ["left", "right", "both", "none"],
+  "UNITS": ["cm", "in", "none"],
+  "BASIS": ["total", "additional", "finished", "same_as_before", "unstated"],
+  "SCOPES": ["total_reduction", "each_seam", "each_side"],
+  "CHARGE_SCOPES": ["each_side", "both", "whole_garment"],
+  "TICKET_STATES": ["draft", "fitted", "approved", "in_work", "ready", "picked_up", "cancelled"],
+  "OPEN_STATES": ["draft", "fitted", "approved", "in_work", "ready"],
+  "PLATFORMS": ["web", "android", "ios"]
+}

@@ -1,0 +1,10 @@
+Translate each sentence into {LANGUAGE}.
+Rules:
+1. Give back the same number of sentences, in the same order.
+2. Keep every number exactly as written.
+3. Keep "cm" and "in" exactly as written.
+4. Use plain words a customer understands. Add nothing.
+5. Preserve the operation, side, and whether the amount is a change or a finished measurement. Do not add an instruction to cut. Do not reverse a negative instruction.
+---
+Sentences:
+{NUMBERED}

@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "line.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "part",
+    "op",
+    "side",
+    "unit",
+    "basis",
+    "quote",
+    "quoteStart",
+    "quoteEnd",
+    "status",
+    "origin"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "part": {
+      "enum": [
+        "waist",
+        "seat",
+        "hip",
+        "thigh",
+        "knee",
+        "leg_hem",
+        "rise",
+        "sleeve_hem",
+        "sleeve_width",
+        "shoulder",
+        "chest",
+        "back",
+        "side_seam",
+        "collar",
+        "cuff",
+        "hem",
+        "bust",
+        "strap",
+        "zipper",
+        "lining",
+        "button",
+        "pocket",
+        "other"
+      ]
+    },
+    "op": {
+      "enum": [
+        "shorten",
+        "lengthen",
+        "take_in",
+        "let_out",
+        "taper",
+        "replace",
+        "repair",
+        "move",
+        "add",
+        "remove",
+        "cancel",
+        "other"
+      ]
+    },
+    "side": {
+      "enum": [
+        "left",
+        "right",
+        "both",
+        "none"
+      ]
+    },
+    "amount": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 500
+    },
+    "inputText": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "valueConfirmed": {
+      "type": "boolean"
+    },
+    "nm": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12700000000
+    },
+    "unit": {
+      "enum": [
+        "cm",
+        "in",
+        "none"
+      ]
+    },
+    "basis": {
+      "enum": [
+        "total",
+        "additional",
+        "finished",
+        "same_as_before",
+        "unstated"
+      ]
+    },
+    "basisResolved": {
+      "enum": [
+        "total",
+        "additional"
+      ]
+    },
+    "quote": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "quoteStart": {
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 2000
+    },
+    "quoteEnd": {
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 2000
+    },
+    "remark": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "unitConfirmed": {
+      "type": "boolean"
+    },
+    "rangeConfirmed": {
+      "type": "boolean"
+    },
+    "partConfirmed": {
+      "type": "boolean"
+    },
+    "meaningConfirmed": {
+      "type": "boolean"
+    },
+    "allowanceNoticeOk": {
+      "type": "boolean"
+    },
+    "cancelTargets": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "maxLength": 60
+      }
+    },
+    "extent": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "measurementScope": {
+      "enum": [
+        "total_reduction",
+        "each_seam",
+        "each_side"
+      ]
+    },
+    "sourceClauseIds": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "minLength": 26,
+        "maxLength": 26
+      }
+    },
+    "status": {
+      "enum": [
+        "proposed",
+        "confirmed",
+        "edited",
+        "rejected"
+      ]
+    },
+    "origin": {
+      "enum": [
+        "device",
+        "cloud",
+        "manual"
+      ]
+    }
+  }
+}

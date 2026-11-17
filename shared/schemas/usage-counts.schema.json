@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "usage-counts.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "tour_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "tour_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "model_get_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "model_get_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "model_get_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "ticket_new_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "ticket_new_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "note_read_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "note_read_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "note_read_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "lines_confirm_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "lines_confirm_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "approve_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "approve_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "approve_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "print_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "print_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "print_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "second_read_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "second_read_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "second_read_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "prices_import_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "prices_import_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "prices_import_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "copy_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "copy_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "copy_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "pickup_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "pickup_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "backup_save_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "backup_save_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "backup_save_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "backup_open_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "backup_open_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "backup_open_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "link_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "link_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "link_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "delete_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "delete_end": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "delete_fail": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "pin_shown": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "pin_answered": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "cloud_429": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "private_on": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "private_off": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "preview_shown": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "preview_refused": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    }
+  }
+}

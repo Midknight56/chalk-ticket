@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "account-deletion.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "state",
+    "startedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "state": {
+      "enum": [
+        "deleting",
+        "deleted"
+      ]
+    },
+    "startedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "finishedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    }
+  }
+}

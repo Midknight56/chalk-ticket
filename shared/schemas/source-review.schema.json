@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "source-review.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "noteDigest",
+    "clauses"
+  ],
+  "properties": {
+    "noteDigest": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "clauses": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "start",
+          "end",
+          "decision",
+          "lineIds"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 26,
+            "maxLength": 26
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000
+          },
+          "decision": {
+            "enum": [
+              "pending",
+              "work_shown",
+              "remark"
+            ]
+          },
+          "lineIds": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "minLength": 26,
+              "maxLength": 26
+            }
+          }
+        }
+      }
+    }
+  }
+}

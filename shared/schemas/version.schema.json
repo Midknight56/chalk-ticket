@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "version.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "n",
+    "fittingId",
+    "fittingSeq",
+    "lines",
+    "remarks",
+    "currency",
+    "taxPct",
+    "rushPct",
+    "subtotalMinor",
+    "rushMinor",
+    "taxMinor",
+    "totalMinor",
+    "secondReader",
+    "code",
+    "ticketSnapshot",
+    "approvalDigest",
+    "approvedAt",
+    "approvedOn"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "n": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "fittingId": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "basedOnVersion": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "fittingSeq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "lines": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "part",
+          "side",
+          "op",
+          "kind",
+          "cut",
+          "priceMinor",
+          "sentence"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "part": {
+            "enum": [
+              "waist",
+              "seat",
+              "hip",
+              "thigh",
+              "knee",
+              "leg_hem",
+              "rise",
+              "sleeve_hem",
+              "sleeve_width",
+              "shoulder",
+              "chest",
+              "back",
+              "side_seam",
+              "collar",
+              "cuff",
+              "hem",
+              "bust",
+              "strap",
+              "zipper",
+              "lining",
+              "button",
+              "pocket",
+              "other"
+            ]
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right",
+              "both",
+              "none"
+            ]
+          },
+          "op": {
+            "enum": [
+              "shorten",
+              "lengthen",
+              "take_in",
+              "let_out",
+              "taper",
+              "replace",
+              "repair",
+              "move",
+              "add",
+              "remove",
+              "cancel",
+              "other"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "change",
+              "finished",
+              "job"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1270
+          },
+          "unit": {
+            "enum": [
+              "cm",
+              "in"
+            ]
+          },
+          "inputText": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "approx": {
+            "type": "boolean"
+          },
+          "nm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12700000000
+          },
+          "cut": {
+            "enum": [
+              "cut",
+              "turn_up",
+              "na"
+            ]
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "priceRowId": {
+            "type": "string",
+            "minLength": 26,
+            "maxLength": 26
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "sentence": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "sourceLineId": {
+            "type": "string",
+            "minLength": 26,
+            "maxLength": 26
+          },
+          "sourceFittingId": {
+            "type": "string",
+            "minLength": 26,
+            "maxLength": 26
+          },
+          "extent": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "measurementScope": {
+            "enum": [
+              "total_reduction",
+              "each_seam",
+              "each_side"
+            ]
+          }
+        }
+      }
+    },
+    "remarks": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 280
+      }
+    },
+    "currency": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 3
+    },
+    "taxPct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 30
+    },
+    "rushPct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "subtotalMinor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "rushMinor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "taxMinor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "totalMinor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000000
+    },
+    "customerAgreedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "secondReader": {
+      "enum": [
+        "off",
+        "waiting",
+        "agreed",
+        "differs",
+        "failed"
+      ]
+    },
+    "code": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 4
+    },
+    "ticketSnapshot": {
+      "$ref": "ticket-print-snapshot.schema.json"
+    },
+    "approvalDigest": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "approvedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "approvedOn": {
+      "enum": [
+        "web",
+        "android",
+        "ios"
+      ]
+    }
+  }
+}

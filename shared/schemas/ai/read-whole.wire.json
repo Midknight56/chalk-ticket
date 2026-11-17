@@ -1,0 +1,103 @@
+{
+  "type": "object",
+  "properties": {
+    "lines": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "waist",
+              "seat",
+              "hip",
+              "thigh",
+              "knee",
+              "leg_hem",
+              "rise",
+              "sleeve_hem",
+              "sleeve_width",
+              "shoulder",
+              "chest",
+              "back",
+              "side_seam",
+              "collar",
+              "cuff",
+              "hem",
+              "bust",
+              "strap",
+              "zipper",
+              "lining",
+              "button",
+              "pocket",
+              "other"
+            ]
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "shorten",
+              "lengthen",
+              "take_in",
+              "let_out",
+              "taper",
+              "replace",
+              "repair",
+              "move",
+              "add",
+              "remove",
+              "cancel",
+              "other"
+            ]
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "both",
+              "none"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "cm",
+              "in",
+              "none"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "total",
+              "additional",
+              "finished",
+              "same_as_before",
+              "unstated"
+            ]
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "op",
+          "side",
+          "unit",
+          "basis",
+          "quote"
+        ]
+      }
+    }
+  },
+  "required": [
+    "lines"
+  ]
+}

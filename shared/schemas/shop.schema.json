@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shop.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "shopId",
+    "shopName",
+    "unit",
+    "currency",
+    "taxPct",
+    "rushPct",
+    "deviceOnly",
+    "secondReader",
+    "shareUsage",
+    "printName",
+    "deleting",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "shopId": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "shopName": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "unit": {
+      "enum": [
+        "cm",
+        "in"
+      ]
+    },
+    "currency": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 3
+    },
+    "taxPct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 30
+    },
+    "rushPct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "deviceOnly": {
+      "type": "boolean"
+    },
+    "secondReader": {
+      "type": "boolean"
+    },
+    "shareUsage": {
+      "type": "boolean"
+    },
+    "printName": {
+      "type": "boolean"
+    },
+    "deleting": {
+      "type": "boolean"
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    }
+  }
+}

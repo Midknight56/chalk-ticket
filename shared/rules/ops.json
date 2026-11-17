@@ -1,0 +1,19 @@
+{
+  "$comment": "Spec 6a (families, signs, amounts) and the 16.A1 step 9 fold note (words). A line's op is grounded when one of its words is a whole word in the clause, case ignored.",
+  "ops": {
+    "shorten":  { "shown": "Shorten",  "family": "LENGTH", "sign": -1, "needsAmount": true,  "words": ["shorten", "short", "shorter", "take up", "hem up", "up"] },
+    "lengthen": { "shown": "Lengthen", "family": "LENGTH", "sign": 1,  "needsAmount": true,  "words": ["lengthen", "longer", "let down", "drop"] },
+    "take_in":  { "shown": "Take in",  "family": "WIDTH",  "sign": -1, "needsAmount": true,  "words": ["take in", "ti", "narrow", "tighten", "smaller"] },
+    "let_out":  { "shown": "Let out",  "family": "WIDTH",  "sign": 1,  "needsAmount": true,  "words": ["let out", "lo", "loosen", "bigger"] },
+    "taper":    { "shown": "Taper",    "family": "TAPER",  "sign": -1, "needsAmount": true,  "words": ["taper"] },
+    "replace":  { "shown": "Replace",  "family": "JOB",    "sign": 0,  "needsAmount": false, "words": ["replace", "new"] },
+    "repair":   { "shown": "Repair",   "family": "JOB",    "sign": 0,  "needsAmount": false, "words": ["repair", "fix", "mend"] },
+    "move":     { "shown": "Move",     "family": "JOB",    "sign": 0,  "needsAmount": false, "words": ["move"] },
+    "add":      { "shown": "Add",      "family": "JOB",    "sign": 0,  "needsAmount": false, "words": ["add"] },
+    "remove":   { "shown": "Remove",   "family": "JOB",    "sign": 0,  "needsAmount": false, "words": ["remove", "take off"] },
+    "other":    { "shown": "Other",    "family": "JOB",    "sign": 0,  "needsAmount": false, "words": [] },
+    "cancel":   { "shown": "Drop a planned line", "family": "NONE", "sign": 0, "needsAmount": false, "words": ["skip", "cancel", "drop the", "no longer"] }
+  },
+  "families": ["LENGTH", "WIDTH", "TAPER", "JOB"],
+  "groundExempt": ["other"]
+}

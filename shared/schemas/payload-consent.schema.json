@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "payload-consent.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "uid",
+    "feature",
+    "inputDigest",
+    "payloadDigest",
+    "approvedAt",
+    "revoked"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "uid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "feature": {
+      "enum": [
+        "read_note",
+        "second_read",
+        "price_list",
+        "customer_copy"
+      ]
+    },
+    "inputDigest": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "payloadDigest": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "approvedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "revoked": {
+      "type": "boolean"
+    }
+  }
+}

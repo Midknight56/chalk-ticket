@@ -1,0 +1,13 @@
+{
+  "$comment": "Spec 6k: the parts each garment has (S7 picker, rule R18). 'other' has every part. drawing names the SVG in shared/garments.",
+  "garments": {
+    "trousers": { "shown": "Trousers", "plural": "Trousers", "drawing": "trousers", "parts": ["waist", "seat", "hip", "thigh", "knee", "leg_hem", "rise", "side_seam", "zipper", "lining", "button", "pocket", "other"] },
+    "jeans":    { "shown": "Jeans",    "plural": "Jeans",    "drawing": "trousers", "parts": ["waist", "seat", "hip", "thigh", "knee", "leg_hem", "rise", "side_seam", "zipper", "lining", "button", "pocket", "other"] },
+    "skirt":    { "shown": "Skirt",    "plural": "Skirts",   "drawing": "skirt",    "parts": ["waist", "hip", "seat", "hem", "side_seam", "zipper", "lining", "button", "pocket", "other"] },
+    "dress":    { "shown": "Dress",    "plural": "Dresses",  "drawing": "dress",    "parts": ["bust", "waist", "hip", "hem", "shoulder", "strap", "sleeve_hem", "sleeve_width", "side_seam", "back", "zipper", "lining", "button", "other"] },
+    "jacket":   { "shown": "Jacket",   "plural": "Jackets",  "drawing": "jacket",   "parts": ["shoulder", "chest", "waist", "back", "sleeve_hem", "sleeve_width", "cuff", "collar", "hem", "side_seam", "lining", "button", "pocket", "other"] },
+    "coat":     { "shown": "Coat",     "plural": "Coats",    "drawing": "jacket",   "parts": ["shoulder", "chest", "waist", "back", "sleeve_hem", "sleeve_width", "cuff", "collar", "hem", "side_seam", "lining", "button", "pocket", "other"] },
+    "shirt":    { "shown": "Shirt",    "plural": "Shirts",   "drawing": "top",      "parts": ["collar", "shoulder", "chest", "waist", "back", "sleeve_hem", "sleeve_width", "cuff", "hem", "side_seam", "button", "pocket", "other"] },
+    "other":    { "shown": "Other",    "plural": "Other",    "drawing": "tag",      "parts": ["waist", "seat", "hip", "thigh", "knee", "leg_hem", "rise", "sleeve_hem", "sleeve_width", "shoulder", "chest", "back", "side_seam", "collar", "cuff", "hem", "bust", "strap", "zipper", "lining", "button", "pocket", "other"] }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "read.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "lines"
+  ],
+  "properties": {
+    "lines": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "part",
+          "op",
+          "side",
+          "unit",
+          "basis",
+          "quote"
+        ],
+        "properties": {
+          "part": {
+            "enum": [
+              "waist",
+              "seat",
+              "hip",
+              "thigh",
+              "knee",
+              "leg_hem",
+              "rise",
+              "sleeve_hem",
+              "sleeve_width",
+              "shoulder",
+              "chest",
+              "back",
+              "side_seam",
+              "collar",
+              "cuff",
+              "hem",
+              "bust",
+              "strap",
+              "zipper",
+              "lining",
+              "button",
+              "pocket",
+              "other"
+            ]
+          },
+          "op": {
+            "enum": [
+              "shorten",
+              "lengthen",
+              "take_in",
+              "let_out",
+              "taper",
+              "replace",
+              "repair",
+              "move",
+              "add",
+              "remove",
+              "cancel",
+              "other"
+            ]
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right",
+              "both",
+              "none"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 500
+          },
+          "unit": {
+            "enum": [
+              "cm",
+              "in",
+              "none"
+            ]
+          },
+          "basis": {
+            "enum": [
+              "total",
+              "additional",
+              "finished",
+              "same_as_before",
+              "unstated"
+            ]
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          }
+        }
+      }
+    }
+  }
+}

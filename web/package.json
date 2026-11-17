@@ -1,0 +1,36 @@
+{
+  "name": "chalk-ticket-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:shared": "vitest run --project shared",
+    "test:rules": "firebase --config ../firebase/firebase.json emulators:exec --only firestore --project demo-chalk-ticket \"vitest run --project rules\"",
+    "e2e": "playwright test",
+    "schemas": "node ../tools/build_schemas.mjs --check"
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "firebase": "13.4.0",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@playwright/test": "1.65.1",
+    "@preact/preset-vite": "2.10.6",
+    "@testing-library/preact": "3.2.6",
+    "@types/dom-chromium-ai": "0.0.18",
+    "@types/node": "24.19.2",
+    "ajv": "8.20.0",
+    "fake-indexeddb": "6.2.8",
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  }
+}

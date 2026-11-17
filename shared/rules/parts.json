@@ -1,0 +1,28 @@
+{
+  "$comment": "Spec 6k. sided: never (no side), must (a side is required), may (a side is allowed).",
+  "parts": {
+    "waist":        { "shown": "waist",         "plural": null,             "sided": "never", "words": ["waist", "waistband"] },
+    "seat":         { "shown": "seat",          "plural": null,             "sided": "never", "words": ["seat"] },
+    "hip":          { "shown": "hip",           "plural": null,             "sided": "never", "words": ["hip", "hips"] },
+    "thigh":        { "shown": "thigh",         "plural": "thighs",         "sided": "must",  "words": ["thigh", "thighs"] },
+    "knee":         { "shown": "knee",          "plural": "knees",          "sided": "must",  "words": ["knee", "knees"] },
+    "leg_hem":      { "shown": "leg hem",       "plural": "leg hems",       "sided": "must",  "words": ["leg", "legs", "inseam", "hem"] },
+    "rise":         { "shown": "rise",          "plural": null,             "sided": "never", "words": ["rise", "crotch"] },
+    "sleeve_hem":   { "shown": "sleeve length", "plural": "sleeve lengths", "sided": "must",  "words": ["sleeve", "sleeves"] },
+    "sleeve_width": { "shown": "sleeve width",  "plural": "sleeve widths",  "sided": "must",  "words": ["sleeve", "sleeves"] },
+    "shoulder":     { "shown": "shoulder",      "plural": "shoulders",      "sided": "must",  "words": ["shoulder", "shoulders"] },
+    "chest":        { "shown": "chest",         "plural": null,             "sided": "never", "words": ["chest"] },
+    "back":         { "shown": "back",          "plural": null,             "sided": "never", "words": ["back"] },
+    "side_seam":    { "shown": "side seam",     "plural": "side seams",     "sided": "must",  "words": ["side", "sides", "seam"] },
+    "collar":       { "shown": "collar",        "plural": null,             "sided": "never", "words": ["collar", "neck"] },
+    "cuff":         { "shown": "cuff",          "plural": "cuffs",          "sided": "must",  "words": ["cuff", "cuffs"] },
+    "hem":          { "shown": "hem",           "plural": null,             "sided": "never", "words": ["hem", "hemline", "length"] },
+    "bust":         { "shown": "bust",          "plural": null,             "sided": "never", "words": ["bust"] },
+    "strap":        { "shown": "strap",         "plural": "straps",         "sided": "must",  "words": ["strap", "straps"] },
+    "zipper":       { "shown": "zipper",        "plural": null,             "sided": "never", "words": ["zipper", "zip"] },
+    "lining":       { "shown": "lining",        "plural": null,             "sided": "never", "words": ["lining"] },
+    "button":       { "shown": "button",        "plural": null,             "sided": "never", "words": ["button", "buttons", "buttonhole"] },
+    "pocket":       { "shown": "pocket",        "plural": "pockets",        "sided": "may",   "words": ["pocket", "pockets"] },
+    "other":        { "shown": "other",         "plural": null,             "sided": "may",   "words": [] }
+  }
+}

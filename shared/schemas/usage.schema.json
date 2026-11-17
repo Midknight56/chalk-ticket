@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "usage.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "month",
+    "platform",
+    "counts"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "month": {
+      "type": "string",
+      "minLength": 7,
+      "maxLength": 7
+    },
+    "platform": {
+      "enum": [
+        "web",
+        "android",
+        "ios",
+        "mixed"
+      ]
+    },
+    "counts": {
+      "$ref": "usage-counts.schema.json"
+    }
+  }
+}

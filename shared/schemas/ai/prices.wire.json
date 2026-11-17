@@ -1,0 +1,94 @@
+{
+  "type": "object",
+  "properties": {
+    "rows": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "garment": {
+            "type": "string",
+            "enum": [
+              "any",
+              "trousers",
+              "jeans",
+              "skirt",
+              "dress",
+              "jacket",
+              "coat",
+              "shirt",
+              "other"
+            ]
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "any",
+              "waist",
+              "seat",
+              "hip",
+              "thigh",
+              "knee",
+              "leg_hem",
+              "rise",
+              "sleeve_hem",
+              "sleeve_width",
+              "shoulder",
+              "chest",
+              "back",
+              "side_seam",
+              "collar",
+              "cuff",
+              "hem",
+              "bust",
+              "strap",
+              "zipper",
+              "lining",
+              "button",
+              "pocket",
+              "other"
+            ]
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "shorten",
+              "lengthen",
+              "take_in",
+              "let_out",
+              "taper",
+              "replace",
+              "repair",
+              "move",
+              "add",
+              "remove",
+              "cancel",
+              "other"
+            ]
+          },
+          "price": {
+            "type": "number"
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "garment",
+          "part",
+          "op",
+          "price",
+          "quote"
+        ]
+      }
+    }
+  },
+  "required": [
+    "rows"
+  ]
+}

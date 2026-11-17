@@ -1,0 +1,6 @@
+{
+  "$comment": "Cloud model calls are on only in these countries (lead ruling 17 Nov 2026). Each is on https://aistudio.google.com/docs/available-regions (read 17 Nov 2026). The United Kingdom is on that list but left out: the terms say 'You may use only Paid Services when making API Clients available to users in the European Economic Area, Switzerland, or the United Kingdom' (https://aistudio.google.com/docs/terms). The Remote Config condition cloud_allow_region must hold exactly these codes (checked by tests and model_gate).",
+  "source": "https://aistudio.google.com/docs/available-regions",
+  "readOn": "2026-11-17",
+  "codes": ["us", "ca", "au", "nz", "jm"]
+}

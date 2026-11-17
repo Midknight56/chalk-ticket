@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "backup.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "app",
+    "exportedAt",
+    "includesCustomers",
+    "shop",
+    "tickets",
+    "priceRows",
+    "customers"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "app": {
+      "const": "chalk-ticket"
+    },
+    "exportedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "includesCustomers": {
+      "type": "boolean"
+    },
+    "shop": {
+      "$ref": "shop.schema.json"
+    },
+    "tickets": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ticket",
+          "fittings",
+          "versions"
+        ],
+        "properties": {
+          "ticket": {
+            "$ref": "ticket.schema.json"
+          },
+          "fittings": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "fitting.schema.json"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "version.schema.json"
+            }
+          }
+        }
+      }
+    },
+    "priceRows": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "$ref": "price-row.schema.json"
+      }
+    },
+    "customers": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "$ref": "customer.schema.json"
+      }
+    }
+  }
+}

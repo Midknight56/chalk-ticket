@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "device.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "deviceId",
+    "workspaceId",
+    "tourDone",
+    "skipPreview"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "deviceId": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "workspaceId": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "tourDone": {
+      "type": "boolean"
+    },
+    "skipPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "copy"
+      ],
+      "properties": {
+        "copy": {
+          "type": "boolean"
+        }
+      }
+    },
+    "consents": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "payload-consent.schema.json"
+      }
+    },
+    "lastPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature",
+        "text",
+        "bytes",
+        "at"
+      ],
+      "properties": {
+        "feature": {
+          "enum": [
+            "read",
+            "second",
+            "prices",
+            "copy"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "at": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 30
+        }
+      }
+    }
+  }
+}

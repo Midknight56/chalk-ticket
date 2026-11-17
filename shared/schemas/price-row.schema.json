@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "price-row.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "label",
+    "garment",
+    "part",
+    "op",
+    "priceMinor",
+    "currency",
+    "chargeScope",
+    "origin",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "garment": {
+      "enum": [
+        "any",
+        "trousers",
+        "jeans",
+        "skirt",
+        "dress",
+        "jacket",
+        "coat",
+        "shirt",
+        "other"
+      ]
+    },
+    "part": {
+      "enum": [
+        "any",
+        "waist",
+        "seat",
+        "hip",
+        "thigh",
+        "knee",
+        "leg_hem",
+        "rise",
+        "sleeve_hem",
+        "sleeve_width",
+        "shoulder",
+        "chest",
+        "back",
+        "side_seam",
+        "collar",
+        "cuff",
+        "hem",
+        "bust",
+        "strap",
+        "zipper",
+        "lining",
+        "button",
+        "pocket",
+        "other"
+      ]
+    },
+    "op": {
+      "enum": [
+        "shorten",
+        "lengthen",
+        "take_in",
+        "let_out",
+        "taper",
+        "replace",
+        "repair",
+        "move",
+        "add",
+        "remove",
+        "cancel",
+        "other"
+      ]
+    },
+    "priceMinor": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000000
+    },
+    "currency": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 3
+    },
+    "chargeScope": {
+      "enum": [
+        "each_side",
+        "both",
+        "whole_garment"
+      ]
+    },
+    "quote": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "importId": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "origin": {
+      "enum": [
+        "manual",
+        "cloud"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    }
+  }
+}

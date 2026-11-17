@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "feature",
+    "status",
+    "attempts",
+    "modelIndex",
+    "quotaHits",
+    "nextTryAt",
+    "claimedBy",
+    "claimUntil",
+    "deviceId",
+    "payload",
+    "payloadRef",
+    "bytes",
+    "lastError",
+    "result",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "kind": {
+      "enum": [
+        "read_note",
+        "second_read",
+        "price_list",
+        "customer_copy"
+      ]
+    },
+    "feature": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "status": {
+      "enum": [
+        "waiting",
+        "running",
+        "waiting_quota",
+        "done",
+        "failed",
+        "removed"
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50
+    },
+    "modelIndex": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "quotaHits": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50
+    },
+    "nextTryAt": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "claimedBy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 40
+    },
+    "claimUntil": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "deviceId": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "payload": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "payloadRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 80
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 200000
+    },
+    "lastError": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 40
+    },
+    "result": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": "integer"
+    }
+  }
+}

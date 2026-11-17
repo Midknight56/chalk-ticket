@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fitting.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "seq",
+    "noteText",
+    "readBy",
+    "status",
+    "lines",
+    "remarks",
+    "dropped",
+    "removedKeys",
+    "asymOk",
+    "secondReader",
+    "review",
+    "createdOn",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "basedOn": {
+      "type": "string",
+      "minLength": 26,
+      "maxLength": 26
+    },
+    "mergedFrom": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 26,
+        "maxLength": 26
+      }
+    },
+    "noteText": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "readBy": {
+      "enum": [
+        "device",
+        "cloud",
+        "mixed",
+        "manual",
+        "none"
+      ]
+    },
+    "readAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "confirmed"
+      ]
+    },
+    "lines": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "$ref": "line.schema.json"
+      }
+    },
+    "remarks": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 280
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason",
+          "quote"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "quote_not_in_note",
+              "bad_shape",
+              "duplicate"
+            ]
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 280
+          }
+        }
+      }
+    },
+    "removedKeys": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "maxLength": 60
+      }
+    },
+    "asymOk": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64
+      }
+    },
+    "secondReader": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "diffs"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "off",
+            "waiting",
+            "agreed",
+            "differs",
+            "failed"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "at": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 30
+        },
+        "kept": {
+          "type": "boolean"
+        },
+        "sameModel": {
+          "type": "boolean"
+        },
+        "diffs": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "key",
+              "text",
+              "quote",
+              "kept"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 26,
+                "maxLength": 26
+              },
+              "kind": {
+                "enum": [
+                  "extra",
+                  "missing",
+                  "meaning",
+                  "incomplete",
+                  "amount",
+                  "unit"
+                ]
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 280
+              },
+              "quote": {
+                "type": "string",
+                "maxLength": 280
+              },
+              "kept": {
+                "type": "boolean"
+              },
+              "candidate": {
+                "$ref": "line.schema.json"
+              },
+              "confirmedLineId": {
+                "type": "string",
+                "minLength": 26,
+                "maxLength": 26
+              }
+            }
+          }
+        }
+      }
+    },
+    "review": {
+      "$ref": "source-review.schema.json"
+    },
+    "createdOn": {
+      "enum": [
+        "web",
+        "android",
+        "ios"
+      ]
+    },
+    "confirmedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 30
+    }
+  }
+}

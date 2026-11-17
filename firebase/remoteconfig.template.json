@@ -1,0 +1,86 @@
+{
+  "conditions": [
+    {
+      "name": "cloud_allow_region",
+      "expression": "device.country in ['us', 'ca', 'au', 'nz', 'jm']",
+      "tagColor": "GREEN"
+    }
+  ],
+  "parameters": {
+    "cloud_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "conditionalValues": {
+        "cloud_allow_region": {
+          "value": "true"
+        }
+      },
+      "description": "Cloud model calls. On only in the allow list of shared/rules/cloud-regions.json.",
+      "valueType": "BOOLEAN"
+    },
+    "second_reader_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "The second reader, for every shop.",
+      "valueType": "BOOLEAN"
+    },
+    "model_read_cloud": {
+      "defaultValue": {
+        "value": "gemini-4-hydrogen"
+      },
+      "description": "Cloud side of reading a note.",
+      "valueType": "STRING"
+    },
+    "model_second_reader": {
+      "defaultValue": {
+        "value": "gemini-3.8-flash"
+      },
+      "description": "The second reader.",
+      "valueType": "STRING"
+    },
+    "model_long": {
+      "defaultValue": {
+        "value": "gemini-3.8-flash"
+      },
+      "description": "Price list import.",
+      "valueType": "STRING"
+    },
+    "model_copy": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "description": "Short customer explanation in another language (16.A6).",
+      "valueType": "STRING"
+    },
+    "model_step_down": {
+      "defaultValue": {
+        "value": "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite"
+      },
+      "description": "Order to try on a 429.",
+      "valueType": "STRING"
+    },
+    "android_model_option": {
+      "defaultValue": {
+        "value": "PREVIEW"
+      },
+      "description": "PREVIEW, PREVIEW_FAST or STABLE.",
+      "valueType": "STRING"
+    },
+    "copy_languages": {
+      "defaultValue": {
+        "value": "es,fr"
+      },
+      "description": "Customer copy languages besides English.",
+      "valueType": "STRING"
+    },
+    "cloud_policy_version": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "Raised when the region list or the terms change; the app asks for consent again.",
+      "valueType": "STRING"
+    }
+  }
+}
