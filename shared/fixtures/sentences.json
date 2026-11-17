@@ -1,0 +1,165 @@
+{
+  "$comment": "Spec 6m (T-24). English, built by code from strings.en.json.",
+  "cases": [
+    {
+      "line": {
+        "part": "leg_hem",
+        "side": "left",
+        "op": "shorten",
+        "kind": "change",
+        "nm": 20000000,
+        "unit": "cm"
+      },
+      "expect": "Shorten the left leg hem by 2 cm."
+    },
+    {
+      "line": {
+        "part": "leg_hem",
+        "side": "both",
+        "op": "shorten",
+        "kind": "change",
+        "nm": 38100000,
+        "unit": "in"
+      },
+      "expect": "Shorten both leg hems by 1 1/2 in."
+    },
+    {
+      "line": {
+        "part": "waist",
+        "side": "none",
+        "op": "take_in",
+        "kind": "change",
+        "nm": 17300000,
+        "unit": "cm"
+      },
+      "expect": "Take in the waist by 1.73 cm."
+    },
+    {
+      "line": {
+        "part": "waist",
+        "side": "none",
+        "op": "let_out",
+        "kind": "change",
+        "nm": 3000000,
+        "unit": "in"
+      },
+      "expect": "Let out the waist by about 1/8 in."
+    },
+    {
+      "line": {
+        "part": "seat",
+        "side": "none",
+        "op": "lengthen",
+        "kind": "change",
+        "nm": 10000000,
+        "unit": "cm"
+      },
+      "expect": "Lengthen the seat by 1 cm."
+    },
+    {
+      "line": {
+        "part": "knee",
+        "side": "both",
+        "op": "taper",
+        "kind": "change",
+        "nm": 10000000,
+        "unit": "cm"
+      },
+      "expect": "Taper both knees by 1 cm."
+    },
+    {
+      "line": {
+        "part": "hem",
+        "side": "none",
+        "op": "shorten",
+        "kind": "finished",
+        "nm": 800000000,
+        "unit": "cm"
+      },
+      "expect": "Finished hem: 80 cm."
+    },
+    {
+      "line": {
+        "part": "zipper",
+        "side": "none",
+        "op": "replace",
+        "kind": "job",
+        "unit": "none",
+        "remark": "black"
+      },
+      "expect": "Replace the zipper. (black)"
+    },
+    {
+      "line": {
+        "part": "lining",
+        "side": "none",
+        "op": "repair",
+        "kind": "job",
+        "unit": "none"
+      },
+      "expect": "Repair the lining."
+    },
+    {
+      "line": {
+        "part": "button",
+        "side": "none",
+        "op": "move",
+        "kind": "job",
+        "unit": "none"
+      },
+      "expect": "Move the button."
+    },
+    {
+      "line": {
+        "part": "button",
+        "side": "none",
+        "op": "move",
+        "kind": "job",
+        "nm": 10000000,
+        "unit": "cm"
+      },
+      "expect": "Move the button by 1 cm."
+    },
+    {
+      "line": {
+        "part": "pocket",
+        "side": "none",
+        "op": "add",
+        "kind": "job",
+        "unit": "none"
+      },
+      "expect": "Add: pocket."
+    },
+    {
+      "line": {
+        "part": "strap",
+        "side": "right",
+        "op": "remove",
+        "kind": "job",
+        "unit": "none"
+      },
+      "expect": "Remove the right strap."
+    },
+    {
+      "line": {
+        "part": "collar",
+        "side": "none",
+        "op": "other",
+        "kind": "job",
+        "unit": "none"
+      },
+      "expect": "Other work: collar."
+    },
+    {
+      "line": {
+        "part": "waist",
+        "side": "both",
+        "op": "take_in",
+        "kind": "change",
+        "nm": 20000000,
+        "unit": "cm"
+      },
+      "expect": "Take in the waist by 2 cm."
+    }
+  ]
+}

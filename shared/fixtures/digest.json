@@ -1,0 +1,51 @@
+{
+  "$comment": "Spec 16.A4: canonical JSON (keys sorted by code point, no spaces, arrays in order, raw UTF-8) and SHA-256 hex. Expected values made with Python json and hashlib.",
+  "cases": [
+    {
+      "value": {
+        "b": 2,
+        "a": 1,
+        "lines": [
+          {
+            "nm": 20000000,
+            "key": "waist|none|WIDTH"
+          }
+        ],
+        "taxMilli": 14975,
+        "note": "café"
+      },
+      "canonical": "{\"a\":1,\"b\":2,\"lines\":[{\"key\":\"waist|none|WIDTH\",\"nm\":20000000}],\"note\":\"café\",\"taxMilli\":14975}",
+      "sha256": "1fdf5e588e9491da6cc0f0c892131df0bb880547dee8b50be1a6293e2180bf12"
+    },
+    {
+      "value": {
+        "empty": {},
+        "list": [],
+        "t": true,
+        "f": false,
+        "z": 0
+      },
+      "canonical": "{\"empty\":{},\"f\":false,\"list\":[],\"t\":true,\"z\":0}",
+      "sha256": "6103130f9a7144a0da5fdd60d07084f58ea804f794d4a692f2fd536c14a805a9"
+    },
+    {
+      "value": {
+        "text": "quote \" and \\ and \n newline"
+      },
+      "canonical": "{\"text\":\"quote \\\" and \\\\ and \\n newline\"}",
+      "sha256": "697aed008ab453e706eb01de297e0d5826bdb8fb37156e874c6f624fa9a48fc5"
+    },
+    {
+      "text": "abc",
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "text": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé€😀",
+      "sha256": "f14f17ca7f0087b619bfce1b614ecd9446fe62b370a03332211eab4cfa29583e"
+    }
+  ]
+}

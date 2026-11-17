@@ -1,0 +1,45 @@
+{
+  "$comment": "Spec 6h (T-14).",
+  "cases": [
+    {
+      "text": "Mrs Stone 902 555 0147 avery@example.com take in waist 2 cm",
+      "customer": "Avery Stone",
+      "expect": "Mrs [customer] [phone] [email] take in waist 2 cm"
+    },
+    {
+      "text": "34 32 30 28",
+      "expect": "34 32 30 28"
+    },
+    {
+      "text": "call 5550147",
+      "expect": "call [phone]"
+    },
+    {
+      "text": "1.5 cm 2 in",
+      "expect": "1.5 cm 2 in"
+    },
+    {
+      "text": "100 120 140 cm",
+      "expect": "[phone] cm"
+    },
+    {
+      "text": "Li wants the lining done",
+      "customer": "Li",
+      "expect": "[customer] wants the lining done"
+    },
+    {
+      "text": "+1 (902) 555-0147 or a.b+c@shop.co.uk",
+      "expect": "[phone] or [email]"
+    },
+    {
+      "text": "AVERY said no",
+      "customer": "Avery Stone",
+      "expect": "[customer] said no"
+    },
+    {
+      "text": "A Stone",
+      "customer": "A Stone",
+      "expect": "A [customer]"
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "$comment": "Spec 6e with 16.A2 (T-07). Lines carry nm already worked out (6b). expect lists the state lines in order: part, side, op, kind, nm, unit, text (the amount shown by 6b).",
+  "cases": [
+    {
+      "name": "take in 2 cm, then another 1 cm",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "waist", "op": "take_in", "side": "none", "nm": 20000000, "unit": "cm", "basis": "total", "status": "confirmed" } ] },
+        { "id": "f2", "seq": 2, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "b", "part": "waist", "op": "take_in", "side": "none", "nm": 10000000, "unit": "cm", "basis": "additional", "status": "confirmed" } ] }
+      ],
+      "expect": [ { "part": "waist", "side": "none", "op": "take_in", "kind": "change", "nm": 30000000, "unit": "cm", "text": "3" } ]
+    },
+    {
+      "name": "then let out 0.5 in more: 1.73 cm in the shop unit",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "waist", "op": "take_in", "side": "none", "nm": 30000000, "unit": "cm", "basis": "total", "status": "confirmed" } ] },
+        { "id": "f2", "seq": 2, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "b", "part": "waist", "op": "let_out", "side": "none", "nm": 12700000, "unit": "in", "basis": "additional", "status": "confirmed" } ] }
+      ],
+      "expect": [ { "part": "waist", "side": "none", "op": "take_in", "kind": "change", "nm": 17300000, "unit": "cm", "text": "1.73" } ]
+    },
+    {
+      "name": "take in 2 cm then let out 2 cm more: gone",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "waist", "op": "take_in", "side": "none", "nm": 20000000, "unit": "cm", "basis": "total", "status": "confirmed" } ] },
+        { "id": "f2", "seq": 2, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "b", "part": "waist", "op": "let_out", "side": "none", "nm": 20000000, "unit": "cm", "basis": "additional", "status": "confirmed" } ] }
+      ],
+      "expect": []
+    },
+    {
+      "name": "left 2 cm and right 2 cm join as both",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "leg_hem", "op": "shorten", "side": "left", "nm": 20000000, "unit": "cm", "basis": "unstated", "status": "confirmed" },
+          { "id": "b", "part": "leg_hem", "op": "shorten", "side": "right", "nm": 20000000, "unit": "cm", "basis": "unstated", "status": "confirmed" } ] }
+      ],
+      "expect": [ { "part": "leg_hem", "side": "both", "op": "shorten", "kind": "change", "nm": 20000000, "unit": "cm", "text": "2" } ]
+    },
+    {
+      "name": "left 2 cm and right 0.7874 in stay two lines",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "leg_hem", "op": "shorten", "side": "left", "nm": 20000000, "unit": "cm", "basis": "total", "status": "confirmed" },
+          { "id": "b", "part": "leg_hem", "op": "shorten", "side": "right", "nm": 19999960, "unit": "in", "basis": "total", "status": "confirmed" } ] }
+      ],
+      "expect": [
+        { "part": "leg_hem", "side": "left", "op": "shorten", "kind": "change", "nm": 20000000, "unit": "cm", "text": "2" },
+        { "part": "leg_hem", "side": "right", "op": "shorten", "kind": "change", "nm": 19999960, "unit": "in", "text": "13/16" }
+      ]
+    },
+    {
+      "name": "a both line on a sided part gives two keys",
+      "shopUnit": "in",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "sleeve_hem", "op": "shorten", "side": "both", "nm": 38100000, "unit": "in", "basis": "total", "status": "confirmed" } ] },
+        { "id": "f2", "seq": 2, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "b", "part": "sleeve_hem", "op": "shorten", "side": "left", "nm": 6350000, "unit": "in", "basis": "additional", "status": "confirmed" } ] }
+      ],
+      "expect": [
+        { "part": "sleeve_hem", "side": "left", "op": "shorten", "kind": "change", "nm": 44450000, "unit": "in", "text": "1 3/4" },
+        { "part": "sleeve_hem", "side": "right", "op": "shorten", "kind": "change", "nm": 38100000, "unit": "in", "text": "1 1/2" }
+      ]
+    },
+    {
+      "name": "a draft fitting and a rejected line are ignored",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "waist", "op": "take_in", "side": "none", "nm": 20000000, "unit": "cm", "basis": "total", "status": "confirmed" },
+          { "id": "r", "part": "seat", "op": "let_out", "side": "none", "nm": 10000000, "unit": "cm", "basis": "total", "status": "rejected" } ] },
+        { "id": "f2", "seq": 2, "status": "draft", "removedKeys": [], "lines": [
+          { "id": "b", "part": "waist", "op": "take_in", "side": "none", "nm": 50000000, "unit": "cm", "basis": "total", "status": "proposed" } ] }
+      ],
+      "expect": [ { "part": "waist", "side": "none", "op": "take_in", "kind": "change", "nm": 20000000, "unit": "cm", "text": "2" } ]
+    },
+    {
+      "name": "unstated counts as total; removed keys go first",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "waist", "op": "take_in", "side": "none", "nm": 20000000, "unit": "cm", "basis": "total", "status": "confirmed" },
+          { "id": "c", "part": "hip", "op": "let_out", "side": "none", "nm": 10000000, "unit": "cm", "basis": "total", "status": "confirmed" } ] },
+        { "id": "f2", "seq": 2, "status": "confirmed", "removedKeys": ["hip|none|WIDTH"], "lines": [
+          { "id": "b", "part": "waist", "op": "take_in", "side": "none", "nm": 10000000, "unit": "cm", "basis": "unstated", "status": "confirmed" },
+          { "id": "x", "part": "hip", "op": "cancel", "side": "none", "unit": "none", "basis": "unstated", "status": "confirmed", "cancelTargets": ["hip|none|WIDTH"] } ] }
+      ],
+      "expect": [ { "part": "waist", "side": "none", "op": "take_in", "kind": "change", "nm": 10000000, "unit": "cm", "text": "1" } ]
+    },
+    {
+      "name": "basisResolved additional adds",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "a", "part": "waist", "op": "take_in", "side": "none", "nm": 20000000, "unit": "cm", "basis": "total", "status": "confirmed" } ] },
+        { "id": "f2", "seq": 2, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "b", "part": "waist", "op": "take_in", "side": "none", "nm": 10000000, "unit": "cm", "basis": "unstated", "basisResolved": "additional", "status": "edited" } ] }
+      ],
+      "expect": [ { "part": "waist", "side": "none", "op": "take_in", "kind": "change", "nm": 30000000, "unit": "cm", "text": "3" } ]
+    },
+    {
+      "name": "same as before carries; finished and job lines; order",
+      "shopUnit": "cm",
+      "fittings": [
+        { "id": "f1", "seq": 1, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "z", "part": "zipper", "op": "replace", "side": "none", "unit": "none", "basis": "unstated", "status": "confirmed", "remark": "black" },
+          { "id": "h", "part": "hem", "op": "shorten", "side": "none", "nm": 800000000, "unit": "cm", "basis": "finished", "status": "confirmed" },
+          { "id": "w", "part": "waist", "op": "take_in", "side": "none", "nm": 20000000, "unit": "cm", "basis": "total", "status": "confirmed" } ] },
+        { "id": "f2", "seq": 2, "status": "confirmed", "removedKeys": [], "lines": [
+          { "id": "s", "part": "waist", "op": "take_in", "side": "none", "unit": "none", "basis": "same_as_before", "status": "confirmed" } ] }
+      ],
+      "expect": [
+        { "part": "waist", "side": "none", "op": "take_in", "kind": "change", "nm": 20000000, "unit": "cm", "text": "2" },
+        { "part": "hem", "side": "none", "op": "shorten", "kind": "finished", "nm": 800000000, "unit": "cm", "text": "80" },
+        { "part": "zipper", "side": "none", "op": "replace", "kind": "job", "unit": "none" }
+      ]
+    }
+  ]
+}

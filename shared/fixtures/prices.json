@@ -1,0 +1,192 @@
+{
+  "$comment": "Spec 6g with 16.A5 (T-13). Money is whole minor units. pct thousandths.",
+  "halfUp": [
+    {
+      "x": 1000,
+      "pct": 14.975,
+      "expect": 150
+    },
+    {
+      "x": 5,
+      "pct": 10,
+      "expect": 1
+    },
+    {
+      "x": 4,
+      "pct": 10,
+      "expect": 0
+    },
+    {
+      "x": 3750,
+      "pct": 15,
+      "expect": 563
+    }
+  ],
+  "totals": [
+    {
+      "subtotal": 2500,
+      "rush": true,
+      "rushPct": 50,
+      "taxPct": 15,
+      "expect": {
+        "subtotalMinor": 2500,
+        "rushMinor": 1250,
+        "taxMinor": 563,
+        "totalMinor": 4313
+      }
+    },
+    {
+      "subtotal": 2500,
+      "rush": false,
+      "rushPct": 50,
+      "taxPct": 15,
+      "expect": {
+        "subtotalMinor": 2500,
+        "rushMinor": 0,
+        "taxMinor": 375,
+        "totalMinor": 2875
+      }
+    }
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "garment": "any",
+      "part": "any",
+      "op": "shorten",
+      "priceMinor": 1500,
+      "chargeScope": "each_side"
+    },
+    {
+      "id": "r2",
+      "garment": "trousers",
+      "part": "any",
+      "op": "shorten",
+      "priceMinor": 1800,
+      "chargeScope": "each_side"
+    },
+    {
+      "id": "r3",
+      "garment": "trousers",
+      "part": "leg_hem",
+      "op": "shorten",
+      "priceMinor": 2000,
+      "chargeScope": "both"
+    },
+    {
+      "id": "r4",
+      "garment": "any",
+      "part": "hem",
+      "op": "shorten",
+      "priceMinor": 1700,
+      "chargeScope": "whole_garment"
+    },
+    {
+      "id": "r5",
+      "garment": "skirt",
+      "part": "any",
+      "op": "shorten",
+      "priceMinor": 1600,
+      "chargeScope": "whole_garment"
+    }
+  ],
+  "match": [
+    {
+      "garment": "trousers",
+      "part": "leg_hem",
+      "op": "shorten",
+      "expect": "r3"
+    },
+    {
+      "garment": "dress",
+      "part": "sleeve_hem",
+      "op": "shorten",
+      "expect": "r1"
+    },
+    {
+      "garment": "jeans",
+      "part": "knee",
+      "op": "take_in",
+      "expect": null
+    },
+    {
+      "garment": "skirt",
+      "part": "hem",
+      "op": "shorten",
+      "expect": "r5"
+    }
+  ],
+  "choose": [
+    {
+      "rows": [
+        {
+          "id": "a",
+          "garment": "trousers",
+          "part": "any",
+          "op": "take_in",
+          "priceMinor": 1000,
+          "chargeScope": "each_side"
+        },
+        {
+          "id": "b",
+          "garment": "trousers",
+          "part": "any",
+          "op": "take_in",
+          "priceMinor": 1200,
+          "chargeScope": "each_side"
+        }
+      ],
+      "garment": "trousers",
+      "part": "waist",
+      "op": "take_in",
+      "expect": [
+        "a",
+        "b"
+      ]
+    }
+  ],
+  "linePrice": [
+    {
+      "side": "both",
+      "chargeScope": "each_side",
+      "priceMinor": 1800,
+      "expect": 3600
+    },
+    {
+      "side": "both",
+      "chargeScope": "both",
+      "priceMinor": 2000,
+      "expect": 2000
+    },
+    {
+      "side": "left",
+      "chargeScope": "each_side",
+      "priceMinor": 1800,
+      "expect": 1800
+    },
+    {
+      "side": "none",
+      "chargeScope": "whole_garment",
+      "priceMinor": 1700,
+      "expect": 1700
+    }
+  ],
+  "digits": [
+    {
+      "currency": "CAD",
+      "expect": 2
+    },
+    {
+      "currency": "JPY",
+      "expect": 0
+    },
+    {
+      "currency": "EUR",
+      "expect": 2
+    },
+    {
+      "currency": "XYZ",
+      "expect": 2
+    }
+  ]
+}

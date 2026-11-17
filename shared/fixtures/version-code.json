@@ -1,0 +1,64 @@
+{
+  "$comment": "Spec 6j (T-19). code = first 4 hex of SHA-256 over text, upper case. Expected values made with Python hashlib, not the app.",
+  "cases": [
+    {
+      "name": "two lines",
+      "number": "7K3Q",
+      "n": 2,
+      "lines": [
+        {
+          "key": "leg_hem|left|LENGTH",
+          "nm": 20000000,
+          "cut": "cut",
+          "priceMinor": 1800
+        },
+        {
+          "key": "waist|none|WIDTH",
+          "nm": 20000000,
+          "cut": "na",
+          "priceMinor": 1500
+        }
+      ],
+      "totalMinor": 3795,
+      "text": "7K3Q|2|leg_hem|left|LENGTH=20000000:cut:1800;waist|none|WIDTH=20000000:na:1500;|3795",
+      "code": "638D"
+    },
+    {
+      "name": "one amount changed",
+      "number": "7K3Q",
+      "n": 2,
+      "lines": [
+        {
+          "key": "leg_hem|left|LENGTH",
+          "nm": 20000001,
+          "cut": "cut",
+          "priceMinor": 1800
+        },
+        {
+          "key": "waist|none|WIDTH",
+          "nm": 20000000,
+          "cut": "na",
+          "priceMinor": 1500
+        }
+      ],
+      "totalMinor": 3795,
+      "text": "7K3Q|2|leg_hem|left|LENGTH=20000001:cut:1800;waist|none|WIDTH=20000000:na:1500;|3795",
+      "code": "6F9E"
+    },
+    {
+      "name": "a job line has nm 0",
+      "number": "B2C9",
+      "n": 1,
+      "lines": [
+        {
+          "key": "zipper|none|replace",
+          "cut": "na",
+          "priceMinor": 2500
+        }
+      ],
+      "totalMinor": 2500,
+      "text": "B2C9|1|zipper|none|replace=0:na:2500;|2500",
+      "code": "DEFB"
+    }
+  ]
+}
