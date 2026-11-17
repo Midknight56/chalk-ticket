@@ -1,0 +1,95 @@
+package com.midknightltd.chalkticket.data
+
+import java.io.File
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Everything the shop keeps, as one value. The screens read it; every change makes a new one. */
+@Serializable
+data class Workspace(
+    val shop: Shop? = null,
+    val tickets: Map<String, Ticket> = emptyMap(),
+    val fittings: Map<String, List<StoredFitting>> = emptyMap(),
+    val versions: Map<String, List<Version>> = emptyMap(),
+    val priceRows: List<PriceRowRec> = emptyList(),
+    /** Masked note drafts by ticket id, kept until the note is read or discarded. */
+    val drafts: Map<String, String> = emptyMap(),
+    val lastSent: SentRecord? = null,
+    /** Record paths (shops/{uid}/...) written on this device and not yet acknowledged by the account. */
+    val unsynced: Set<String> = emptySet(),
+    val tourDone: Boolean = false,
+) {
+    fun ticket(id: String): Ticket? = tickets[id]
+    fun fittingsOf(id: String): List<StoredFitting> = fittings[id].orEmpty().sortedBy { it.seq }
+    fun versionsOf(id: String): List<Version> = versions[id].orEmpty().sortedByDescending { it.n }
+    val openTickets: List<Ticket> get() = tickets.values.filter { it.state in OPEN_STATES }
+    val closedTickets: List<Ticket> get() = tickets.values.filter { it.state !in OPEN_STATES }
+
+    companion object {
+        val OPEN_STATES = setOf("draft", "fitted", "approved", "in_work", "ready")
+    }
+}
+
+/** Customers live in their own file so no account write ever reads them. */
+@Serializable
+data class CustomerBook(val customers: Map<String, Customer> = emptyMap())
+
+val StoreJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    encodeDefaults = true
+}
+
+/** One file per kind under the app's no backup folder. Each write goes to a temp file and is then moved in place. */
+interface DeviceStore {
+    fun loadWorkspace(): Workspace
+    fun saveWorkspace(w: Workspace)
+    fun loadCustomers(): CustomerBook
+    fun saveCustomers(c: CustomerBook)
+    fun clear()
+}
+
+class FileStore(private val dir: File) : DeviceStore {
+    private val workspaceFile get() = File(dir, "local/workspace.json")
+    private val customerFile get() = File(dir, "local/customers.json")
+
+    override fun loadWorkspace(): Workspace = read(workspaceFile)?.let { StoreJson.decodeFromString(Workspace.serializer(), it) } ?: Workspace()
+    override fun saveWorkspace(w: Workspace) = write(workspaceFile, StoreJson.encodeToString(Workspace.serializer(), w))
+    override fun loadCustomers(): CustomerBook = read(customerFile)?.let { StoreJson.decodeFromString(CustomerBook.serializer(), it) } ?: CustomerBook()
+    override fun saveCustomers(c: CustomerBook) = write(customerFile, StoreJson.encodeToString(CustomerBook.serializer(), c))
+
+    override fun clear() {
+        workspaceFile.delete()
+        customerFile.delete()
+    }
+
+    private fun read(f: File): String? = runCatching { if (f.exists()) f.readText(Charsets.UTF_8) else null }.getOrNull()
+
+    private fun write(f: File, text: String) {
+        f.parentFile?.mkdirs()
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        tmp.writeText(text, Charsets.UTF_8)
+        if (!tmp.renameTo(f)) {
+            f.delete()
+            check(tmp.renameTo(f)) { "could not save ${f.name}" }
+        }
+    }
+}
+
+/** For tests and captures: keeps everything in memory. */
+class MemoryStore(var workspace: Workspace = Workspace(), var customers: CustomerBook = CustomerBook(), var failWrites: Boolean = false) : DeviceStore {
+    override fun loadWorkspace() = workspace
+    override fun saveWorkspace(w: Workspace) {
+        check(!failWrites) { "write failed" }
+        workspace = w
+    }
+    override fun loadCustomers() = customers
+    override fun saveCustomers(c: CustomerBook) {
+        check(!failWrites) { "write failed" }
+        customers = c
+    }
+    override fun clear() {
+        workspace = Workspace()
+        customers = CustomerBook()
+    }
+}
