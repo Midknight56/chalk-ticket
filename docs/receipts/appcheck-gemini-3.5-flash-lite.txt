@@ -1,0 +1,5 @@
+appcheck_proof 2026-11-17T21:40:49.370Z model gemini-3.5-flash-lite
+chalk-ticket-mk: no App Check token -> HTTP 401 "Firebase App Check token is invalid."
+chalk-ticket-mk: exchangeDebugToken -> HTTP 200 ttl 3600s
+chalk-ticket-mk: with App Check token -> HTTP 200 "ready" modelVersion gemini-3.5-flash-lite
+result: PASS

@@ -28,21 +28,21 @@
     },
     "model_read_cloud": {
       "defaultValue": {
-        "value": "gemini-4-hydrogen"
+        "value": "gemini-3.5-flash-lite"
       },
       "description": "Cloud side of reading a note.",
       "valueType": "STRING"
     },
     "model_second_reader": {
       "defaultValue": {
-        "value": "gemini-3.8-flash"
+        "value": "gemini-4-hydrogen"
       },
       "description": "The second reader.",
       "valueType": "STRING"
     },
     "model_long": {
       "defaultValue": {
-        "value": "gemini-3.8-flash"
+        "value": "gemini-3.5-flash-lite"
       },
       "description": "Price list import.",
       "valueType": "STRING"
@@ -56,7 +56,7 @@
     },
     "model_step_down": {
       "defaultValue": {
-        "value": "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite"
+        "value": "gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash"
       },
       "description": "Order to try on a 429.",
       "valueType": "STRING"
