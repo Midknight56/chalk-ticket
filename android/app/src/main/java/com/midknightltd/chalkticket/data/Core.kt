@@ -274,14 +274,25 @@ class Core(val env: Env) {
 
     private val syncLock = Mutex()
 
+    private val problemsFlow = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    /** Records the schema guard refused, by record key. They stay on the device and out of the account. */
+    val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
+
     suspend fun syncNow() = syncLock.withLock {
         val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
         val w = ws.value
         val done = mutableSetOf<String>()
-        for (key in w.unsynced) {
-            val (path, data) = recordFor(signed.uid, key, w) ?: run { done += key; null } ?: continue
-            if (env.account.write(path, data)) done += key
+        val problems = mutableMapOf<String, List<String>>()
+        // Parents before children: shop, tickets, then fittings, versions and prices.
+        val order = listOf("shop", "ticket", "fitting", "version", "price")
+        for (key in w.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) }) {
+            when (val r = cloudRecord(signed.uid, key, w)) {
+                null -> done += key
+                is CloudRecord.Bad -> problems[key] = r.problems
+                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) done += key
+            }
         }
+        problemsFlow.value = problems
         if (done.isNotEmpty()) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)
             runCatching { env.store.saveWorkspace(next) }
@@ -289,21 +300,27 @@ class Core(val env: Env) {
         }
     }
 
-    private fun recordFor(uid: String, key: String, w: Workspace): Pair<String, JsonObject>? {
+    sealed interface CloudRecord {
+        data class Ok(val path: String, val data: JsonObject) : CloudRecord
+        data class Bad(val problems: List<String>) : CloudRecord
+    }
+
+    /** The account path and form of one record key, or null when the record is gone. */
+    fun cloudRecord(uid: String, key: String, w: Workspace = ws.value): CloudRecord? {
         val base = "shops/$uid"
         val p = key.split('/')
         fun <T> enc(s: kotlinx.serialization.KSerializer<T>, v: T) = StoreJson.encodeToJsonElement(s, v).jsonObject
-        return when (p[0]) {
-            "shop" -> w.shop?.let { base to enc(Shop.serializer(), it.copy(shopId = uid)) }
+        val (path, raw) = when (p[0]) {
+            "shop" -> w.shop?.let { base to enc(Shop.serializer(), it) }
             "ticket" -> w.tickets[p[1]]?.let { "$base/tickets/${it.id}" to enc(Ticket.serializer(), it) }
-            "fitting" -> w.fittings[p[1]]?.firstOrNull { it.id == p[2] }?.let {
-                "$base/tickets/${p[1]}/fittings/${it.id}" to JsonObject(enc(StoredFitting.serializer(), it) - "ticketId")
-            }
-            "version" -> w.versions[p[1]]?.firstOrNull { it.id == p[2] }?.let {
-                "$base/tickets/${p[1]}/versions/${it.id}" to JsonObject(enc(Version.serializer(), it) - "ticketId")
-            }
+            "fitting" -> w.fittings[p[1]]?.firstOrNull { it.id == p[2] }?.let { "$base/tickets/${p[1]}/fittings/${it.id}" to enc(StoredFitting.serializer(), it) }
+            "version" -> w.versions[p[1]]?.firstOrNull { it.id == p[2] }?.let { "$base/tickets/${p[1]}/versions/${it.id}" to enc(Version.serializer(), it) }
             "price" -> w.priceRows.firstOrNull { it.id == p[1] }?.let { "$base/priceRows/${it.id}" to enc(PriceRowRec.serializer(), it) }
             else -> null
+        } ?: return null
+        return when (val r = CloudShape.shape(p[0], raw)) {
+            is CloudShape.Result.Ok -> CloudRecord.Ok(path, r.data)
+            is CloudShape.Result.Bad -> CloudRecord.Bad(r.problems)
         }
     }
 
@@ -383,7 +400,7 @@ class Core(val env: Env) {
         val fs = ws.value.fittingsOf(ticketId)
         val open = fs.lastOrNull { !it.confirmed }
         val t = now()
-        val clauses = Chunk.splitClauses(note).mapIndexed { i, c -> ClauseReview("c$i", c.start, c.end, ClauseDecision.pending, emptyList()) }
+        val clauses = Chunk.splitClauses(note).map { c -> ClauseReview(newId(), c.start, c.end, ClauseDecision.pending, emptyList()) }
         val f = (open ?: StoredFitting(
             id = newId(), ticketId = ticketId, seq = (fs.maxOfOrNull { it.seq } ?: 0) + 1,
             basedOn = fs.lastOrNull { it.confirmed }?.id, createdAt = t, updatedAt = t,

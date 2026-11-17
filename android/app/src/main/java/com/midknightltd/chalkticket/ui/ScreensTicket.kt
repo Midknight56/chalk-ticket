@@ -1,0 +1,278 @@
+package com.midknightltd.chalkticket.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.Reader
+import com.midknightltd.chalkticket.data.StoredFitting
+import com.midknightltd.chalkticket.data.cancelTicket
+import com.midknightltd.chalkticket.data.outOfDate
+import com.midknightltd.chalkticket.data.sheetLines
+import com.midknightltd.chalkticket.data.startAnother
+import com.midknightltd.chalkticket.data.totalsFor
+import com.midknightltd.chalkticket.logic.LineStatus
+import com.midknightltd.chalkticket.logic.Price
+import com.midknightltd.chalkticket.logic.Sentences
+import com.midknightltd.hybridkit.gate.GateState
+import kotlinx.coroutines.delay
+
+fun money(core: Core, minor: Long): String = Price.formatMoney(minor, core.shop?.currency ?: "USD")
+
+// ---- S4. Ticket ----
+
+@Composable
+fun TicketScreen(core: Core, nav: Nav, id: String) {
+    val w by core.workspace.collectAsState()
+    val t = w.tickets[id]
+    if (t == null) {
+        Screen(S("s10.title"), barState(core, nav), onBack = { nav.back() }, tag = "S4") {
+            EmptyState(S("s4.error")) { TapeButton(S("s4.backToQueue"), { nav.reset(Route.Queue) }) }
+        }
+        return
+    }
+    var menu by remember { mutableStateOf(false) }
+    var askCancel by remember { mutableStateOf(false) }
+    val closed = t.state == "picked_up" || t.state == "cancelled"
+    val fittings = w.fittingsOf(id)
+    val versions = w.versionsOf(id)
+    val state = core.state(id)
+    val lines = core.sheetLines(id)
+    val totals = core.totalsFor(id, lines)
+    val stale = core.outOfDate(id)
+    val newest = fittings.lastOrNull()
+    val canApprove = newest != null && newest.confirmed && t.openPins == 0 && !closed && state.lines.isNotEmpty()
+    Screen(t.number, barState(core, nav), onBack = { nav.back() }, tag = "S4",
+        menu = {
+            Box {
+                Box(Modifier.size(Tokens.touch).clickable(role = Role.Button) { menu = true }.testTag("btn:menu"), contentAlignment = Alignment.Center) { Text("⋯", style = Type.title) }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem(text = { Text(S("s4.menu.editGarment")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
+                    DropdownMenuItem(text = { Text(S("s4.menu.customer")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
+                    if (!closed) DropdownMenuItem(text = { Text(S("s4.menu.cancel"), color = Tokens.pinRed) }, onClick = { menu = false; askCancel = true })
+                }
+            }
+        },
+        footer = {
+            when {
+                closed && t.state == "cancelled" && fittings.isEmpty() -> TapeButton(S("s4.openAgain"), { core.updateTicket(id) { it.copy(state = "draft") } }, Modifier.fillMaxWidth())
+                closed -> TapeButton(S("s4.startAnother"), { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }, Modifier.fillMaxWidth())
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    PaperButton(if (newest != null && !newest.confirmed) S("s4.resume") else S("s4.newFitting"), {
+                        if (newest != null && !newest.confirmed && newest.readBy != "none") nav.go(Route.Review(id, newest.id)) else nav.go(Route.Note(id))
+                    }, Modifier.weight(1f))
+                    TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, Modifier.weight(1f), enabled = canApprove)
+                }
+            }
+        }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Column(Modifier.weight(1f)) {
+                Text("${S("garment.${t.garment}")}${if (t.label.isNotBlank()) " · ${t.label}" else ""}", style = Type.bodyStrong)
+                Text("${S("s3.due")} ${dayText(t.dueDate)} · ${S("state.${t.state}")}${if (t.rush) " · ${S("s3.rush")}" else ""}", style = Type.small)
+                core.customerOf(t)?.let { Text(it.name, style = Type.small) }
+            }
+        }
+        if (stale) Band(S("pin.R13")) { TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, tag = "band:approve") }
+        GarmentMap(t.garment, state.lines.map { it.part.name to it.side.name }, t.openPins > 0)
+        if (fittings.isEmpty()) {
+            Text(S("s4.empty"), style = Type.body)
+        }
+        SectionTitle(S("s4.now"))
+        if (state.lines.isEmpty()) Text("—", style = Type.small)
+        for (l in state.lines) {
+            PaperCard(onClick = { fittings.lastOrNull { f -> f.lines.any { it.id in l.sourceLineIds } }?.let { nav.go(Route.Review(id, it.id)) } }) {
+                Text(Sentences.sentenceFor(l), style = Type.body)
+            }
+        }
+        SectionTitle(S("s4.fittings"))
+        for (f in fittings.reversed()) FittingRow(f) { nav.go(if (f.readBy == "none" && !f.confirmed) Route.Note(id) else Route.Review(id, f.id)) }
+        if (fittings.count { it.confirmed } >= 2) PaperButton(S("s4.compare"), { nav.go(Route.Compare(id)) }, Modifier.fillMaxWidth())
+        SectionTitle(S("s4.ticket"))
+        for (v in versions) {
+            NavRow(if (v.id == versions.first().id && !stale) S("s4.versionCurrent", "n" to v.n) else S("s4.versionOld", "n" to v.n), { nav.go(Route.JobTicket(id, v.id)) }, value = v.code)
+        }
+        SectionTitle(S("s4.price"))
+        if (totals != null && lines.isNotEmpty()) {
+            PriceRows(core, totals.subtotalMinor, totals.rushMinor, totals.taxMinor, totals.totalMinor, t.rush)
+        } else {
+            Text(S("s4.noPrice"), style = Type.small)
+        }
+    }
+    if (askCancel) AskDialog(S("s4.cancelAsk", "number" to t.number), { askCancel = false; core.cancelTicket(id); nav.back() }, { askCancel = false })
+}
+
+@Composable
+fun PriceRows(core: Core, sub: Long, rush: Long, tax: Long, total: Long, showRush: Boolean) {
+    PaperCard(tag = "price") {
+        MoneyRow(S("s4.subtotal"), money(core, sub))
+        if (showRush) MoneyRow(S("s4.rush"), money(core, rush))
+        MoneyRow(S("s4.tax"), money(core, tax))
+        MoneyRow(S("s4.total"), money(core, total), strong = true)
+    }
+}
+
+@Composable
+fun MoneyRow(label: String, value: String, strong: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = if (strong) Type.bodyStrong else Type.body, modifier = Modifier.weight(1f))
+        Text(value, style = if (strong) Type.amount else Type.monoSmall.copy(fontSize = Type.body.fontSize))
+    }
+}
+
+@Composable
+private fun FittingRow(f: StoredFitting, onClick: () -> Unit) {
+    PaperCard(onClick = onClick, tag = "fitting:${f.seq}") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Text(S("s4.fittingRow", "n" to f.seq), style = Type.label, modifier = Modifier.weight(1f))
+            when (f.readBy) {
+                "device" -> SourceChip(AnswerSide.DEVICE)
+                "cloud" -> SourceChip(AnswerSide.CLOUD)
+                "mixed" -> { SourceChip(AnswerSide.DEVICE); SourceChip(AnswerSide.CLOUD) }
+                "manual" -> SourceChip(AnswerSide.MANUAL)
+            }
+        }
+        Text("${f.createdAt.take(10)} · ${S("s4.lineCount", "n" to f.lines.count { it.status != LineStatus.rejected })}${if (f.confirmed) " · ${S("s6.locked")}" else ""}", style = Type.small)
+    }
+}
+
+@Composable
+fun GarmentMap(garment: String, marks: List<Pair<String, String>>, redPin: Boolean) {
+    var big by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().height(if (big) 320.dp else 200.dp).background(Tokens.card, RoundedCornerShape(Tokens.corner))
+            .border(1.dp, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).clickable(role = Role.Button) { big = !big }.testTag("map"),
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(if (big) 320.dp else 200.dp).padding(12.dp)) {
+            val side = minOf(size.width, size.height)
+            val left = (size.width - side) / 2
+            translate(left, 0f) {
+                garmentPath(garment, Tokens.ink, 2.5.dp.toPx(), side, side)
+                for ((part, s) in marks) {
+                    val spot = partSpot(part, s) ?: continue
+                    drawCircle(if (redPin) Tokens.pinRed else Tokens.thread, 7.dp.toPx(), Offset(spot.x * side, spot.y * side))
+                }
+            }
+        }
+        Text("R", style = Type.label, modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
+        Text("L", style = Type.label, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+    }
+}
+
+// ---- S5. Fitting note ----
+
+@Composable
+fun NoteScreen(core: Core, nav: Nav, id: String) {
+    val w by core.workspace.collectAsState()
+    val gate by core.gate.state.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val t = w.tickets[id] ?: run { nav.back(); return }
+    val seq = (w.fittingsOf(id).filter { it.confirmed }.maxOfOrNull { it.seq } ?: 0) + 1
+    var field by remember { mutableStateOf(TextFieldValue(w.drafts[id] ?: core.openFitting(id)?.noteText.orEmpty())) }
+    var saved by remember { mutableStateOf<Boolean?>(null) }
+    var tooLong by remember { mutableStateOf(false) }
+    var askKeep by remember { mutableStateOf(false) }
+    LaunchedEffect(field.text) {
+        if (field.text.isEmpty()) return@LaunchedEffect
+        saved = null
+        delay(700)
+        saved = core.saveDraft(id, field.text)
+    }
+    val reader = core.reader()
+    fun leave() = if (field.text.isNotBlank()) askKeep = true else nav.back()
+    Screen(S("s5.title", "n" to seq), barState(core, nav), onBack = { leave() }, tag = "S5",
+        footer = {
+            FlowRow(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), maxLines = 1) {
+                for (c in S.list("s5.chips")) {
+                    ChoiceChip(c, false, {
+                        val ins = "$c "
+                        val start = field.selection.start.coerceIn(0, field.text.length)
+                        val text = (field.text.substring(0, start) + ins + field.text.substring(start)).take(2000)
+                        field = TextFieldValue(text, TextRange((start + ins.length).coerceAtMost(text.length)))
+                    }, tag = "short:$c")
+                }
+            }
+            val readLabel = if (reader == Reader.QUEUE) S("s5.readLater") else S("s5.read")
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("s5.byHand"), { core.addByHand(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, Modifier.weight(1f))
+                TapeButton(readLabel, { core.readNote(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, Modifier.weight(1f),
+                    enabled = field.text.isNotBlank() && reader != Reader.NONE && reader != Reader.DEVICE_ONLY_WAIT)
+            }
+        }) {
+        InkField(field.text, { v ->
+            tooLong = v.length > 2000
+            field = field.copy(text = v.take(2000), selection = TextRange(minOf(v.length, 2000)))
+        }, S("s5.title", "n" to seq), hint = S("s5.hint"), singleLine = false, minLines = 6, tag = "note",
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            error = if (tooLong) S("s5.tooLong") else null)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(S("s5.count", "n" to field.text.length), style = Type.monoSmall, modifier = Modifier.weight(1f).testTag("s5:count"))
+            Text(when (saved) { null -> if (field.text.isEmpty()) "" else S("s5.saving"); true -> S("s5.saved"); false -> S("s5.notSaved") },
+                style = Type.small.copy(color = if (saved == false) Tokens.pinRed else Tokens.inkSoft), modifier = Modifier.testTag("s5:saved"))
+        }
+        Text(S("s5.privacy"), style = Type.small)
+        when (reader) {
+            Reader.DEVICE -> Text(S("s5.who.device"), style = Type.body.copy(color = Tokens.leaf), modifier = Modifier.testTag("s5:who"))
+            Reader.CLOUD, Reader.QUEUE -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(S("s5.who.cloud"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("s5:who"))
+                LinkButton(S("s5.who.cloudLink"), { nav.go(Route.Sent) })
+            }
+            Reader.DEVICE_ONLY_WAIT -> Text(S("s5.downloadingDeviceOnly", "pct" to ((gate as? GateState.Downloading)?.percent ?: 0)), style = Type.body, modifier = Modifier.testTag("s5:who"))
+            Reader.NONE -> Text(if (t.let { w.shop?.deviceOnly == true }) S("s5.who.deviceOnly") else S("s5.who.none"), style = Type.body, modifier = Modifier.testTag("s5:who"))
+        }
+        if (!online && reader == Reader.QUEUE) Text(S("s0.noSignalMissing"), style = Type.small)
+    }
+    if (askKeep) AskDialog(S("s5.keepAsk"), { askKeep = false; nav.back() }, { askKeep = false; core.discardDraft(id); nav.back() }, yes = S("s5.keep"), no = S("s5.discard"))
+}
+
+/** A note with each quote underlined and each open clause boxed in red. */
+@Composable
+fun NoteWithQuotes(note: String, quotes: List<IntRange>, boxed: List<IntRange>, modifier: Modifier = Modifier) {
+    val text = buildAnnotatedString {
+        append(note)
+        for (q in quotes) if (q.first >= 0 && q.last < note.length) addStyle(SpanStyle(textDecoration = TextDecoration.Underline, background = Tokens.tape.copy(alpha = 0.35f)), q.first, q.last + 1)
+        for (b in boxed) if (b.first >= 0 && b.last < note.length) addStyle(SpanStyle(color = Tokens.pinRed, background = Tokens.pinRedSoft), b.first, b.last + 1)
+    }
+    Text(text, style = Type.body, modifier = modifier.fillMaxWidth().background(Tokens.card, RoundedCornerShape(Tokens.corner))
+        .border(1.dp, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).padding(12.dp).testTag("note"))
+}
+

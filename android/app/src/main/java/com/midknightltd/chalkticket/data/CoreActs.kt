@@ -77,10 +77,16 @@ fun Core.approve(ticketId: String, versionId: String, cuts: Map<String, String>,
     val totals = totalsFor(ticketId, lines) ?: return null
     val n = (w.versionsOf(ticketId).maxOfOrNull { it.n } ?: 0) + 1
     val vLines = lines.map {
-        VersionLine(it.key, it.sentence, it.line.part.name, it.line.side.name, it.line.op.name, it.line.nm, it.line.unit.name, if (it.isShorten) cuts[it.key] ?: "na" else "na", it.priceMinor)
+        val l = it.line
+        VersionLine(
+            key = it.key, sentence = it.sentence, part = l.part.name, side = l.side.name, op = l.op.name, kind = l.kind.name,
+            nm = l.nm, unit = l.unit.name.takeIf { u -> l.nm != null && (u == "cm" || u == "in") }, approx = l.approx?.takeIf { a -> a },
+            cut = if (it.isShorten) cuts[it.key] ?: "na" else "na", priceMinor = it.priceMinor,
+            remark = l.remark, extent = l.extent, measurementScope = l.measurementScope?.name,
+        )
     }
     val code = Digest.versionCode(VersionCodeInput(t.number, n, vLines.map { CodeLine(it.key, it.nm, it.cut, it.priceMinor) }, totals.totalMinor))
-    val snapshot = SnapshotTicket(t.number, t.garment, t.label, t.dueDate)
+    val snapshot = SnapshotTicket(t.number, t.garment, t.label, t.dueDate, t.rush, s.shopName)
     val at = now()
     val draft = buildJsonObject {
         put("ticketId", ticketId); put("n", n); put("fittingId", fitting.id); put("code", code)
@@ -281,3 +287,49 @@ val Core.unsyncedCount: Int get() = workspace.value.unsynced.size
 
 @Suppress("unused")
 private fun Part.word() = name
+
+/**
+ * "Delete my data" (spec 16.A8 and 16.A17). Each phase is kept in a receipt on the device, so a restart goes on from
+ * where it stopped. Returns true only when every step is done; then the device is cleared.
+ */
+suspend fun Core.deleteMyData(): Boolean {
+    val acc = env.account
+    val signed = acc.ensure(online) as? com.midknightltd.hybridkit.base.SignInState.SignedIn ?: return false
+    val uid = signed.uid
+    val base = "shops/$uid"
+    fun phase(p: String) = env.prefs.putString("delete.$uid", p)
+    val started = env.prefs.getString("delete.$uid")
+    fun obj(vararg kv: Pair<String, Any>) = kotlinx.serialization.json.JsonObject(kv.associate { (k, v) ->
+        k to when (v) { is Int -> kotlinx.serialization.json.JsonPrimitive(v); is Boolean -> kotlinx.serialization.json.JsonPrimitive(v); else -> kotlinx.serialization.json.JsonPrimitive(v.toString()) }
+    })
+    val t = now()
+    if (started == null) {
+        if (!acc.write("accountDeletions/$uid", obj("schemaVersion" to 1, "state" to "deleting", "startedAt" to t))) return false
+        phase("marked:$t")
+    }
+    // The shop is marked so the rules refuse new business writes from any device.
+    shop?.let { s ->
+        val r = cloudRecord(uid, "shop", workspace.value.copy(shop = s.copy(deleting = true)))
+        if (r is Core.CloudRecord.Ok && !acc.write(r.path, r.data)) return false
+    }
+    phase("children:${env.prefs.getString("delete.$uid")?.substringAfter(':')}")
+    val tickets = acc.listIds("$base/tickets") ?: return false
+    for (tid in tickets) {
+        for (sub in listOf("fittings", "versions")) {
+            val ids = acc.listIds("$base/tickets/$tid/$sub") ?: return false
+            for (id in ids) if (!acc.delete("$base/tickets/$tid/$sub/$id")) return false
+        }
+        if (!acc.delete("$base/tickets/$tid")) return false
+    }
+    for (col in listOf("priceRows", "jobs", "aiRuns", "meta", "usage")) {
+        val ids = acc.listIds("$base/$col") ?: return false
+        for (id in ids) if (!acc.delete("$base/$col/$id")) return false
+    }
+    if (!acc.delete(base)) return false
+    val startedAt = env.prefs.getString("delete.$uid")?.substringAfter(':') ?: t
+    acc.write("accountDeletions/$uid", obj("schemaVersion" to 1, "state" to "deleted", "startedAt" to startedAt, "finishedAt" to now()))
+    if (!acc.deleteUser()) return false
+    env.prefs.putString("delete.$uid", null)
+    env.jobStore.all().forEach { queue.remove(it.id) }
+    return clearDevice()
+}

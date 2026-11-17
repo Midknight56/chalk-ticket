@@ -21,6 +21,10 @@ interface Account {
     /** Writes one record. True once the account has it. */
     suspend fun write(path: String, data: JsonObject): Boolean
     suspend fun delete(path: String): Boolean
+    /** The ids in one collection, or null when the account could not be read. */
+    suspend fun listIds(collection: String): List<String>?
+    /** Deletes the sign in account itself. False when Firebase wants a fresh sign in first. */
+    suspend fun deleteUser(): Boolean
     suspend fun signOut()
 }
 
@@ -39,6 +43,15 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
         written.remove(path)
         return acceptWrites
     }
+    override suspend fun listIds(collection: String): List<String>? =
+        if (!acceptWrites) null else written.keys.filter { it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' } }.map { it.substringAfterLast('/') }
+    var userDeleted = false
+    override suspend fun deleteUser(): Boolean {
+        if (!acceptWrites) return false
+        userDeleted = true
+        s.value = SignInState.Unknown
+        return true
+    }
     override suspend fun signOut() {
         s.value = SignInState.Unknown
     }
@@ -50,7 +63,7 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     override suspend fun ensure(online: Boolean): SignInState = kit.ensureSignedIn(online)
 
     override suspend fun write(path: String, data: JsonObject): Boolean = runCatching {
-        kit.firestore.document(path).set(toMap(data)).await()
+        kit.firestore.document(path).set(cloudMap(data)).await()
         true
     }.getOrDefault(false)
 
@@ -59,7 +72,25 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
         true
     }.getOrDefault(false)
 
+    override suspend fun listIds(collection: String): List<String>? = runCatching {
+        kit.firestore.collection(collection).get().await().documents.map { it.id }
+    }.getOrNull()
+
+    override suspend fun deleteUser(): Boolean = runCatching {
+        kit.auth.currentUser?.delete()?.await()
+        true
+    }.getOrDefault(false)
+
     override suspend fun signOut() = kit.signOut()
+
+    /** Top level time keys become Firestore timestamps; the rules refuse them as text. */
+    private fun cloudMap(o: JsonObject): Map<String, Any?> = o.mapValues { (k, v) ->
+        if (k in CloudShape.TIME_KEYS && v is JsonPrimitive && v.isString) {
+            com.google.firebase.Timestamp(java.util.Date.from(java.time.Instant.parse(v.content)))
+        } else {
+            plain(v)
+        }
+    }
 
     private fun toMap(o: JsonObject): Map<String, Any?> = o.mapValues { plain(it.value) }
 

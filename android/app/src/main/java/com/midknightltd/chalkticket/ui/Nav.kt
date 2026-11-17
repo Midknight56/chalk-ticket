@@ -1,0 +1,85 @@
+package com.midknightltd.chalkticket.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.hybridkit.base.CloudState
+import com.midknightltd.hybridkit.base.SignInState
+import com.midknightltd.hybridkit.gate.GateState
+
+/** Every screen of the app. Back always returns to the screen that opened the current one. */
+sealed interface Route {
+    data object Tour : Route
+    data object Gate : Route
+    data object Queue : Route
+    data class NewTicket(val editId: String? = null) : Route
+    data class Ticket(val id: String) : Route
+    data class Note(val id: String) : Route
+    data class Review(val id: String, val fittingId: String) : Route
+    data class LineEdit(val id: String, val fittingId: String, val lineId: String? = null, val clauseId: String? = null) : Route
+    data class Compare(val id: String) : Route
+    data class Approve(val id: String) : Route
+    data class JobTicket(val id: String, val versionId: String) : Route
+    data class Pickup(val id: String) : Route
+    data object History : Route
+    data object Prices : Route
+    data object Ledger : Route
+    data object Settings : Route
+    data object About : Route
+    data object Sent : Route
+    data class Copy(val id: String) : Route
+    data object Customers : Route
+    data object More : Route
+}
+
+class Nav(start: Route) {
+    val stack = mutableStateListOf(start)
+    val top: Route get() = stack.last()
+    fun go(r: Route) { stack.add(r) }
+    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun reset(r: Route) {
+        stack.clear()
+        stack.add(r)
+    }
+    /** Replaces the current screen (for example S3 "Save" opens S4 in its place). */
+    fun replace(r: Route) {
+        stack.removeAt(stack.lastIndex)
+        stack.add(r)
+    }
+    fun tab(t: Tab) = reset(
+        when (t) {
+            Tab.QUEUE -> Route.Queue
+            Tab.PRICES -> Route.Prices
+            Tab.MORE -> Route.More
+        },
+    )
+}
+
+/** The two top bar chips, worked out from the store, the account and the model gate. */
+@Composable
+fun barState(core: Core, nav: Nav): BarState {
+    val w by core.workspace.collectAsState()
+    val gate by core.gate.state.collectAsState()
+    val sign by core.env.account.state.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val waiting = w.unsynced.size
+    val sync = when {
+        sign !is SignInState.SignedIn && waiting > 0 -> S("chip.sync.notYet")
+        waiting > 0 -> S("chip.sync.waiting", "n" to waiting)
+        else -> S("chip.sync.allSaved")
+    }
+    val cloud = core.cloudState() == CloudState.ON
+    val model = when (val g = gate) {
+        is GateState.Ready -> if (w.shop?.deviceOnly == true) S("chip.model.deviceOnly") else S("chip.model.ready")
+        is GateState.Downloading -> g.percent?.let { S("chip.model.downloading", "pct" to it) } ?: S("chip.model.downloadingNoPct")
+        else -> when {
+            w.shop?.deviceOnly == true -> S("chip.model.deviceOnly")
+            cloud && online -> S("chip.model.cloudOnly")
+            else -> S("chip.model.none")
+        }
+    }
+    return remember(sync, model, waiting) { BarState(sync, waiting > 0, model) { nav.go(Route.Gate) } }
+}

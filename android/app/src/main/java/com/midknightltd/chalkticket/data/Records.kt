@@ -106,7 +106,7 @@ data class StoredFitting(
 }
 
 @Serializable
-data class SnapshotTicket(val number: String, val garment: String, val label: String, val dueDate: String)
+data class SnapshotTicket(val number: String, val garment: String, val label: String, val dueDate: String, val rush: Boolean = false, val shopName: String = "")
 
 @Serializable
 data class VersionLine(
@@ -115,10 +115,16 @@ data class VersionLine(
     val part: String,
     val side: String,
     val op: String,
+    val kind: String = "change",
     val nm: Long? = null,
-    val unit: String = "none",
+    /** Only "cm" or "in"; left out when the line has no amount. */
+    val unit: String? = null,
+    val approx: Boolean? = null,
     val cut: String = "na",
     val priceMinor: Long = 0,
+    val remark: String? = null,
+    val extent: String? = null,
+    val measurementScope: String? = null,
 )
 
 @Serializable
