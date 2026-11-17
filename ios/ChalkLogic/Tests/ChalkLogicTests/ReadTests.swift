@@ -165,6 +165,15 @@ struct PinsTests {
     }
   }
 
+  /// R7 and R8 name the other line, so "Keep the first" can reject it.
+  @Test func twoLinesAtOnePlaceNameTheOtherLine() {
+    for prefix in ["R7:", "R8:"] {
+      let c = cases("pins.json", "cases").first { ($0["name"] as! String).hasPrefix(prefix) }!
+      let (r, _, _) = run(c)
+      #expect(r.lines["b"]?.first?.vars["other"] == "a", "\(prefix)")
+    }
+  }
+
   /// A clause no line reads is boxed (R6).
   @Test func aClauseWithNoLineIsBoxed() {
     let note = "Shorten hem 2 cm. Replace zipper."
