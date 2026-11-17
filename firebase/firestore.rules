@@ -1,0 +1,244 @@
+rules_version = '2';
+// Owner isolation, outer shapes and sizes. Nested items are checked by the client schema guard before every write.
+// These rules are not a privacy guarantee: a name typed inside a label or a note cannot be refused here.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function d() { return request.resource.data; }
+    function str(v, max) { return v is string && v.size() <= max; }
+    function exact(v, n) { return v is string && v.size() == n; }
+    function whole(v, lo, hi) { return v is int && v >= lo && v <= hi; }
+    function ulid(v) { return v is string && v.matches('^[0-9A-HJKMNP-TV-Z]{26}$'); }
+    function optUlid(k) { return !(k in d()) || ulid(d()[k]); }
+    function optList(k, max) { return !(k in d()) || (d()[k] is list && d()[k].size() <= max); }
+    // On update, these never change.
+    function kept(keys) { return resource == null || d().diff(resource.data).affectedKeys().hasAny(keys) == false; }
+    function noMarker(uid) { return !exists(/databases/$(database)/documents/accountDeletions/$(uid)); }
+    function shopDoc(uid) { return get(/databases/$(database)/documents/shops/$(uid)).data; }
+    // Every business write: the parent shop exists, is not being deleted, and no deletion marker exists.
+    function live(uid) {
+      return owner(uid) && noMarker(uid)
+        && exists(/databases/$(database)/documents/shops/$(uid))
+        && shopDoc(uid).deleting == false;
+    }
+    function times() { return d().createdAt is timestamp && d().updatedAt is timestamp; }
+
+    match /accountDeletions/{uid} {
+      allow read: if owner(uid);
+      allow create: if owner(uid)
+        && d().keys().hasOnly(['schemaVersion','state','startedAt'])
+        && d().schemaVersion == 1
+        && d().state == 'deleting'
+        && d().startedAt is timestamp;
+      allow update: if owner(uid)
+        && resource.data.state == 'deleting'
+        && d().keys().hasOnly(['schemaVersion','state','startedAt','finishedAt'])
+        && d().schemaVersion == 1
+        && d().state == 'deleted'
+        && d().startedAt == resource.data.startedAt
+        && d().finishedAt is timestamp;
+      // No delete: the marker stops an old device from restoring deleted data.
+    }
+
+    match /shops/{uid} {
+      allow get, delete: if owner(uid);
+      allow create, update: if owner(uid) && noMarker(uid)
+        && d().keys().hasOnly(['schemaVersion','shopId','shopName','unit','currency','taxPct','rushPct','deviceOnly',
+                               'secondReader','shareUsage','printName','deleting','createdAt','updatedAt'])
+        && d().schemaVersion == 1
+        && ulid(d().shopId)
+        && str(d().shopName, 60)
+        && d().unit in ['cm','in']
+        && exact(d().currency, 3)
+        && d().taxPct is number && d().taxPct >= 0 && d().taxPct <= 30
+        && d().rushPct is number && d().rushPct >= 0 && d().rushPct <= 100
+        && d().deviceOnly is bool && d().secondReader is bool
+        && d().shareUsage is bool && d().printName is bool
+        && d().deleting is bool
+        // A deletion in progress never goes back.
+        && (resource == null || resource.data.deleting == false || d().deleting == true)
+        && kept(['shopId','createdAt'])
+        && times();
+
+      match /tickets/{ticketId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if live(uid)
+          && d().keys().hasOnly(['schemaVersion','id','number','garment','label','dueDate','rush','state',
+                                 'fittingCount','currentVersion','approvedFittingSeq','stale','openPins','remarks',
+                                 'allowances','cutChoices','paidMinor','pickedUpAt','customerRef','previousTicketId',
+                                 'workVersionId','currentVersionId','createdAt','updatedAt','createdOn'])
+          && d().schemaVersion == 1
+          && d().id == ticketId && ulid(ticketId)
+          && exact(d().number, 4)
+          && d().garment in ['trousers','jeans','skirt','dress','jacket','coat','shirt','other']
+          && str(d().label, 60)
+          && exact(d().dueDate, 10)
+          && d().rush is bool
+          && d().state in ['draft','fitted','approved','in_work','ready','picked_up','cancelled']
+          && whole(d().fittingCount, 0, 20)
+          && whole(d().currentVersion, 0, 50)
+          && whole(d().approvedFittingSeq, 0, 20)
+          && d().stale is bool
+          && whole(d().openPins, 0, 200)
+          && d().remarks is list && d().remarks.size() <= 20
+          && d().allowances is list && d().allowances.size() <= 20
+          && d().cutChoices is list && d().cutChoices.size() <= 40
+          && (!('paidMinor' in d()) || whole(d().paidMinor, 0, 2000000000))
+          && (!('pickedUpAt' in d()) || d().pickedUpAt is timestamp)
+          && (!('customerRef' in d()) || ulid(d().customerRef))
+          && optUlid('previousTicketId') && optUlid('workVersionId') && optUlid('currentVersionId')
+          && d().createdOn in ['web','android','ios']
+          && kept(['id','createdAt','createdOn'])
+          && times();
+
+        match /fittings/{fittingId} {
+          allow read, delete: if owner(uid);
+          allow create, update: if live(uid)
+            && d().keys().hasOnly(['schemaVersion','id','seq','basedOn','mergedFrom','noteText','readBy','readAt',
+                                   'status','lines','remarks','dropped','removedKeys','asymOk','secondReader','review',
+                                   'createdOn','confirmedAt','createdAt','updatedAt'])
+            && d().schemaVersion == 1
+            && d().id == fittingId && ulid(fittingId)
+            && whole(d().seq, 1, 20)
+            && optUlid('basedOn') && optList('mergedFrom', 20)
+            && str(d().noteText, 2000)
+            && d().readBy in ['device','cloud','mixed','manual','none']
+            && (!('readAt' in d()) || d().readAt is timestamp)
+            && d().status in ['draft','confirmed']
+            && (d().status == 'draft' || d().confirmedAt is timestamp)
+            && d().lines is list && d().lines.size() <= 40
+            && d().remarks is list && d().remarks.size() <= 20
+            && d().dropped is list && d().dropped.size() <= 40
+            && d().removedKeys is list && d().removedKeys.size() <= 40
+            && d().asymOk is list && d().asymOk.size() <= 60
+            && d().secondReader is map
+            && d().secondReader.keys().hasOnly(['status','model','at','kept','diffs'])
+            && d().secondReader.status in ['off','waiting','agreed','differs','failed']
+            && d().review is map && d().review.keys().hasOnly(['noteDigest','clauses'])
+            && exact(d().review.noteDigest, 64)
+            && d().review.clauses is list && d().review.clauses.size() <= 200
+            && d().createdOn in ['web','android','ios']
+            // A confirmed fitting never changes.
+            && (resource == null || resource.data.status == 'draft')
+            && kept(['id','seq','createdAt','createdOn'])
+            && times();
+        }
+
+        match /versions/{versionId} {
+          allow read, delete: if owner(uid);
+          // Create only: an approved version never changes.
+          allow create: if live(uid)
+            && d().keys().hasOnly(['schemaVersion','id','n','fittingId','basedOnVersion','fittingSeq','lines',
+                                   'remarks','currency','taxPct','rushPct','subtotalMinor','rushMinor','taxMinor',
+                                   'totalMinor','customerAgreedAt','secondReader','code','ticketSnapshot',
+                                   'approvalDigest','approvedAt','approvedOn'])
+            && d().schemaVersion == 1
+            && d().id == versionId && ulid(versionId)
+            && whole(d().n, 1, 50)
+            && ulid(d().fittingId) && optUlid('basedOnVersion')
+            && whole(d().fittingSeq, 1, 20)
+            && d().lines is list && d().lines.size() <= 60
+            && d().remarks is list && d().remarks.size() <= 20
+            && exact(d().currency, 3)
+            && d().taxPct is number && d().rushPct is number
+            && whole(d().subtotalMinor, 0, 1000000000) && whole(d().rushMinor, 0, 1000000000)
+            && whole(d().taxMinor, 0, 1000000000) && whole(d().totalMinor, 0, 2000000000)
+            && (!('customerAgreedAt' in d()) || d().customerAgreedAt is timestamp)
+            && d().secondReader in ['off','waiting','agreed','differs','failed']
+            && exact(d().code, 4)
+            && d().ticketSnapshot is map
+            && d().ticketSnapshot.keys().hasOnly(['number','garment','label','dueDate','rush','shopName'])
+            && exact(d().approvalDigest, 64)
+            && d().approvedOn in ['web','android','ios']
+            && d().approvedAt is timestamp;
+        }
+      }
+
+      match /priceRows/{rowId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if live(uid)
+          && d().keys().hasOnly(['schemaVersion','id','label','garment','part','op','priceMinor','currency',
+                                 'chargeScope','quote','importId','origin','createdAt','updatedAt'])
+          && d().schemaVersion == 1
+          && d().id == rowId && ulid(rowId)
+          && d().label is string && d().label.size() >= 1 && d().label.size() <= 60
+          && d().garment is string && d().part is string && d().op is string
+          && whole(d().priceMinor, 1, 10000000)
+          && exact(d().currency, 3)
+          && d().chargeScope in ['each_side','both','whole_garment']
+          && (!('quote' in d()) || str(d().quote, 280))
+          && optUlid('importId')
+          && d().origin in ['manual','cloud']
+          && kept(['id','createdAt'])
+          && times();
+      }
+
+      // Cloud jobs: the kit's job record. Times are epoch milliseconds. The payload is small and never personal.
+      match /jobs/{jobId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if live(uid)
+          && d().keys().hasOnly(['id','kind','feature','status','attempts','modelIndex','quotaHits','nextTryAt',
+                                 'claimedBy','claimUntil','deviceId','payload','payloadRef','bytes','lastError',
+                                 'result','createdAt','updatedAt'])
+          && d().id == jobId && ulid(jobId)
+          && d().kind in ['read_note','second_read','price_list','customer_copy']
+          && d().feature in ['read','second','prices','copy']
+          && d().status in ['waiting','running','waiting_quota','done','failed','removed']
+          && whole(d().attempts, 0, 8)
+          && whole(d().modelIndex, 0, 2)
+          && whole(d().quotaHits, 0, 100)
+          && (d().nextTryAt == null || d().nextTryAt is int)
+          && (d().claimedBy == null || str(d().claimedBy, 64))
+          && (d().claimUntil == null || d().claimUntil is int)
+          && str(d().deviceId, 64)
+          && (d().payload == null || d().payload is map)
+          && (d().payloadRef == null || str(d().payloadRef, 64))
+          && whole(d().bytes, 0, 200000)
+          && (d().lastError == null || d().lastError is string)
+          && (d().result == null || d().result is map)
+          && d().createdAt is int && d().updatedAt is int
+          && kept(['id','kind','feature','deviceId','createdAt']);
+      }
+
+      // One row per model call: the kit's ledger entry. No prompt and no answer text.
+      match /aiRuns/{runId} {
+        allow read, delete: if owner(uid);
+        allow create: if live(uid)
+          && d().keys().hasOnly(['id','feature','source','ok','rejectReason','failure','modelName','ms','bytesUp','at'])
+          && d().id == runId && str(runId, 40)
+          && d().feature in ['read','second','prices','copy']
+          && d().source in ['device','cloud','app']
+          && d().ok is bool
+          && (!('rejectReason' in d()) || d().rejectReason == null || str(d().rejectReason, 40))
+          && (!('failure' in d()) || d().failure == null || str(d().failure, 40))
+          && (!('modelName' in d()) || d().modelName == null || str(d().modelName, 80))
+          && whole(d().ms, 0, 600000)
+          && whole(d().bytesUp, 0, 2000000)
+          && d().at is int;
+      }
+
+      match /meta/{docId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if live(uid) && docId == 'ledger'
+          && d().keys().hasOnly(['schemaVersion','read','second','prices','copy','bytesUp','recent','updatedAt'])
+          && d().schemaVersion == 1
+          && d().recent is list && d().recent.size() <= 20
+          && whole(d().bytesUp, 0, 2000000000)
+          && d().updatedAt is timestamp;
+      }
+
+      match /usage/{month} {
+        allow read, delete: if owner(uid);
+        allow create, update: if live(uid)
+          && month.matches('^[0-9]{4}-[0-9]{2}$')
+          && d().keys().hasOnly(['schemaVersion','month','platform','counts'])
+          && d().schemaVersion == 1
+          && d().month == month
+          && d().platform in ['web','android','ios','mixed']
+          && d().counts is map && d().counts.size() <= 48;
+      }
+    }
+    // Everything else is closed. No rule opens another path.
+  }
+}
