@@ -78,7 +78,7 @@ enum class Basis {
 enum class Family { LENGTH, WIDTH, TAPER, JOB, NONE }
 
 @Serializable
-enum class Scope { total, each_seam, each_side }
+enum class Scope { total_reduction, each_seam, each_side }
 
 @Serializable
 enum class LineStatus { proposed, confirmed, edited, rejected }

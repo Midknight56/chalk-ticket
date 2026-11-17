@@ -9,7 +9,7 @@ export type KeySide = 'left' | 'right' | 'none';
 export type LineUnit = 'cm' | 'in' | 'none';
 export type Basis = 'total' | 'additional' | 'finished' | 'same_as_before' | 'unstated';
 export type Family = 'LENGTH' | 'WIDTH' | 'TAPER' | 'JOB' | 'NONE';
-export type Scope = 'total' | 'each_seam' | 'each_side';
+export type Scope = 'total_reduction' | 'each_seam' | 'each_side';
 
 export interface Line {
   id: string;
