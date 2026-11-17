@@ -1,0 +1,70 @@
+name: ChalkTicket
+options:
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  HybridKit:
+    path: Kit
+  ChalkLogic:
+    path: ChalkLogic
+targets:
+  ChalkTicket:
+    type: application
+    platform: iOS
+    sources:
+      - path: ChalkTicket
+      # shared/ goes in whole, as a folder, so every platform reads the same rule tables, schemas and prompts.
+      - path: ../shared
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midknightltd.chalkticket
+        PRODUCT_NAME: Chalk Ticket
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Chalk Ticket
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+    dependencies:
+      - package: HybridKit
+        product: HybridKit
+      - package: HybridKit
+        product: HybridKitFirebase
+      - package: ChalkLogic
+        product: ChalkLogic
+  ChalkTicketTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ChalkTicketTests
+    dependencies:
+      - target: ChalkTicket
+      - package: HybridKit
+        product: HybridKitTesting
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Chalk Ticket.app/Chalk Ticket"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  ChalkTicket:
+    build:
+      targets:
+        ChalkTicket: all
+        ChalkTicketTests: [test]
+    test:
+      targets:
+        - ChalkTicketTests
