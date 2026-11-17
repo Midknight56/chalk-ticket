@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 320" role="img" aria-label="jacket">
+  <g stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M60 46 L86 30 L100 120 L114 30 L140 46 L148 298 L52 298 Z"/>
+    <path d="M86 30 L80 70 L100 120 M114 30 L120 70 L100 120"/>
+    <path d="M140 46 L184 242 L170 256 L150 116"/>
+    <path d="M60 46 L16 242 L30 256 L50 116"/>
+    <path d="M172 246 L184 258 L170 268 M28 246 L16 258 L30 268"/>
+    <path d="M100 120 V298"/>
+    <path d="M120 186 H146 M54 186 H80"/>
+  </g>
+</svg>

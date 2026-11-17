@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 320" role="img" aria-label="dress">
+  <g stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M80 20 L88 20 L92 40 L108 40 L112 20 L120 20 L132 40 L140 125 L170 304 L30 304 L60 125 L68 40 Z"/>
+    <path d="M132 40 L172 94 L162 106 L138 74"/>
+    <path d="M68 40 L28 94 L38 106 L62 74"/>
+    <path d="M60 125 Q100 132 140 125"/>
+    <path d="M92 40 Q100 52 108 40"/>
+  </g>
+</svg>

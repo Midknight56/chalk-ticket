@@ -1,0 +1,403 @@
+{
+ "$comment": "Garment map anchors (build spec 6k). viewBox 0 0 200 320, flat front view. Left and right are the wearer's: a left anchor has x over 100. A part with no anchor on a drawing shows as a row under it.",
+ "drawingFor": {
+  "trousers": "trousers",
+  "jeans": "trousers",
+  "skirt": "skirt",
+  "dress": "dress",
+  "shirt": "top",
+  "jacket": "jacket",
+  "coat": "jacket",
+  "other": null
+ },
+ "labels": {
+  "L": {
+   "x": 186,
+   "y": 14
+  },
+  "R": {
+   "x": 14,
+   "y": 14
+  }
+ },
+ "anchors": {
+  "trousers": {
+   "waist": {
+    "x": 100,
+    "y": 22
+   },
+   "button": {
+    "x": 118,
+    "y": 22
+   },
+   "zipper": {
+    "x": 100,
+    "y": 50
+   },
+   "hip": {
+    "x": 100,
+    "y": 68
+   },
+   "seat": {
+    "x": 100,
+    "y": 86
+   },
+   "rise": {
+    "x": 100,
+    "y": 106
+   },
+   "pocket": {
+    "left": {
+     "x": 142,
+     "y": 48
+    },
+    "right": {
+     "x": 58,
+     "y": 48
+    }
+   },
+   "side_seam": {
+    "left": {
+     "x": 156,
+     "y": 150
+    },
+    "right": {
+     "x": 44,
+     "y": 150
+    }
+   },
+   "thigh": {
+    "left": {
+     "x": 128,
+     "y": 130
+    },
+    "right": {
+     "x": 72,
+     "y": 130
+    }
+   },
+   "knee": {
+    "left": {
+     "x": 130,
+     "y": 200
+    },
+    "right": {
+     "x": 70,
+     "y": 200
+    }
+   },
+   "leg_hem": {
+    "left": {
+     "x": 134,
+     "y": 302
+    },
+    "right": {
+     "x": 66,
+     "y": 302
+    }
+   },
+   "lining": {
+    "x": 128,
+    "y": 160
+   }
+  },
+  "skirt": {
+   "waist": {
+    "x": 100,
+    "y": 40
+   },
+   "button": {
+    "x": 118,
+    "y": 40
+   },
+   "zipper": {
+    "x": 100,
+    "y": 70
+   },
+   "hip": {
+    "x": 100,
+    "y": 95
+   },
+   "seat": {
+    "x": 100,
+    "y": 120
+   },
+   "pocket": {
+    "x": 140,
+    "y": 90
+   },
+   "side_seam": {
+    "left": {
+     "x": 150,
+     "y": 170
+    },
+    "right": {
+     "x": 50,
+     "y": 170
+    }
+   },
+   "lining": {
+    "x": 100,
+    "y": 200
+   },
+   "hem": {
+    "x": 100,
+    "y": 290
+   }
+  },
+  "dress": {
+   "waist": {
+    "x": 100,
+    "y": 125
+   },
+   "button": {
+    "x": 100,
+    "y": 48
+   },
+   "zipper": {
+    "x": 100,
+    "y": 105
+   },
+   "hip": {
+    "x": 100,
+    "y": 160
+   },
+   "side_seam": {
+    "left": {
+     "x": 140,
+     "y": 190
+    },
+    "right": {
+     "x": 60,
+     "y": 190
+    }
+   },
+   "lining": {
+    "x": 100,
+    "y": 230
+   },
+   "hem": {
+    "x": 100,
+    "y": 304
+   },
+   "shoulder": {
+    "left": {
+     "x": 132,
+     "y": 40
+    },
+    "right": {
+     "x": 68,
+     "y": 40
+    }
+   },
+   "strap": {
+    "left": {
+     "x": 120,
+     "y": 30
+    },
+    "right": {
+     "x": 80,
+     "y": 30
+    }
+   },
+   "bust": {
+    "x": 100,
+    "y": 80
+   },
+   "back": {
+    "x": 100,
+    "y": 62
+   },
+   "sleeve_width": {
+    "left": {
+     "x": 158,
+     "y": 70
+    },
+    "right": {
+     "x": 42,
+     "y": 70
+    }
+   },
+   "sleeve_hem": {
+    "left": {
+     "x": 168,
+     "y": 100
+    },
+    "right": {
+     "x": 32,
+     "y": 100
+    }
+   }
+  },
+  "top": {
+   "waist": {
+    "x": 100,
+    "y": 170
+   },
+   "button": {
+    "x": 100,
+    "y": 130
+   },
+   "pocket": {
+    "x": 128,
+    "y": 96
+   },
+   "side_seam": {
+    "left": {
+     "x": 146,
+     "y": 190
+    },
+    "right": {
+     "x": 54,
+     "y": 190
+    }
+   },
+   "hem": {
+    "x": 100,
+    "y": 296
+   },
+   "collar": {
+    "x": 100,
+    "y": 28
+   },
+   "shoulder": {
+    "left": {
+     "x": 138,
+     "y": 44
+    },
+    "right": {
+     "x": 62,
+     "y": 44
+    }
+   },
+   "chest": {
+    "x": 100,
+    "y": 90
+   },
+   "back": {
+    "x": 100,
+    "y": 70
+   },
+   "sleeve_width": {
+    "left": {
+     "x": 166,
+     "y": 90
+    },
+    "right": {
+     "x": 34,
+     "y": 90
+    }
+   },
+   "sleeve_hem": {
+    "left": {
+     "x": 180,
+     "y": 230
+    },
+    "right": {
+     "x": 20,
+     "y": 230
+    }
+   },
+   "cuff": {
+    "left": {
+     "x": 180,
+     "y": 246
+    },
+    "right": {
+     "x": 20,
+     "y": 246
+    }
+   }
+  },
+  "jacket": {
+   "waist": {
+    "x": 100,
+    "y": 165
+   },
+   "button": {
+    "x": 100,
+    "y": 150
+   },
+   "pocket": {
+    "left": {
+     "x": 132,
+     "y": 190
+    },
+    "right": {
+     "x": 68,
+     "y": 190
+    }
+   },
+   "side_seam": {
+    "left": {
+     "x": 146,
+     "y": 200
+    },
+    "right": {
+     "x": 54,
+     "y": 200
+    }
+   },
+   "lining": {
+    "x": 118,
+    "y": 200
+   },
+   "hem": {
+    "x": 100,
+    "y": 298
+   },
+   "collar": {
+    "x": 100,
+    "y": 30
+   },
+   "shoulder": {
+    "left": {
+     "x": 140,
+     "y": 46
+    },
+    "right": {
+     "x": 60,
+     "y": 46
+    }
+   },
+   "chest": {
+    "x": 100,
+    "y": 92
+   },
+   "back": {
+    "x": 100,
+    "y": 72
+   },
+   "sleeve_width": {
+    "left": {
+     "x": 168,
+     "y": 100
+    },
+    "right": {
+     "x": 32,
+     "y": 100
+    }
+   },
+   "sleeve_hem": {
+    "left": {
+     "x": 178,
+     "y": 236
+    },
+    "right": {
+     "x": 22,
+     "y": 236
+    }
+   },
+   "cuff": {
+    "left": {
+     "x": 178,
+     "y": 252
+    },
+    "right": {
+     "x": 22,
+     "y": 252
+    }
+   }
+  }
+ }
+}

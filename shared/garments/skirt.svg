@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 320" role="img" aria-label="skirt">
+  <g stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M60 32 H140 V48 H60 Z"/>
+    <path d="M60 48 L140 48 L170 290 L30 290 Z"/>
+    <path d="M100 48 V82"/>
+    <path d="M146 76 Q138 92 152 100"/>
+  </g>
+</svg>
