@@ -163,7 +163,7 @@ fun PricesScreen(core: Core, nav: Nav) {
             PaperCard(onClick = { edit = r }, tag = "row:${r.id}") {
                 Row {
                     Text(r.label, style = Type.bodyStrong, modifier = Modifier.weight(1f))
-                    Text(money(core, r.priceMinor), style = Type.amount.copy(fontSize = Type.body.fontSize))
+                    Text(money(core, r.priceMinor), style = Type.amountBody)
                 }
                 Text(listOf(if (r.garment == "any") S("s13.any") else S("garment.${r.garment}"), if (r.part == "any") S("s13.any") else partWord(r.part), opWord(r.op), S("chargeScope.${r.chargeScope}")).joinToString(" · "), style = Type.small)
             }
@@ -434,8 +434,8 @@ fun SentScreen(core: Core, nav: Nav) {
 
 @Composable
 private fun PayloadBox(text: String) {
-    Text(text, style = Type.monoSmall, modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())
-        .background(Tokens.card, RoundedCornerShape(Tokens.corner)).border(1.dp, Tokens.ink, RoundedCornerShape(Tokens.corner)).padding(12.dp).testTag("payload"))
+    Text(text, style = Type.monoSmall, modifier = Modifier.fillMaxWidth().heightIn(max = Tokens.panelMax).verticalScroll(rememberScrollState())
+        .background(Tokens.card, RoundedCornerShape(Tokens.corner)).border(Tokens.hair, Tokens.ink, RoundedCornerShape(Tokens.corner)).padding(Tokens.gap).testTag("payload"))
 }
 
 /** The sheet shown before anything leaves the phone. The answer is bound to the exact text shown. */
@@ -507,7 +507,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (l in langs) ChoiceChip(S("lang.$l"), lang == l, { lang = l }, tag = "lang:$l")
         }
-        Column(Modifier.fillMaxWidth().background(Tokens.card).border(1.5.dp, Tokens.ink).padding(16.dp).testTag("copy"), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+        Column(Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.rule, Tokens.ink).padding(Tokens.edge).testTag("copy"), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
             Text(S("fixed.title"), style = Type.heading)
             Text("${S("fixed.number")} ${t.number} · ${S("fixed.ready")} ${dayText(t.dueDate)}", style = Type.bodyStrong)
             if (!approved) Text(S("fixed.notApproved"), style = Type.label.copy(color = Tokens.pinRed))

@@ -158,7 +158,7 @@ fun PriceRows(core: Core, sub: Long, rush: Long, tax: Long, total: Long, showRus
 fun MoneyRow(label: String, value: String, strong: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = if (strong) Type.bodyStrong else Type.body, modifier = Modifier.weight(1f))
-        Text(value, style = if (strong) Type.amount else Type.monoSmall.copy(fontSize = Type.body.fontSize))
+        Text(value, style = if (strong) Type.amount else Type.monoBody)
     }
 }
 
@@ -182,22 +182,22 @@ private fun FittingRow(f: StoredFitting, onClick: () -> Unit) {
 fun GarmentMap(garment: String, marks: List<Pair<String, String>>, redPin: Boolean) {
     var big by remember { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxWidth().height(if (big) 320.dp else 200.dp).background(Tokens.card, RoundedCornerShape(Tokens.corner))
-            .border(1.dp, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).clickable(role = Role.Button) { big = !big }.testTag("map"),
+        Modifier.fillMaxWidth().height(if (big) Tokens.mapBig else Tokens.mapSmall).background(Tokens.card, RoundedCornerShape(Tokens.corner))
+            .border(Tokens.hair, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).clickable(role = Role.Button) { big = !big }.testTag("map"),
     ) {
-        Canvas(Modifier.fillMaxWidth().height(if (big) 320.dp else 200.dp).padding(12.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(if (big) Tokens.mapBig else Tokens.mapSmall).padding(Tokens.gap)) {
             val side = minOf(size.width, size.height)
             val left = (size.width - side) / 2
             translate(left, 0f) {
-                garmentPath(garment, Tokens.ink, 2.5.dp.toPx(), side, side)
+                garmentPath(garment, Tokens.ink, Tokens.artStroke.toPx(), side, side)
                 for ((part, s) in marks) {
                     val spot = partSpot(part, s) ?: continue
-                    drawCircle(if (redPin) Tokens.pinRed else Tokens.thread, 7.dp.toPx(), Offset(spot.x * side, spot.y * side))
+                    drawCircle(if (redPin) Tokens.pinRed else Tokens.thread, Tokens.pinDot.toPx(), Offset(spot.x * side, spot.y * side))
                 }
             }
         }
-        Text("R", style = Type.label, modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
-        Text("L", style = Type.label, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+        Text("R", style = Type.label, modifier = Modifier.align(Alignment.CenterStart).padding(start = Tokens.gap))
+        Text("L", style = Type.label, modifier = Modifier.align(Alignment.CenterEnd).padding(end = Tokens.gap))
     }
 }
 
@@ -276,6 +276,6 @@ fun NoteWithQuotes(note: String, quotes: List<IntRange>, boxed: List<IntRange>, 
         for (b in boxed) if (b.first >= 0 && b.last < note.length) addStyle(SpanStyle(color = Tokens.pinRed, background = Tokens.pinRedSoft), b.first, b.last + 1)
     }
     Text(text, style = Type.body, modifier = modifier.fillMaxWidth().background(Tokens.card, RoundedCornerShape(Tokens.corner))
-        .border(1.dp, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).padding(12.dp).testTag("note"))
+        .border(Tokens.hair, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).padding(Tokens.gap).testTag("note"))
 }
 

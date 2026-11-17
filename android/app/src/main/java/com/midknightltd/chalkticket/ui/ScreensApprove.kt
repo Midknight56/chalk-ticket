@@ -206,7 +206,7 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(Tokens.holdBar)
             .background(if (enabled) Tokens.tape else Tokens.paper, RoundedCornerShape(Tokens.corner))
             .border(Tokens.outline, if (enabled) Tokens.ink else Tokens.inkFaint, RoundedCornerShape(Tokens.corner))
             .semantics { role = Role.Button; contentDescription = S("s9.hold") }
@@ -226,12 +226,12 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.matchParentSize().padding(horizontal = 12.dp)) {
+        Canvas(Modifier.matchParentSize().padding(horizontal = Tokens.gap)) {
             val p = progress.value
             if (p > 0f) {
                 val y = size.height * 0.62f
-                drawLine(Tokens.chalk, Offset(0f, y + 4f), Offset(size.width * p, y - 6f), strokeWidth = 14.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Tokens.ink.copy(alpha = 0.25f), Offset(0f, y + 4f), Offset(size.width * p, y - 6f), strokeWidth = 1.dp.toPx())
+                drawLine(Tokens.chalk, Offset(0f, y + 4f), Offset(size.width * p, y - 6f), strokeWidth = Tokens.holdStroke.toPx(), cap = StrokeCap.Round)
+                drawLine(Tokens.ink.copy(alpha = 0.25f), Offset(0f, y + 4f), Offset(size.width * p, y - 6f), strokeWidth = Tokens.hair.toPx())
             }
         }
         Text(S("s9.hold"), style = Type.label.copy(color = if (enabled) Tokens.ink else Tokens.inkFaint))
@@ -267,16 +267,16 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
         }) {
         if (stale) Band(S("s10.outOfDate"))
         Column(
-            Modifier.fillMaxWidth().background(Tokens.card).border(2.dp, Tokens.ink).padding(16.dp).testTag("paper"),
+            Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.outline, Tokens.ink).padding(Tokens.edge).testTag("paper"),
             verticalArrangement = Arrangement.spacedBy(Tokens.inner),
         ) {
-            Text(v.ticketSnapshot.number, style = Type.number.copy(fontSize = 48.sp, lineHeight = 54.sp))
+            Text(v.ticketSnapshot.number, style = Type.ticketNumber)
             Text("${S("garment.${v.ticketSnapshot.garment}")}${if (v.ticketSnapshot.label.isNotBlank()) " · ${v.ticketSnapshot.label}" else ""}", style = Type.bodyStrong)
             Text("${S("fixed.ready")} ${dayText(v.ticketSnapshot.dueDate)}", style = Type.body)
             for (l in v.lines) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                     Text(l.sentence, style = Type.body, modifier = Modifier.weight(1f))
-                    if (l.cut == "cut") Text(S("s10.cutMark"), style = Type.label.copy(color = Tokens.card), modifier = Modifier.background(Tokens.ink).padding(horizontal = 6.dp, vertical = 2.dp))
+                    if (l.cut == "cut") Text(S("s10.cutMark"), style = Type.label.copy(color = Tokens.card), modifier = Modifier.background(Tokens.ink).padding(Tokens.badgePad))
                 }
                 if (l.cut == "turn_up") Text(S("s10.noCut"), style = Type.label)
             }
@@ -285,7 +285,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
                 for (r in v.remarks) Text(r, style = Type.small)
             }
             Text(S("s10.version", "n" to v.n, "code" to v.code), style = Type.amount)
-            Text(v.id, style = Type.monoSmall.copy(fontSize = 10.sp))
+            Text(v.id, style = Type.idTiny)
             Text(S("s10.lastChecked", "time" to timeText(core.now())), style = Type.small)
             if (!online) Text(S("s10.offline"), style = Type.small.copy(color = Tokens.pinRed))
             if (v.customerAgreedAt == null) Text(S("s10.noAgreement"), style = Type.small)

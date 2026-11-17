@@ -52,7 +52,7 @@ fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composab
                     contentAlignment = Alignment.Center,
                 ) { Text("‹", style = Type.title) }
             }
-            Text(title, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack == null) 4.dp else 0.dp))
+            Text(title, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack == null) Tokens.tight else Tokens.none))
             menu?.invoke()
         }
         // The two status chips get their own row, so the screen name never loses its room on a small phone.
@@ -77,9 +77,9 @@ fun BottomTabs(current: Tab?, onTab: (Tab) -> Unit) {
         Modifier
             .fillMaxWidth()
             .background(Tokens.card)
-            .border(1.dp, Tokens.ink.copy(alpha = 0.25f))
+            .border(Tokens.hair, Tokens.ink.copy(alpha = 0.25f))
             .navigationBarsPadding()
-            .padding(horizontal = Tokens.edge, vertical = 6.dp),
+            .padding(horizontal = Tokens.edge, vertical = Tokens.small),
         horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
     ) {
         for ((tab, key) in listOf(Tab.QUEUE to "nav.queue", Tab.PRICES to "nav.prices", Tab.MORE to "nav.more")) {
@@ -89,7 +89,7 @@ fun BottomTabs(current: Tab?, onTab: (Tab) -> Unit) {
                     .weight(1f)
                     .heightIn(min = Tokens.touch)
                     .background(if (on) Tokens.tape else Tokens.card, RoundedCornerShape(Tokens.corner))
-                    .border(if (on) 1.5.dp else 0.dp, Tokens.ink, RoundedCornerShape(Tokens.corner))
+                    .border(if (on) Tokens.rule else Tokens.none, Tokens.ink, RoundedCornerShape(Tokens.corner))
                     .clickable(role = Role.Tab) { onTab(tab) }
                     .testTag("tab:${tab.name.lowercase()}"),
                 contentAlignment = Alignment.Center,
@@ -125,7 +125,7 @@ fun Screen(
         )
         if (footer != null) {
             Column(
-                Modifier.fillMaxWidth().background(Tokens.paper).border(1.dp, Tokens.ink.copy(alpha = 0.15f))
+                Modifier.fillMaxWidth().background(Tokens.paper).border(Tokens.hair, Tokens.ink.copy(alpha = 0.15f))
                     .padding(horizontal = Tokens.edge, vertical = Tokens.gap).let { if (tab == null) it.navigationBarsPadding() else it },
                 verticalArrangement = Arrangement.spacedBy(Tokens.gap),
                 content = footer,

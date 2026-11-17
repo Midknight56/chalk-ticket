@@ -43,4 +43,8 @@ object Type {
     val label get() = TextStyle(fontFamily = Faces.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, color = Tokens.ink)
     val amount get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, color = Tokens.ink)
     val monoSmall get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.ink)
+    val ticketNumber get() = number.copy(fontSize = 48.sp, lineHeight = 54.sp)
+    val idTiny get() = monoSmall.copy(fontSize = 10.sp)
+    val amountBody get() = amount.copy(fontSize = body.fontSize)
+    val monoBody get() = monoSmall.copy(fontSize = body.fontSize)
 }

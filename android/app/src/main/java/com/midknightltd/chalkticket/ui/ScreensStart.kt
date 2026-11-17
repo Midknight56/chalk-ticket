@@ -82,9 +82,9 @@ fun GateScreen(core: Core, nav: Nav) {
         if (g is GateState.Downloading) {
             val pct = g.percent
             if (pct != null) {
-                LinearProgressIndicator(progress = { pct / 100f }, color = Tokens.ink, trackColor = Tokens.tape, modifier = Modifier.fillMaxWidth().height(8.dp))
+                LinearProgressIndicator(progress = { pct / 100f }, color = Tokens.ink, trackColor = Tokens.tape, modifier = Modifier.fillMaxWidth().height(Tokens.progress))
             } else {
-                LinearProgressIndicator(color = Tokens.ink, trackColor = Tokens.tape, modifier = Modifier.fillMaxWidth().height(8.dp))
+                LinearProgressIndicator(color = Tokens.ink, trackColor = Tokens.tape, modifier = Modifier.fillMaxWidth().height(Tokens.progress))
             }
         }
         if (g is GateState.Ready) g.modelName?.let { Text(it, style = Type.monoSmall) }
@@ -157,27 +157,27 @@ fun TourScreen(core: Core, nav: Nav) {
 @Composable
 private fun TourCard(i: Int) {
     PaperCard(tag = "tour:$i") {
-        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(Tokens.tourArt)) {
             val w = size.width
             val h = size.height
             when (i) {
                 0 -> {
-                    for (k in 0..2) drawLine(Tokens.ink.copy(alpha = 0.5f), Offset(w * 0.08f, h * (0.2f + k * 0.12f)), Offset(w * (0.7f - k * 0.1f), h * (0.2f + k * 0.12f)), 3.dp.toPx())
+                    for (k in 0..2) drawLine(Tokens.ink.copy(alpha = 0.5f), Offset(w * 0.08f, h * (0.2f + k * 0.12f)), Offset(w * (0.7f - k * 0.1f), h * (0.2f + k * 0.12f)), Tokens.artStrokeBold.toPx())
                     for (k in 0..1) {
                         val y = h * (0.64f + k * 0.18f)
-                        drawRoundRect(Tokens.tape, Offset(w * 0.08f, y - 10.dp.toPx()), androidx.compose.ui.geometry.Size(w * 0.84f, 20.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+                        drawRoundRect(Tokens.tape, Offset(w * 0.08f, y - Tokens.tapeStrip.toPx() / 2), androidx.compose.ui.geometry.Size(w * 0.84f, Tokens.tapeStrip.toPx()), androidx.compose.ui.geometry.CornerRadius(Tokens.small.toPx()))
                     }
                 }
                 1 -> {
-                    drawRoundRect(Tokens.card, Offset(w * 0.08f, h * 0.3f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.4f), androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-                    drawRoundRect(Tokens.ink, Offset(w * 0.08f, h * 0.3f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.4f), androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                    drawLine(Tokens.ink, Offset(w * 0.74f, h * 0.62f), Offset(w * 0.82f, h * 0.44f), 3.dp.toPx())
-                    drawCircle(Tokens.pinRed, 12.dp.toPx(), Offset(w * 0.82f, h * 0.42f))
+                    drawRoundRect(Tokens.card, Offset(w * 0.08f, h * 0.3f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.4f), androidx.compose.ui.geometry.CornerRadius(Tokens.artCorner.toPx()))
+                    drawRoundRect(Tokens.ink, Offset(w * 0.08f, h * 0.3f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.4f), androidx.compose.ui.geometry.CornerRadius(Tokens.artCorner.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(Tokens.outline.toPx()))
+                    drawLine(Tokens.ink, Offset(w * 0.74f, h * 0.62f), Offset(w * 0.82f, h * 0.44f), Tokens.artStrokeBold.toPx())
+                    drawCircle(Tokens.pinRed, Tokens.pinHead.toPx(), Offset(w * 0.82f, h * 0.42f))
                 }
                 else -> {
-                    garmentPath("trousers", Tokens.ink, 2.dp.toPx())
-                    drawLine(Tokens.chalk, Offset(w * 0.1f, h * 0.8f), Offset(w * 0.9f, h * 0.76f), 10.dp.toPx())
-                    drawLine(Tokens.ink.copy(alpha = 0.3f), Offset(w * 0.1f, h * 0.8f), Offset(w * 0.9f, h * 0.76f), 1.dp.toPx())
+                    garmentPath("trousers", Tokens.ink, Tokens.outline.toPx())
+                    drawLine(Tokens.chalk, Offset(w * 0.1f, h * 0.8f), Offset(w * 0.9f, h * 0.76f), Tokens.chalkLine.toPx())
+                    drawLine(Tokens.ink.copy(alpha = 0.3f), Offset(w * 0.1f, h * 0.8f), Offset(w * 0.9f, h * 0.76f), Tokens.hair.toPx())
                 }
             }
         }
@@ -191,7 +191,7 @@ fun CurrencyPicker(code: String, onPick: (String) -> Unit) {
     val all = remember { Currency.getAvailableCurrencies().map { it.currencyCode }.sorted() }
     Box {
         NavRow(S("s1.money"), { open = true }, value = code)
-        DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = 320.dp)) {
+        DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = Tokens.panelMax)) {
             for (c in all) DropdownMenuItem(text = { Text(c, style = Type.body) }, onClick = { onPick(c); open = false })
         }
     }
@@ -255,7 +255,7 @@ fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, ou
                     PinMark(true)
                     Text(S("s4.pinCount", "n" to t.openPins), style = Type.small.copy(color = Tokens.pinRed))
                 }
-                if (outOfDate) Text(S("s2.outOfDate"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.border(1.5.dp, Tokens.pinRed, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                if (outOfDate) Text(S("s2.outOfDate"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.border(Tokens.rule, Tokens.pinRed, RoundedCornerShape(Tokens.tight)).padding(Tokens.badgePad))
             }
         }
     }
@@ -333,16 +333,16 @@ fun NewTicketScreen(core: Core, nav: Nav, editId: String?) {
 private fun GarmentTile(g: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
-            .heightIn(min = 76.dp)
+            .heightIn(min = Tokens.garmentTile)
             .background(if (selected) Tokens.tape else Tokens.card, RoundedCornerShape(Tokens.corner))
-            .border(if (selected) 2.dp else 1.dp, Tokens.ink, RoundedCornerShape(Tokens.corner))
+            .border(if (selected) Tokens.outline else Tokens.hair, Tokens.ink, RoundedCornerShape(Tokens.corner))
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(Tokens.inner)
             .testTag("garment:$g"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(Tokens.tight),
     ) {
-        GarmentIcon(g, size = 32.dp)
+        GarmentIcon(g, size = Tokens.garmentIcon)
         Text(S("garment.$g"), style = Type.small.copy(color = Tokens.ink), textAlign = TextAlign.Center, maxLines = 1)
     }
 }

@@ -173,7 +173,7 @@ private fun LineCard(
 @Composable
 private fun PinBox(p: com.midknightltd.chalkticket.data.PinView, locked: Boolean, onAnswer: (String) -> Unit) {
     // The bottom pad keeps the answer chips 12 or more from the buttons under the box.
-    Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner), modifier = Modifier.testTag("pin:${p.rule}").padding(bottom = if (locked) 0.dp else 8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner), modifier = Modifier.testTag("pin:${p.rule}").padding(bottom = if (locked) Tokens.none else Tokens.inner)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
             PinMark(p.red)
             Text(p.text, style = Type.label.copy(color = if (p.red) Tokens.pinRed else Tokens.thread), modifier = Modifier.weight(1f))

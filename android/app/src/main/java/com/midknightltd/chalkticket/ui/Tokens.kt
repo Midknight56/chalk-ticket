@@ -46,4 +46,28 @@ object Tokens {
     val touch = 48.dp
     val corner by lazy { (p["corner"]?.jsonPrimitive?.content?.toIntOrNull() ?: 10).coerceAtMost(28).dp }
     val outline = 2.dp
+
+    // Every other size a screen uses. A redesign changes them here, never in a screen file.
+    val none = 0.dp
+    val hair = 1.dp
+    val rule = 1.5.dp
+    val tight = 4.dp
+    val small = 6.dp
+    val progress = 8.dp
+    val holdBar = 56.dp
+    val holdStroke = 14.dp
+    val garmentTile = 76.dp
+    val garmentIcon = 32.dp
+    val panelMax = 320.dp
+    val mapSmall = 200.dp
+    val mapBig = 320.dp
+    val tourArt = 150.dp
+    val tapeStrip = 20.dp
+    val chalkLine = 10.dp
+    val artCorner = 10.dp
+    val artStroke = 2.5.dp
+    val artStrokeBold = 3.dp
+    val pinHead = 12.dp
+    val pinDot = 7.dp
+    val badgePad = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
 }
