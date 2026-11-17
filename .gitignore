@@ -36,3 +36,10 @@ ui-debug.log
 .vscode/
 .DS_Store
 Thumbs.db
+
+# iPhone app: the Xcode project is made from ios/project.yml with xcodegen
+ios/*.xcodeproj/
+xcuserdata/
+.build/
+.swiftpm/
+DerivedData/

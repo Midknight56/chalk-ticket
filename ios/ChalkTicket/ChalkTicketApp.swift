@@ -1,0 +1,54 @@
+import SwiftUI
+
+@main
+struct ChalkTicketApp: App {
+  @State private var app = AppModel()
+
+  var body: some Scene {
+    WindowGroup {
+      RootView()
+        .environment(app)
+        .tint(Tokens.ink)
+        .preferredColorScheme(.light)
+    }
+  }
+}
+
+/// S1 once per install, then the three tabs: Queue, Prices, More.
+struct RootView: View {
+  @Environment(AppModel.self) private var app
+  @State private var showGate = false
+  @State private var tab = Tab.queue
+
+  enum Tab: Hashable { case queue, prices, more }
+
+  var body: some View {
+    Group {
+      if app.firstRunDone {
+        TabView(selection: $tab) {
+          QueueScreen(showGate: { showGate = true })
+            .tabItem { Label("Queue", systemImage: "list.bullet.rectangle") }.tag(Tab.queue)
+          PricesScreen(showGate: { showGate = true })
+            .tabItem { Label("Prices", systemImage: "tag") }.tag(Tab.prices)
+          MoreScreen(showGate: { showGate = true })
+            .tabItem { Label("More", systemImage: "ellipsis.circle") }.tag(Tab.more)
+        }
+      } else {
+        FirstRunScreen(onStart: { showGate = true })
+      }
+    }
+    .background(Tokens.paper)
+    .sheet(isPresented: $showGate) { ModelGateScreen() }
+    .onAppear(perform: applyLaunchArguments)
+  }
+
+  /// Screen tests open a screen directly: `-screen S0` and so on.
+  private func applyLaunchArguments() {
+    switch Launch.screen {
+    case "S0": showGate = true
+    case "S13": tab = .prices
+    case "More", "S15", "S16", "S19": tab = .more
+    default: break
+    }
+  }
+}

@@ -1,0 +1,141 @@
+import ChalkLogic
+import SwiftUI
+
+/// S2. Every open ticket by due date, and "New ticket".
+struct QueueScreen: View {
+  @Environment(AppModel.self) private var app
+  var showGate: () -> Void
+  @State private var filter = Filter.allOpen
+  @State private var search = ""
+  @State private var newTicket = false
+  @State private var path: [String] = []
+  @State private var cancelling: Ticket?
+
+  enum Filter: String, CaseIterable {
+    case toRead = "To read", toApprove = "To approve", toSew = "To sew", ready = "Ready", allOpen = "All open"
+
+    func holds(_ s: TicketState) -> Bool {
+      switch self {
+      case .toRead: s == .draft
+      case .toApprove: s == .fitted
+      case .toSew: s == .approved || s == .inWork
+      case .ready: s == .ready
+      case .allOpen: TicketState.open.contains(s)
+      }
+    }
+  }
+
+  private var shown: [Ticket] {
+    let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+    return app.tickets.filter { filter.holds($0.state) }
+      .filter { q.isEmpty || $0.number.lowercased().contains(q) || $0.label.lowercased().contains(q) }
+  }
+
+  var body: some View {
+    NavigationStack(path: $path) {
+      VStack(spacing: 0) {
+        TopBar(title: "Queue", showGate: showGate)
+        ScrollView {
+          VStack(alignment: .leading, spacing: Tokens.gap) {
+            ScrollView(.horizontal, showsIndicators: false) {
+              HStack(spacing: Tokens.gap) {
+                ForEach(Filter.allCases, id: \.self) { f in Chip(title: f.rawValue, chosen: filter == f) { filter = f } }
+              }
+            }
+            TextField("Number or label", text: $search, prompt: Text("Number or label").foregroundStyle(Tokens.inkSoft))
+              .textInputAutocapitalization(.characters)
+              .padding(.horizontal, 12).frame(minHeight: Tokens.touch)
+              .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+              .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+              .accessibilityLabel("Search")
+            Button("New ticket") { newTicket = true }.buttonStyle(StitchButtonStyle())
+            if app.tickets.isEmpty {
+              emptyState
+            } else if shown.isEmpty {
+              Notice(text: search.isEmpty ? "No tickets here." : "Searching tickets saved on this device. None match.")
+            }
+            ForEach(shown) { ticket in
+              NavigationLink(value: ticket.id) { TicketCard(ticket: ticket) }
+                .buttonStyle(.plain)
+                .contextMenu {
+                  if ticket.state == .inWork { Button("Mark ready") { var t = ticket; t.state = .ready; app.saveTicket(t) } }
+                  Button("Cancel ticket", role: .destructive) { cancelling = ticket }
+                }
+            }
+          }
+          .padding(Tokens.edge)
+        }
+        .refreshable { app.reload() }
+      }
+      .background(Tokens.paper)
+      .toolbar(.hidden, for: .navigationBar)
+      .navigationDestination(for: String.self) { id in TicketScreen(ticketId: id, showGate: showGate) }
+      .sheet(isPresented: $newTicket) {
+        NewTicketScreen { saved, writeNote in
+          newTicket = false
+          if let saved { path.append(saved.id); _ = writeNote }
+        }
+      }
+      .confirmationDialog(cancelling.map { "Cancel ticket \($0.number)?" } ?? "", isPresented: Binding(
+        get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), titleVisibility: .visible) {
+        Button("Yes", role: .destructive) { if let t = cancelling { app.cancelTicket(t) }; cancelling = nil }
+        Button("No", role: .cancel) { cancelling = nil }
+      }
+    }
+    .onAppear {
+      if path.isEmpty, Launch.screen == "S4", let first = app.tickets.first { path = [first.id] }
+      if Launch.screen == "S3" { newTicket = true }
+    }
+  }
+
+  private var emptyState: some View {
+    VStack(spacing: Tokens.gap) {
+      Image(systemName: "ticket").font(.system(size: 64)).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+      Text("No tickets yet. Start with the garment on your table.")
+        .font(Tokens.heading(18)).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 32)
+  }
+}
+
+/// One ticket card on the queue.
+struct TicketCard: View {
+  @Environment(AppModel.self) private var app
+  var ticket: Ticket
+
+  var body: some View {
+    CardBox {
+      HStack(alignment: .firstTextBaseline, spacing: Tokens.gap) {
+        Text(ticket.number).font(Tokens.number(28)).monospaced().foregroundStyle(Tokens.ink)
+        Image(systemName: ticket.garment.symbol).foregroundStyle(Tokens.ink).accessibilityLabel(ticket.garment.title)
+        Spacer(minLength: 0)
+        if ticket.openPins > 0 {
+          HStack(spacing: 4) { PinIcon(); Text("\(ticket.openPins)").foregroundStyle(Tokens.pinRed) }
+        }
+      }
+      if !ticket.label.isEmpty { Text(ticket.label).foregroundStyle(Tokens.ink) }
+      HStack(spacing: Tokens.gap) {
+        Text(DueText.short(ticket.dueDate))
+          .foregroundStyle(Dates.isOverdue(due: ticket.dueDate, state: ticket.state.rawValue) ? Tokens.pinRed : Tokens.ink)
+        Text(ticket.state.word).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.ink)
+        if ticket.stale {
+          Text("Out of date").font(.caption.weight(.bold)).foregroundStyle(Tokens.pinRed)
+            .padding(4).overlay(RoundedRectangle(cornerRadius: 4).stroke(Tokens.pinRed, lineWidth: 1.5))
+        }
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+}
+
+enum DueText {
+  /// "Fri 20 Nov".
+  static func short(_ day: String) -> String {
+    guard let date = Dates.date(day) else { return day }
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "EEE d MMM"
+    return f.string(from: date)
+  }
+}

@@ -1,0 +1,178 @@
+import ChalkLogic
+import Foundation
+import FoundationModels
+import HybridKit
+import Observation
+
+/// The app's state and its acts. Until Firebase config files arrive, every record lives in the local workspace
+/// (16.A8 step 1); the Firestore store takes over at the first sign in.
+@MainActor @Observable
+final class AppModel {
+  static let firstRunKey = "chalk.firstRunDone"
+
+  let rules: Rules
+  let units: Units
+  let guards: [String: SchemaGuard]
+  let workspace: LocalStore
+  let customerStore: LocalStore
+  let gate: ModelGate
+
+  var shop: Shop?
+  var tickets: [Ticket] = []
+  var customers: [Customer] = []
+  var gateState: ModelGate.State
+  var firstRunDone: Bool
+  var signedIn = false
+  var lastError: String?
+
+  init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard,
+       availability: @escaping @Sendable () -> DeviceAvailability = AppModel.appleAvailability) {
+    let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
+    rules = try! Rules(shared: sharedURL)
+    units = Units(rules)
+    guards = (try? SchemaGuard.folder(sharedURL.appending(path: "schemas"))) ?? [:]
+    workspace = LocalStore(file: "workspace.json", folder: folder, guards: guards)
+    customerStore = LocalStore(file: "customers.json", folder: folder, guards: guards)
+    gate = ModelGate(read: availability)
+    gateState = gate.state
+    self.defaults = defaults
+    firstRunDone = defaults.bool(forKey: Self.firstRunKey)
+    reload()
+    #if DEBUG
+    if Launch.seed { seedForScreens() }
+    #endif
+  }
+
+  private let defaults: UserDefaults
+
+  nonisolated static func appleAvailability() -> DeviceAvailability {
+    switch SystemLanguageModel.default.availability {
+    case .available: .available
+    case .unavailable(.deviceNotEligible): .deviceNotEligible
+    case .unavailable(.appleIntelligenceNotEnabled): .appleIntelligenceNotEnabled
+    case .unavailable(.modelNotReady): .modelNotReady
+    case let .unavailable(other): .unknown(String(describing: other))
+    }
+  }
+
+  func reload() {
+    shop = workspace.all("shop", as: Shop.self).first
+    tickets = workspace.all("ticket", as: Ticket.self).sorted { ($0.dueDate, $0.id) < ($1.dueDate, $1.id) }
+    customers = customerStore.all("customer", as: Customer.self).sorted { $0.name.lowercased() < $1.name.lowercased() }
+    gateState = gate.state
+  }
+
+  func refreshGate() { gateState = gate.state }
+
+  // MARK: Words for the top bar
+
+  var syncWords: String {
+    if !signedIn { return "Not saved to your account yet" }
+    return "All saved"
+  }
+
+  var modelChipWords: String {
+    switch gateState {
+    case .ready: return "On this device ready"
+    case .missing(.modelDownloading): return "Getting the model"
+    case .missing: return shop?.deviceOnly == true ? "Device model only" : "Cloud only"
+    }
+  }
+
+  /// S0 words for iPhone (spec S0 table, iPhone row).
+  var gateSentence: String {
+    switch gateState {
+    case .ready: "This device reads your notes by itself."
+    case .missing(.deviceNotEligible): "This iPhone does not have Apple Intelligence."
+    case .missing(.appleIntelligenceOff): "Apple Intelligence is off. Turn it on in Settings, then come back."
+    case .missing(.modelDownloading): "Apple is still getting the model ready. Try again soon."
+    case .missing(.unknown): "The model is not ready on this iPhone."
+    }
+  }
+
+  // MARK: Acts
+
+  func startShop(unit: ChalkLogic.Unit, currency: String) {
+    let now = Dates.stamp()
+    let new = Shop(shopId: ULID.make(), unit: unit.rawValue, currency: currency, createdAt: now, updatedAt: now)
+    do {
+      try workspace.put([("shop", new.shopId, new)])
+      shop = new
+      firstRunDone = true
+      defaults.set(true, forKey: Self.firstRunKey)
+    } catch {
+      lastError = "Could not save. \(error)"
+    }
+  }
+
+  func saveShop(_ updated: Shop) {
+    var next = updated
+    next.updatedAt = Dates.stamp()
+    do {
+      try workspace.put([("shop", next.shopId, next)])
+      shop = next
+    } catch {
+      lastError = "Not saved. \(error)"
+    }
+  }
+
+  var takenNumbers: Set<String> { Set(tickets.map(\.number)) }
+
+  func newNumber() -> String { TicketNumber.new(taken: takenNumbers) }
+
+  @discardableResult
+  func saveTicket(_ ticket: Ticket) -> Bool {
+    var next = ticket
+    next.updatedAt = Dates.stamp()
+    do {
+      try workspace.put([("ticket", next.id, next)])
+      reload()
+      return true
+    } catch {
+      lastError = "Not saved. \(error)"
+      return false
+    }
+  }
+
+  func makeTicket(number: String, garment: Garment, label: String, due: String, rush: Bool, customerRef: String?) -> Ticket {
+    let now = Dates.stamp()
+    return Ticket(id: ULID.make(), number: number, garment: garment, label: String(label.prefix(60)), dueDate: due,
+                  rush: rush, customerRef: customerRef, createdAt: now, updatedAt: now)
+  }
+
+  func cancelTicket(_ ticket: Ticket) {
+    var next = ticket
+    next.state = .cancelled
+    saveTicket(next)
+  }
+
+  func ticket(_ id: String) -> Ticket? { tickets.first { $0.id == id } }
+
+  @discardableResult
+  func saveCustomer(_ customer: Customer) -> Bool {
+    var next = customer
+    next.updatedAt = Dates.stamp()
+    do {
+      try customerStore.put([("customer", next.id, next)])
+      reload()
+      return true
+    } catch {
+      lastError = "Not saved. \(error)"
+      return false
+    }
+  }
+
+  func removeCustomer(_ customer: Customer) {
+    try? customerStore.remove("customer", customer.id)
+    reload()
+  }
+
+  func removeAllCustomers() {
+    try? customerStore.clear()
+    reload()
+  }
+
+  func customer(_ id: String?) -> Customer? { id.flatMap { id in customers.first { $0.id == id } } }
+
+  func ticketCount(for customer: Customer) -> Int { tickets.filter { $0.customerRef == customer.id }.count }
+}
