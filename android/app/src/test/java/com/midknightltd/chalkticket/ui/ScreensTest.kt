@@ -73,6 +73,18 @@ class ScreensTest(private val phone: Phone) {
     @Test fun s5NoteDevice() = shop(DeviceStatus.AVAILABLE).let { w -> shoot("S5-note-device", w, Route.Note(Seed.ticket(w.core))) }
     @Test fun s5NoteOffline() = shop(online = false).let { w -> shoot("S5-note-offline", w, Route.Note(Seed.ticket(w.core))) }
     @Test fun s6Review() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S6-review", w, Route.Review(id, Seed.readFitting(w.core, id, false))) }
+    @Test fun s6ReviewPins() = shop().let { w ->
+        val id = Seed.ticket(w.core)
+        val note = "Shorten left leg 2. Take in waist 3 cm."
+        val f = w.core.newFitting(id, note, "device")!!
+        val c = f.review!!.clauses
+        val q = "Shorten left leg 2"
+        w.core.upsertLine(id, f.id, Seed.line(w.core, note, q, com.midknightltd.chalkticket.logic.Part.leg_hem, com.midknightltd.chalkticket.logic.Op.shorten,
+            com.midknightltd.chalkticket.logic.Side.left, 2, clauses = listOf(c.first().id)).copy(nm = null, unit = com.midknightltd.chalkticket.logic.LineUnit.none))
+        w.core.upsertLine(id, f.id, Seed.line(w.core, note, "Take in waist 3 cm", com.midknightltd.chalkticket.logic.Part.waist, com.midknightltd.chalkticket.logic.Op.take_in,
+            com.midknightltd.chalkticket.logic.Side.none, 3, clauses = listOf(c.last().id)))
+        shoot("S6-review-pins", w, Route.Review(id, f.id))
+    }
     @Test fun s6ReviewConfirmed() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S6-review-confirmed", w, Route.Review(id, Seed.readFitting(w.core, id, true))) }
     @Test fun s7LineEditor() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S7-line-editor", w, Route.LineEdit(id, Seed.readFitting(w.core, id, false))) }
     @Test fun s8CompareEmpty() = shop().let { w -> shoot("S8-compare-empty", w, Route.Compare(Seed.ticket(w.core))) }

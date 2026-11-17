@@ -1,6 +1,7 @@
 package com.midknightltd.chalkticket.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import com.midknightltd.chalkticket.data.Core
 import com.midknightltd.chalkticket.data.answerPin
+import com.midknightltd.chalkticket.data.PinOutcome
 import com.midknightltd.chalkticket.data.pinsOf
 import com.midknightltd.chalkticket.logic.Basis
 import com.midknightltd.chalkticket.logic.LengthUnit
@@ -56,6 +59,21 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
     val boxed = pins.filter { it.rule == "R6" }
     val readOn = progress?.running == true
     val canConfirm = !f.confirmed && !readOn && redLeft == 0 && (live.isNotEmpty() || f.remarks.isNotEmpty())
+    // One tap on a pin answer: stored by the shared answer rules, or the screen the answer needs.
+    val answer: (com.midknightltd.chalkticket.data.PinView, String) -> Unit = { pin, a ->
+        val lineId = pin.lineId.takeIf { pin.rule != "R6" }
+        when (val r = if (a == "type_amount" || a == "edit") PinOutcome.Open("edit_line") else core.answerPin(id, fittingId, pin, a)) {
+            PinOutcome.Stored -> view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            PinOutcome.Failed -> Unit
+            is PinOutcome.Open -> when (r.ui) {
+                "edit_line", "edit_cloth" -> nav.go(Route.LineEdit(id, fittingId, lineId))
+                "add_line" -> nav.go(Route.LineEdit(id, fittingId, clauseId = pin.lineId.takeIf { pin.rule == "R6" }))
+                "approve" -> nav.go(Route.Approve(id))
+                "new_fitting" -> nav.go(Route.Note(id))
+                else -> nav.go(Route.Ticket(id))
+            }
+        }
+    }
     Screen(S("s6.title"), barState(core, nav), onBack = { nav.back() }, tag = "S6",
         footer = if (f.confirmed) null else ({
             Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
@@ -90,8 +108,8 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                 }
                 Text("“${f.noteText.substring(c.start, c.end).trim()}”", style = Type.small)
                 if (!f.confirmed) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                    PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId, clauseId = c.id)) }, Modifier.weight(1f))
-                    PaperButton(S("s6.remark"), { core.markRemark(id, fittingId, c.id) }, Modifier.weight(1f))
+                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f))
+                    PaperButton(S("s6.remark"), { answer(p, "remark") }, Modifier.weight(1f))
                 }
             }
         }
@@ -103,12 +121,9 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
             LineCard(core, l, pins.filter { it.lineId == l.id && it.rule != "R6" }, locked = f.confirmed,
                 onEdit = { nav.go(Route.LineEdit(id, fittingId, l.id)) },
                 onRemove = { core.rejectLine(id, fittingId, l.id) },
-                onAnswer = { pin, answer ->
-                    if (answer == "type_amount" || answer == "edit" || answer == "edit_cloth") nav.go(Route.LineEdit(id, fittingId, l.id))
-                    else if (core.answerPin(id, fittingId, pin, answer)) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                })
+                onAnswer = { pin, answer -> answer(pin, answer) })
         }
-        for (p in pins.filter { it.lineId == null && it.rule != "R6" }) PinBox(p, f.confirmed) { a -> if (core.answerPin(id, fittingId, p, a)) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+        for (p in pins.filter { it.lineId == null && it.rule != "R6" }) PinBox(p, f.confirmed) { a -> answer(p, a) }
     }
 }
 
@@ -157,7 +172,8 @@ private fun LineCard(
 
 @Composable
 private fun PinBox(p: com.midknightltd.chalkticket.data.PinView, locked: Boolean, onAnswer: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner), modifier = Modifier.testTag("pin:${p.rule}")) {
+    // The bottom pad keeps the answer chips 12 or more from the buttons under the box.
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner), modifier = Modifier.testTag("pin:${p.rule}").padding(bottom = if (locked) 0.dp else 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
             PinMark(p.red)
             Text(p.text, style = Type.label.copy(color = if (p.red) Tokens.pinRed else Tokens.thread), modifier = Modifier.weight(1f))

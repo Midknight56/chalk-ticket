@@ -29,12 +29,12 @@ object Seed {
         return core.createTicket(Core.TicketDraft(core.newNumber(), garment, label, due, rush, c))!!
     }
 
-    fun line(core: Core, note: String, quote: String, part: Part, op: Op, side: Side, cm: Long, origin: LineOrigin = LineOrigin.device): Line {
+    fun line(core: Core, note: String, quote: String, part: Part, op: Op, side: Side, cm: Long, origin: LineOrigin = LineOrigin.device, clauses: List<String>? = null): Line {
         val start = note.indexOf(quote)
         return Line(
             id = core.newId(), part = part, op = op, side = side, amount = cm.toDouble(), inputText = "$cm",
             nm = Units.nmOf(Rational(cm, 1), LengthUnit.CM).nm, unit = LineUnit.cm,
-            quote = quote, quoteStart = start, quoteEnd = start + quote.length, status = LineStatus.proposed, origin = origin,
+            quote = quote, quoteStart = start, quoteEnd = start + quote.length, status = LineStatus.proposed, origin = origin, sourceClauseIds = clauses,
         )
     }
 
@@ -42,8 +42,10 @@ object Seed {
     fun readFitting(core: Core, id: String, confirm: Boolean): String {
         val note = "Shorten left leg 2 cm. Take in waist 3 cm. Customer prefers a slim fit."
         val f = core.newFitting(id, note, "mixed")!!
-        core.upsertLine(id, f.id, line(core, note, "Shorten left leg 2 cm", Part.leg_hem, Op.shorten, Side.left, 2, LineOrigin.device))
-        core.upsertLine(id, f.id, line(core, note, "Take in waist 3 cm", Part.waist, Op.take_in, Side.none, 3, LineOrigin.cloud))
+        val clauses = f.review!!.clauses
+        fun at(q: String) = note.indexOf(q).let { s -> clauses.filter { s >= it.start && s < it.end }.map { it.id } }
+        core.upsertLine(id, f.id, line(core, note, "Shorten left leg 2 cm", Part.leg_hem, Op.shorten, Side.left, 2, LineOrigin.device, at("Shorten left leg 2 cm")))
+        core.upsertLine(id, f.id, line(core, note, "Take in waist 3 cm", Part.waist, Op.take_in, Side.none, 3, LineOrigin.cloud, at("Take in waist 3 cm")))
         if (confirm) {
             val last = core.workspace.value.fittings[id]!!.first { it.id == f.id }.review!!.clauses.last()
             core.markRemark(id, f.id, last.id)

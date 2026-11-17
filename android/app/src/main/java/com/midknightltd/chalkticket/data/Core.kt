@@ -233,7 +233,8 @@ class Core(val env: Env) {
     }
 
     private fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
-        val next = change(ws.value).let { it.copy(unsynced = it.unsynced + dirty) }
+        val (counted, more) = withPinCounts(change(ws.value), dirty)
+        val next = counted.copy(unsynced = counted.unsynced + dirty + more)
         return try {
             env.store.saveWorkspace(next)
             ws.value = next
