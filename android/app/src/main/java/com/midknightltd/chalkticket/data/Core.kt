@@ -194,6 +194,10 @@ class Core(val env: Env) {
         router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_second_reader")) }))
         router.register(Feature(Features.PRICES, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_long")) }))
         router.register(Feature(Features.COPY, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_copy")) }))
+        queue.register("second_read") { job, _ ->
+            val (t, f) = (job.target ?: return@register HandlerResult.Fail("no target")).split('/').let { it[0] to it[1] }
+            runSecondRead(t, f, ask = false)
+        }
         queue.register("read_note") { job, _ -> runQueuedRead(job.target ?: return@register HandlerResult.Fail("no target"), job.payload.orEmpty()) }
     }
 
@@ -463,8 +467,10 @@ class Core(val env: Env) {
             remarks = (ticket.remarks + confirmed.remarks).distinct().take(20),
             updatedAt = t,
         )
-        return save({ it.copy(fittings = it.fittings + (ticketId to fittings), tickets = it.tickets + (ticketId to newTicket)) },
+        val ok = save({ it.copy(fittings = it.fittings + (ticketId to fittings), tickets = it.tickets + (ticketId to newTicket)) },
             "fitting/$ticketId/$fittingId", "ticket/$ticketId")
+        if (ok) startSecondRead(ticketId, fittingId)
+        return ok
     }
 
     // ---- reading a note ----
@@ -482,8 +488,8 @@ class Core(val env: Env) {
         }
     }
 
-    private fun earlierLines(ticketId: String, cap: Int): String {
-        val lines = state(ticketId).lines.takeLast(cap)
+    private fun earlierLines(ticketId: String, cap: Int, uptoSeq: Int? = null): String {
+        val lines = state(ticketId, uptoSeq).lines.takeLast(cap)
         if (lines.isEmpty()) return "none"
         return lines.joinToString("\n") { l ->
             val amount = l.nm?.let { com.midknightltd.chalkticket.logic.Units.amountText(it, unit) } ?: ""
@@ -491,11 +497,11 @@ class Core(val env: Env) {
         }
     }
 
-    fun promptFor(ticketId: String, text: String, small: Boolean): String {
+    fun promptFor(ticketId: String, text: String, small: Boolean, uptoSeq: Int? = null): String {
         val garment = ws.value.tickets[ticketId]?.garment ?: "other"
         return Shared.text("prompts/read.txt")
             .replace("{GARMENT}", garment)
-            .replace("{EARLIER}", earlierLines(ticketId, if (small) 4 else 12))
+            .replace("{EARLIER}", earlierLines(ticketId, if (small) 4 else 12, uptoSeq))
             .replace("{TEXT}", text)
     }
 

@@ -49,6 +49,8 @@ import com.midknightltd.chalkticket.data.approveBlocker
 import com.midknightltd.chalkticket.data.outOfDate
 import com.midknightltd.chalkticket.data.pickUp
 import com.midknightltd.chalkticket.data.secondReaderState
+import com.midknightltd.chalkticket.data.openSecondReaderDiffs
+import com.midknightltd.chalkticket.data.keepSecondReaderDiff
 import com.midknightltd.chalkticket.data.setState
 import com.midknightltd.chalkticket.data.sheetLines
 import com.midknightltd.chalkticket.data.totalsFor
@@ -172,6 +174,24 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
         if (totals != null) PriceRows(core, totals.subtotalMinor, totals.rushMinor, totals.taxMinor, totals.totalMinor, t.rush)
         if (totals?.capOk == false) Text(S("s9.capTotal"), style = Type.label.copy(color = Tokens.pinRed))
         Text(sr.line, style = Type.body, modifier = Modifier.testTag("s9:sr"))
+        // Second reader differences still open (16.A3): each one is kept or fixed in a new fitting.
+        for ((fit, d) in core.openSecondReaderDiffs(id)) {
+            val diffId = (d["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: continue
+            val text = (d["text"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+            val quote = (d["quote"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+            PaperCard(tag = "srdiff:$diffId") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    PinMark(false)
+                    val missing = (d["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "missing"
+                    Text(if (missing) S("s9.sr.missing") else S("pin.R16", "diff" to text), style = Type.label.copy(color = Tokens.thread), modifier = Modifier.weight(1f))
+                }
+                if (quote.isNotBlank() && !text.contains(quote)) Text("“$quote”", style = Type.small)
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    PaperButton(S("ans.keep_mine"), { core.keepSecondReaderDiff(id, fit.id, diffId) }, Modifier.weight(1f), tag = "keep:$diffId")
+                    PaperButton(S("ans.fix_new_fitting"), { nav.go(Route.Note(id)) }, Modifier.weight(1f), tag = "fix:$diffId")
+                }
+            }
+        }
         SwitchRow(S("s9.agreed"), agreed, { agreed = it })
         PaperButton(S("s9.copy"), { nav.go(Route.Copy(id)) }, Modifier.fillMaxWidth())
     }

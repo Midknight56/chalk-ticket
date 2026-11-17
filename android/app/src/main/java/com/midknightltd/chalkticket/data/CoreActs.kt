@@ -63,6 +63,7 @@ fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
         return com.midknightltd.chalkticket.ui.S("s9.blocked.cut", "where" to Sentences.whereOf(l.line.part.name, l.line.side.name))
     }
     if ((workspace.value.tickets[ticketId]?.openPins ?: 0) > 0) return com.midknightltd.chalkticket.ui.S("s9.blocked.pins")
+    if (secondReaderBlocks(ticketId)) return com.midknightltd.chalkticket.ui.S("s9.sr.keepConfirmed")
     return null
 }
 

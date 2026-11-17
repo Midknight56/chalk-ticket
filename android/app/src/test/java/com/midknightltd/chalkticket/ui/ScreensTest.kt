@@ -94,6 +94,16 @@ class ScreensTest(private val phone: Phone) {
         Seed.readFitting(w.core, id, confirm = true)
         shoot("S9-approve", w, Route.Approve(id))
     }
+    @Test fun s9ApproveSecondReaderDiffers() {
+        val w = DebugWorld(scope(), answers = listOf(com.midknightltd.hybridkit.fake.FakeAnswer("second_read", obj = kotlinx.serialization.json.Json.parseToJsonElement("{\"lines\":[]}"))))
+        Seed.shop(w.core)
+        kotlinx.coroutines.runBlocking { w.core.start() }
+        w.core.whatGoesUp.presenter = com.midknightltd.hybridkit.preview.PreviewPresenter { com.midknightltd.hybridkit.preview.Decision.SEND }
+        Seed.prices(w.core)
+        val id = Seed.ticket(w.core, rush = true)
+        Seed.readFitting(w.core, id, confirm = true)
+        shoot("S9-approve-second-differs", w, Route.Approve(id))
+    }
     @Test fun s10JobTicket() = shop().let { w -> val (id, v) = Seed.approved(w.core); shoot("S10-job-ticket", w, Route.JobTicket(id, v)) }
     @Test fun s11Pickup() = shop().let { w -> shoot("S11-pickup", w, Route.Pickup(Seed.approved(w.core).first)) }
     @Test fun s12HistoryEmpty() = shoot("S12-history-empty", shop(), Route.History)
