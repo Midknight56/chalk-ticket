@@ -1,0 +1,1751 @@
+{
+ "$comment": "Spec 6f and 16.A1b (T-08 to T-12, R-01 to R-12). A line's quoteStart is the index of its quote in the note (the occurrence-th copy, 0 when left out); sourceClauseIds are the clauses it overlaps, empty when noPlace is true. status defaults to proposed and origin to device. remarkClauses are clause texts marked 'It is a remark'. expect lists each line's open pins in precedence order. boxed lists the clause texts with R6. The asymOk value '@asym:part|family|leftSigned|rightSigned' means SHA-256 of that text after '@asym:'.",
+ "cases": [
+  {
+   "name": "shorten 30 cm: no pin",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 30 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "shorten hem 30 cm",
+      "amount": 30,
+      "nm": 300000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "shorten 30.01 cm: R11",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 30.01 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "shorten hem 30.01 cm",
+      "amount": 30.01,
+      "nm": 300100000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R11"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "shorten 11.81 in: no pin",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 11.81 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "in",
+      "basis": "unstated",
+      "quote": "shorten hem 11.81 in",
+      "amount": 11.81,
+      "nm": 299974000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "shorten 11.82 in: R11 offers cm",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 11.82 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "in",
+      "basis": "unstated",
+      "quote": "shorten hem 11.82 in",
+      "amount": 11.82,
+      "nm": 300228000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R11"
+    ]
+   },
+   "boxed": [],
+   "answers": {
+    "a": [
+     "keep_range",
+     "make_cm",
+     "edit"
+    ]
+   }
+  },
+  {
+   "name": "R5: before 2 cm, now 1 in",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "take in waist 2 cm",
+     "lines": [
+      {
+       "id": "w",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "total",
+       "quote": "take in waist 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "take in waist 1 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "in",
+      "basis": "total",
+      "quote": "take in waist 1 in",
+      "amount": 1,
+      "nm": 25400000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R5"
+    ]
+   },
+   "boxed": [],
+   "vars": {
+    "a": {
+     "old": "2",
+     "oldUnit": "cm",
+     "amount": "1",
+     "unit": "in",
+     "converted": "2.54"
+    }
+   }
+  },
+  {
+   "name": "R5: same number, different unit",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "shorten left leg 2 cm",
+     "lines": [
+      {
+       "id": "l",
+       "part": "leg_hem",
+       "op": "shorten",
+       "side": "left",
+       "unit": "cm",
+       "basis": "total",
+       "quote": "shorten left leg 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "shorten left leg 2 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "in",
+      "basis": "total",
+      "quote": "shorten left leg 2 in",
+      "amount": 2,
+      "nm": 50800000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R5"
+    ]
+   },
+   "boxed": [],
+   "vars": {
+    "a": {
+     "converted": "5.08",
+     "same": "1"
+    }
+   }
+  },
+  {
+   "name": "R5: cm then cm, no pin",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "shorten left leg 2 cm",
+     "lines": [
+      {
+       "id": "l",
+       "part": "leg_hem",
+       "op": "shorten",
+       "side": "left",
+       "unit": "cm",
+       "basis": "total",
+       "quote": "shorten left leg 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "shorten left leg 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "cm",
+      "basis": "total",
+      "quote": "shorten left leg 3 cm",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R5: answered",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "take in waist 2 cm",
+     "lines": [
+      {
+       "id": "w",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "total",
+       "quote": "take in waist 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "take in waist 1 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "in",
+      "basis": "total",
+      "quote": "take in waist 1 in",
+      "amount": 1,
+      "nm": 25400000,
+      "unitConfirmed": true
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R9: nothing before, no pin",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "take in waist 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R9: unstated on a key held before",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "take in waist 2 cm",
+     "lines": [
+      {
+       "id": "w",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "take in waist 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "take in waist 1 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "take in waist 1 cm",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R9"
+    ]
+   },
+   "boxed": [],
+   "vars": {
+    "a": {
+     "Where": "Waist",
+     "old": "2 cm",
+     "sum": "3 cm"
+    }
+   }
+  },
+  {
+   "name": "R9: resolved",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "take in waist 2 cm",
+     "lines": [
+      {
+       "id": "w",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "take in waist 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "take in waist 1 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "take in waist 1 cm",
+      "amount": 1,
+      "nm": 10000000,
+      "basisResolved": "additional"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R10: left 1.5, right 2",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten left leg 1.5 cm, right leg 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "shorten left leg 1.5 cm",
+      "amount": 1.5,
+      "nm": 15000000
+     },
+     {
+      "id": "b",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "right",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "right leg 2 cm",
+      "amount": 2,
+      "nm": 20000000,
+      "meaningConfirmed": true
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R10"
+    ],
+    "b": [
+     "R10"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R10: acknowledged",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten left leg 1.5 cm, right leg 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "shorten left leg 1.5 cm",
+      "amount": 1.5,
+      "nm": 15000000
+     },
+     {
+      "id": "b",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "right",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "right leg 2 cm",
+      "amount": 2,
+      "nm": 20000000,
+      "meaningConfirmed": true
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": [
+     "@asym:leg_hem|LENGTH|-15000000|-20000000"
+    ]
+   },
+   "expect": {
+    "a": [],
+    "b": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R12: let out 1.5 cm with 1.5 cm there",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": [
+     {
+      "part": "waist",
+      "side": "none",
+      "amount": 1.5,
+      "unit": "cm"
+     }
+    ]
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 1.5 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "let out waist 1.5 cm",
+      "amount": 1.5,
+      "nm": 15000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R12: let out 1.51 cm",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": [
+     {
+      "part": "waist",
+      "side": "none",
+      "amount": 1.5,
+      "unit": "cm"
+     }
+    ]
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 1.51 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "let out waist 1.51 cm",
+      "amount": 1.51,
+      "nm": 15100000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R12"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R28: no allowance typed",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 1.51 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "let out waist 1.51 cm",
+      "amount": 1.51,
+      "nm": 15100000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R28"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R4: waist never, pocket may, leg hem must",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 2 cm. Move pocket. Shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "take in waist 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "b",
+      "part": "pocket",
+      "op": "move",
+      "side": "none",
+      "unit": "none",
+      "basis": "unstated",
+      "quote": "Move pocket"
+     },
+     {
+      "id": "c",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "Shorten hem 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [],
+    "b": [],
+    "c": [
+     "R4"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R2 and R3",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem. take in waist 2",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "none",
+      "basis": "unstated",
+      "quote": "shorten hem"
+     },
+     {
+      "id": "b",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "none",
+      "basis": "unstated",
+      "quote": "take in waist 2",
+      "amount": 2
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R2"
+    ],
+    "b": [
+     "R3"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R21 on 'Waist now 1 in total.' with R5; 'Left hem as before.' gets nothing",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "Take in waist 2 cm. Shorten left leg 2 cm.",
+     "lines": [
+      {
+       "id": "w",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "total",
+       "quote": "Take in waist 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      },
+      {
+       "id": "l",
+       "part": "leg_hem",
+       "op": "shorten",
+       "side": "left",
+       "unit": "cm",
+       "basis": "total",
+       "quote": "Shorten left leg 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "Waist now 1 in total. Left hem as before.",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "in",
+      "basis": "total",
+      "quote": "Waist now 1 in total",
+      "amount": 1,
+      "nm": 25400000
+     },
+     {
+      "id": "b",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "none",
+      "basis": "same_as_before",
+      "quote": "Left hem as before"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R21",
+     "R5"
+    ],
+    "b": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R21: negation",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "jacket",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "do not shorten the sleeves 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "sleeve_hem",
+      "op": "shorten",
+      "side": "both",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "do not shorten the sleeves 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R21"
+    ]
+   },
+   "boxed": [],
+   "answers": {
+    "a": [
+     "op:shorten",
+     "op:lengthen",
+     "drop_planned",
+     "edit"
+    ]
+   }
+  },
+  {
+   "name": "R21: confirmed meaning",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "jacket",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "do not shorten the sleeves 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "sleeve_hem",
+      "op": "lengthen",
+      "side": "both",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "do not shorten the sleeves 2 cm",
+      "amount": 2,
+      "nm": 20000000,
+      "meaningConfirmed": true
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R28"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R23: left and right with two amounts (R22 not shown)",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten left 2 cm right 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "unit": "none",
+      "basis": "unstated",
+      "quote": "shorten left 2 cm right 3 cm"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R23"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R22: a range",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2-3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "none",
+      "basis": "unstated",
+      "quote": "shorten hem 2-3 cm"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R21",
+     "R22"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R24: quote at two places",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "hem 2 cm. Lining hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "hem 2 cm",
+      "amount": 2,
+      "nm": 20000000,
+      "noPlace": true
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R21",
+     "R24"
+    ]
+   },
+   "boxed": [
+    "Lining hem 2 cm"
+   ]
+  },
+  {
+   "name": "R7: two totals for one key",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 2 cm. take in waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "total",
+      "quote": "take in waist 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "b",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "total",
+      "quote": "take in waist 3 cm",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [],
+    "b": [
+     "R7"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R8: opposite ops at one place",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 2 cm. let out waist 1 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "total",
+      "quote": "take in waist 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "b",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "unit": "cm",
+      "basis": "total",
+      "quote": "let out waist 1 cm",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [],
+    "b": [
+     "R8",
+     "R28"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "equal repeated totals: no pin",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 2 cm. take in waist 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "total",
+      "quote": "take in waist 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "b",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "total",
+      "quote": "take in waist 2 cm",
+      "amount": 2,
+      "nm": 20000000,
+      "noPlace": true,
+      "occurrence": 1,
+      "meaningConfirmed": true
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [],
+    "b": [
+     "R24"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R19: cancel with no target",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [
+    {
+     "id": "f1",
+     "seq": 1,
+     "status": "confirmed",
+     "noteText": "take in waist 2 cm",
+     "lines": [
+      {
+       "id": "w",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "total",
+       "quote": "take in waist 2 cm",
+       "amount": 2,
+       "nm": 20000000,
+       "status": "confirmed"
+      }
+     ],
+     "remarks": [],
+     "removedKeys": [],
+     "asymOk": []
+    }
+   ],
+   "current": {
+    "id": "f2",
+    "seq": 2,
+    "status": "draft",
+    "noteText": "skip the waist",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "cancel",
+      "side": "none",
+      "unit": "none",
+      "basis": "unstated",
+      "quote": "skip the waist"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R19"
+    ]
+   },
+   "boxed": [],
+   "answers": {
+    "a": [
+     "target:waist|none|WIDTH",
+     "none_of_these"
+    ]
+   }
+  },
+  {
+   "name": "R20: as before with nothing planned",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "hem as before",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "none",
+      "basis": "same_as_before",
+      "quote": "hem as before"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R20"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R25: finished and change on one place",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "finished hem 80 cm. shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "cm",
+      "basis": "finished",
+      "quote": "finished hem 80 cm",
+      "amount": 80,
+      "nm": 800000000,
+      "meaningConfirmed": true
+     },
+     {
+      "id": "b",
+      "part": "hem",
+      "op": "shorten",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "shorten hem 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R25"
+    ],
+    "b": [
+     "R25"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R27: taper needs extent and scope",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "taper legs 1 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "knee",
+      "op": "taper",
+      "side": "both",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "taper legs 1 cm",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R27"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R27: answered",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "taper legs 1 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "knee",
+      "op": "taper",
+      "side": "both",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "taper legs 1 cm",
+      "amount": 1,
+      "nm": 10000000,
+      "extent": "From knee",
+      "measurementScope": "each_side"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "R18: skirts have no leg hem",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "skirt",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten left leg 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "shorten left leg 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": [
+     "R18"
+    ]
+   },
+   "boxed": []
+  },
+  {
+   "name": "R-01: accepting only the left line leaves the right clause boxed",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "Shorten left leg 1.5 cm, right leg 2 cm.",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "Shorten left leg 1.5 cm",
+      "amount": 1.5,
+      "nm": 15000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": [
+    "right leg 2 cm."
+   ]
+  },
+  {
+   "name": "an unused number keeps a clause boxed",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten left 2 cm right 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "shorten left 2 cm",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": [
+    "shorten left 2 cm right 3 cm"
+   ]
+  },
+  {
+   "name": "a remark clears a clause",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "Waist 2 cm. Customer is happy.",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "Waist 2 cm",
+      "amount": 2,
+      "nm": 20000000,
+      "meaningConfirmed": true
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": [],
+    "remarkClauses": [
+     "Customer is happy."
+    ]
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": []
+  },
+  {
+   "name": "a rejected line covers nothing",
+   "shopUnit": "cm",
+   "ticket": {
+    "garment": "trousers",
+    "allowances": []
+   },
+   "earlier": [],
+   "current": {
+    "id": "f1",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "Waist 2 cm.",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "unit": "cm",
+      "basis": "unstated",
+      "quote": "Waist 2 cm",
+      "amount": 2,
+      "nm": 20000000,
+      "status": "rejected"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "expect": {
+    "a": []
+   },
+   "boxed": [
+    "Waist 2 cm."
+   ]
+  }
+ ]
+}
