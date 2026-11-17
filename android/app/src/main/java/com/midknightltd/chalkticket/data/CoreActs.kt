@@ -1,0 +1,283 @@
+package com.midknightltd.chalkticket.data
+
+import com.midknightltd.chalkticket.ai.CopyAnswer
+import com.midknightltd.chalkticket.ai.PricesAnswer
+import com.midknightltd.chalkticket.ai.firebaseAISchema
+import com.midknightltd.chalkticket.logic.CodeLine
+import com.midknightltd.chalkticket.logic.Digest
+import com.midknightltd.chalkticket.logic.EntryKind
+import com.midknightltd.chalkticket.logic.Garment
+import com.midknightltd.chalkticket.logic.Match
+import com.midknightltd.chalkticket.logic.Op
+import com.midknightltd.chalkticket.logic.Part
+import com.midknightltd.chalkticket.logic.Price
+import com.midknightltd.chalkticket.logic.PriceRow
+import com.midknightltd.chalkticket.logic.Sentences
+import com.midknightltd.chalkticket.logic.Shared
+import com.midknightltd.chalkticket.logic.StateLine
+import com.midknightltd.chalkticket.logic.TotalsOptions
+import com.midknightltd.chalkticket.logic.VersionCodeInput
+import com.midknightltd.hybridkit.ai.KitPrompt
+import com.midknightltd.hybridkit.ai.KitSchema
+import com.midknightltd.hybridkit.base.CloudState
+import com.midknightltd.hybridkit.core.FailureKind
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.Payload
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+
+// ---- approve, the job ticket, pickup ----
+
+/** One line of the approval sheet: its plain sentence, whether it shortens, and its price. */
+data class SheetLine(val line: StateLine, val key: String, val sentence: String, val isShorten: Boolean, val priceMinor: Long, val priced: Boolean)
+
+fun Core.sheetLines(ticketId: String, overrides: Map<String, Long> = emptyMap()): List<SheetLine> {
+    val t = workspace.value.tickets[ticketId] ?: return emptyList()
+    val rows = workspace.value.priceRows.map { PriceRow(it.id, it.label, it.garment, it.part, Op.fromString(it.op), it.priceMinor, it.currency, it.chargeScope, it.updatedAt) }
+    return state(ticketId).lines.map { l ->
+        val key = l.keys.firstOrNull() ?: "${l.part}:${l.side}:${l.op}"
+        val match = Price.matchRow(rows, Garment.fromString(t.garment), l.part, l.op)
+        val auto = when (match) {
+            is Match.Row -> Price.linePrice(l.side, match.row.priceMinor, match.row.chargeScope)
+            is Match.Choose -> Price.linePrice(l.side, match.rows.first().priceMinor, match.rows.first().chargeScope)
+            Match.None -> 0L
+        }
+        val price = overrides[key] ?: auto
+        SheetLine(l, key, Sentences.sentenceFor(l), l.op == Op.shorten && l.kind != EntryKind.job, price, match != Match.None || key in overrides)
+    }
+}
+
+fun Core.totalsFor(ticketId: String, lines: List<SheetLine>) = workspace.value.tickets[ticketId]?.let { t ->
+    val s = shop
+    Price.totals(lines.sumOf { it.priceMinor }, TotalsOptions(t.rush, s?.rushPct ?: 0.0, s?.taxPct ?: 0.0))
+}
+
+/** Why "Hold to approve" is off, or null when it is on. */
+fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
+    val lines = sheetLines(ticketId)
+    lines.firstOrNull { it.isShorten && cuts[it.key] == null }?.let { l ->
+        return com.midknightltd.chalkticket.ui.S("s9.blocked.cut", "where" to Sentences.whereOf(l.line.part.name, l.line.side.name))
+    }
+    if ((workspace.value.tickets[ticketId]?.openPins ?: 0) > 0) return com.midknightltd.chalkticket.ui.S("s9.blocked.pins")
+    return null
+}
+
+/** Writes the version and the ticket summary in one write (16.A9 step 5). [versionId] is made when the hold starts. */
+fun Core.approve(ticketId: String, versionId: String, cuts: Map<String, String>, overrides: Map<String, Long>, customerAgreed: Boolean, secondReader: String): Version? {
+    val w = workspace.value
+    val t = w.tickets[ticketId] ?: return null
+    w.versionsOf(ticketId).firstOrNull { it.id == versionId }?.let { return it }
+    val s = shop ?: return null
+    val fitting = w.fittingsOf(ticketId).lastOrNull { it.confirmed } ?: return null
+    val lines = sheetLines(ticketId, overrides)
+    val totals = totalsFor(ticketId, lines) ?: return null
+    val n = (w.versionsOf(ticketId).maxOfOrNull { it.n } ?: 0) + 1
+    val vLines = lines.map {
+        VersionLine(it.key, it.sentence, it.line.part.name, it.line.side.name, it.line.op.name, it.line.nm, it.line.unit.name, if (it.isShorten) cuts[it.key] ?: "na" else "na", it.priceMinor)
+    }
+    val code = Digest.versionCode(VersionCodeInput(t.number, n, vLines.map { CodeLine(it.key, it.nm, it.cut, it.priceMinor) }, totals.totalMinor))
+    val snapshot = SnapshotTicket(t.number, t.garment, t.label, t.dueDate)
+    val at = now()
+    val draft = buildJsonObject {
+        put("ticketId", ticketId); put("n", n); put("fittingId", fitting.id); put("code", code)
+        put("number", t.number); put("garment", t.garment); put("label", t.label); put("dueDate", t.dueDate)
+        put("totalMinor", totals.totalMinor)
+        put("lines", kotlinx.serialization.json.JsonArray(vLines.map { StoreJson.encodeToJsonElement(VersionLine.serializer(), it) }))
+    }
+    val v = Version(
+        id = versionId, ticketId = ticketId, n = n, fittingId = fitting.id, basedOnVersion = w.versionsOf(ticketId).firstOrNull()?.id,
+        fittingSeq = fitting.seq, lines = vLines, remarks = t.remarks, currency = s.currency, taxPct = s.taxPct, rushPct = s.rushPct,
+        subtotalMinor = totals.subtotalMinor, rushMinor = totals.rushMinor, taxMinor = totals.taxMinor, totalMinor = totals.totalMinor,
+        customerAgreedAt = if (customerAgreed) at else null, secondReader = secondReader, code = code, ticketSnapshot = snapshot,
+        approvalDigest = Digest.approvalDigest(draft), approvedAt = at,
+    )
+    val newTicket = t.copy(
+        state = "approved", currentVersion = n, currentVersionId = v.id, approvedFittingSeq = fitting.seq, stale = false,
+        cutChoices = vLines.filter { it.cut != "na" && it.nm != null }.map { CutChoice(it.key, it.cut, it.nm!!, Digest.sha256Hex(it.sentence)) },
+        updatedAt = at,
+    )
+    val ok = saveRaw({ it.copy(versions = it.versions + (ticketId to (it.versions[ticketId].orEmpty() + v)), tickets = it.tickets + (ticketId to newTicket)) },
+        "version/$ticketId/${v.id}", "ticket/$ticketId")
+    return if (ok) v else null
+}
+
+/** True when a later fitting changed the ticket after the newest version (rule R13). */
+fun Core.outOfDate(ticketId: String): Boolean {
+    val v = workspace.value.versionsOf(ticketId).firstOrNull() ?: return false
+    val newest = workspace.value.fittingsOf(ticketId).lastOrNull { it.confirmed } ?: return false
+    return newest.seq > v.fittingSeq
+}
+
+fun Core.setState(ticketId: String, state: String): Boolean = updateTicket(ticketId) { it.copy(state = state) }
+
+fun Core.pickUp(ticketId: String, paidMinor: Long, remark: String): Boolean = updateTicket(ticketId) {
+    it.copy(state = "picked_up", paidMinor = paidMinor, pickedUpAt = now(), remarks = if (remark.isBlank()) it.remarks else (it.remarks + remark.take(280)).take(20))
+}
+
+fun Core.cancelTicket(ticketId: String): Boolean = setState(ticketId, "cancelled")
+
+/** "Start another fitting" on a closed ticket: a linked ticket for the garment as it is now (16.A2). */
+fun Core.startAnother(ticketId: String): String? {
+    val t = workspace.value.tickets[ticketId] ?: return null
+    return createTicket(Core.TicketDraft(newNumber(), t.garment, t.label, com.midknightltd.chalkticket.logic.Dates.defaultDue(env.today()), false))
+        ?.also { id -> updateTicket(id) { it.copy(previousTicketId = ticketId, customerRef = t.customerRef) } }
+}
+
+// ---- prices ----
+
+fun Core.savePrice(row: PriceRowRec): Boolean {
+    val t = now()
+    val r = row.copy(updatedAt = t, createdAt = row.createdAt.ifEmpty { t })
+    return saveRaw({ w -> w.copy(priceRows = w.priceRows.filter { it.id != r.id } + r) }, "price/${r.id}")
+}
+
+fun Core.removePrice(id: String): Boolean = saveRaw({ w -> w.copy(priceRows = w.priceRows.filter { it.id != id }) })
+
+data class FoundPrice(val row: PriceRowRec, val keep: Boolean, val twoPrices: Boolean, val check: Boolean)
+
+sealed interface ImportResult {
+    data class Rows(val rows: List<FoundPrice>, val dropped: Int, val side: Side) : ImportResult
+    data object Queued : ImportResult
+    data object NotSent : ImportResult
+    data class Failed(val kind: FailureKind) : ImportResult
+}
+
+/** "Read the list": shows what goes up, then reads the pasted list in the cloud (spec 5f). Quotes must be in the list. */
+suspend fun Core.importPrices(text: String): ImportResult {
+    if (cloudState() != CloudState.ON) return ImportResult.NotSent
+    val prompt = Shared.text("prompts/prices.txt").replace("{TEXT}", text).replace("{CURRENCY}", shop?.currency ?: "USD")
+    val payload = Payload(Features.PRICES, prompt)
+    if (whatGoesUp.ask(payload, alwaysAsk = true) != Decision.SEND) return ImportResult.NotSent
+    saveRaw({ it.copy(lastSent = SentRecord(Features.PRICES, payload.text, payload.totalBytes, now())) })
+    if (!online) {
+        queue.enqueue("price_list", payload = text)
+        return ImportResult.Queued
+    }
+    val r = router.obj(Features.PRICES, KitPrompt(prompt), KitSchema(PricesAnswer.serializer(), "schemas/ai/prices.wire.json") { PricesAnswer.firebaseAISchema() })
+    return when (val m = r.map { it.rows }) {
+        is Mapped.Failed -> ImportResult.Failed(m.kind)
+        is Mapped.Ok -> {
+            val digits = Price.currencyDigits(shop?.currency ?: "USD")
+            var dropped = 0
+            val t = now()
+            val importId = newId()
+            val found = m.value.mapNotNull { p ->
+                val minor = Math.round(p.price * Math.pow(10.0, digits.toDouble()))
+                if (p.quote.isBlank() || !text.contains(p.quote.trim()) || minor <= 0) { dropped++; return@mapNotNull null }
+                PriceRowRec(id = newId(), label = p.label.take(60).ifBlank { p.quote.take(60) }, garment = p.garment, part = p.part, op = p.op,
+                    priceMinor = minor, currency = shop?.currency ?: "USD", quote = p.quote.take(280), importId = importId, origin = "cloud", createdAt = t, updatedAt = t)
+            }
+            val dupKeys = found.groupBy { Triple(it.garment, it.part, it.op) }.filter { it.value.size > 1 }.keys
+            val numbers = Regex("\\d+(?:[.,]\\d+)?")
+            ImportResult.Rows(found.map { r2 ->
+                val inQuote = numbers.findAll(r2.quote.orEmpty()).map { it.value.replace(',', '.').toDoubleOrNull() }.toList()
+                val check = inQuote.none { it != null && Math.round(it * Math.pow(10.0, digits.toDouble())) == r2.priceMinor }
+                FoundPrice(r2, keep = true, twoPrices = Triple(r2.garment, r2.part, r2.op) in dupKeys, check = check)
+            }, dropped, m.side)
+        }
+    }
+}
+
+fun Core.saveImported(rows: List<FoundPrice>): Int {
+    val keep = rows.filter { it.keep }.map { it.row }
+    if (keep.isEmpty()) return 0
+    val ok = saveRaw({ w -> w.copy(priceRows = w.priceRows + keep) }, *keep.map { "price/${it.id}" }.toTypedArray())
+    return if (ok) keep.size else 0
+}
+
+// ---- customer copy ----
+
+sealed interface CopyResult {
+    data class Ready(val sentences: List<String>, val side: Side) : CopyResult
+    data object NeedsSignal : CopyResult
+    data object Failed : CopyResult
+}
+
+/** The fixed sentences of the approval sheet in another language, written by a model and checked by code (spec 5g). */
+suspend fun Core.copyIn(ticketId: String, language: String): CopyResult {
+    val english = sheetLines(ticketId).map { it.sentence }
+    if (english.isEmpty()) return CopyResult.Ready(emptyList(), Side.APP)
+    val name = mapOf("es" to "Spanish", "fr" to "French")[language] ?: return CopyResult.Failed
+    if (!gate.isReady && (cloudState() != CloudState.ON || !online)) return CopyResult.NeedsSignal
+    val prompt = Shared.text("prompts/copy.txt").replace("{LANGUAGE}", name).replace("{TEXT}", english.joinToString("\n"))
+    if (!gate.isReady) {
+        val p = Payload(Features.COPY, prompt)
+        if (whatGoesUp.ask(p) != Decision.SEND) return CopyResult.NeedsSignal
+    }
+    val r = router.obj(Features.COPY, KitPrompt(prompt), KitSchema(CopyAnswer.serializer(), "schemas/ai/copy.wire.json") { CopyAnswer.firebaseAISchema() })
+    return when (val m = r.map { it.sentences }) {
+        is Mapped.Failed -> if (m.kind == FailureKind.OFFLINE) CopyResult.NeedsSignal else CopyResult.Failed
+        is Mapped.Ok -> {
+            // Same count, and every number and unit kept exactly (rules 1 to 3 of the prompt).
+            val nums = Regex("\\d+(?:[.,]\\d+)?|½|¼|¾|\\bcm\\b|\\bin\\b")
+            val ok = m.value.size == english.size && m.value.zip(english).all { (a, b) ->
+                nums.findAll(b).map { it.value }.toList().filter { it != "in" }.all { a.contains(it) }
+            }
+            if (ok) CopyResult.Ready(m.value, m.side) else CopyResult.Failed
+        }
+    }
+}
+
+// ---- data: backup, clear, delete ----
+
+fun Core.backupJson(includeCustomers: Boolean): String {
+    val w = workspace.value
+    val o = buildJsonObject {
+        put("app", "chalk-ticket"); put("schemaVersion", 1); put("savedAt", now())
+        put("workspace", StoreJson.encodeToJsonElement(Workspace.serializer(), w.copy(unsynced = emptySet(), drafts = emptyMap(), lastSent = null)))
+        if (includeCustomers) put("customers", StoreJson.encodeToJsonElement(CustomerBook.serializer(), customers.value))
+    }
+    return o.toString()
+}
+
+data class BackupPreview(val tickets: Int, val newerHere: Int, val mismatch: Boolean, val customers: Int)
+
+fun Core.previewBackup(text: String): BackupPreview? = runCatching {
+    val o = StoreJson.parseToJsonElement(text).jsonObject
+    if ((o["app"] as? JsonPrimitive)?.content != "chalk-ticket") return null
+    val w = StoreJson.decodeFromJsonElement(Workspace.serializer(), o.getValue("workspace"))
+    val here = workspace.value.tickets
+    val mismatch = w.fittings.any { (tid, fs) -> fs.any { f -> workspace.value.fittings[tid]?.firstOrNull { it.id == f.id }?.let { it != f.copy(updatedAt = it.updatedAt) && it.noteText != f.noteText } == true } }
+    BackupPreview(w.tickets.size, w.tickets.count { (id, t) -> here[id]?.let { it.updatedAt > t.updatedAt } == true }, mismatch,
+        (o["customers"] as? JsonObject)?.let { StoreJson.decodeFromJsonElement(CustomerBook.serializer(), it).customers.size } ?: 0)
+}.getOrNull()
+
+/** Adds records by id; a record that is already here stays as it is (section 4g). */
+fun Core.mergeBackup(text: String): Boolean {
+    val o = runCatching { StoreJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
+    val w = runCatching { StoreJson.decodeFromJsonElement(Workspace.serializer(), o.getValue("workspace")) }.getOrNull() ?: return false
+    val dirty = mutableListOf<String>()
+    val ok = saveRaw({ cur ->
+        val tickets = cur.tickets + w.tickets.filterKeys { it !in cur.tickets }.also { m -> m.keys.forEach { dirty += "ticket/$it" } }
+        val fittings = (cur.fittings.keys + w.fittings.keys).associateWith { tid ->
+            val mine = cur.fittings[tid].orEmpty()
+            mine + w.fittings[tid].orEmpty().filter { f -> mine.none { it.id == f.id } }.onEach { dirty += "fitting/$tid/${it.id}" }
+        }
+        val versions = (cur.versions.keys + w.versions.keys).associateWith { tid ->
+            val mine = cur.versions[tid].orEmpty()
+            mine + w.versions[tid].orEmpty().filter { v -> mine.none { it.id == v.id } }.onEach { dirty += "version/$tid/${it.id}" }
+        }
+        val prices = cur.priceRows + w.priceRows.filter { r -> cur.priceRows.none { it.id == r.id } }.onEach { dirty += "price/${it.id}" }
+        cur.copy(tickets = tickets, fittings = fittings, versions = versions, priceRows = prices, unsynced = cur.unsynced + dirty)
+    })
+    (o["customers"] as? JsonObject)?.let { c ->
+        val book = StoreJson.decodeFromJsonElement(CustomerBook.serializer(), c)
+        saveBookRaw { cur -> cur.copy(customers = book.customers + cur.customers) }
+    }
+    return ok
+}
+
+/** "Clear this device": removes the device copy only. The account keeps its records. */
+fun Core.clearDevice(): Boolean {
+    env.store.clear()
+    return saveRaw({ Workspace() }) && saveBookRaw { CustomerBook() }
+}
+
+val Core.unsyncedCount: Int get() = workspace.value.unsynced.size
+
+@Suppress("unused")
+private fun Part.word() = name
