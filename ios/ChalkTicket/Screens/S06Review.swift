@@ -144,88 +144,16 @@ struct ReviewScreen: View {
     app.saveTicket(t)
   }
 
-  /// One pin answer: code changes the line; the tailor only picks.
+  /// One pin answer: the shared answer logic changes the fitting; the tailor only picks.
   private func answer(_ ticket: Ticket, _ fitting: Fitting, _ line: Line, _ pin: Pin, _ code: String) {
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    let units = app.units
-    func set(_ change: (inout Line) -> Void) {
-      update(ticket, fitting) { f in
-        guard let i = f.lines.firstIndex(where: { $0.id == line.id }) else { return }
-        change(&f.lines[i])
-        f.lines[i].nm = PinAnswers.nm(f.lines[i], units)
-      }
-    }
-    switch code {
-    case "type_amount", "edit", "edit_cloth", "add_cloth": editing = LineDraft(line: line, clause: nil)
-    case "remove", "none_of_these", "keep_a":
-      set { $0.status = "rejected" }
-    case "keep_b":
-      update(ticket, fitting) { f in
-        let engine = StateEngine(app.rules)
-        let mine = engine.keysOf(part: line.part, side: line.side, op: line.op, basis: line.basis)
-        if let i = f.lines.firstIndex(where: { o in
-          o.id != line.id && o.status != "rejected"
-            && engine.keysOf(part: o.part, side: o.side, op: o.op, basis: o.basis).contains(where: mine.contains)
-        }) { f.lines[i].status = "rejected" }
-      }
-    case "unit_cm": set { $0.unit = "cm" }
-    case "unit_in": set { $0.unit = "in" }
-    case "side_left": set { $0.side = .left }
-    case "side_right": set { $0.side = .right }
-    case "side_both": set { $0.side = .both }
-    case "keep_unit": set { $0.unitConfirmed = true }
-    case "swap_unit": set { $0.unit = pin.vars["oldUnit"] ?? $0.unit; $0.unitConfirmed = true }
-    case "basis_total": set { $0.basisResolved = "total" }
-    case "basis_additional": set { $0.basisResolved = "additional" }
-    case "asym_yes": update(ticket, fitting) { $0.asymOk = ($0.asymOk ?? []) + [pin.vars["digest"] ?? ""] }
-    case "keep_range": set { $0.rangeConfirmed = true }
-    case "make_cm": set { $0.unit = "cm" }
-    case "part_ok": set { $0.partConfirmed = true }
-    case "ok": set { $0.allowanceNoticeOk = true }
-    case "use_finished", "use_change":
-      let keepFinished = code == "use_finished"
-      update(ticket, fitting) { f in
-        for i in f.lines.indices where f.lines[i].part == line.part && f.lines[i].status != "rejected" {
-          let isFinished = StateEngine.effectiveBasis(f.lines[i].basis, f.lines[i].basisResolved) == "finished"
-          if isFinished != keepFinished { f.lines[i].status = "rejected" }
-        }
-      }
-    case "drop_planned": set { $0.op = "cancel"; $0.meaningConfirmed = true }
-    case "two_lines":
-      update(ticket, fitting) { f in
-        guard let i = f.lines.firstIndex(where: { $0.id == line.id }) else { return }
-        let nums = units.parseNumbers(line.quote ?? "")
-        var left = line
-        var right = line
-        left.id = ULID.make()
-        right.id = ULID.make()
-        left.side = .left
-        right.side = .right
-        if nums.count >= 2 {
-          left.amount = nums[0].value
-          left.inputText = nums[0].text
-          right.amount = nums[1].value
-          right.inputText = nums[1].text
-        }
-        left.nm = PinAnswers.nm(left, units)
-        right.nm = PinAnswers.nm(right, units)
-        f.lines[i].status = "rejected"
-        f.lines.insert(contentsOf: [left, right], at: i + 1)
-      }
-    default:
-      let parts = code.split(separator: ":", maxSplits: 1).map(String.init)
-      guard parts.count == 2 else { return }
-      switch parts[0] {
-      case "op": set { $0.op = parts[1]; $0.meaningConfirmed = true }
-      case "num":
-        let nums = units.parseNumbers(line.quote ?? "")
-        if let k = Int(parts[1]), k < nums.count { set { $0.amount = nums[k].value; $0.inputText = nums[k].text } }
-      case "target": set { $0.cancelTargets = [parts[1]] }
-      case "extent": set { $0.extent = parts[1] == "whole" ? T("extent.whole") : parts[1] == "knee" ? T("extent.knee") : T("extent.other") }
-      case "scope": set { $0.measurementScope = parts[1] == "total" ? "total_reduction" : parts[1] }
-      case "place": set { $0.sourceClauseIds = [] ; $0.meaningConfirmed = true }
-      default: break
-      }
+    let clauses = (fitting.review?.clauses ?? []).map { (id: $0.id, start: $0.start, end: $0.end) }
+    guard let r = try? Answers(app.rules).apply(fitting: fitting, pin: AnswerPin(rule: pin.rule, vars: pin.vars, lineId: line.id),
+                                                 answer: code, clauses: clauses, newId: { ULID.make() }) else { return }
+    switch r.ui {
+    case "edit_line", "edit_cloth": editing = LineDraft(line: line, clause: nil)
+    case nil: if r.fitting != fitting { app.saveFitting(ticket, r.fitting) }
+    default: break
     }
   }
 }

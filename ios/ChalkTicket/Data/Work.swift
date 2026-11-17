@@ -184,19 +184,25 @@ extension AppModel {
 
   // MARK: Approval
 
-  /// The digest a cut choice is bound to: the line's key, amount, op, side and words.
-  func instructionDigest(_ l: StateLine) -> String {
-    let sentence = Sentences(rules).sentence(l)
-    let value: [String: Any] = ["key": l.keys.joined(separator: ","), "nm": l.nm ?? 0, "op": l.op, "side": l.side.rawValue,
-                                "sentence": sentence]
-    return (try? Digest.approvalDigest(value)) ?? ""
+  /// "Cut" or "Turn up" for a shorten line: one choice per side key, each tied to the key, op and amount (R14).
+  func cutChoice(_ ticket: Ticket, _ l: StateLine) -> String? {
+    guard let nm = l.nm else { return nil }
+    let found = l.keys.map { k in
+      ticket.cutChoices.first { $0.key == k && $0.nm == nm && $0.instructionDigest == Approval.cutDigest(k, l.op, nm) }?.choice
+    }
+    guard let first = found.first ?? nil, found.allSatisfy({ $0 == first }) else { return nil }
+    return first
   }
 
-  /// A cut choice counts only while its instruction digest still matches the line.
-  func cutChoice(_ ticket: Ticket, _ l: StateLine) -> String? {
-    let key = l.keys.joined(separator: ",")
-    let digest = instructionDigest(l)
-    return ticket.cutChoices.first { $0.key == key && $0.instructionDigest == digest }?.choice
+  /// Stores the choice for every side key of the line, replacing an older choice for each key.
+  @discardableResult
+  func setCut(_ ticket: Ticket, _ l: StateLine, _ choice: String) -> Bool {
+    guard let nm = l.nm else { return false }
+    var records = ticket.cutChoices.map { CutChoiceRecord(key: $0.key, choice: $0.choice, nm: $0.nm, instructionDigest: $0.instructionDigest) }
+    for k in l.keys { records = Approval.chooseCut(records, key: k, op: l.op, nm: nm, choice: choice) }
+    var t = ticket
+    t.cutChoices = records.map { CutChoice(key: $0.key, choice: $0.choice, nm: $0.nm, instructionDigest: $0.instructionDigest) }
+    return saveTicket(t)
   }
 
   /// The matched price row for a line, priced twice for both sides when charged each side. Nil rows ask the tailor.

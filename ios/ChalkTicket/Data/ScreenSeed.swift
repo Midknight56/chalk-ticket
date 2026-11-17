@@ -92,15 +92,11 @@ extension AppModel {
       if confirm, let t2 = ticket(t.id) { _ = confirmFitting(t2, f) }
     }
     func approveNow(_ id: String, cut: String? = nil) {
-      guard var t = ticket(id) else { return }
       let lines = currentState(id).lines
       if let cut {
-        for l in lines where l.op == "shorten" {
-          t.cutChoices.append(CutChoice(key: l.keys.joined(separator: ","), choice: cut, nm: l.nm ?? 1,
-                                        instructionDigest: instructionDigest(l)))
-        }
-        saveTicket(t)
+        for l in lines where l.op == "shorten" { if let t = ticket(id) { setCut(t, l, cut) } }
       }
+      guard let t = ticket(id) else { return }
       let built = versionLines(t, lines) { l in let p = matchedPrice(t, l); return (p.minor, p.rowId) }
       _ = approve(t, lines: built, totals: totals(t, subtotal: built.reduce(0) { $0 + $1.priceMinor }), agreedAt: now)
     }

@@ -257,7 +257,10 @@ struct PickupScreen: View {
         }
       }
       Section(T("s11.paid")) {
-        TextField(T("s11.paid"), text: $paid).keyboardType(.decimalPad).font(Tokens.number(20))
+        HStack(spacing: 4) {
+          Text(Self.symbol(currency)).font(Tokens.number(20)).accessibilityHidden(true)
+          TextField(T("s11.paid"), text: $paid).keyboardType(.decimalPad).font(Tokens.number(20))
+        }
         if error { Text(T("s11.err")).font(.footnote).foregroundStyle(Tokens.pinRed) }
       }
       Section(T("s7.remark")) {
@@ -290,5 +293,14 @@ struct PickupScreen: View {
     .onAppear {
       if paid.isEmpty { paid = ApproveScreen.plain(version?.totalMinor ?? 0, digits: digits) }
     }
+  }
+
+  /// The sign the total shows for this currency, so "Paid" reads the same as "Total".
+  static func symbol(_ currency: String) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .currency
+    f.locale = .current
+    f.currencyCode = currency
+    return f.currencySymbol ?? currency
   }
 }

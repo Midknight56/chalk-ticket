@@ -95,4 +95,23 @@ struct WorkTests {
     app.removePriceRow(row)
     #expect(app.matchedPrice(shirt, line).minor == 0)
   }
+
+  @Test func aPinAnswerGoesThroughTheSharedLogicAndSaves() throws {
+    let app = seeded()
+    let hem = ticket(app, .trousers)
+    let f = app.fittings(hem.id)[0]
+    let pins = app.pins(hem, f)
+    let line = f.lines.first { $0.part == "leg_hem" }!
+    #expect(pins.lines[line.id]?.first?.rule == "R4")
+    let r = try Answers(app.rules).apply(fitting: f, pin: AnswerPin(rule: "R4", lineId: line.id), answer: "side_both", clauses: []) { "x" }
+    #expect(app.saveFitting(hem, r.fitting))
+    #expect(app.fittings(hem.id)[0].lines.first { $0.id == line.id }?.side == .both)
+  }
+
+  @Test func aCutChoiceIsStoredForEachSide() {
+    let app = seeded()
+    let shirt = ticket(app, .shirt)
+    #expect(Set(shirt.cutChoices.map(\.key)) == ["sleeve_hem|left|LENGTH", "sleeve_hem|right|LENGTH"])
+    #expect(shirt.cutChoices.allSatisfy { $0.instructionDigest == Approval.cutDigest($0.key, "shorten", 10_000_000) })
+  }
 }
