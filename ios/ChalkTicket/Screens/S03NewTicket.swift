@@ -25,9 +25,9 @@ struct NewTicketScreen: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Tokens.Space.xl) {
           HStack(alignment: .firstTextBaseline) {
-            Text("No. \(number)").font(Tokens.number(34)).monospaced().foregroundStyle(Tokens.ink)
+            Text("No. \(number)").font(Tokens.Fonts.numberEntry).monospaced().foregroundStyle(Tokens.ink)
               .accessibilityLabel("Ticket number \(number.map(String.init).joined(separator: " "))")
             Spacer()
             if editing == nil { Button("New number") { number = app.newNumber() }.frame(minHeight: Tokens.touch) }
@@ -36,12 +36,12 @@ struct NewTicketScreen: View {
           LazyVGrid(columns: columns, spacing: Tokens.gap) {
             ForEach(Garment.allCases) { g in
               Button { garment = g } label: {
-                VStack(spacing: 6) {
-                  GarmentIcon(garment: g, size: 30).accessibilityHidden(true)
+                VStack(spacing: Tokens.Space.s) {
+                  GarmentIcon(garment: g, size: Tokens.Size.pickerIcon).accessibilityHidden(true)
                   Text(g.title).font(.subheadline)
                 }
                 .foregroundStyle(Tokens.ink)
-                .frame(maxWidth: .infinity, minHeight: 72)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.garmentTile)
                 .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(garment == g ? Tokens.tape : Tokens.card))
                 .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: garment == g ? 2 : 1))
               }
@@ -49,12 +49,12 @@ struct NewTicketScreen: View {
               .accessibilityAddTraits(garment == g ? .isSelected : [])
             }
           }
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: Tokens.Space.xs) {
             Text("Label").font(.headline).foregroundStyle(Tokens.ink)
             TextField("grey suit trousers", text: $label, prompt: Text("grey suit trousers").foregroundStyle(Tokens.inkSoft))
-              .padding(.horizontal, 12).frame(minHeight: Tokens.touch)
+              .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
               .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-              .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+              .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
               .onChange(of: label) { _, new in if new.count > 60 { label = String(new.prefix(60)) } }
             HStack {
               Text("No names here").font(.footnote).foregroundStyle(Tokens.inkSoft)
@@ -67,9 +67,9 @@ struct NewTicketScreen: View {
               Text("Due").foregroundStyle(Tokens.ink)
               Spacer()
               Text(DueText.short(Dates.today(now: due))).foregroundStyle(Tokens.ink)
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                .padding(.horizontal, Tokens.Space.l).padding(.vertical, Tokens.Space.s)
                 .background(Capsule().fill(Tokens.card))
-                .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1))
+                .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
             }
             .frame(minHeight: Tokens.touch)
           }
@@ -88,7 +88,7 @@ struct NewTicketScreen: View {
                 if !customerName.isEmpty { Text(customerName).font(.footnote).foregroundStyle(Tokens.inkSoft) }
               }
               Spacer()
-              Image(systemName: "chevron.right").foregroundStyle(Tokens.ink).accessibilityHidden(true)
+              Image(systemName: Tokens.Icon.chevron).foregroundStyle(Tokens.ink).accessibilityHidden(true)
             }
             .frame(minHeight: Tokens.touch)
           }

@@ -33,7 +33,7 @@ struct QueueScreen: View {
 
   var body: some View {
     NavigationStack(path: $path) {
-      VStack(spacing: 0) {
+      VStack(spacing: Tokens.Space.none) {
         TopBar(title: "Queue", showGate: showGate)
         ScrollView {
           VStack(alignment: .leading, spacing: Tokens.gap) {
@@ -41,18 +41,18 @@ struct QueueScreen: View {
               HStack(spacing: Tokens.gap) {
                 ForEach(Filter.allCases, id: \.self) { f in Chip(title: f.rawValue, chosen: filter == f) { filter = f } }
               }
-              .padding(.trailing, 32)
+              .padding(.trailing, Tokens.Space.section)
             }
             .overlay(alignment: .trailing) {
               // A fade at the right edge shows the row scrolls.
               LinearGradient(colors: [Tokens.paper.opacity(0), Tokens.paper], startPoint: .leading, endPoint: .trailing)
-                .frame(width: 40).allowsHitTesting(false)
+                .frame(width: Tokens.Size.edgeFade).allowsHitTesting(false)
             }
             TextField("Number or label", text: $search, prompt: Text("Number or label").foregroundStyle(Tokens.inkSoft))
               .textInputAutocapitalization(.characters)
-              .padding(.horizontal, 12).frame(minHeight: Tokens.touch)
+              .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
               .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-              .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+              .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
               .accessibilityLabel("Search")
             Button("New ticket") { newTicket = true }.buttonStyle(StitchButtonStyle())
             if app.tickets.isEmpty {
@@ -101,12 +101,12 @@ struct QueueScreen: View {
 
   private var emptyState: some View {
     VStack(spacing: Tokens.gap) {
-      Image(systemName: "ticket").font(.system(size: 64)).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+      Image(systemName: Tokens.Icon.ticket).font(Tokens.Fonts.emptyIcon).foregroundStyle(Tokens.ink).accessibilityHidden(true)
       Text("No tickets yet. Start with the garment on your table.")
-        .font(Tokens.heading(18)).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
+        .font(Tokens.Fonts.section).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
     }
     .frame(maxWidth: .infinity)
-    .padding(.vertical, 32)
+    .padding(.vertical, Tokens.Space.section)
   }
 }
 
@@ -118,11 +118,11 @@ struct TicketCard: View {
   var body: some View {
     CardBox {
       HStack(alignment: .firstTextBaseline, spacing: Tokens.gap) {
-        Text(ticket.number).font(Tokens.number(28)).monospaced().foregroundStyle(Tokens.ink)
-        GarmentIcon(garment: ticket.garment, size: 22)
+        Text(ticket.number).font(Tokens.Fonts.numberCard).monospaced().foregroundStyle(Tokens.ink)
+        GarmentIcon(garment: ticket.garment, size: Tokens.Size.headerIcon)
         Spacer(minLength: 0)
         if ticket.openPins > 0 {
-          HStack(spacing: 4) { PinIcon(); Text("\(ticket.openPins)").foregroundStyle(Tokens.pinRed) }
+          HStack(spacing: Tokens.Space.xs) { PinIcon(); Text("\(ticket.openPins)").foregroundStyle(Tokens.pinRed) }
         }
       }
       if !ticket.label.isEmpty { Text(ticket.label).foregroundStyle(Tokens.ink) }
@@ -132,7 +132,7 @@ struct TicketCard: View {
         Text(ticket.state.word).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.ink)
         if ticket.stale {
           Text("Out of date").font(.caption.weight(.bold)).foregroundStyle(Tokens.pinRed)
-            .padding(4).overlay(RoundedRectangle(cornerRadius: 4).stroke(Tokens.pinRed, lineWidth: 1.5))
+            .padding(Tokens.Space.xs).overlay(RoundedRectangle(cornerRadius: Tokens.Radius.small).stroke(Tokens.pinRed, lineWidth: Tokens.Stroke.mid))
         }
       }
     }

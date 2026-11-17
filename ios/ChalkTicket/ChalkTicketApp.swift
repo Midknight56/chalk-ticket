@@ -27,11 +27,11 @@ struct RootView: View {
       if app.firstRunDone {
         TabView(selection: $tab) {
           QueueScreen(showGate: { showGate = true })
-            .tabItem { Label("Queue", systemImage: "list.bullet.rectangle") }.tag(Tab.queue)
+            .tabItem { Label("Queue", systemImage: Tokens.Icon.queueTab) }.tag(Tab.queue)
           PricesScreen(showGate: { showGate = true })
-            .tabItem { Label("Prices", systemImage: "tag") }.tag(Tab.prices)
+            .tabItem { Label("Prices", systemImage: Tokens.Icon.pricesTab) }.tag(Tab.prices)
           MoreScreen(showGate: { showGate = true })
-            .tabItem { Label("More", systemImage: "ellipsis.circle") }.tag(Tab.more)
+            .tabItem { Label("More", systemImage: Tokens.Icon.moreTab) }.tag(Tab.more)
         }
       } else {
         FirstRunScreen(onStart: { showGate = true })

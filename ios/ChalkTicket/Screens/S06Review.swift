@@ -50,7 +50,7 @@ struct ReviewScreen: View {
         Text(T("s6.footer", ["lines": "\(live.count)", "pins": "\(pinsLeft)", "dropped": "\((fitting.dropped ?? []).count)"]))
           .font(.footnote.monospacedDigit()).foregroundStyle(Tokens.ink)
         if locked {
-          Label(T("s6.locked"), systemImage: "lock").foregroundStyle(Tokens.leaf)
+          Label(T("s6.locked"), systemImage: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
         } else {
           Button(T("s6.confirm")) {
             if app.confirmFitting(ticket, fitting) { dismiss() }
@@ -104,7 +104,7 @@ struct ReviewScreen: View {
       ForEach(Array(clauses.enumerated()).filter { noteOpen || $0.offset < 3 }, id: \.element.id) { _, c in
         let words = note.substring(with: NSRange(location: c.start, length: c.end - c.start))
         let boxed = pins.clauses[c.id] != nil
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Tokens.Space.s) {
           Text(words)
             .strikethrough(c.decision == "remark", color: Tokens.inkSoft)
             .foregroundStyle(Tokens.ink)
@@ -119,9 +119,9 @@ struct ReviewScreen: View {
             .buttonStyle(StitchButtonStyle(filled: false))
           }
         }
-        .padding(8)
+        .padding(Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(boxed ? Tokens.pinRed : .clear, lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.chip).stroke(boxed ? Tokens.pinRed : .clear, lineWidth: Tokens.Stroke.bold))
         .accessibilityElement(children: .combine)
         .accessibilityHint(boxed ? T("pin.R6") : "")
       }
@@ -218,14 +218,14 @@ struct LineCard: View {
     let rejected = line.status == "rejected"
     CardBox {
       HStack(alignment: .firstTextBaseline) {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Tokens.Space.hair) {
           Text(Sentences(app.rules).whereOf(part: line.part, side: line.side).capitalizedFirst).font(.headline)
           Text(app.rules.ops[line.op]?.shown ?? line.op).font(.subheadline)
         }
         Spacer()
         if let amount = line.amount {
           Text("\(line.inputText ?? Pins.jsNumber(amount)) \(line.unit == "none" ? "?" : line.unit)")
-            .font(Tokens.number(24)).monospaced()
+            .font(Tokens.Fonts.numberLine).monospaced()
         }
       }
       if line.basis != "unstated" && line.basis != "total" {
@@ -262,17 +262,17 @@ struct PinView: View {
 
   var body: some View {
     let red = pin.colour == "red"
-    VStack(alignment: .leading, spacing: 6) {
-      HStack(alignment: .top, spacing: 6) {
+    VStack(alignment: .leading, spacing: Tokens.Space.s) {
+      HStack(alignment: .top, spacing: Tokens.Space.s) {
         PinIcon(red: red)
         Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(red ? Tokens.pinRed : Tokens.thread)
       }
       FlowChips(items: pin.answers.map { ($0, PinAnswers.label($0, pin, line: line, rules: app.rules, units: app.units)) },
                 answer: answer)
     }
-    .padding(8)
-    .background(RoundedRectangle(cornerRadius: 8).fill(red ? Tokens.card : Tokens.threadWash))
-    .overlay(RoundedRectangle(cornerRadius: 8).stroke(red ? Tokens.pinRed : Tokens.thread, lineWidth: 1))
+    .padding(Tokens.Space.m)
+    .background(RoundedRectangle(cornerRadius: Tokens.Radius.box).fill(red ? Tokens.card : Tokens.threadWash))
+    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.box).stroke(red ? Tokens.pinRed : Tokens.thread, lineWidth: Tokens.Stroke.thin))
   }
 
   private var text: String {
@@ -287,13 +287,13 @@ struct FlowChips: View {
   var answer: (String) -> Void
 
   var body: some View {
-    WrapLayout(spacing: 8) {
+    WrapLayout(spacing: Tokens.Space.m) {
       ForEach(items, id: \.code) { item in
         Button(item.label) { answer(item.code) }
           .font(.subheadline)
-          .padding(.horizontal, 12).frame(minHeight: Tokens.touch)
+          .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
           .background(Capsule().fill(Tokens.card))
-          .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1))
+          .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
           .foregroundStyle(Tokens.ink)
       }
     }

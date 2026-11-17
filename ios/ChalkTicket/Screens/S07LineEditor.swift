@@ -53,7 +53,7 @@ struct LineEditor: View {
         Section {
           TextField(T("s7.amount"), text: $amountText, prompt: Text("1.5").foregroundStyle(Tokens.inkSoft))
             .keyboardType(.numbersAndPunctuation)
-            .font(Tokens.number(20))
+            .font(Tokens.Fonts.numberField)
           fieldError("amount")
           Picker(T("s7.unit"), selection: $unit) {
             Text("Pick").tag("")
