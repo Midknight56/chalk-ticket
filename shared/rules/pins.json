@@ -1,46 +1,314 @@
 {
   "$comment": "Spec 6f and 16.A1b. colour: red blocks (stage lines = before Confirm lines, approve = before Hold to approve), blue is a notice, band is a ticket band, box is a clause box. {x} is filled by code. order is the precedence of 16.A1b: a line shows its first open red pin and a +N count.",
-  "order": ["R21", "R22", "R23", "R24", "R2", "R3", "R4", "R5", "R7", "R8", "R9", "R11", "R12", "R19", "R20", "R25", "R26", "R27", "R18", "R10", "R28", "R16"],
+  "order": [
+    "R21",
+    "R22",
+    "R23",
+    "R24",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R7",
+    "R8",
+    "R9",
+    "R11",
+    "R12",
+    "R19",
+    "R20",
+    "R25",
+    "R26",
+    "R27",
+    "R18",
+    "R10",
+    "R28",
+    "R16"
+  ],
   "pins": {
-    "R2":  { "colour": "red", "stage": "lines", "text": "How much?", "answers": ["type_amount", "remove"] },
-    "R3":  { "colour": "red", "stage": "lines", "text": "{amount} what?", "answers": ["unit_cm", "unit_in"] },
-    "R4":  { "colour": "red", "stage": "lines", "text": "Which side?", "answers": ["side_left", "side_right", "side_both"] },
-    "R5":  { "colour": "red", "stage": "lines", "text": "Last time: {old} {oldUnit}. Now: {amount} {unit} ({converted} {oldUnit}).", "sameNumber": "Same number, different unit.", "answers": ["keep_unit", "swap_unit", "edit"] },
-    "R6":  { "colour": "box", "stage": "lines", "text": "Not all of this was read.", "answers": ["add_line", "remark"] },
-    "R7":  { "colour": "red", "stage": "lines", "text": "Two amounts for the {where}: {a} and {b}.", "answers": ["keep_a", "keep_b"] },
-    "R8":  { "colour": "red", "stage": "lines", "text": "{opA} and {opB} at the {where} in one note.", "answers": ["keep_a", "keep_b", "edit"] },
-    "R9":  { "colour": "red", "stage": "lines", "text": "{Where} was {old}. Is {amount} {unit} the new total, or {amount} {unit} more?", "answers": ["basis_total", "basis_additional"] },
-    "R10": { "colour": "blue", "stage": "lines", "text": "Left {a}, right {b}. On purpose?", "answers": ["asym_yes"] },
-    "R11": { "colour": "red", "stage": "lines", "text": "{amount} {unit} is {converted}. That is a lot to {op}.", "answers": ["keep_range", "make_cm", "edit"] },
-    "R12": { "colour": "red", "stage": "lines", "text": "{Op} {amount}, but only {allowance} of cloth is there.", "answers": ["edit", "edit_cloth"] },
-    "R13": { "colour": "band", "stage": "approve", "text": "A later fitting changed this ticket. Approve again.", "answers": ["approve"] },
-    "R14": { "colour": "red", "stage": "approve", "text": "Choose Cut or Turn up for the {where}.", "answers": ["cut", "turn_up"] },
-    "R16": { "colour": "blue", "stage": "lines", "text": "Second reader: {diff}", "answers": ["keep_mine", "fix_new_fitting"] },
-    "R17": { "colour": "blue", "stage": "ticket", "text": "Two tickets have number {number}.", "answers": ["renumber"] },
-    "R18": { "colour": "blue", "stage": "lines", "text": "{Garment} have no {part}. Check this line.", "answers": ["part_ok", "edit"] },
-    "R19": { "colour": "red", "stage": "lines", "text": "Which planned line should be dropped?", "answers": ["cancel_target", "cancel_none"] },
-    "R20": { "colour": "red", "stage": "lines", "text": "As before, but nothing was planned for the {where}.", "answers": ["type_amount", "remove"] },
-    "R21": { "colour": "red", "stage": "lines", "text": "Check what should be done.", "answers": ["op_choice", "cancel_choice", "edit"] },
-    "R22": { "colour": "red", "stage": "lines", "text": "Which amount?", "answers": ["amount_choice", "edit"] },
-    "R23": { "colour": "red", "stage": "lines", "text": "Check each side.", "answers": ["split_sides"] },
-    "R24": { "colour": "red", "stage": "lines", "text": "Which words?", "answers": ["quote_choice"] },
-    "R25": { "colour": "red", "stage": "lines", "text": "Use the finished measurement or the change?", "answers": ["use_finished", "use_change"] },
-    "R26": { "colour": "red", "stage": "lines", "text": "{Where} is more than 500 in in all.", "totalText": "Total is above the supported amount.", "answers": ["edit"] },
-    "R27": { "colour": "red", "stage": "lines", "text": "Taper from where, and how is it measured?", "answers": ["extent_choice", "scope_choice"] },
-    "R28": { "colour": "blue", "stage": "lines", "text": "Cloth allowance not recorded.", "answers": ["ok", "add_cloth"] }
+    "R2": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "How much?",
+      "answers": [
+        "type_amount",
+        "remove"
+      ]
+    },
+    "R3": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "{amount} what?",
+      "answers": [
+        "unit_cm",
+        "unit_in"
+      ]
+    },
+    "R4": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Which side?",
+      "answers": [
+        "side_left",
+        "side_right",
+        "side_both"
+      ]
+    },
+    "R5": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Last time: {old} {oldUnit}. Now: {amount} {unit} ({converted} {oldUnit}).",
+      "sameNumber": "Same number, different unit.",
+      "answers": [
+        "keep_unit",
+        "swap_unit",
+        "edit"
+      ]
+    },
+    "R6": {
+      "colour": "box",
+      "stage": "lines",
+      "text": "Not all of this was read.",
+      "answers": [
+        "add_line",
+        "remark"
+      ]
+    },
+    "R7": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Two amounts for the {where}: {a} and {b}.",
+      "answers": [
+        "keep_a",
+        "keep_b"
+      ]
+    },
+    "R8": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "{opA} and {opB} at the {where} in one note.",
+      "answers": [
+        "keep_a",
+        "keep_b",
+        "edit"
+      ]
+    },
+    "R9": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "{Where} was {old}. Is {amount} {unit} the new total, or {amount} {unit} more?",
+      "answers": [
+        "basis_total",
+        "basis_additional"
+      ]
+    },
+    "R10": {
+      "colour": "blue",
+      "stage": "lines",
+      "text": "Left {a}, right {b}. On purpose?",
+      "answers": [
+        "asym_yes"
+      ]
+    },
+    "R11": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "{amount} {unit} is {converted}. That is a lot to {op}.",
+      "answers": [
+        "keep_range",
+        "make_cm",
+        "edit"
+      ]
+    },
+    "R12": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "{Op} {amount}, but only {allowance} of cloth is there.",
+      "answers": [
+        "edit",
+        "edit_cloth"
+      ]
+    },
+    "R13": {
+      "colour": "band",
+      "stage": "approve",
+      "text": "A later fitting changed this ticket. Approve again.",
+      "answers": [
+        "approve"
+      ]
+    },
+    "R14": {
+      "colour": "red",
+      "stage": "approve",
+      "text": "Choose Cut or Turn up for the {where}.",
+      "answers": [
+        "cut",
+        "turn_up"
+      ]
+    },
+    "R16": {
+      "colour": "blue",
+      "stage": "lines",
+      "text": "Second reader: {diff}",
+      "answers": [
+        "keep_mine",
+        "fix_new_fitting"
+      ]
+    },
+    "R17": {
+      "colour": "blue",
+      "stage": "ticket",
+      "text": "Two tickets have number {number}.",
+      "answers": [
+        "renumber"
+      ]
+    },
+    "R18": {
+      "colour": "blue",
+      "stage": "lines",
+      "text": "{Garment} have no {part}. Check this line.",
+      "answers": [
+        "part_ok",
+        "edit"
+      ]
+    },
+    "R19": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Which planned line should be dropped?",
+      "answers": [
+        "target:<key>",
+        "none_of_these"
+      ]
+    },
+    "R20": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "As before, but nothing was planned for the {where}.",
+      "answers": [
+        "type_amount",
+        "remove"
+      ]
+    },
+    "R21": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Check what should be done.",
+      "answers": [
+        "op:<op>",
+        "drop_planned",
+        "edit"
+      ]
+    },
+    "R22": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Which amount?",
+      "answers": [
+        "num:<index>",
+        "edit"
+      ]
+    },
+    "R23": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Check each side.",
+      "answers": [
+        "two_lines"
+      ]
+    },
+    "R24": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Which words?",
+      "answers": [
+        "place:<index>"
+      ]
+    },
+    "R25": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Use the finished measurement or the change?",
+      "answers": [
+        "use_finished",
+        "use_change"
+      ]
+    },
+    "R26": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "{Where} is more than 500 in in all.",
+      "totalText": "Total is above the supported amount.",
+      "answers": [
+        "edit"
+      ]
+    },
+    "R27": {
+      "colour": "red",
+      "stage": "lines",
+      "text": "Taper from where, and how is it measured?",
+      "answers": [
+        "extent:whole",
+        "extent:knee",
+        "extent:other",
+        "scope:total",
+        "scope:each_seam",
+        "scope:each_side"
+      ]
+    },
+    "R28": {
+      "colour": "blue",
+      "stage": "lines",
+      "text": "Cloth allowance not recorded.",
+      "answers": [
+        "ok",
+        "add_cloth"
+      ]
+    }
   },
   "answerWords": {
-    "type_amount": "Type the amount", "remove": "Remove", "unit_cm": "cm", "unit_in": "in",
-    "side_left": "Left", "side_right": "Right", "side_both": "Both",
-    "keep_unit": "Keep {amount} {unit}", "swap_unit": "Make it {amount} {oldUnit}", "edit": "Edit",
-    "add_line": "Add line", "remark": "It is a remark", "keep_a": "Keep {a}", "keep_b": "Keep {b}",
-    "basis_total": "New total: {amount} {unit}", "basis_additional": "More: {sum} in all", "asym_yes": "Yes",
-    "keep_range": "Keep", "make_cm": "Make it {amount} cm", "edit_cloth": "Edit cloth", "approve": "Approve",
-    "cut": "Cut", "turn_up": "Turn up, keep cloth", "keep_mine": "Keep mine", "fix_new_fitting": "Fix in a new fitting",
-    "renumber": "Renumber this one", "part_ok": "It is right", "cancel_none": "None of these",
-    "cancel_choice": "Drop a planned line", "split_sides": "Make two lines", "use_finished": "Finished {amount}",
-    "use_change": "Change {amount}", "ok": "OK", "add_cloth": "Add cloth"
+    "type_amount": "Type the amount",
+    "remove": "Remove",
+    "unit_cm": "cm",
+    "unit_in": "in",
+    "side_left": "Left",
+    "side_right": "Right",
+    "side_both": "Both",
+    "keep_unit": "Keep {amount} {unit}",
+    "swap_unit": "Make it {amount} {oldUnit}",
+    "edit": "Edit",
+    "add_line": "Add line",
+    "remark": "It is a remark",
+    "keep_a": "Keep {a}",
+    "keep_b": "Keep {b}",
+    "basis_total": "New total: {amount} {unit}",
+    "basis_additional": "More: {sum} in all",
+    "asym_yes": "Yes",
+    "keep_range": "Keep",
+    "make_cm": "Make it {amount} cm",
+    "edit_cloth": "Edit cloth",
+    "approve": "Approve",
+    "cut": "Cut",
+    "turn_up": "Turn up, keep cloth",
+    "keep_mine": "Keep mine",
+    "fix_new_fitting": "Fix in a new fitting",
+    "renumber": "Renumber this one",
+    "part_ok": "It is right",
+    "cancel_none": "None of these",
+    "cancel_choice": "Drop a planned line",
+    "split_sides": "Make two lines",
+    "use_finished": "Finished {amount}",
+    "use_change": "Change {amount}",
+    "ok": "OK",
+    "add_cloth": "Add cloth"
   },
-  "extentChoices": ["whole part", "from knee"],
-  "scopeWords": { "total_reduction": "Total", "each_seam": "Each seam", "each_side": "Each side" }
+  "extentChoices": [
+    "whole part",
+    "from knee"
+  ],
+  "scopeWords": {
+    "total_reduction": "Total",
+    "each_seam": "Each seam",
+    "each_side": "Each side"
+  },
+  "$answers": "Answer ids. '<key>', '<op>' and '<index>' are filled per pin by pinsFor. What each stores: logic/answer.ts (fixture answers.json)."
 }

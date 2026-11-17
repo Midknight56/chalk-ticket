@@ -1,0 +1,1876 @@
+{
+ "$comment": "One tap on a pin answer (spec 6f last column, 16.A2). Lines get status 'proposed' and origin 'device' when not given; quoteStart is the first index of the quote unless given; sourceClauseIds are the clauses the quote overlaps unless given. New line ids come from the newId counter n1, n2, ... A clause pin names its clause by clauseText. 'absent' lists fields that must be gone.",
+ "cases": [
+  {
+   "name": "R2 type_amount opens the line editor",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem",
+      "unit": "none",
+      "basis": "unstated"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R2",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "type_amount",
+   "expect": {
+    "ui": "edit_line",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R2 remove rejects the line",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem",
+      "unit": "none",
+      "basis": "unstated"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R2",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "remove",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "status": "rejected"
+     }
+    }
+   }
+  },
+  {
+   "name": "R20 remove rejects the line",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem",
+      "unit": "none",
+      "basis": "same_as_before"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R20",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "remove",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "status": "rejected"
+     }
+    }
+   }
+  },
+  {
+   "name": "R3 unit_cm sets the unit and nm",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2",
+      "unit": "none",
+      "basis": "unstated",
+      "amount": 2
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R3",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "unit_cm",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "unit": "cm",
+      "nm": 20000000,
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R3 unit_in sets the unit and nm",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2",
+      "unit": "none",
+      "basis": "unstated",
+      "amount": 2
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R3",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "unit_in",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "unit": "in",
+      "nm": 50800000,
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R4 side_left sets the side",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "none",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R4",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "side_left",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "side": "left",
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R4 side_right sets the side",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "none",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R4",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "side_right",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "side": "right",
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R4 side_both sets the side",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "none",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R4",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "side_both",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "side": "both",
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R5 keep_unit confirms the unit",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 1 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 1 in",
+      "unit": "in",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 25400000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R5",
+    "vars": {
+     "oldUnit": "cm"
+    },
+    "lineId": "a"
+   },
+   "answer": "keep_unit",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "unit": "in",
+      "unitConfirmed": true
+     }
+    }
+   }
+  },
+  {
+   "name": "R5 swap_unit takes the old unit",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 1 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 1 in",
+      "unit": "in",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 25400000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R5",
+    "vars": {
+     "oldUnit": "cm"
+    },
+    "lineId": "a"
+   },
+   "answer": "swap_unit",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "unit": "cm",
+      "nm": 10000000,
+      "unitConfirmed": true,
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R5 edit opens the line editor",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 1 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 1 in",
+      "unit": "in",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 25400000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R5",
+    "vars": {
+     "oldUnit": "cm"
+    },
+    "lineId": "a"
+   },
+   "answer": "edit",
+   "expect": {
+    "ui": "edit_line",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R6 remark adds the clause to remarks",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm\ncustomer is happy",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R6",
+    "vars": {}
+   },
+   "answer": "remark",
+   "expect": {
+    "ui": null,
+    "lines": {},
+    "remarks": [
+     "customer is happy"
+    ],
+    "clauseDecision": "remark"
+   },
+   "clauseText": "customer is happy"
+  },
+  {
+   "name": "R6 add_line opens a new line with the clause as quote",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm\ncustomer is happy",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R6",
+    "vars": {}
+   },
+   "answer": "add_line",
+   "expect": {
+    "ui": "add_line",
+    "lines": {},
+    "remarks": []
+   },
+   "clauseText": "customer is happy"
+  },
+  {
+   "name": "R7 keep_a rejects the later line",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 2 cm, take in waist 3 cm",
+    "lines": [
+     {
+      "id": "o",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R7",
+    "vars": {
+     "other": "o"
+    },
+    "lineId": "a"
+   },
+   "answer": "keep_a",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "status": "rejected"
+     },
+     "o": {
+      "status": "proposed"
+     }
+    }
+   }
+  },
+  {
+   "name": "R7 keep_b rejects the earlier line",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 2 cm, take in waist 3 cm",
+    "lines": [
+     {
+      "id": "o",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R7",
+    "vars": {
+     "other": "o"
+    },
+    "lineId": "a"
+   },
+   "answer": "keep_b",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "o": {
+      "status": "rejected"
+     },
+     "a": {
+      "status": "proposed"
+     }
+    }
+   }
+  },
+  {
+   "name": "R8 keep_a keeps the first op",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm, lengthen hem 1 cm",
+    "lines": [
+     {
+      "id": "o",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "lengthen",
+      "side": "both",
+      "quote": "lengthen hem 1 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R8",
+    "vars": {
+     "other": "o"
+    },
+    "lineId": "a"
+   },
+   "answer": "keep_a",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "status": "rejected"
+     }
+    }
+   }
+  },
+  {
+   "name": "R8 keep_b keeps the second op",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm, lengthen hem 1 cm",
+    "lines": [
+     {
+      "id": "o",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "lengthen",
+      "side": "both",
+      "quote": "lengthen hem 1 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R8",
+    "vars": {
+     "other": "o"
+    },
+    "lineId": "a"
+   },
+   "answer": "keep_b",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "o": {
+      "status": "rejected"
+     }
+    }
+   }
+  },
+  {
+   "name": "R8 edit opens the line editor",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2 cm, lengthen hem 1 cm",
+    "lines": [
+     {
+      "id": "o",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     },
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "lengthen",
+      "side": "both",
+      "quote": "lengthen hem 1 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R8",
+    "vars": {
+     "other": "o"
+    },
+    "lineId": "a"
+   },
+   "answer": "edit",
+   "expect": {
+    "ui": "edit_line",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R9 basis_total",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 1 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 1 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R9",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "basis_total",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "basisResolved": "total"
+     }
+    }
+   }
+  },
+  {
+   "name": "R9 basis_additional",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "take in waist 1 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "take in waist 1 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 1,
+      "nm": 10000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R9",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "basis_additional",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "basisResolved": "additional"
+     }
+    }
+   }
+  },
+  {
+   "name": "R10 asym_yes stores the pair digest once",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "left hem 1.5 cm, right hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "left",
+      "quote": "left hem 1.5 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 1.5,
+      "nm": 15000000
+     },
+     {
+      "id": "b",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "right",
+      "quote": "right hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R10",
+    "vars": {
+     "digest": "4e4960eeea951daf471ed6934334a076e5a96fb0543761a1f3f0ffec56a6bae7"
+    },
+    "lineId": "a"
+   },
+   "answer": "asym_yes",
+   "expect": {
+    "ui": null,
+    "lines": {},
+    "asymOk": [
+     "4e4960eeea951daf471ed6934334a076e5a96fb0543761a1f3f0ffec56a6bae7"
+    ]
+   }
+  },
+  {
+   "name": "R11 keep_range confirms",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 12 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 12 in",
+      "unit": "in",
+      "basis": "unstated",
+      "amount": 12,
+      "nm": 304800000,
+      "inputText": "12"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R11",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "keep_range",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "rangeConfirmed": true
+     }
+    }
+   }
+  },
+  {
+   "name": "R11 make_cm turns the number into cm",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 12 in",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 12 in",
+      "unit": "in",
+      "basis": "unstated",
+      "amount": 12,
+      "nm": 304800000,
+      "inputText": "12"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R11",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "make_cm",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "unit": "cm",
+      "nm": 120000000,
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R12 edit opens the line editor",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R12",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "edit",
+   "expect": {
+    "ui": "edit_line",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R12 edit_cloth opens the cloth field",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R12",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "edit_cloth",
+   "expect": {
+    "ui": "edit_cloth",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R13 approve opens approval",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R13",
+    "vars": {}
+   },
+   "answer": "approve",
+   "expect": {
+    "ui": "approve",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R16 fix_new_fitting opens a new fitting",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R16",
+    "vars": {}
+   },
+   "answer": "fix_new_fitting",
+   "expect": {
+    "ui": "new_fitting",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R17 renumber",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R17",
+    "vars": {}
+   },
+   "answer": "renumber",
+   "expect": {
+    "ui": "renumber",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R18 part_ok confirms the part",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten cuff 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "cuff",
+      "op": "shorten",
+      "side": "none",
+      "quote": "shorten cuff 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R18",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "part_ok",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "partConfirmed": true
+     }
+    }
+   }
+  },
+  {
+   "name": "R19 target removes that planned key",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "cancel the hem",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "cancel",
+      "side": "both",
+      "quote": "cancel the hem",
+      "unit": "none",
+      "basis": "unstated"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R19",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "target:leg_hem|left|LENGTH",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "cancelTargets": [
+       "leg_hem|left|LENGTH"
+      ]
+     }
+    },
+    "removedKeys": [
+     "leg_hem|left|LENGTH"
+    ]
+   }
+  },
+  {
+   "name": "R19 none_of_these rejects the cancel line",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "cancel the hem",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "cancel",
+      "side": "both",
+      "quote": "cancel the hem",
+      "unit": "none",
+      "basis": "unstated"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R19",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "none_of_these",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "status": "rejected"
+     }
+    },
+    "removedKeys": []
+   }
+  },
+  {
+   "name": "R21 op choice sets the op and confirms the meaning",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "do not shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "do not shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R21",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "op:lengthen",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "op": "lengthen",
+      "meaningConfirmed": true,
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R21 drop_planned turns the line into a cancel",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "do not shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "do not shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R21",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "drop_planned",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "op": "cancel",
+      "unit": "none",
+      "meaningConfirmed": true,
+      "status": "edited"
+     }
+    },
+    "absent": {
+     "a": [
+      "amount",
+      "nm"
+     ]
+    }
+   }
+  },
+  {
+   "name": "R22 a number choice sets the amount",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "shorten hem 2-3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2-3 cm",
+      "unit": "cm",
+      "basis": "unstated"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R22",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "num:1",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "amount": 3,
+      "nm": 30000000,
+      "valueConfirmed": true,
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R23 two_lines splits by side",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "hem left 2 cm right 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "hem left 2 cm right 3 cm",
+      "unit": "none",
+      "basis": "unstated"
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R23",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "two_lines",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "status": "rejected"
+     },
+     "n1": {
+      "side": "left",
+      "amount": 2,
+      "nm": 20000000,
+      "status": "edited"
+     },
+     "n2": {
+      "side": "right",
+      "amount": 3,
+      "nm": 30000000,
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R24 a place choice sets the quote place",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "waist 2 cm\nwaist 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "take_in",
+      "side": "none",
+      "quote": "waist 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000,
+      "quoteStart": 0,
+      "quoteEnd": 10,
+      "sourceClauseIds": []
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R24",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "place:1",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "quoteStart": 11,
+      "quoteEnd": 21,
+      "sourceClauseIds": [
+       "c1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "R25 use_finished drops the change",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "finish hem at 70 cm, shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "finish hem at 70 cm",
+      "unit": "cm",
+      "basis": "finished",
+      "amount": 70,
+      "nm": 700000000
+     },
+     {
+      "id": "b",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R25",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "use_finished",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "b": {
+      "status": "rejected"
+     },
+     "a": {
+      "status": "proposed"
+     }
+    },
+    "removedKeys": [
+     "leg_hem|left|LENGTH",
+     "leg_hem|right|LENGTH"
+    ]
+   }
+  },
+  {
+   "name": "R25 use_change drops the finished length",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "finish hem at 70 cm, shorten hem 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "finish hem at 70 cm",
+      "unit": "cm",
+      "basis": "finished",
+      "amount": 70,
+      "nm": 700000000
+     },
+     {
+      "id": "b",
+      "part": "leg_hem",
+      "op": "shorten",
+      "side": "both",
+      "quote": "shorten hem 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R25",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "use_change",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "status": "rejected"
+     },
+     "b": {
+      "status": "proposed"
+     }
+    },
+    "removedKeys": [
+     "leg_hem|left|finished",
+     "leg_hem|right|finished"
+    ]
+   }
+  },
+  {
+   "name": "R26 edit opens the line editor",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R26",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "edit",
+   "expect": {
+    "ui": "edit_line",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R27 extent knee",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "taper leg 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "taper",
+      "side": "both",
+      "quote": "taper leg 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R27",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "extent:knee",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "extent": "knee",
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R27 extent other opens the line editor",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "taper leg 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "taper",
+      "side": "both",
+      "quote": "taper leg 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R27",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "extent:other",
+   "expect": {
+    "ui": "edit_line",
+    "lines": {}
+   }
+  },
+  {
+   "name": "R27 scope total is a total reduction",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "taper leg 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "taper",
+      "side": "both",
+      "quote": "taper leg 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R27",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "scope:total",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "measurementScope": "total_reduction",
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R27 scope each_seam",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "taper leg 2 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "leg_hem",
+      "op": "taper",
+      "side": "both",
+      "quote": "taper leg 2 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 2,
+      "nm": 20000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R27",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "scope:each_seam",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "measurementScope": "each_seam",
+      "status": "edited"
+     }
+    }
+   }
+  },
+  {
+   "name": "R28 ok notes there is no cloth figure",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R28",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "ok",
+   "expect": {
+    "ui": null,
+    "lines": {
+     "a": {
+      "allowanceNoticeOk": true
+     }
+    }
+   }
+  },
+  {
+   "name": "R28 add_cloth opens the cloth field",
+   "fitting": {
+    "id": "01JD0000000000000000000020",
+    "seq": 1,
+    "status": "draft",
+    "noteText": "let out waist 3 cm",
+    "lines": [
+     {
+      "id": "a",
+      "part": "waist",
+      "op": "let_out",
+      "side": "none",
+      "quote": "let out waist 3 cm",
+      "unit": "cm",
+      "basis": "unstated",
+      "amount": 3,
+      "nm": 30000000
+     }
+    ],
+    "remarks": [],
+    "removedKeys": [],
+    "asymOk": []
+   },
+   "pin": {
+    "rule": "R28",
+    "vars": {},
+    "lineId": "a"
+   },
+   "answer": "add_cloth",
+   "expect": {
+    "ui": "edit_cloth",
+    "lines": {}
+   }
+  }
+ ]
+}
