@@ -1,0 +1,9 @@
+{
+  "name": "Chalk Ticket",
+  "short_name": "Chalk Ticket",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FBF7EC",
+  "theme_color": "#F5C83B",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

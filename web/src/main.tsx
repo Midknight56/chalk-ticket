@@ -6,13 +6,15 @@ import { createWork } from './data/work';
 import { makeApp } from './app/app';
 import { Root } from './app/Root';
 import { applyPalette } from './ui/tokens';
+import { startFirebase } from './app/firebase';
 import './ui/theme.css';
 
 async function start() {
   applyPalette();
   const repo = await createRepo(createIdbStore('chalk-ticket', 'records'));
   const work = createWork(repo);
-  makeApp(repo, work);
+  const app = makeApp(repo, work);
+  startFirebase(app, import.meta.env as never);
   render(<Root />, document.getElementById('app')!);
 }
 
