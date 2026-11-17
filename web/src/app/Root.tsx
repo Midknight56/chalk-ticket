@@ -21,6 +21,7 @@ import { S17WhatGoesUp } from '../screens/S17WhatGoesUp';
 import { S18CustomerCopy } from '../screens/S18CustomerCopy';
 import { S19Customers } from '../screens/S19Customers';
 import { More } from '../screens/More';
+import { WhatGoesUp } from '../screens/S17WhatGoesUp';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Screen = (p: any) => preact.JSX.Element;
@@ -60,6 +61,10 @@ export function Root() {
     <div class="shell">
       <Nav path={path} />
       <main class="main">{body ?? <S02Queue />}</main>
+      {a.consent.value && (
+        <WhatGoesUp text={a.consent.value.text} onSend={() => a.consent.value?.answer('send')}
+          onSkip={() => a.consent.value?.answer('not_now')} onDeviceOnly={() => a.consent.value?.answer('private')} />
+      )}
     </div>
   );
 }

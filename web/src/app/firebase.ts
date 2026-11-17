@@ -5,12 +5,14 @@ import { connectAuthEmulator, signOut } from 'firebase/auth';
 import { connectFirestoreEmulator, deleteDoc, doc, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { effect } from '@preact/signals';
 import { createSync, type Remote } from '../data/sync';
+import { createFirebaseBackend } from '@kit/index';
+import { startAi, DEFAULTS } from '../ai/setup';
 import type { App } from './app';
 
 export interface WebEnv {
   VITE_FB_API_KEY?: string; VITE_FB_AUTH_DOMAIN?: string; VITE_FB_PROJECT_ID?: string; VITE_FB_STORAGE_BUCKET?: string;
   VITE_FB_MESSAGING_SENDER_ID?: string; VITE_FB_APP_ID?: string; VITE_RECAPTCHA_ENTERPRISE_SITE_KEY?: string;
-  VITE_APPCHECK_DEBUG_TOKEN?: string; VITE_USE_EMULATORS?: string; DEV?: boolean;
+  VITE_APPCHECK_DEBUG_TOKEN?: string; VITE_USE_EMULATORS?: string; VITE_TEST_MODEL?: string; DEV?: boolean;
 }
 
 export function startFirebase(app: App, env: WebEnv): Kit | null {
@@ -50,6 +52,8 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     } finally { starting = false; }
   }
   effect(() => { if (app.online.value) void begin(); });
+  // Model calls: AI Logic needs the anonymous sign in first (signed in users mode); a read starts from a tap.
+  if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: createFirebaseBackend(kit.ai), source: kit.remoteSource(DEFAULTS) });
 
   app.account.value = {
     link: () => { void kit.linkGoogle(); },

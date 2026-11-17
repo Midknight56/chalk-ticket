@@ -15,6 +15,11 @@ async function start() {
   const work = createWork(repo);
   const app = makeApp(repo, work);
   startFirebase(app, import.meta.env as never);
+  if (import.meta.env.VITE_TEST_MODEL === '1') {
+    // Test builds only: the scripted model, so e2e runs never reach a real model.
+    const { startTestModel } = await import('./ai/testModel');
+    startTestModel(app);
+  }
   render(<Root />, document.getElementById('app')!);
 }
 

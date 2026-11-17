@@ -1,0 +1,87 @@
+// The app's model hooks: start, stop and show a read; queue one for when signal returns; get the device model.
+import { signal } from '@preact/signals';
+import { HybridError, type ModelGate, type Router } from '@kit/index';
+import { sentenceFor } from '@shared/logic/sentences';
+import { readNote, mergeRead } from './read';
+import type { AiHooks, App } from '../app/app';
+
+const QUEUE_KEY = 'chalk-ticket.readQueue';
+
+export interface Hooks extends AiHooks {
+  /** A string key for the last read failure of this fitting, or null. */
+  error(fittingId: string): string | null;
+}
+
+export function errorKey(e: unknown): string {
+  const kind = e instanceof HybridError ? e.kind : '';
+  if (kind === 'rate_limited' || kind === 'server_busy') return 'err.quota';
+  if (kind === 'offline') return 's6.waitingCloud';
+  return 's6.empty';
+}
+
+export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { newId: () => string; now?: () => string }): Hooks {
+  const now = o.now ?? (() => new Date().toISOString());
+  const progress = signal<Record<string, { part: number; of: number }>>({});
+  const errors = signal<Record<string, string>>({});
+  const running = new Map<string, AbortController>();
+
+  const setP = (fid: string, v: { part: number; of: number } | null) => {
+    const next = { ...progress.value };
+    if (v) next[fid] = v; else delete next[fid];
+    progress.value = next;
+  };
+  const setE = (fid: string, v: string | null) => {
+    const next = { ...errors.value };
+    if (v) next[fid] = v; else delete next[fid];
+    errors.value = next;
+  };
+  const readQueue = (): [string, string][] => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]'); } catch { return []; } };
+  const writeQueue = (q: [string, string][]) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ } };
+
+  async function run(tid: string, fid: string) {
+    const tk = app.repo.ticket(tid);
+    const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
+    if (!tk || !f || f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
+    const deviceReady = gate.current().kind === 'available';
+    if (!deviceReady && (!app.cloudAllowed.value || app.repo.shop()?.deviceOnly)) return;
+    const ctl = new AbortController();
+    running.set(fid, ctl);
+    setE(fid, null);
+    try {
+      const earlier = app.work.stateLines(tid).map((l) => sentenceFor(l));
+      const r = await readNote(router, {
+        note: f.noteText, clauses: f.review.clauses, garment: tk.garment, earlier, deviceReady, newId: o.newId,
+        signal: ctl.signal, onProgress: (part, of) => setP(fid, { part, of }),
+      });
+      // Merge onto the newest copy: the person may have added a line while the model read.
+      const latest = app.repo.fittings(tid).find((x) => x.id === fid);
+      if (latest && latest.status === 'draft' && !ctl.signal.aborted) await app.work.saveFitting(tk, mergeRead(latest, r, now()));
+    } catch (e) {
+      if (!ctl.signal.aborted) setE(fid, errorKey(e));
+    } finally {
+      running.delete(fid);
+      setP(fid, null);
+    }
+  }
+
+  const hooks: Hooks = {
+    startRead(tid, fid) { void run(tid, fid); },
+    async queueRead(tid, fid) {
+      const q = readQueue().filter(([, f]) => f !== fid);
+      writeQueue([...q, [tid, fid]]);
+    },
+    progress: (fid) => progress.value[fid] ?? null,
+    error: (fid) => errors.value[fid] ?? null,
+    stop(fid) { running.get(fid)?.abort(); },
+    download() { void gate.get().catch(() => undefined); },
+  };
+
+  // Queued reads run when signal returns, while the app is open.
+  app.online.subscribe((on) => {
+    if (!on) return;
+    const q = readQueue();
+    writeQueue([]);
+    for (const [tid, fid] of q) void run(tid, fid);
+  });
+  return hooks;
+}

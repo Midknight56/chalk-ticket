@@ -19,6 +19,8 @@ export interface AiHooks {
   /** The reading in progress, if any, for S6. */
   progress(fittingId: string): { part: number; of: number } | null;
   stop(fittingId: string): void;
+  /** A string key for the last read failure of this fitting, or null. */
+  error?(fittingId: string): string | null;
   /** "Get the model": starts the download on this tap (S0). */
   download(): void;
 }
@@ -40,6 +42,8 @@ export interface App {
   account: Signal<{ link(): void; useExisting(): void } | null>;
   /** The last text sent to the cloud, for S17's read only form. */
   lastPayload: Signal<{ text: string; at: string } | null>;
+  /** The What goes up sheet waiting for an answer (16.A7): consent is bound to this exact text. */
+  consent: Signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>;
   /** "Delete my data": every record here, and the account's copy once sync runs (16.A8). */
   deleteAll(): Promise<void>;
   go(path: string, replace?: boolean): void;
@@ -66,6 +70,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     gate: signal<GateView>({ kind: 'missing', reason: 'noApi' }),
     account: signal<{ link(): void; useExisting(): void } | null>(null),
     lastPayload: signal<{ text: string; at: string } | null>(null),
+    consent: signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
     async deleteAll() { await repo.clear(); },
     go(path, replace = false) {
       if (!replace && route.value !== path) stack.push(route.value);
