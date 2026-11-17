@@ -191,7 +191,8 @@ class Core(val env: Env) {
 
     init {
         router.register(Feature(Features.READ, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_read_cloud")) }))
-        router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_second_reader")) }))
+        // The second reader reads the whole note on a larger model in the background: more time, 2048 tokens out (spec C5).
+        router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_second_reader")) }, cloudTimeoutMs = 90_000, maxOutputTokens = 2048))
         router.register(Feature(Features.PRICES, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_long")) }))
         router.register(Feature(Features.COPY, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_copy")) }))
         queue.register("second_read") { job, _ ->
