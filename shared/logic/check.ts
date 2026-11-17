@@ -1,0 +1,127 @@
+// Checking one model answer against the note (spec 6d, 16.A1 steps 3 to 7). The model proposes; code grounds.
+import parts from '../rules/parts.json';
+import words from '../rules/words.json';
+import type { Basis, Clause, Garment, Line, LineUnit, Op, Part, Side } from './types';
+import { hasWord, nmOf, parseAmountField, parseNumbers, sideIn, unitAfter } from './units';
+
+export interface WireLine { part: string; op: string; side: string; amount?: number; unit: string; basis: string; quote: string }
+export interface Dropped { reason: 'quote_not_in_note' | 'bad_shape' | 'duplicate'; quote: string }
+export interface CheckInput {
+  answer: WireLine[];
+  chunk: { text: string; start: number };
+  note: string;
+  clauses: Clause[];
+  garment: Garment;
+  origin: 'device' | 'cloud';
+  newId: () => string;
+}
+export interface CheckResult { lines: Line[]; dropped: Dropped[]; places: Record<string, number> }
+
+const CURLY: Record<string, string> = { '‘': "'", '’': "'", '“': '"', '”': '"' };
+
+/** norm(s) of 6d with a map from each normalized position back to the original position. */
+export function normWithMap(s: string): { text: string; map: number[] } {
+  let text = '';
+  const map: number[] = [];
+  let inSpace = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (/\s/.test(c)) {
+      if (!inSpace) { text += ' '; map.push(i); inSpace = true; }
+      continue;
+    }
+    inSpace = false;
+    const lower = (CURLY[c] ?? c).toLowerCase();
+    for (const ch of lower) { text += ch; map.push(i); }
+  }
+  return { text, map };
+}
+
+export function normQuote(q: string): string {
+  return normWithMap(q).text.replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
+}
+
+function allPlaces(hay: string, needle: string): number[] {
+  const out: number[] = [];
+  for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) out.push(i);
+  return out;
+}
+
+const BASIS_CLASSES = Object.entries(words.basisWords) as [Exclude<Basis, 'unstated'>, string[]][];
+
+/** The basis written in the clause; several classes or none give `unstated` (16.A1 step 7). */
+export function basisIn(text: string): Basis {
+  const lower = text.toLowerCase();
+  const found = BASIS_CLASSES.filter(([, ws]) => ws.some((w) => hasWord(lower, w))).map(([k]) => k);
+  return found.length === 1 ? found[0] : 'unstated';
+}
+
+export function checkRead(input: CheckInput): CheckResult {
+  const { chunk, note } = input;
+  const hay = normWithMap(chunk.text);
+  const taken = new Map<string, Set<number>>();
+  const lines: Line[] = [];
+  const dropped: Dropped[] = [];
+  const places: Record<string, number> = {};
+
+  for (const w of input.answer) {
+    const nq = normQuote(w.quote);
+    if (!nq) { dropped.push({ reason: 'bad_shape', quote: w.quote }); continue; }
+    const found = allPlaces(hay.text, nq);
+    if (!found.length) { dropped.push({ reason: 'quote_not_in_note', quote: w.quote }); continue; }
+    const used = taken.get(nq) ?? new Set<number>();
+    const at = found.find((p) => !used.has(p)) ?? found[0];
+    used.add(at);
+    taken.set(nq, used);
+    const quoteStart = chunk.start + hay.map[at];
+    const quoteEnd = chunk.start + hay.map[at + nq.length - 1] + 1;
+    const quote = note.slice(quoteStart, quoteEnd);
+    const sourceClauseIds = found.length === 1
+      ? input.clauses.filter((c) => c.start < quoteEnd && quoteStart < c.end).map((c) => c.id)
+      : [];
+    const clauseText = sourceClauseIds.length
+      ? input.clauses.filter((c) => sourceClauseIds.includes(c.id)).map((c) => note.slice(c.start, c.end)).join(' ')
+      : quote;
+
+    const part = w.part as Part;
+    const sided = (parts.parts as Record<string, { sided: string }>)[part]?.sided ?? 'may';
+    let side: Side = 'none';
+    if (sided !== 'never') {
+      const e = sideIn(quote);
+      if (w.side !== 'none' && w.side === e) side = e;
+      else if (e !== 'none') side = e;
+    }
+
+    const basis = basisIn(clauseText);
+    const line: Line = {
+      id: input.newId(), part, op: w.op as Op, side, unit: 'none', basis,
+      quote, quoteStart, quoteEnd, status: 'proposed', origin: input.origin, sourceClauseIds,
+    };
+    if (basis !== 'same_as_before') {
+      const nums = parseNumbers(quote);
+      const distinct = new Set(nums.map((n) => n.value));
+      if (nums.length && distinct.size === 1 && !nums.some((n) => n.ambiguous)) {
+        const n = nums[0];
+        const unit = unitAfter(note, quoteStart + n.end) as LineUnit;
+        line.amount = n.value;
+        line.inputText = n.text;
+        line.unit = unit;
+        if (unit !== 'none') {
+          const parsed = parseAmountField(n.text);
+          if (parsed.ok) {
+            const conv = nmOf(parsed.value, unit);
+            line.nm = conv.nm;
+            if (!conv.exact) line.valueConfirmed = false;
+          }
+        }
+      }
+    }
+
+    const dup = lines.find((l) => l.quoteStart === line.quoteStart && l.quoteEnd === line.quoteEnd && l.part === line.part
+      && l.op === line.op && l.side === line.side && l.nm === line.nm && l.unit === line.unit && l.basis === line.basis);
+    if (dup) { dropped.push({ reason: 'duplicate', quote }); continue; }
+    places[line.id] = found.length;
+    lines.push(line);
+  }
+  return { lines, dropped, places };
+}

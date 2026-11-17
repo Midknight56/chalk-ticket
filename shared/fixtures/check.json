@@ -1,0 +1,320 @@
+{
+  "$comment": "Spec 6d with 16.A1 steps 4 to 7 (T-04 to T-06). The model line is the answer before checks; expect lists the fields after checkRead. dropped counts lines dropped.",
+  "cases": [
+    {
+      "name": "capitals and double spaces are found",
+      "note": "TAKE IN  waist 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "quote": "TAKE IN  waist 2 cm",
+          "quoteStart": 0,
+          "quoteEnd": 19,
+          "nm": 20000000,
+          "unit": "cm"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "one letter off is dropped (R1)",
+      "note": "take in waist 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in wasit 2 cm"
+        }
+      ],
+      "expect": [],
+      "dropped": 1
+    },
+    {
+      "name": "model amount 3 becomes the written 2",
+      "note": "take in waist 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 3,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "nm": 20000000,
+          "unit": "cm",
+          "inputText": "2"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "model unit cm with none written becomes none",
+      "note": "let out seat 0.5",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "seat",
+          "op": "let_out",
+          "side": "none",
+          "amount": 0.5,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "let out seat 0.5"
+        }
+      ],
+      "expect": [
+        {
+          "unit": "none",
+          "amount": 0.5
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "model side left with none written becomes none",
+      "note": "shorten sleeve 2 cm",
+      "garment": "jacket",
+      "answer": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "shorten sleeve 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "side": "none"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "two numbers leave the amount open",
+      "note": "shorten left 2 cm right 3 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "both",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "shorten left 2 cm right 3 cm"
+        }
+      ],
+      "expect": [
+        {
+          "amount": null,
+          "unit": "none",
+          "side": "both"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "a never sided part gets no side",
+      "note": "take in waist left 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "left",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist left 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "side": "none"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "an ungrounded basis becomes unstated",
+      "note": "take in waist 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "additional",
+          "quote": "take in waist 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "basis": "unstated"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "a written basis word wins",
+      "note": "take in waist another 1 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 1,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist another 1 cm"
+        }
+      ],
+      "expect": [
+        {
+          "basis": "additional"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "as before has no amount",
+      "note": "Left hem as before.",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "same_as_before",
+          "quote": "Left hem as before"
+        }
+      ],
+      "expect": [
+        {
+          "basis": "same_as_before",
+          "amount": null,
+          "unit": "none",
+          "side": "left"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "an exact duplicate is dropped",
+      "note": "take in waist 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist 2 cm"
+        },
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "nm": 20000000
+        }
+      ],
+      "dropped": 1
+    },
+    {
+      "name": "two meanings on one quote are both kept",
+      "note": "taper and shorten legs 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "both",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "shorten legs 2 cm"
+        },
+        {
+          "part": "knee",
+          "op": "taper",
+          "side": "both",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "taper and shorten legs 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "op": "shorten"
+        },
+        {
+          "op": "taper"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "a quote at two places is not placed (R24)",
+      "note": "hem 2 cm. Lining hem 2 cm",
+      "garment": "skirt",
+      "answer": [
+        {
+          "part": "hem",
+          "op": "shorten",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "hem 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "places": 2,
+          "sourceClauseIds": 0
+        }
+      ],
+      "dropped": 0
+    }
+  ]
+}

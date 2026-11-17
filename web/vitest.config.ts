@@ -1,9 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
-import { kitDir } from './kitPath';
+import { kitDir } from './kitPath.ts';
 
-const web = __dirname;
+const web = import.meta.dirname;
 const alias = {
   '@shared': resolve(web, '../shared'),
   '@kit': kitDir(web),

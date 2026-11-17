@@ -1,0 +1,102 @@
+{
+  "$comment": "Spec 6c and 16.A1 step 2 (T-03). sentences: [start, end) in UTF-16 units. clauses: the text of each clause.",
+  "cases": [
+    {
+      "name": "two sentences, one small chunk",
+      "note": "Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.",
+      "sentences": 2,
+      "smallChunks": 1,
+      "clauses": [
+        "Take in waist 2 cm.",
+        "Shorten left leg 1.5 cm,",
+        "right leg 2 cm."
+      ]
+    },
+    {
+      "name": "stop with no capital after it",
+      "note": "Shorten 2 in. at the hem",
+      "sentences": 1,
+      "smallChunks": 1,
+      "clauses": [
+        "Shorten 2 in. at the hem"
+      ]
+    },
+    {
+      "name": "decimal point",
+      "note": "Hem 1.5 cm",
+      "sentences": 1,
+      "smallChunks": 1,
+      "clauses": [
+        "Hem 1.5 cm"
+      ]
+    },
+    {
+      "name": "left and right are not split",
+      "note": "Shorten left and right legs 2 cm",
+      "sentences": 1,
+      "smallChunks": 1,
+      "clauses": [
+        "Shorten left and right legs 2 cm"
+      ]
+    },
+    {
+      "name": "and with a new operation splits",
+      "note": "Take in waist 2 cm and shorten sleeves 1 cm",
+      "sentences": 1,
+      "smallChunks": 1,
+      "clauses": [
+        "Take in waist 2 cm and",
+        "shorten sleeves 1 cm"
+      ]
+    },
+    {
+      "name": "comma with no new op, side or amount does not split",
+      "note": "Let out seat, please 1 cm",
+      "sentences": 1,
+      "smallChunks": 1,
+      "clauses": [
+        "Let out seat, please 1 cm"
+      ]
+    },
+    {
+      "name": "newline and semicolon",
+      "note": "Waist 2 cm\nhem as before; no rush!",
+      "sentences": 3,
+      "smallChunks": 2,
+      "clauses": [
+        "Waist 2 cm",
+        "hem as before;",
+        "no rush!"
+      ]
+    },
+    {
+      "name": "281 characters give 2 pieces",
+      "note": "Shorten the left leg hem by two centimetres and keep the turn up the same as before, Shorten the left leg hem by two centimetres and keep the turn up the same as before, Shorten the left leg hem by two centimetres and keep the turn up the same as before, Shorten the left leg hem b",
+      "sentences": 2,
+      "smallChunks": 2
+    },
+    {
+      "name": "25 one word sentences",
+      "note": "word0\nword1\nword2\nword3\nword4\nword5\nword6\nword7\nword8\nword9\nword10\nword11\nword12\nword13\nword14\nword15\nword16\nword17\nword18\nword19\nword20\nword21\nword22\nword23\nword24",
+      "sentences": 25,
+      "smallChunks": 13
+    },
+    {
+      "name": "empty",
+      "note": "  \r\n ",
+      "sentences": 0,
+      "smallChunks": 0,
+      "clauses": []
+    },
+    {
+      "name": "CRLF",
+      "note": "Waist 2 cm\r\nHem 1 cm",
+      "sentences": 2,
+      "smallChunks": 1,
+      "clauses": [
+        "Waist 2 cm",
+        "Hem 1 cm"
+      ]
+    }
+  ]
+}
