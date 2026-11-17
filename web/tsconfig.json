@@ -21,27 +21,31 @@
       "dom-chromium-ai",
       "node"
     ],
-    "baseUrl": ".",
     "paths": {
       "@shared/*": [
         "../shared/*"
       ],
       "@kit": [
-        "./kit/index.ts",
-        "../../hybrid-kit-web/web/src/index.ts"
+        "./kit/index.ts"
       ],
       "@kit/*": [
-        "./kit/*",
-        "../../hybrid-kit-web/web/src/*"
+        "./kit/*"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src",
     "tests",
+    "kit",
     "../shared/logic",
     "vite.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "kitPath.ts"
+  ],
+  "exclude": [
+    "../shared/logic/**/*.test.ts",
+    "kit/**/*.test.ts"
   ]
 }
