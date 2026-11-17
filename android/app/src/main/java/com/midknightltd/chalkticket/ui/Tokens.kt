@@ -2,22 +2,41 @@ package com.midknightltd.chalkticket.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.midknightltd.chalkticket.logic.Shared
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
-/** Palette "Tape": the yellow tape measure on every tailor's table. One light theme, no grey anywhere. */
+/**
+ * The colours of the palette named by "ships" in shared/rules/tokens.json (Tape: the yellow tape measure on every
+ * tailor's table). Web, Android and iPhone read the same file, so a palette swap is one value there. No grey anywhere.
+ */
 object Tokens {
-    val paper = Color(0xFFFBF7EC)
-    val card = Color(0xFFFFFFFF)
-    val ink = Color(0xFF1E1A16)
-    val inkSoft = Color(0xB31E1A16) // ink at 70% on paper, for quiet text (never grey)
-    val inkFaint = Color(0x521E1A16) // ink at 32%, for struck through and empty marks
-    val tape = Color(0xFFF5C83B)
-    val tapePressed = Color(0xFFE0B22E)
-    val pinRed = Color(0xFFC8281E)
-    val pinRedSoft = Color(0xFFFBE3E0)
-    val thread = Color(0xFF1F4E9E)
-    val threadSoft = Color(0xFFDCE8FB)
-    val leaf = Color(0xFF1F6B3A)
-    val leafSoft = Color(0xFFE2F3DF)
+    private val p: JsonObject by lazy {
+        val file = Shared.json("rules/tokens.json")
+        val ships = file.getValue("ships").jsonPrimitive.content
+        file.getValue("palettes").jsonObject.getValue(ships).jsonObject
+    }
+
+    private fun c(key: String): Color = Color(("FF" + p.getValue(key).jsonPrimitive.content.removePrefix("#")).toLong(16))
+
+    val paper by lazy { c("paper") }
+    val card by lazy { c("card") }
+    val ink by lazy { c("ink") }
+    val inkSoft by lazy { c("inkSoft") }
+    /** Ink at 32%, only for struck through text and empty marks, never for words a person must read. */
+    val inkFaint by lazy { ink.copy(alpha = 0.32f) }
+    val tape by lazy { c("main") }
+    val tapePressed by lazy { c("mainPressed") }
+    val onTape by lazy { c("onMain") }
+    val pinRed by lazy { c("red") }
+    /** The red at 14% on paper, the wash behind a boxed sentence. */
+    val pinRedSoft by lazy { pinRed.copy(alpha = 0.14f) }
+    val thread by lazy { c("blue") }
+    val threadSoft by lazy { c("blueBg") }
+    val leaf by lazy { c("leaf") }
+    val leafSoft by lazy { c("leafBg") }
+    val line by lazy { c("line") }
     val chalk = Color(0xFFFFFFFF)
 
     // Spacing rules measured by the spacing test: 8 inside, 16 from the edge, 12 between, 48 to touch.
@@ -25,6 +44,6 @@ object Tokens {
     val edge = 16.dp
     val gap = 12.dp
     val touch = 48.dp
-    val corner = 10.dp
+    val corner by lazy { (p["corner"]?.jsonPrimitive?.content?.toIntOrNull() ?: 10).coerceAtMost(28).dp }
     val outline = 2.dp
 }
