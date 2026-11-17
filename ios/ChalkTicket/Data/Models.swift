@@ -6,16 +6,6 @@ enum Garment: String, Codable, CaseIterable, Identifiable {
   case trousers, jeans, skirt, dress, jacket, coat, shirt, other
   var id: String { rawValue }
   var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
-  /// Stand in drawings until shared/garments lands.
-  var symbol: String {
-    switch self {
-    case .trousers, .jeans: "figure.walk"
-    case .skirt, .dress: "figure.dress.line.vertical.figure"
-    case .jacket, .coat: "jacket"
-    case .shirt: "tshirt"
-    case .other: "tag"
-    }
-  }
 }
 
 enum TicketState: String, Codable, CaseIterable {

@@ -79,7 +79,8 @@ struct TicketScreen: View {
         Spacer()
         Text(ticket.state.word).font(.headline).foregroundStyle(Tokens.ink)
       }
-      Label(ticket.garment.title, systemImage: ticket.garment.symbol).foregroundStyle(Tokens.ink)
+      HStack(spacing: 8) { GarmentIcon(garment: ticket.garment, size: 22).accessibilityHidden(true); Text(ticket.garment.title) }
+        .foregroundStyle(Tokens.ink)
       if !ticket.label.isEmpty { Text(ticket.label).foregroundStyle(Tokens.ink) }
       HStack {
         Text("Due \(DueText.short(ticket.dueDate))")
@@ -101,7 +102,7 @@ struct GarmentMap: View {
     ZStack {
       RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card)
       RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1)
-      Image(systemName: garment.symbol).font(.system(size: 96, weight: .ultraLight)).foregroundStyle(Tokens.ink)
+      GarmentIcon(garment: garment, size: 150).accessibilityHidden(true)
       HStack {
         Text("R").font(.caption.weight(.bold))
         Spacer()

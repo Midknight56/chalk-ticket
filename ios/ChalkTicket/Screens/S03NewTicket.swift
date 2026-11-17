@@ -13,6 +13,7 @@ struct NewTicketScreen: View {
   @State private var garment: Garment?
   @State private var label = ""
   @State private var due = Date()
+  @State private var pickDue = false
   @State private var rush = false
   @State private var customerName = ""
   @State private var customerPhone = ""
@@ -36,7 +37,7 @@ struct NewTicketScreen: View {
             ForEach(Garment.allCases) { g in
               Button { garment = g } label: {
                 VStack(spacing: 6) {
-                  Image(systemName: g.symbol).font(.title2)
+                  GarmentIcon(garment: g, size: 30).accessibilityHidden(true)
                   Text(g.title).font(.subheadline)
                 }
                 .foregroundStyle(Tokens.ink)
@@ -61,7 +62,24 @@ struct NewTicketScreen: View {
               Text("\(label.count) / 60").font(.footnote.monospacedDigit()).foregroundStyle(Tokens.inkSoft)
             }
           }
-          DatePicker("Due", selection: $due, displayedComponents: .date).frame(minHeight: Tokens.touch)
+          Button { pickDue.toggle() } label: {
+            HStack {
+              Text("Due").foregroundStyle(Tokens.ink)
+              Spacer()
+              Text(DueText.short(Dates.today(now: due))).foregroundStyle(Tokens.ink)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule().fill(Tokens.card))
+                .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1))
+            }
+            .frame(minHeight: Tokens.touch)
+          }
+          .accessibilityLabel("Due \(DueText.short(Dates.today(now: due)))")
+          .accessibilityHint("Opens the calendar")
+          if pickDue {
+            DatePicker("Due", selection: $due, displayedComponents: .date)
+              .datePickerStyle(.graphical).tint(Tokens.leaf)
+              .onChange(of: due) { pickDue = false }
+          }
           Toggle("Rush", isOn: $rush).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
           Button { showCustomer = true } label: {
             HStack {

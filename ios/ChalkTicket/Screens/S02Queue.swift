@@ -41,6 +41,12 @@ struct QueueScreen: View {
               HStack(spacing: Tokens.gap) {
                 ForEach(Filter.allCases, id: \.self) { f in Chip(title: f.rawValue, chosen: filter == f) { filter = f } }
               }
+              .padding(.trailing, 32)
+            }
+            .overlay(alignment: .trailing) {
+              // A fade at the right edge shows the row scrolls.
+              LinearGradient(colors: [Tokens.paper.opacity(0), Tokens.paper], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 40).allowsHitTesting(false)
             }
             TextField("Number or label", text: $search, prompt: Text("Number or label").foregroundStyle(Tokens.inkSoft))
               .textInputAutocapitalization(.characters)
@@ -108,7 +114,7 @@ struct TicketCard: View {
     CardBox {
       HStack(alignment: .firstTextBaseline, spacing: Tokens.gap) {
         Text(ticket.number).font(Tokens.number(28)).monospaced().foregroundStyle(Tokens.ink)
-        Image(systemName: ticket.garment.symbol).foregroundStyle(Tokens.ink).accessibilityLabel(ticket.garment.title)
+        GarmentIcon(garment: ticket.garment, size: 22)
         Spacer(minLength: 0)
         if ticket.openPins > 0 {
           HStack(spacing: 4) { PinIcon(); Text("\(ticket.openPins)").foregroundStyle(Tokens.pinRed) }

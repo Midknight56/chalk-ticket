@@ -125,18 +125,31 @@ struct TopBar: View {
         .padding(.horizontal, Tokens.edge).padding(.vertical, 8)
         .accessibilityAddTraits(.isHeader)
       RulerStrip()
-      HStack(spacing: Tokens.gap) {
-        StatusChip(text: app.syncWords, systemImage: "tray.and.arrow.up")
-        Spacer(minLength: 0)
-        Button(action: showGate) {
-          StatusChip(text: app.modelChipWords, systemImage: "cpu")
+      // One row when both chips fit on one line each; else each chip takes the full row.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: Tokens.gap) {
+          syncChip
+          Spacer(minLength: 0)
+          modelChip
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens the model screen")
+        VStack(alignment: .leading, spacing: 6) {
+          syncChip
+          modelChip
+        }
       }
       .padding(.horizontal, Tokens.edge).padding(.vertical, 6)
     }
     .background(Tokens.paper)
+  }
+
+  private var syncChip: some View {
+    StatusChip(text: app.syncWords, systemImage: "tray.and.arrow.up").fixedSize()
+  }
+
+  private var modelChip: some View {
+    Button(action: showGate) { StatusChip(text: app.modelChipWords, systemImage: "cpu").fixedSize() }
+      .buttonStyle(.plain)
+      .accessibilityHint("Opens the model screen")
   }
 }
 
