@@ -251,11 +251,13 @@ fun InkField(
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     style: TextStyle = Type.body,
     tag: String = label,
+    prefix: String? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
+            prefix = prefix?.let { { Text(it, style = style) } },
             label = { Text(label, style = Type.small) },
             placeholder = hint?.let { { Text(it, style = style.copy(color = Tokens.inkSoft)) } },
             singleLine = singleLine,

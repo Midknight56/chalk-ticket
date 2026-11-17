@@ -12,8 +12,18 @@ object S {
     /** The text for [key], with each {name} filled from [args]. A missing key shows the key, so a test can catch it. */
     operator fun invoke(key: String, vararg args: Pair<String, Any?>): String {
         var text = table[key] ?: return key
+        text = fillForms(text, args.toMap())
         for ((name, value) in args) text = text.replace("{$name}", value?.toString() ?: "")
         return text
+    }
+
+    private val form = Regex("""\{(\w+)\|([^|{}]*)\|([^|{}]*)\}""")
+
+    /** The one and many form {n|pin|pins}: the middle word when n is exactly 1, else the last. No value: left as is. */
+    fun fillForms(text: String, args: Map<String, Any?>): String = form.replace(text) { m ->
+        val (name, one, many) = m.destructured
+        if (!args.containsKey(name)) m.value
+        else if (args[name]?.toString()?.trim()?.toDoubleOrNull() == 1.0) one else many
     }
 
     fun has(key: String): Boolean = key in table

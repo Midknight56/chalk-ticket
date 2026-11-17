@@ -75,6 +75,9 @@ object CaptureKit {
             else if (overlapY > 0.5f && -overlapX < 11.5f) out += "${name(a)} and ${name(c)}: ${(-overlapX).toInt()} apart on one row (needs 12)"
             else if (overlapX > 0.5f && -overlapY < 11.5f) out += "${name(a)} and ${name(c)}: ${(-overlapY).toInt()} apart in one column (needs 12)"
         }
+        // No raw date on screen: every date reads like "Tue 17 Nov".
+        fun allText(n: SemanticsNode): List<String> = listOfNotNull(textOf(n)) + n.children.flatMap { allText(it) }
+        for (t in allText(root)) if (Regex("""\b\d{4}-\d{2}-\d{2}""").containsMatchIn(t)) out += "raw date on screen: \"$t\""
         return out.distinct()
     }
 

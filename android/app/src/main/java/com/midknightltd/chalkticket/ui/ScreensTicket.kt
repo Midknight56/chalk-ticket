@@ -59,6 +59,9 @@ import kotlinx.coroutines.delay
 
 fun money(core: Core, minor: Long): String = Price.formatMoney(minor, core.shop?.currency ?: "USD")
 
+/** The sign the money rows show ("$" for USD), so a money field reads the same as the totals. */
+fun currencySign(core: Core): String = money(core, 0).filter { !it.isDigit() && it != '.' && it != ',' && !it.isWhitespace() }
+
 // ---- S4. Ticket ----
 
 @Composable
@@ -171,7 +174,7 @@ private fun FittingRow(f: StoredFitting, onClick: () -> Unit) {
                 "manual" -> SourceChip(AnswerSide.MANUAL)
             }
         }
-        Text("${f.createdAt.take(10)} · ${S("s4.lineCount", "n" to f.lines.count { it.status != LineStatus.rejected })}${if (f.confirmed) " · ${S("s6.locked")}" else ""}", style = Type.small)
+        Text("${dayText(f.createdAt)} · ${S("s4.lineCount", "n" to f.lines.count { it.status != LineStatus.rejected })}${if (f.confirmed) " · ${S("s6.locked")}" else ""}", style = Type.small)
     }
 }
 

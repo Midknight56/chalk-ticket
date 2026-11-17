@@ -234,8 +234,6 @@ fun QueueScreen(core: Core, nav: Nav) {
     }
 }
 
-private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-fun dayText(iso: String): String = runCatching { LocalDate.parse(iso).format(dayFmt) }.getOrDefault(iso)
 
 @Composable
 fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean, onClick: () -> Unit) {

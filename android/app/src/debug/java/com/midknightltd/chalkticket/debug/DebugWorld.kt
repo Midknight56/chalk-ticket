@@ -36,7 +36,7 @@ class FakeDeviceControl(var status: DeviceStatus = DeviceStatus.UNAVAILABLE, var
 }
 
 /** A clock that moves only when told. */
-class StepClock(var ms: Long = 1_763_413_200_000L) : Clock {
+class StepClock(var ms: Long = 1_794_945_600_000L) : Clock {
     override fun nowMs(): Long = ms++
 }
 

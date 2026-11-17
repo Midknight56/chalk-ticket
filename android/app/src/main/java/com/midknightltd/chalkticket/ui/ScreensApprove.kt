@@ -220,8 +220,6 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
 
 // ---- S10. Job ticket ----
 
-private val timeFmt = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
-fun timeText(iso: String): String = runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()).format(timeFmt) }.getOrDefault(iso)
 
 @Composable
 fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
@@ -303,7 +301,7 @@ fun PickupScreen(core: Core, nav: Nav, id: String) {
         }) {
         Text(t.number, style = Type.number)
         v?.let { MoneyRow(S("s4.total"), money(core, it.totalMinor), strong = true) }
-        InkField(paid, { paid = it.take(14) }, S("s11.paid"), error = error, keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), style = Type.amount, tag = "paid")
+        InkField(paid, { paid = it.take(14) }, S("s11.paid"), error = error, keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), style = Type.amount, tag = "paid", prefix = currencySign(core))
         InkField(remark, { remark = it.take(280) }, S("s7.remark"), singleLine = false)
     }
 }
