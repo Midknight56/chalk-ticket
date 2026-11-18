@@ -12,7 +12,7 @@ import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
 import { createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
 import { eraseAccount, usageFields } from '../data/cloudDocs';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from '../data/types';
-import type { App } from './app';
+import { countedDelete, type App } from './app';
 
 export interface WebEnv {
   VITE_FB_API_KEY?: string; VITE_FB_AUTH_DOMAIN?: string; VITE_FB_PROJECT_ID?: string; VITE_FB_STORAGE_BUCKET?: string;
@@ -135,10 +135,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     },
   });
 
-  app.deleteAll = async () => {
-    app.usage.count('delete_start');
-    try { await deleteEverything(); } catch (e) { app.usage.count('delete_fail'); throw e; }
-  };
+  app.deleteAll = countedDelete(app.usage, deleteEverything);
   // Delete my data (16.A8): the cloud side first (cloudDocs.eraseAccount, the same steps as Android), and only when it
   // finished, this device. Signed in with no signal it stops: the screen offers Clear this device instead. A stop
   // throws with the sign in and this device's copy kept; the next try goes on from the saved step.
@@ -165,7 +162,6 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     await app.repo.clear();
     await signOut(kit.auth).catch(() => undefined);
     app.sync.value = { kind: 'notYet' };
-    app.usage.count('delete_end');
   }
   return kit;
 }

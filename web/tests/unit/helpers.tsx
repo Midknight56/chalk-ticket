@@ -19,3 +19,12 @@ export async function boot(path = '/', setup?: (w: Work, repo: Repo) => Promise<
   const view = render(<Root />);
   return { repo, work, app, ...view };
 }
+
+/**
+ * A usage count check (spec 4h). Every events.json name needs at least one of these in a test that drives the real
+ * act; events-paths.test.ts reads the test files and fails on a name with none.
+ */
+export function expectCounted(app: { usage: { pending(): Record<string, number> } }, name: string, n = 1) {
+  const got = app.usage.pending()[name] ?? 0;
+  if (got !== n) throw new Error(`usage count ${name}: expected ${n}, got ${got}`);
+}

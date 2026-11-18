@@ -100,7 +100,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     lastPayload: signal<{ text: string; at: string } | null>(null),
     consent: signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
     usage: createUsage({ enabled: () => repo.shop()?.shareUsage !== false, strict: import.meta.env.MODE !== 'production' }),
-    async deleteAll() { await repo.clear(); },
+    async deleteAll() { await countedDelete(a.usage, () => repo.clear())(); },
     go(path, replace = false) {
       if (!replace && route.value !== path) stack.push(route.value);
       if (replace) win.location.replace(`#${path}`); else win.location.hash = path;
@@ -117,6 +117,15 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
   app?.usage.stop();
   app = a;
   return a;
+}
+
+/** Delete my data, counted (4h): start, then end once every step finished, or fail. Firebase builds pass their steps. */
+export function countedDelete(usage: Usage, steps: () => Promise<void>): () => Promise<void> {
+  return async () => {
+    usage.count('delete_start');
+    try { await steps(); } catch (e) { usage.count('delete_fail'); throw e; }
+    usage.count('delete_end');
+  };
 }
 
 /** Print or PDF: the browser's print, counted (4h). */
