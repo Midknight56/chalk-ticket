@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,10 +78,10 @@ fun CompareScreen(core: Core, nav: Nav, id: String) {
             EmptyState(S("s8.empty"))
             return@Screen
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (s in seqs) ChoiceChip("${S("s4.fittingRow", "n" to s)}", s == a, { if (s < (b ?: 0)) a = s }, tag = "a:$s")
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (s in seqs) ChoiceChip("${S("s4.fittingRow", "n" to s)}", s == b, { if (s > (a ?: 0)) b = s }, tag = "b:$s")
         }
         val before = core.state(id, a).lines

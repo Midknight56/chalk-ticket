@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -95,7 +96,14 @@ fun BottomTabs(current: Tab?, onTab: (Tab) -> Unit) {
                     .clickable(role = Role.Tab) { onTab(tab) }
                     .testTag("tab:${tab.name.lowercase()}"),
                 contentAlignment = Alignment.Center,
-            ) { Text(S(key), style = Type.label) }
+            ) {
+                // Three tabs share 328 dp: at the largest font (2.0) one word no longer fits with 8 dp each side, so
+                // the tab label grows to 1.8 at most. Everything else on screen grows to the full size.
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1.8f)),
+                ) { Text(S(key), style = Type.label, textAlign = TextAlign.Center) }
+            }
         }
     }
 }
