@@ -94,6 +94,48 @@ struct PriceImportTests {
     #expect(app.prices.queued.isEmpty)
   }
 
+  /// 18.9 and the lead's check (b): a queued list rebuilds its text when it runs and checks the receipt of the text
+  /// approved at Send. With no receipt for it the sheet shows again; Not this time sends nothing.
+  @Test func aQueuedListWithNoReceiptForItsTextAsksAgain() async {
+    let (app, fake) = rig(online: false)
+    let a = answering(app, .send)
+    #expect(await app.prices.importList(Self.list) == .queued)
+    a.cancel()
+    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("chalk-ticket.sheetReceipt.") { defaults.removeObject(forKey: key) }
+    app.signal.forcedOffline = false
+    let no = answering(app, .notNow)
+    await app.prices.signalChanged(true)
+    no.cancel()
+    #expect(fake.requests.isEmpty && app.prices.found == nil && app.prices.queued.isEmpty)
+    #expect(app.usage.pending["preview_shown"] == 2)
+  }
+
+  /// The same text with its receipt runs with no second sheet.
+  @Test func aQueuedListWithItsReceiptRunsWithNoSecondSheet() async {
+    let (app, fake) = rig(online: false)
+    let a = answering(app, .send)
+    #expect(await app.prices.importList(Self.list) == .queued)
+    a.cancel()
+    fake.push(.answer(Self.answer, source: .inCloud, model: "m"))
+    app.signal.forcedOffline = false
+    await app.prices.signalChanged(true)
+    #expect(fake.requests.count == 1 && app.usage.pending["preview_shown"] == 1)
+  }
+
+  /// The lead's check (a), R-15: with Device model only on, a waiting list is not read; it stays waiting.
+  @Test func aQueuedListIsNotReadWithDeviceModelOnly() async {
+    let (app, fake) = rig(online: false)
+    let a = answering(app, .send)
+    #expect(await app.prices.importList(Self.list) == .queued)
+    a.cancel()
+    var s = app.shop!
+    s.deviceOnly = true
+    app.saveShop(s)
+    app.signal.forcedOffline = false
+    await app.prices.signalChanged(true)
+    #expect(fake.requests.isEmpty && app.prices.queued.count == 1)
+  }
+
   @Test func aQueuedListWithNoSendNeverSends() async {
     let (app, fake) = rig(online: false)
     app.prices.queued = [QueuedList(text: Self.list, approved: false)]

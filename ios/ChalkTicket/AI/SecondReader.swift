@@ -88,6 +88,13 @@ final class SecondReadService {
         set(ticketId, fittingId, status: "off")
         return true
       }
+      // 18.9: the text is rebuilt now. When it is not the text approved at Send, the sheet shows again.
+      if await app.asks.needsSheet(prompt, from: "second") {
+        guard await askBeforeCloud(prompt) else {
+          set(ticketId, fittingId, status: "off")
+          return true
+        }
+      }
     }
     let limits = app.read.limits
     let r = await router.run(app.read.spec("c5_second"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, "read-whole.wire.json") })

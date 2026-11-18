@@ -201,6 +201,24 @@ struct ReadServiceTests {
     #expect(app.read.queued.isEmpty)
   }
 
+  /// 18.9: a read that waits after 429 rebuilds its text when it runs; a changed garment means a new text, so the
+  /// sheet shows again.
+  @Test func aWaitingReadWhoseTextChangedAsksAgain() async {
+    let (app, fake, t, f) = rig(device: false)
+    for _ in 0..<6 { fake.push(.http(429, "Resource exhausted. Please retry in 1m30s.")) }
+    app.read.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.read.wait(f.id)
+    var changed = app.ticket(t.id)!
+    changed.garment = .jeans
+    app.saveTicket(changed)
+    let calls = fake.requests.count
+    app.read.runNow(t.id, f.id)
+    await answerSheet(app, .notNow)
+    await app.read.wait(f.id)
+    #expect(fake.requests.count == calls)
+  }
+
   @Test func anAnswerOverItsLimitIsRefusedWholeThenAskedOnceMore() async {
     let (app, fake, t, f) = rig(device: true)
     // A small part takes at most 4 lines (read.wire.json): 5 refuse the whole answer, and the second answer is used.

@@ -197,6 +197,11 @@ final class PriceService {
     for list in waiting {
       // Only with its own Send: a list queued with no yes stays and is never sent.
       guard list.approved else { continue }
+      // 18.9: the blocks are rebuilt now. With no receipt for that exact text, the sheet shows again first.
+      let payload = blocks(list.text).map(prompt).joined(separator: "\n\n")
+      if await app.asks.needsSheet(payload, from: "prices") {
+        guard await askBeforeCloud(payload) else { continue }
+      }
       if case let .rows(rows, _) = await readBlocks(list.text) { found = (found ?? []) + rows }
     }
   }
