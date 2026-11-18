@@ -17,6 +17,8 @@ import com.midknightltd.chalkticket.data.mergeBackup
 import com.midknightltd.chalkticket.data.saveBackup
 import com.midknightltd.chalkticket.data.setState
 import com.midknightltd.chalkticket.data.clearDevice
+import com.midknightltd.chalkticket.data.approve
+import com.midknightltd.chalkticket.data.sheetLines
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.logic.Shared
 import com.midknightltd.chalkticket.logic.TestShared
@@ -168,5 +170,20 @@ class ParityTest {
         val all = w.core.workspace.value.fittings.getValue(id)
         assertEquals(listOf(fid), all.map { it.id })
         assertEquals(note, all.single().noteText)
+    }
+
+    /** S18: a shortened line turned up says so ("fixed.turn_up"), not that the cloth will be cut (web: copy.ts warning). */
+    @Test fun theCustomerCopySaysTurnedUpForATurnedUpLine() {
+        val w = world()
+        Seed.prices(w.core)
+        val id = Seed.ticket(w.core, rush = true, customer = "Dana Reyes")
+        Seed.readFitting(w.core, id, confirm = true)
+        val cuts = w.core.sheetLines(id).filter { it.isShorten }.associate { it.key to "turn_up" }
+        assertTrue(cuts.isNotEmpty())
+        w.core.approve(id, w.core.newId(), cuts, emptyMap(), customerAgreed = true, secondReader = "off")!!
+        rule.setContent { ChalkApp(w.core, Route.Copy(id)) }
+        rule.waitForIdle()
+        assertEquals(0, rule.onAllNodesWithText(S("fixed.cut")).fetchSemanticsNodes().size)
+        assertEquals(cuts.size, rule.onAllNodesWithText(S("fixed.turn_up")).fetchSemanticsNodes().size)
     }
 }
