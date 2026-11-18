@@ -128,8 +128,8 @@ struct ReadServiceTests {
 
   @Test func anAnswerOverItsLimitIsRefusedWholeThenAskedOnceMore() async {
     let (app, fake, t, f) = rig(device: true)
-    // A small part takes at most 2 lines: 3 refuse the whole answer, and the second answer is used.
-    fake.push(.answer(Self.wire([Self.waist, Self.leg, Self.waist]), source: .onDevice), .answer(Self.wire([Self.waist]), source: .onDevice))
+    // A small part takes at most 4 lines (read.wire.json): 5 refuse the whole answer, and the second answer is used.
+    fake.push(.answer(Self.wire([Self.waist, Self.leg, Self.waist, Self.leg, Self.waist]), source: .onDevice), .answer(Self.wire([Self.waist]), source: .onDevice))
     app.read.start(t.id, f.id)
     await app.read.wait(f.id)
     #expect(fake.requests.count == 2)
@@ -139,7 +139,7 @@ struct ReadServiceTests {
 
   @Test func twoAnswersOverTheLimitLeaveNoLinesAndThePlainFailedState() async {
     let (app, fake, t, f) = rig(device: true)
-    let over = FakeBackend.Step.answer(Self.wire([Self.waist, Self.leg, Self.waist]), source: .onDevice)
+    let over = FakeBackend.Step.answer(Self.wire([Self.waist, Self.leg, Self.waist, Self.leg, Self.waist]), source: .onDevice)
     fake.push(over, over)
     app.read.start(t.id, f.id)
     await app.read.wait(f.id)
@@ -158,7 +158,7 @@ struct ReadServiceTests {
     // A small part never reaches the cloud without the sheet.
     #expect(app.read.spec("c1_read").cloudModels.isEmpty)
     // The device read is capped (a runaway answer once filled the 4096 token window); the cloud is not.
-    #expect(app.read.spec("c1_read").deviceAnswerTokens == 400)
+    #expect(app.read.spec("c1_read").deviceAnswerTokens == 600)
     #expect(c4.deviceAnswerTokens == nil)
   }
 

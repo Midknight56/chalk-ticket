@@ -39,6 +39,36 @@ final class RealModelProofTests: XCTestCase {
     XCTAssertTrue(chip.exists, "no line read on this device")
   }
 
+  /// A part may hold 4 lines (read.wire.json). A real answer of up to 4 lines fits under the device answer cap.
+  func testFourLinesFitOnTheDevice() throws {
+    let app = try launch([])
+    app.terminate()
+    app.launchArguments = app.launchArguments.map { $0 == "S5" ? "S5e" : $0 }
+    app.launch()
+    let note = app.textViews.firstMatch
+    XCTAssertTrue(note.waitForExistence(timeout: 15))
+    note.tap()
+    note.typeText("sleeves up 2 both, take in chest 1.5, let out shoulder 1 and shorten hem 3")
+    XCTAssertTrue(app.staticTexts["This device will read it."].waitForExistence(timeout: 10), "the device model is not ready")
+    app.buttons["read-note"].tap()
+    let progress = app.descendants(matching: .any)["read-progress"]
+    let failed = app.descendants(matching: .any)["read-error"]
+    let start = Date()
+    while (progress.exists || app.descendants(matching: .any).matching(identifier: "line-card").count == 0) && !failed.exists
+      && Date().timeIntervalSince(start) < 120 { sleep(1) }
+    shot(app, "proof-device-four")
+    XCTAssertFalse(failed.exists, "the device read failed: \(failed.label)")
+    // The model may give fewer lines; a cut off answer would show read-error. 4 lines came back on 3 of 4 runs.
+    let cards = app.descendants(matching: .any).matching(identifier: "line-card").count
+    XCTAssertTrue((1...4).contains(cards), "\(cards) lines")
+    // Every chip sits inside its card (a wrapped "Edit" chip once fell below the pin box, across the card's edge).
+    let first = app.descendants(matching: .any).matching(identifier: "line-card").element(boundBy: 0).frame
+    for chip in app.buttons.matching(NSPredicate(format: "label == 'Edit'")).allElementsBoundByIndex
+    where chip.frame.minY > first.minY && chip.frame.minY < first.maxY {
+      XCTAssertTrue(first.contains(chip.frame), "a chip crosses the card's edge: \(chip.frame) in \(first)")
+    }
+  }
+
   func testOneRealReadInTheCloud() throws {
     let app = try launch(["-model", "none"])
     XCTAssertTrue(app.staticTexts["The cloud will read it."].waitForExistence(timeout: 60), "the cloud is not on (Remote Config fetch or region)")
