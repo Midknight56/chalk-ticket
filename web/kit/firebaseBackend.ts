@@ -32,6 +32,9 @@ export function hybridParams(p: InstanceParams): HybridParams {
           },
         }
       : {}),
+    // No device answer cap on web: in firebase 13.4.0 OnDeviceParams holds only createOptions and promptOptions
+    // (responseConstraint), the Chrome adapter never reads generationConfig.maxOutputTokens, and Chrome's Prompt API
+    // has no output token option (developer.chrome.com/docs/ai/prompt-api). Android and iPhone have deviceAnswerTokens.
     onDeviceParams: {
       createOptions: { expectedInputs: expected(p.expectedInputs) },
       ...(p.jsonSchema ? { promptOptions: { responseConstraint: p.jsonSchema } } : {}),

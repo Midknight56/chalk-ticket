@@ -136,6 +136,14 @@ node tools/gates/layout_gate.mjs
 
 One route only: `node tools/gates/layout_gate.mjs --only settings`.
 
+### layout_gate never waits in silence
+
+- A screen gets `screenTimeoutMs` in all (default 60000), then fails with "could not measure (no answer in 60 s, at <step>)".
+- While a screen is slow, "layout_gate: still on <screen> (N s, at <step>)" prints every `stallMs` (default 20000).
+- When the first `giveUpAfter` screens (default 5) all fail, the gate stops and says the setup is wrong.
+- A `serve` server that answers 404 at the base URL for `notFoundMs` (default 15000) is a setup error (exit 2): the
+  app is not built. Example: Chalk's `preview:test` serves a build that `build:test` must make first.
+
 ## wiring_gate: the model features are real, not a mock
 
 `node tools/gates/wiring_gate.mjs` checks each platform on its own and prints one line per platform:
