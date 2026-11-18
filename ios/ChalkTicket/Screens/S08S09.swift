@@ -146,7 +146,7 @@ struct ApproveScreen: View {
           moneyRow(T("s4.total"), totals.totalMinor, currency).font(.headline)
           if !totals.capOk { Text(T("s9.capTotal")).foregroundStyle(Tokens.pinRed) }
         }
-        Text(secondReaderWords(last)).font(.subheadline).foregroundStyle(Tokens.ink)
+        Text(Self.secondReaderWords(last?.secondReader)).font(.subheadline).foregroundStyle(Tokens.ink)
         Toggle(T("s9.agreed"), isOn: $agreed).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
         NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
           .accessibilityIdentifier("open-copy")
@@ -170,10 +170,11 @@ struct ApproveScreen: View {
     }
   }
 
-  private func secondReaderWords(_ f: Fitting?) -> String {
-    switch f?.secondReader?.status ?? "off" {
-    case "agreed": T("s9.sr.agrees")
-    case "differs": T("s9.sr.differs", ["n": "\(f?.secondReader?.diffs.count ?? 0)"])
+  static func secondReaderWords(_ sr: Fitting.SecondReader?) -> String {
+    switch sr?.status ?? "off" {
+    // Spec 16.A3 over S9: equal complete readings say "matches"; only the differences not kept are counted.
+    case "agreed": T("s9.sr.matches")
+    case "differs": T("s9.sr.differs", ["n": "\(sr?.diffs.filter { !$0.kept }.count ?? 0)"])
     case "waiting": T("s9.sr.waiting")
     case "failed": T("s9.sr.failed")
     default: T("s9.sr.off")
