@@ -1,0 +1,64 @@
+# Testing Chalk Ticket
+
+DRAFT, 17 Nov 2026. Lines marked **OWED** are not true yet. Every other line was read from the code on `main`.
+
+Chalk Ticket is for alteration tailors. You type the fitting note the way you always do. The model on your device
+turns it into lines, each one beside your own words. Code checks every line and pins what looks wrong. You approve
+with a held press and print the ticket.
+
+## Open it
+
+- Web: `https://chalk-ticket-mk.web.app` in Chrome on a computer. **OWED: the site is not live yet.**
+- Android: **OWED: the test build link.**
+- iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
+  this app.
+
+## Logins
+
+None. The app signs you in by itself with a guest account the first time it opens. It needs no password, payment or
+key.
+
+## Test steps (web)
+
+1. The first screen shows three cards. Press **Skip**, or **Next** to read them.
+2. Under **Your unit**, press **cm**. Press **Start**.
+3. The **Model** screen says whether this computer can read notes by itself. Press **Done**.
+   - To turn the model on: in `chrome://flags` turn on "Gemma 4 for Built-in AI", then press **Get the model**.
+   - Chrome's own needs for the model: 22 GB free, and more than 4 GB of video memory or 16 GB of memory.
+   - Without the model the app still works. Press **Use the cloud for now**. Each line then says where it was read.
+4. On **Queue**, press **New ticket**. Pick **Trousers**. Press **Save and write the note**.
+5. Type: `Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.` Press **Read note**.
+6. **Review lines** shows each line beside the words it came from, and a chip that says who read it:
+   **On this device**, **In the cloud** or **By hand**. A red pin asks a question, such as which side or which unit.
+   Answer each pin, then press **Confirm lines**.
+7. Press **Approve**. Choose **Cut** or **Turn up, keep cloth**. Hold **Hold to approve**. The **Ticket** opens.
+   Press **Print**.
+8. Back on the ticket, press **New fitting**. Type `Waist now 1 in total.` and read it. **OWED: confirm on the live
+   build that this shows a pin for the changed unit.** **Compare** shows what changed between fittings.
+
+## What each AI path shows
+
+| Path | When | What you see |
+| --- | --- | --- |
+| On the device | Chrome with the model ready | The note screen says "This device will read it." Lines carry the chip **On this device**. Turn the network off and read another note to see it work with no signal. |
+| In the cloud | No model on this computer, and signal | The note screen says "The cloud will read it." and links to **See what goes up.**, the exact words sent. Lines carry the chip **In the cloud**. |
+| By hand | No model and no signal | The note screen says "No model and no signal. Add lines by hand." The note is kept. **Save. Read when signal returns** reads it later. |
+| Second reader | After you confirm lines | **Approve** shows whether a second cloud reading agrees: "Second reader agrees", "Second reader differs", or "Second reader is waiting for signal". |
+| Dropped lines | The model returned a line whose words are not in the note, or a line twice | The footer counts them. Press it to see each dropped quote and why. |
+
+The cloud steps are on in the United States, Canada, Australia, New Zealand and Jamaica. Elsewhere the app says
+"Cloud steps are off in your region." and reads on the device or by hand. The app is for shop owners aged 18 or over.
+
+## More
+
+- **More**, **Ledger**: which side answered each call.
+- **More**, **Model**: the model state of this device.
+- **More**, **Settings**, **Delete my data**: removes every ticket, price and customer. It asks you to type DELETE.
+
+## Android and iPhone
+
+- Android: **OWED.** The Android code is not on GitHub yet. On a phone on Google's Gemini Nano list the model screen
+  says the phone can read notes by itself; on any other phone it says "This phone is not on the list for Gemini
+  Nano." and notes are read in the cloud.
+- iPhone: **OWED: the TestFlight link.** On an iPhone with Apple Intelligence the note is read on the phone. If it is
+  off, the model screen says "Apple Intelligence is off. Turn it on in Settings, then come back."
