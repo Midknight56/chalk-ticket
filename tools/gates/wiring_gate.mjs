@@ -1097,6 +1097,8 @@ function signalProblems(p, files) {
   for (const file of files) {
     for (const m of file.code.matchAll(FIXED_SIGNAL[p])) {
       if (testModeAt(file, m.index)) continue;
+      // The place that defines it (the kit itself, or a vendored copy of the kit) is not a use.
+      if (/\b(?:function|class|fun|struct)\s+$/.test(file.code.slice(Math.max(0, m.index - 20), m.index))) continue;
       const line = lineOf(file.text, m.index);
       const name = m[0].replace(/\s*\($/, '');
       out.push({ platform: p, rule: 'signal-real', file: file.f, line, text: name,

@@ -21,6 +21,7 @@ export type FailureKind =
   | 'device_busy' // the on device model is busy
   | 'device_quota' // the on device model refused for battery or per app quota
   | 'background' // the page or app is not in front
+  | 'guardrail' // the model or its safety filter refused the content (a SAFETY stop, a blocked prompt): never asked again
   | 'bad_output' // the answer is not JSON, or fails the schema or the app check
   | 'timeout' // the time limit for the side ran out
   | 'cloud_off' // the cloud switch is off, or the region rule turns it off
