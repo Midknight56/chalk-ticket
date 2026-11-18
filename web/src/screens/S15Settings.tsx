@@ -16,7 +16,11 @@ export function S15Settings() {
   const [withCustomers, setWithCustomers] = useState(false);
   const [note, setNote] = useState('');
   const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
-  const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | null>(null);
+  const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | 'signOut' | null>(null);
+  const email = a.account.value?.email ?? null;
+  // Work written here and not yet acknowledged by the account (the sync chip's waiting count).
+  const unsaved = a.sync.value.kind === 'waiting';
+  const signOutNow = async () => { setAsk(null); await a.signOut(); };
   const [typed, setTyped] = useState('');
   // Delete my data that stopped (16.A8): nothing is called deleted, this device keeps its copy, Try again goes on.
   const [deleteState, setDeleteState] = useState<'idle' | 'working' | 'failed'>('idle');
@@ -81,6 +85,7 @@ export function S15Settings() {
           <div class="row"><span class="grow">{t('s0.title')}</span><button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button></div>
           <Switch label={t('s15.deviceOnly')} checked={shop.deviceOnly || cloudOff} disabled={cloudOff} help={cloudOff ? t('s15.cloudOffRegion') : undefined} onChange={(v) => { if (v) a.usage.count('private_on'); else a.usage.count('private_off'); set({ deviceOnly: v }); }} />
           <Switch label={t('s15.secondReader')} checked={shop.secondReader} onChange={(v) => set({ secondReader: v })} />
+          {a.cloudModels.value.length > 0 && <p>{t('s15.cloudModels')}: <span class="mono">{a.cloudModels.value.join(', ')}</span></p>}
           <p>{t('s15.cloudSteps')}: {cloudOff ? t('s15.cloudNotOffered') : t('s15.cloudOn')}</p>
         </section>
         <section class="card">
@@ -91,10 +96,18 @@ export function S15Settings() {
         <section class="card">
           <h2>{t('s15.account')}</h2>
           <p class="soft">{a.sync.value.kind === 'notYet' ? t('chip.sync.notYet') : t('chip.sync.allSaved')}</p>
-          <div class="row">
-            <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.link()}>{a.online.value ? t('s15.link') : t('common.needsSignal')}</button>
-            <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.useExisting()}>{t('s15.useExisting')}</button>
-          </div>
+          {email ? (
+            <div class="row">
+              {/* Spec S15: the linked address's first letter and domain only. */}
+              <span class="grow">{`${email[0]}…@${email.split('@')[1] ?? ''}`}</span>
+              <button type="button" class="btn" onClick={() => { if (unsaved) setAsk('signOut'); else void signOutNow(); }}>{t('s15.signOut')}</button>
+            </div>
+          ) : (
+            <div class="row">
+              <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.link()}>{a.online.value ? t('s15.link') : t('common.needsSignal')}</button>
+              <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.useExisting()}>{t('s15.useExisting')}</button>
+            </div>
+          )}
           {lv?.kind === 'failed' && <p class="err" role="alert">{t('s15.linkFailed')}</p>}
           {lv?.kind === 'openFailed' && <p class="err" role="alert">{t('s21.openFailed')}</p>}
           {lv?.kind === 'done' && <p class="soft">{t('common.done')}</p>}
@@ -147,6 +160,7 @@ export function S15Settings() {
           </div>
         </Sheet>
       )}
+      {ask === 'signOut' && <Ask text={t('s15.signOutAsk')} yes={t('s15.keepAndSignOut')} no={t('s15.stay')} onNo={() => setAsk(null)} onYes={() => void signOutNow()} />}
       {ask === 'clear' && <Ask text={t('s15.clearAsk')} onNo={() => setAsk(null)} onYes={async () => { setAsk(null); await a.repo.clear(); a.go('/', true); }} />}
       {ask === 'delete1' && <Ask text={t('s15.deleteAsk1')} onNo={() => setAsk(null)} onYes={() => setAsk('delete2')} />}
       {ask === 'delete2' && (

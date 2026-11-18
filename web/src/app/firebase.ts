@@ -2,7 +2,7 @@
 // and Delete my data (16.A8). With no config in the build the app runs on the device only.
 import { initKit, type Kit } from '@kit/index';
 import { deleteApp, initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, signInWithCredential, signOut, type AuthCredential } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signOut, type AuthCredential, type User } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getDocsFromServer, getFirestore, increment, setDoc, Timestamp, updateDoc, type Firestore } from 'firebase/firestore';
 import { effect } from '@preact/signals';
 import { createSync, type Remote } from '../data/sync';
@@ -92,11 +92,22 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     }
     return { shop: shopDoc.exists() ? fromCloud<Shop>(shopDoc.data()) : null, tickets, fittings, versions, priceRows: await all<PriceRow>(`${base}/priceRows`) };
   }
+  // S15 Account: the Google address once linked, and "Sign out" (spec line 3501: jobs pause, listeners stop).
+  const accountOf = (u: User | null) => (u ? { email: u.providerData.find((p) => p.providerId === 'google.com')?.email ?? null } : null);
+  onAuthStateChanged(kit.auth, (u) => { app.account.value = accountOf(u); });
+  app.signOut = async () => {
+    sync?.stop();
+    sync = null;
+    app.usage.setWriter(null);
+    await signOut(kit.auth).catch(() => undefined);
+    app.sync.value = { kind: 'notYet' };
+    app.account.value = null;
+  };
   app.link.value = createLinkFlow({
     repo: app.repo,
     async linkGoogle() {
       const r = await kit.linkGoogle();
-      if (r.linked) return { kind: 'linked' };
+      if (r.linked) { app.account.value = accountOf(kit.currentUser()); return { kind: 'linked' }; }
       if (r.reason === 'in_use' && r.credential) return { kind: 'inUse', credential: r.credential };
       return r.reason === 'cancelled' ? { kind: 'cancelled' } : { kind: 'failed' };
     },

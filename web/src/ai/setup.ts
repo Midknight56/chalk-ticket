@@ -123,7 +123,9 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   const fetchConfig = async () => {
     await base.fetch().catch(() => false);
     app.cloudAllowed.value = base.cloudEnabled();
+    app.cloudModels.value = base.modelList('model_step_down');
   };
+  app.cloudModels.value = base.modelList('model_step_down');
   if (app.online.value) void fetchConfig();
   app.online.subscribe((on) => { if (on && !app.cloudAllowed.value) void fetchConfig(); });
 

@@ -53,6 +53,12 @@ export interface App {
   /** Google link and "Use an existing shop" (16.A8). Null until Firebase starts. */
   /** Link Google and the "This account has a shop" choice; null with no Firebase in the build. */
   link: Signal<LinkFlow | null>;
+  /** Signed in: the Google address once linked (null while the account is anonymous). Null when not signed in. */
+  account: Signal<{ email: string | null } | null>;
+  /** "Sign out" (spec 3501): stops sync and its listeners, then signs out. This device keeps its copy. */
+  signOut(): Promise<void>;
+  /** The live cloud model names (Remote Config model_step_down), for S15's read only row. */
+  cloudModels: Signal<string[]>;
   /** The last text sent to the cloud, for S17's read only form. */
   lastPayload: Signal<{ text: string; at: string } | null>;
   /** The What goes up sheet waiting for an answer (16.A7): consent is bound to this exact text. */
@@ -84,6 +90,9 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     ai: signal<AiHooks | null>(null),
     gate: signal<GateView>({ kind: 'missing', reason: 'noApi' }),
     link: signal<LinkFlow | null>(null),
+    account: signal<{ email: string | null } | null>(null),
+    async signOut() { /* no Firebase in this build */ },
+    cloudModels: signal<string[]>([]),
     lastPayload: signal<{ text: string; at: string } | null>(null),
     consent: signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
     usage: createUsage({ enabled: () => repo.shop()?.shareUsage !== false, strict: import.meta.env.MODE !== 'production' }),
