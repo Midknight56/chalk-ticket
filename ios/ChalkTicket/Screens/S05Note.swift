@@ -48,9 +48,24 @@ struct NoteScreen: View {
         if text.utf16.count >= limit { Notice(text: T("s5.tooLong"), error: true) }
         Text(T("s5.privacy")).font(.footnote).foregroundStyle(Tokens.ink)
         Text(whoLine).font(.subheadline).foregroundStyle(Tokens.ink)
-        Button(T("s5.byHand")) { byHand(ticket) }
-          .buttonStyle(StitchButtonStyle())
+        let who = app.read.who
+        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        Button(T("s5.byHand")) { open(ticket, read: false) }
+          .buttonStyle(StitchButtonStyle(filled: false))
           .disabled(ticket == nil)
+        if who != "none" {
+          Button(T("s5.read")) { open(ticket, read: true) }
+            .buttonStyle(StitchButtonStyle())
+            .disabled(ticket == nil || empty)
+            .accessibilityIdentifier("read-note")
+        } else if app.read.canQueue {
+          Button(T("s5.readLater")) { readLater(ticket) }
+            .buttonStyle(StitchButtonStyle())
+            .disabled(ticket == nil || empty)
+            .accessibilityIdentifier("read-later")
+        } else {
+          Button(T("s5.read")) {}.buttonStyle(StitchButtonStyle()).disabled(true)
+        }
       }
       .padding(Tokens.edge)
     }
@@ -117,13 +132,7 @@ struct NoteScreen: View {
     text += gap + chip + " "
   }
 
-  private var whoLine: String {
-    if app.shop?.deviceOnly == true { return T("s5.who.deviceOnly") }
-    switch app.gateState {
-    case .ready: return T("s5.who.device")
-    default: return T("s5.who.none")
-    }
-  }
+  private var whoLine: String { T("s5.who.\(app.read.who)") }
 
   private func save(_ ticket: Ticket?) {
     guard let ticket, !text.isEmpty else { return }
@@ -145,17 +154,30 @@ struct NoteScreen: View {
     if !text.isEmpty && fitting == nil { askKeep = true } else { save(app.ticket(ticketId)); dismiss() }
   }
 
-  /// "Add lines by hand": saves the masked note and opens S6 with no lines.
-  private func byHand(_ ticket: Ticket?) {
-    guard let ticket else { return }
+  /// "Read note" saves the masked note, starts the read and opens S6 with its progress. "Add lines by hand" opens S6
+  /// with no lines.
+  private func open(_ ticket: Ticket?, read: Bool) {
+    guard let ticket, let f = saveNow(ticket, manual: !read) else { return }
+    if read { app.read.start(ticket.id, f.id) }
+    path.removeLast()
+    path.append(Route.review(ticketId: ticket.id, fittingId: f.id))
+  }
+
+  /// "Save. Read when signal returns": the read waits in the queue, and the ticket opens.
+  private func readLater(_ ticket: Ticket?) {
+    guard let ticket, let f = saveNow(ticket, manual: false) else { return }
+    app.read.queue(ticket.id, f.id)
+    dismiss()
+  }
+
+  private func saveNow(_ ticket: Ticket, manual: Bool) -> Fitting? {
     var f = fitting ?? app.newFitting(ticket, note: text)
     app.setNote(&f, text, ticket: ticket)
-    if f.readBy == "none" { f.readBy = "manual" }
-    guard app.saveFitting(ticket, f) else { return }
+    if manual && f.readBy == "none" { f.readBy = "manual" }
+    guard app.saveFitting(ticket, f) else { return nil }
     fitting = f
     text = f.noteText ?? ""
     saved = true
-    path.removeLast()
-    path.append(Route.review(ticketId: ticket.id, fittingId: f.id))
+    return f
   }
 }

@@ -39,6 +39,9 @@ struct RootView: View {
     }
     .background(Tokens.paper)
     .sheet(isPresented: $showGate) { ModelGateScreen() }
+    .sheet(item: Binding(get: { app.read.ask }, set: { if $0 == nil { app.read.ask?.answer(.notNow) } })) { ask in
+      WhatGoesUpSheet(ask: ask).interactiveDismissDisabled()
+    }
     .onAppear(perform: applyLaunchArguments)
   }
 

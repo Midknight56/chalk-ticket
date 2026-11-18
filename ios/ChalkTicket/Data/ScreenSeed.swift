@@ -29,6 +29,14 @@ extension Launch {
       let t = find(.trousers)!
       path.append(t.id)
       if let f = app.fittings(t.id).last { path.append(Route.review(ticketId: t.id, fittingId: f.id)) }
+    case "S6r":
+      // The draft note's review with its read started, as after "Read note".
+      let t = find(.jacket)!
+      path.append(t.id)
+      if let f = app.fittings(t.id).last {
+        path.append(Route.review(ticketId: t.id, fittingId: f.id))
+        app.read.start(t.id, f.id)
+      }
     case "S8":
       let t = find(.dress)!
       path.append(t.id)

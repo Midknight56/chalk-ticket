@@ -40,6 +40,8 @@ targets:
         product: HybridKit
       - package: HybridKit
         product: HybridKitFirebase
+      - package: HybridKit
+        product: HybridKitTesting
       - package: ChalkLogic
         product: ChalkLogic
   ChalkTicketTests:
