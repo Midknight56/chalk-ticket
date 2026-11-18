@@ -28,7 +28,7 @@ fun ChalkApp(core: Core, start: Route? = null) {
     MaterialTheme(colorScheme = lightColorScheme(primary = Tokens.ink, background = Tokens.paper, surface = Tokens.paper, error = Tokens.pinRed)) {
         Box(Modifier.fillMaxSize().background(Tokens.paper)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                BackHandler(nav.stack.size > 1) { nav.back() }
+                BackHandler(nav.systemBackTarget != null) { nav.systemBack() }
                 RouteScreen(core, nav, nav.top)
             }
             sheet?.let { WhatGoesUpSheet(core, it) }
