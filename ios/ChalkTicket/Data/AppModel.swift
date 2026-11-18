@@ -38,6 +38,7 @@ final class AppModel {
   let asks = AskQueue()
   var read: ReadService!
   var prices: PriceService!
+  var second: SecondReadService!
   /// Every model run on this device, for S14 (kept in the defaults).
   private(set) var ledger = Ledger()
   var copy: CopyService!
@@ -102,10 +103,12 @@ final class AppModel {
     read = ReadService(app: self)
     copy = CopyService(app: self)
     prices = PriceService(app: self)
+    second = SecondReadService(app: self)
     signal.path.onChange = { [weak self] on in
       Task { @MainActor in
         self?.read.signalChanged(on)
         await self?.prices.signalChanged(on)
+        await self?.second.signalChanged(on)
       }
     }
     #if DEBUG
@@ -305,7 +308,7 @@ final class AppModel {
   func wipeDevice() {
     try? workspace.clear()
     try? customerStore.clear()
-    for key in [Self.firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, DefaultsLedgerStore.key] {
+    for key in [Self.firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, SecondReadService.queueKey, DefaultsLedgerStore.key] {
       defaults.removeObject(forKey: key)
     }
     read.lastSent = nil

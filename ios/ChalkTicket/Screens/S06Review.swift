@@ -91,7 +91,7 @@ struct ReviewScreen: View {
           let why = confirmWhy(fitting, pins: pins, progress: progress, nothing: nothing, scroll: scroll)
           Button(T("s6.confirm")) {
             app.usage.count("lines_confirm_start")
-            if app.confirmFitting(ticket, fitting) {
+            if app.confirmAndCheck(ticket, fitting) {
               app.usage.count("lines_confirm_end")
               dismiss()
             }

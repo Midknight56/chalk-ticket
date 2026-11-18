@@ -147,6 +147,24 @@ struct ApproveScreen: View {
           if !totals.capOk { Text(T("s9.capTotal")).foregroundStyle(Tokens.pinRed) }
         }
         Text(Self.secondReaderWords(last?.secondReader)).font(.subheadline).foregroundStyle(Tokens.ink)
+        // Second reader differences still open (16.A3): each one is kept or fixed in a new fitting.
+        ForEach(app.second.openDiffs(ticket.id), id: \.diff.id) { open in
+          CardBox {
+            Text(open.diff.kind == "missing" ? T("s9.sr.missing") : T("pin.R16", ["diff": open.diff.text]))
+              .font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.pinRed)
+            if !open.diff.quote.isEmpty && !open.diff.text.contains(open.diff.quote) {
+              Text("\u{201C}\(open.diff.quote)\u{201D}").font(.footnote).foregroundStyle(Tokens.inkSoft)
+            }
+            HStack(spacing: Tokens.gap) {
+              Button(T("ans.keep_mine")) { app.second.keep(ticket.id, open.fitting.id, open.diff.id) }
+                .buttonStyle(StitchButtonStyle(filled: false))
+                .accessibilityIdentifier("keep-\(open.diff.id)")
+              NavigationLink(T("ans.fix_new_fitting"), value: Route.note(ticketId: ticket.id, fittingId: nil))
+                .buttonStyle(StitchButtonStyle(filled: false))
+            }
+          }
+          .accessibilityIdentifier("srdiff")
+        }
         Toggle(T("s9.agreed"), isOn: $agreed).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
         NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
           .accessibilityIdentifier("open-copy")
@@ -187,6 +205,7 @@ struct ApproveScreen: View {
       return T("s9.blocked.cut", ["where": Sentences(app.rules).whereOf(part: l.part, side: l.side)])
     }
     if !totals.capOk { return T("s9.capTotal") }
+    if app.second.blocks(ticket.id) { return T("s9.sr.keepConfirmed") }
     return nil
   }
 

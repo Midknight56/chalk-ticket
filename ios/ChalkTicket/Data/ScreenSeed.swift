@@ -73,7 +73,7 @@ extension Launch {
       let t = find(.dress)!
       path.append(t.id)
       path.append(Route.compare(ticketId: t.id))
-    case "S9":
+    case "S9", "S9d":
       let t = find(.dress)!
       path.append(t.id)
       path.append(Route.approve(ticketId: t.id))
@@ -103,6 +103,15 @@ extension AppModel {
     if shop == nil { startShop(unit: .cm, currency: "CAD") }
     if Launch.screen == "S14" { seedLedger() }
     if Launch.screen == "S13p" { seedFoundPrices() }
+    if Launch.screen == "S9d", let t = tickets.first(where: { $0.garment == .dress }),
+       var f = fittings(t.id).last(where: { $0.status == "confirmed" }) {
+      var sr = Fitting.SecondReader(status: "differs", diffs: [
+        .init(id: ULID.make(), kind: "meaning", key: "waist", text: "Let out the waist 2 cm: \u{201C}waist 2 cm\u{201D}", quote: "waist 2 cm"),
+      ])
+      sr.model = "gemini-4-hydrogen"
+      f.secondReader = sr
+      saveFitting(t, f)
+    }
     if Launch.screen == "S17" { read.noteSent("Trousers. Note: shorten hem 2 cm each leg, take in waist 1 cm.") }
     guard tickets.isEmpty else { return }
     if var s = shop {

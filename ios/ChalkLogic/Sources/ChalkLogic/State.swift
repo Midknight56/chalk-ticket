@@ -93,6 +93,18 @@ public struct Fitting: Codable, Equatable, Sendable {
       public var kept: Bool
       public var candidate: Line?
       public var confirmedLineId: String?
+
+      public init(id: String, kind: String, key: String, text: String, quote: String, kept: Bool = false, candidate: Line? = nil,
+                  confirmedLineId: String? = nil) {
+        self.id = id
+        self.kind = kind
+        self.key = key
+        self.text = text
+        self.quote = quote
+        self.kept = kept
+        self.candidate = candidate
+        self.confirmedLineId = confirmedLineId
+      }
     }
 
     /// off, waiting, agreed, differs, failed.

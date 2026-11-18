@@ -123,7 +123,8 @@ extension AppModel {
     f.dropped = []
     f.removedKeys = []
     f.asymOk = []
-    f.secondReader = .init(status: shop?.secondReader == true ? "waiting" : "off")
+    // Waiting only once Confirm starts the second reader (SecondReadService.start).
+    f.secondReader = .init(status: "off")
     f.createdOn = "ios"
     f.createdAt = now
     f.updatedAt = now
