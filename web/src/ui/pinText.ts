@@ -1,5 +1,6 @@
 // The words of a pin and of each answer chip, filled from the pin's values (6f, shared/rules/pins.json).
 import pins from '@shared/rules/pins.json';
+import { t } from '../strings';
 import ops from '@shared/rules/ops.json';
 import { fill, whereOf } from '@shared/logic/sentences';
 import { parseKey } from '@shared/logic/state';
@@ -26,7 +27,8 @@ export function answerLabel(id: string, p: Pin, line?: Pick<Line, 'quote'>): str
     case 'place': return `${line?.quote ?? ''} (${Number(arg) + 1})`;
     case 'op': return OPS[arg]?.shown ?? arg;
     case 'target': { const k = parseKey(arg); return whereOf(k.part, k.side); }
-    case 'extent': return arg === 'whole' ? pins.extentChoices[0] : arg === 'knee' ? pins.extentChoices[1] : W.edit;
+    // R27 chips (spec line 3274): "Whole part", "From knee", "Other".
+    case 'extent': return t(arg === 'whole' ? 'extent.whole' : arg === 'knee' ? 'extent.knee' : 'extent.other');
     case 'scope': return (pins.scopeWords as Record<string, string>)[arg === 'total' ? 'total_reduction' : arg] ?? arg;
     case 'drop_planned': return W.cancel_choice;
     case 'none_of_these': return W.cancel_none;

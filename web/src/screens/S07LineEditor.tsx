@@ -1,5 +1,6 @@
 // S7. Line editor: add or change one line by hand. Complete without any model.
 import { useState } from 'preact/hooks';
+import pins from '@shared/rules/pins.json';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Sheet } from '../ui/parts';
@@ -27,6 +28,10 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
   const [unit, setUnit] = useState<'cm' | 'in' | ''>(l && l.unit !== 'none' ? l.unit : '');
   const [basis, setBasis] = useState<Line['basis']>(l?.basis ?? 'unstated');
   const [remark, setRemark] = useState(l?.remark ?? '');
+  // 16.A2 Taper: "Taper from" (whole part, from knee, or other text) and "Measured as".
+  const [extent, setExtent] = useState<string>(l?.extent ?? '');
+  const [extentOther, setExtentOther] = useState(!!l?.extent && l.extent !== 'whole' && l.extent !== 'knee');
+  const [scope, setScope] = useState<Line['measurementScope'] | ''>(l?.measurementScope ?? '');
   const old = tk.allowances.find((x) => x.part === (l?.part ?? part));
   const [cloth, setCloth] = useState(old ? String(old.amount) : '');
   const [clothUnit, setClothUnit] = useState<'cm' | 'in'>(old?.unit ?? shopUnit);
@@ -62,6 +67,7 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
       ...(l ? { id: l.id } : {}), part: part as Line['part'], op: op as Line['op'], side: (sided === 'never' ? 'none' : side || 'none') as Line['side'],
       ...(value !== undefined ? { amount: value, amountText: amount.trim() } : {}), unit: unit || 'none', basis, ...(remark.trim() ? { remark: remark.trim() } : {}),
       ...(open.clause && !l ? { quoteStart: open.clause.start, quoteEnd: open.clause.end } : {}),
+      ...(op === 'taper' && extent.trim() ? { extent: extent.trim() } : {}), ...(op === 'taper' && scope ? { measurementScope: scope } : {}),
     });
     if (showCloth && cloth.trim()) {
       const c = parseAmountField(cloth);
@@ -114,6 +120,26 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
           <span>{t('sentence.about')}{showNm(rounded, unit).text} {unit}</span>
           <button type="button" class="chip" aria-pressed={acked} onClick={() => setAckFor(`${amount.trim()}|${unit}`)}>{t('s7.useValue')}</button>
         </div>
+      )}
+      {op === 'taper' && (
+        <>
+          <fieldset class="stack snug bare" aria-label={t('s7.extent')}>
+            <legend class="legend">{t('s7.extent')}</legend>
+            <div class="chips">
+              {(['whole', 'knee'] as const).map((x) => (
+                <button key={x} type="button" class="chip" aria-pressed={!extentOther && extent === x} onClick={() => { setExtentOther(false); setExtent(x); }}>{t(`extent.${x}`)}</button>
+              ))}
+              <button type="button" class="chip" aria-pressed={extentOther} onClick={() => { setExtentOther(true); if (extent === 'whole' || extent === 'knee') setExtent(''); }}>{t('extent.other')}</button>
+            </div>
+            {extentOther && <input class="input" aria-label={t('s7.extent')} maxLength={120} value={extent} onInput={(e) => setExtent((e.target as HTMLInputElement).value)} />}
+          </fieldset>
+          <fieldset class="stack snug bare" aria-label={t('s7.scope')}>
+            <legend class="legend">{t('s7.scope')}</legend>
+            <div class="chips">{(['total_reduction', 'each_seam', 'each_side'] as const).map((x) => (
+              <button key={x} type="button" class="chip" aria-pressed={scope === x} onClick={() => setScope(x)}>{(pins.scopeWords as Record<string, string>)[x]}</button>
+            ))}</div>
+          </fieldset>
+        </>
       )}
       <label class="field">{t('s7.basis')}
         <select aria-label={t('s7.basis')} value={basis} onChange={(e) => setBasis((e.target as HTMLSelectElement).value as Line['basis'])}>

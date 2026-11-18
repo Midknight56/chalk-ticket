@@ -30,6 +30,8 @@ export interface LineInput {
   part: Line['part']; op: Line['op']; side: Line['side'];
   amount?: number; amountText?: string; unit: Line['unit']; basis: Line['basis'];
   quote?: string; quoteStart?: number; quoteEnd?: number; remark?: string;
+  /** Taper only (16.A2): left out, an edit keeps the line's own values. */
+  extent?: string; measurementScope?: Line['measurementScope'];
 }
 
 export interface ApprovalDraft { lines: VersionLine[]; totals: Totals; choose: Record<string, PriceRow[]> }
@@ -226,6 +228,9 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
         quote: start >= 0 ? f.noteText.slice(start, end) : (p.quote ?? ''), quoteStart: start, quoteEnd: end,
         ...(p.amount !== undefined ? { amount: p.amount, inputText: p.amountText ?? String(p.amount), valueConfirmed: true } : {}),
         ...(nm !== undefined ? { nm } : {}), ...(p.remark ? { remark: p.remark.slice(0, 120) } : {}),
+        // 16.A2: a taper keeps its extent and scope through an edit; another op has neither.
+        ...(p.op === 'taper' && (p.extent ?? old?.extent) ? { extent: (p.extent ?? old!.extent)!.slice(0, 120) } : {}),
+        ...(p.op === 'taper' && (p.measurementScope ?? old?.measurementScope) ? { measurementScope: p.measurementScope ?? old!.measurementScope } : {}),
         unitConfirmed: true, partConfirmed: true,
         status: old ? (old.status === 'proposed' ? 'proposed' : 'edited') : 'proposed',
         origin: old?.origin ?? 'manual',
