@@ -1,13 +1,15 @@
 // Firebase for the web app: quiet anonymous sign in, App Check, Firestore sync of the device store, Link Google,
 // and Delete my data (16.A8). With no config in the build the app runs on the device only.
 import { initKit, type Kit } from '@kit/index';
-import { connectAuthEmulator, signOut } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocs, increment, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { connectAuthEmulator, signInWithCredential, signOut, type AuthCredential } from 'firebase/auth';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, increment, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { effect } from '@preact/signals';
 import { createSync, type Remote } from '../data/sync';
 import { createFirebaseBackend } from '@kit/index';
 import { startAi, DEFAULTS } from '../ai/setup';
 import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
+import { createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
+import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from '../data/types';
 import type { App } from './app';
 
 export interface WebEnv {
@@ -42,6 +44,18 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   // One quiet sign in at a time: the sync start and the model calls share it, so two anonymous users never appear.
   const quietSignIn = oneAtATime(() => kit.signInQuietly());
 
+  /** Sync and usage counts for one signed in user. */
+  function startSyncFor(uid: string) {
+    (globalThis as { __chalkUid?: string }).__chalkUid = uid; // read by the e2e sign in check
+    const s = createSync(app.repo, remote, uid, (c) => { app.sync.value = c; }, stamp);
+    sync = s;
+    // Usage counts (4h): names and whole counts only, merged into this month's document with increment.
+    app.usage.setWriter((month, incs) => setDoc(doc(kit.db, `shops/${uid}/usage/${month}`),
+      { schemaVersion: 1, month, platform: 'web', counts: Object.fromEntries(Object.entries(incs).map(([k, n]) => [k, increment(n)])) }, { merge: true }));
+    if (app.repo.shop()) s.start();
+    else { const un = app.repo.subscribe(() => { if (app.repo.shop() && sync === s) { un(); s.start(); } }); }
+  }
+
   async function begin() {
     if (sync) return;
     if (starting) { again = true; return; }
@@ -53,13 +67,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
       signedIn = true;
       const uid = kit.currentUser()?.uid;
       if (!uid) return;
-      (globalThis as { __chalkUid?: string }).__chalkUid = uid; // read by the e2e sign in check
-      sync = createSync(app.repo, remote, uid, (c) => { app.sync.value = c; }, stamp);
-      // Usage counts (4h): names and whole counts only, merged into this month's document with increment.
-      app.usage.setWriter((month, incs) => setDoc(doc(kit.db, `shops/${uid}/usage/${month}`),
-        { schemaVersion: 1, month, platform: 'web', counts: Object.fromEntries(Object.entries(incs).map(([k, n]) => [k, increment(n)])) }, { merge: true }));
-      if (app.repo.shop()) sync.start();
-      else { const un = app.repo.subscribe(() => { if (app.repo.shop() && sync) { un(); sync.start(); } }); }
+      startSyncFor(uid);
     } finally {
       starting = false;
       if (!signedIn && again && app.online.value) void begin();
@@ -69,15 +77,39 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   // Model calls: AI Logic needs the anonymous sign in first (signed in users mode); a read starts from a tap.
   if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: signedInFirst(createFirebaseBackend(kit.ai), { currentUser: () => kit.currentUser(), online: () => app.online.value, signIn: quietSignIn }), source: kit.remoteSource(DEFAULTS) });
 
-  function linkCounted() {
-    app.usage.count('link_start');
-    void kit.linkGoogle().then((r) => { if (r.linked) app.usage.count('link_end'); else app.usage.count('link_fail'); })
-      .catch(() => { app.usage.count('link_fail'); });
+  // Link Google and the "This account has a shop" choice (S15, spec line 3497).
+  async function readTree(uid: string): Promise<ShopTree> {
+    const base = `shops/${uid}`;
+    const all = async <T,>(path: string) => (await getDocs(collection(kit.db, path))).docs.map((d) => fromCloud<T>(d.data()));
+    const shopDoc = await getDoc(doc(kit.db, base));
+    const tickets = await all<Ticket>(`${base}/tickets`);
+    const fittings: ShopTree['fittings'] = {};
+    const versions: ShopTree['versions'] = {};
+    for (const t of tickets) {
+      fittings[t.id] = await all<FittingRec>(`${base}/tickets/${t.id}/fittings`);
+      versions[t.id] = await all<VersionRec>(`${base}/tickets/${t.id}/versions`);
+    }
+    return { shop: shopDoc.exists() ? fromCloud<Shop>(shopDoc.data()) : null, tickets, fittings, versions, priceRows: await all<PriceRow>(`${base}/priceRows`) };
   }
-  app.account.value = {
-    link: () => linkCounted(),
-    useExisting: () => linkCounted(),
-  };
+  app.link.value = createLinkFlow({
+    repo: app.repo,
+    async linkGoogle() {
+      const r = await kit.linkGoogle();
+      if (r.linked) return { kind: 'linked' };
+      if (r.reason === 'in_use' && r.credential) return { kind: 'inUse', credential: r.credential };
+      return r.reason === 'cancelled' ? { kind: 'cancelled' } : { kind: 'failed' };
+    },
+    signInWith: async (credential) => (await signInWithCredential(kit.auth, credential as AuthCredential)).user.uid,
+    readTree,
+    async archive(json) { localStorage.setItem(`chalk-ticket.archive.${Date.now()}`, json); },
+    stopSync() { sync?.stop(); sync = null; },
+    startSync: (uid) => startSyncFor(uid),
+    count(name) {
+      if (name === 'link_start') app.usage.count('link_start');
+      else if (name === 'link_end') app.usage.count('link_end');
+      else app.usage.count('link_fail');
+    },
+  });
 
   app.deleteAll = async () => {
     app.usage.count('delete_start');
