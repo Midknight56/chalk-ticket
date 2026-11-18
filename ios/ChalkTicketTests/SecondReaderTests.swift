@@ -157,6 +157,26 @@ struct SecondReaderTests {
     #expect(status(app, t, f) == "off" && app.second.queued.isEmpty)
   }
 
+  /// 18.9: a queued reading rebuilds its text when it runs. When the text is not the one approved at Send (here the
+  /// garment changed), the sheet shows again; Not this time sends nothing.
+  @Test func aQueuedReadWhoseTextChangedAsksAgain() async {
+    let (app, fake, t, f) = await confirmed()
+    app.signal.forcedOffline = true
+    app.second.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.second.wait(f.id)
+    var changed = app.ticket(t.id)!
+    changed.garment = .jeans
+    app.saveTicket(changed)
+    app.signal.forcedOffline = false
+    let run = Task { await app.second.signalChanged(true) }
+    await answerSheet(app, .notNow)
+    await run.value
+    #expect(cloudCalls(fake) == 0)
+    #expect(status(app, t, f) == "off" && app.second.queued.isEmpty)
+    #expect(app.usage.pending["preview_shown"] == 2)
+  }
+
   @Test func aQueuedReadWithNoSendNeverRuns() async {
     let (app, fake, t, f) = await confirmed()
     app.second.queued = [QueuedSecond(ticketId: t.id, fittingId: f.id, approved: false)]

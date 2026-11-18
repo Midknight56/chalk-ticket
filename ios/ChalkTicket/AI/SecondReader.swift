@@ -71,7 +71,7 @@ final class SecondReadService {
 
   private func runRaw(_ ticketId: String, _ fittingId: String, ask: Bool) async -> Bool {
     guard let f = fitting(ticketId, fittingId), f.status == "confirmed", let ticket = app.ticket(ticketId) else { return true }
-    let earlier = app.currentState(ticketId, uptoSeq: f.seq - 1).lines.map { Sentences(app.rules).sentence($0) }
+    let earlier = ModelRead.earlierRows(app.currentState(ticketId, uptoSeq: f.seq - 1).lines, chunk: f.noteText ?? "", cap: 12, rules: app.rules)
     let prompt = ModelRead.prompt(app.read.template, garment: ticket.garment.rawValue, earlier: earlier, text: f.noteText ?? "")
     if ask {
       guard await askBeforeCloud(prompt) else {
@@ -87,6 +87,13 @@ final class SecondReadService {
       guard allowed else {
         set(ticketId, fittingId, status: "off")
         return true
+      }
+      // 18.9: the text is rebuilt now. When it is not the text approved at Send, the sheet shows again.
+      if await app.asks.needsSheet(prompt, from: "second") {
+        guard await askBeforeCloud(prompt) else {
+          set(ticketId, fittingId, status: "off")
+          return true
+        }
       }
     }
     let limits = app.read.limits

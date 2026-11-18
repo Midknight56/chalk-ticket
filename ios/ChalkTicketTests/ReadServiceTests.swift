@@ -47,6 +47,53 @@ struct ReadServiceTests {
     Issue.record("the What goes up sheet never showed")
   }
 
+  /// 26 lines from an earlier confirmed fitting, each on its own part and side.
+  func earlierFitting(_ app: AppModel, _ t: Ticket) {
+    var f = app.newFitting(t, note: "earlier")
+    f.lines = ["seat", "hip", "thigh", "knee", "leg_hem", "rise", "side_seam", "zipper", "lining", "button", "pocket", "other", "waist"]
+      .flatMap { part in [Side.left, .right].map { side in
+        var l = Line(id: ULID.make(), part: part, op: "take_in", side: side, unit: "cm", basis: "unstated", status: "confirmed", origin: "manual")
+        l.amount = 1
+        l.nm = 10_000_000
+        return l
+      } }
+    f.status = "confirmed"
+    #expect(app.saveFitting(t, f))
+  }
+
+  func earlierRows(_ prompt: String) -> [String] {
+    guard let a = prompt.range(of: "Do not repeat them:\n"), let b = prompt.range(of: "\nNote:") else { return [] }
+    return prompt[a.upperBound..<b.lowerBound].split(separator: "\n").map(String.init)
+  }
+
+  /// 18.10 and 18.11 (spec line 1315): earlier lines go up as short rows, at most 4 on the device and 12 in the
+  /// cloud, with the chunk's own parts first; the sheet shows the exact text the read sends.
+  @Test func earlierLinesAreCappedRowsAndTheSheetShowsWhatIsSent() async {
+    let (app, fake, t, f) = rig(device: false)
+    earlierFitting(app, t)
+    fake.push(.answer(Self.wire([Self.waist, Self.leg]), source: .inCloud, model: "m"))
+    app.read.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.read.wait(f.id)
+    let sent = try! #require(fake.requests.last?.prompt)
+    let rows = earlierRows(sent)
+    #expect(rows.count == 12)
+    // The state joins left and right into one row; the note's parts come first, so the oldest other row (seat) goes.
+    #expect(rows.contains("waist take_in none 1 cm") && rows.contains("leg_hem take_in both 1 cm"))
+    #expect(!rows.contains { $0.hasPrefix("seat") })
+    #expect(app.read.lastPayload == sent)
+
+    let (app2, fake2, t2, f2) = rig(device: true)
+    earlierFitting(app2, t2)
+    fake2.push(.answer(Self.wire([Self.waist]), source: .onDevice))
+    fake2.push(.answer(Self.wire([Self.leg]), source: .onDevice))
+    app2.read.start(t2.id, f2.id)
+    await app2.read.wait(f2.id)
+    let first = earlierRows(fake2.requests.first?.prompt ?? "")
+    #expect(first.count == 4)
+    #expect(first.first == "waist take_in none 1 cm")
+  }
+
   @Test func theDeviceReadFillsTheDraftLinesAndLinksClauses() async {
     let (app, fake, t, f) = rig(device: true)
     fake.push(.answer(Self.wire([Self.waist, Self.leg]), source: .onDevice))
@@ -124,6 +171,52 @@ struct ReadServiceTests {
     #expect(app.read.errors[f.id] == "err.quota", "\(String(describing: app.read.lastFailure)) \(fake.requests.count)")
     #expect(T(app.read.errors[f.id]!) == "Waiting for the cloud")
     #expect(saved(app, t, f).lines.isEmpty)
+  }
+
+  /// 18.12 (spec 5c): every model answers 429, so the read waits as one job for the time the answer asked for. It
+  /// does not run before then, and a queued read that meets 429 again stays one job.
+  @Test func aReadEveryModelRefusedWaitsAsOneJobForTheAskedTime() async {
+    let (app, fake, t, f) = rig(device: false)
+    for _ in 0..<6 { fake.push(.http(429, "Resource exhausted. Please retry in 1m30s.")) }
+    app.read.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.read.wait(f.id)
+    #expect(app.read.queued.count == 1 && app.read.queued.first?[1] == f.id)
+    let due = app.read.dueAt(f.id) ?? .distantPast
+    #expect(due > Date().addingTimeInterval(80) && due < Date().addingTimeInterval(100))
+    #expect(await app.ledgerPage().waiting.map(\.fittingId) == [f.id])
+    // Signal comes back before the wait is over: nothing is sent.
+    let calls = fake.requests.count
+    app.read.signalChanged(true)
+    await app.read.wait(f.id)
+    #expect(fake.requests.count == calls && app.read.queued.count == 1)
+    // Run now, and 429 again: still one job.
+    for _ in 0..<6 { fake.push(.http(429, "Resource exhausted. Please retry in 1m30s.")) }
+    app.read.runNow(t.id, f.id)
+    // The same text already has its Send (the kit's receipt), so no second sheet.
+    await app.read.wait(f.id)
+    #expect(app.read.ask == nil && fake.requests.count > calls)
+    #expect(app.read.queued.count == 1)
+    app.read.removeQueued(f.id)
+    #expect(app.read.queued.isEmpty)
+  }
+
+  /// 18.9: a read that waits after 429 rebuilds its text when it runs; a changed garment means a new text, so the
+  /// sheet shows again.
+  @Test func aWaitingReadWhoseTextChangedAsksAgain() async {
+    let (app, fake, t, f) = rig(device: false)
+    for _ in 0..<6 { fake.push(.http(429, "Resource exhausted. Please retry in 1m30s.")) }
+    app.read.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.read.wait(f.id)
+    var changed = app.ticket(t.id)!
+    changed.garment = .jeans
+    app.saveTicket(changed)
+    let calls = fake.requests.count
+    app.read.runNow(t.id, f.id)
+    await answerSheet(app, .notNow)
+    await app.read.wait(f.id)
+    #expect(fake.requests.count == calls)
   }
 
   @Test func anAnswerOverItsLimitIsRefusedWholeThenAskedOnceMore() async {

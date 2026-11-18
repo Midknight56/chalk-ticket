@@ -30,6 +30,12 @@ final class AskQueue {
     WhatGoesUp(store: UserDefaultsStore(defaults, prefix: "chalk-ticket."), canRemember: { $0 == "c7_copy" })
   }
 
+  /// 18.9: a saved job rebuilds its text when it runs. True when that text has no receipt, so the sheet must show.
+  func needsSheet(_ text: String, from owner: String) async -> Bool {
+    guard let memory, let feature = Self.features[owner] else { return true }
+    return await memory.needsSheet(for: CloudPayload(feature: feature, text: text))
+  }
+
   private(set) var pending: [Ask] = []
   var current: Ask? { pending.first }
 
