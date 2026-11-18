@@ -74,12 +74,14 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   const preview = createPreview({
     store,
     ask: (d) => new Promise<PreviewDecision>((resolve) => {
+      app.usage.count('preview_shown');
       app.consent.value = {
         text: d.text,
         answer: (x) => {
           app.consent.value = null;
           if (x === 'send') app.lastPayload.value = { text: d.text, at: new Date().toISOString() };
-          if (x === 'private') void app.work.updateShop({ deviceOnly: true });
+          if (x === 'not_now') app.usage.count('preview_refused');
+          if (x === 'private') { app.usage.count('private_on'); void app.work.updateShop({ deviceOnly: true }); }
           resolve(x);
         },
       };

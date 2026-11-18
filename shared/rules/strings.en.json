@@ -510,6 +510,7 @@
   "s13.scope.both": "Both sides together",
   "more.title": "More",
   "s15.backupSaved": "Backup saved.",
+  "s15.backupFailed": "Could not save the backup.",
   "s15.cleared": "This device is clear.",
   "s16.noLicences": "Open source licences are listed in the NOTICE file of the code.",
   "s17.nothing": "Nothing has been sent from this device.",

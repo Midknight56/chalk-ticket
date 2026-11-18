@@ -2,14 +2,14 @@
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { TopBar } from '../ui/parts';
-import events from '@shared/rules/events.json';
+import { USAGE_NAMES } from '../data/usage';
 
 declare const __APP_VERSION__: string;
 const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.1.0';
 
 export function S16About() {
   useApp();
-  const names = Object.keys((events as { events?: Record<string, unknown> }).events ?? {});
+  const names = USAGE_NAMES;
   return (
     <>
       <TopBar title={t('s16.title')} back="/settings" />

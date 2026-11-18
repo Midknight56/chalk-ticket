@@ -11,6 +11,58 @@ service cloud.firestore {
     function whole(v, lo, hi) { return v is int && v >= lo && v <= hi; }
     function ulid(v) { return v is string && v.matches('^[0-9A-HJKMNP-TV-Z]{26}$'); }
     function optUlid(k) { return !(k in d()) || ulid(d()[k]); }
+    // Usage counts (4h): each of the 48 names, when present, is a whole count. Made from shared/rules/events.json.
+    function cnt(c, k) { return !(k in c) || whole(c[k], 0, 2000000000); }
+    function counts(c) {
+      return cnt(c, 'tour_start')
+        && cnt(c, 'tour_end')
+        && cnt(c, 'model_get_start')
+        && cnt(c, 'model_get_end')
+        && cnt(c, 'model_get_fail')
+        && cnt(c, 'ticket_new_start')
+        && cnt(c, 'ticket_new_end')
+        && cnt(c, 'note_read_start')
+        && cnt(c, 'note_read_end')
+        && cnt(c, 'note_read_fail')
+        && cnt(c, 'lines_confirm_start')
+        && cnt(c, 'lines_confirm_end')
+        && cnt(c, 'approve_start')
+        && cnt(c, 'approve_end')
+        && cnt(c, 'approve_fail')
+        && cnt(c, 'print_start')
+        && cnt(c, 'print_end')
+        && cnt(c, 'print_fail')
+        && cnt(c, 'second_read_start')
+        && cnt(c, 'second_read_end')
+        && cnt(c, 'second_read_fail')
+        && cnt(c, 'prices_import_start')
+        && cnt(c, 'prices_import_end')
+        && cnt(c, 'prices_import_fail')
+        && cnt(c, 'copy_start')
+        && cnt(c, 'copy_end')
+        && cnt(c, 'copy_fail')
+        && cnt(c, 'pickup_start')
+        && cnt(c, 'pickup_end')
+        && cnt(c, 'backup_save_start')
+        && cnt(c, 'backup_save_end')
+        && cnt(c, 'backup_save_fail')
+        && cnt(c, 'backup_open_start')
+        && cnt(c, 'backup_open_end')
+        && cnt(c, 'backup_open_fail')
+        && cnt(c, 'link_start')
+        && cnt(c, 'link_end')
+        && cnt(c, 'link_fail')
+        && cnt(c, 'delete_start')
+        && cnt(c, 'delete_end')
+        && cnt(c, 'delete_fail')
+        && cnt(c, 'pin_shown')
+        && cnt(c, 'pin_answered')
+        && cnt(c, 'cloud_429')
+        && cnt(c, 'private_on')
+        && cnt(c, 'private_off')
+        && cnt(c, 'preview_shown')
+        && cnt(c, 'preview_refused');
+    }
     function optList(k, max) { return !(k in d()) || (d()[k] is list && d()[k].size() <= max); }
     // On update, these never change.
     function kept(keys) { return resource == null || d().diff(resource.data).affectedKeys().hasAny(keys) == false; }
@@ -237,7 +289,17 @@ service cloud.firestore {
           && d().schemaVersion == 1
           && d().month == month
           && d().platform in ['web','android','ios','mixed']
-          && d().counts is map && d().counts.size() <= 48;
+          && d().counts is map
+          && d().counts.keys().hasOnly(['tour_start', 'tour_end', 'model_get_start', 'model_get_end',
+            'model_get_fail', 'ticket_new_start', 'ticket_new_end', 'note_read_start', 'note_read_end',
+            'note_read_fail', 'lines_confirm_start', 'lines_confirm_end', 'approve_start', 'approve_end',
+            'approve_fail', 'print_start', 'print_end', 'print_fail', 'second_read_start', 'second_read_end',
+            'second_read_fail', 'prices_import_start', 'prices_import_end', 'prices_import_fail', 'copy_start',
+            'copy_end', 'copy_fail', 'pickup_start', 'pickup_end', 'backup_save_start', 'backup_save_end',
+            'backup_save_fail', 'backup_open_start', 'backup_open_end', 'backup_open_fail', 'link_start', 'link_end',
+            'link_fail', 'delete_start', 'delete_end', 'delete_fail', 'pin_shown', 'pin_answered', 'cloud_429',
+            'private_on', 'private_off', 'preview_shown', 'preview_refused'])
+          && counts(d().counts);
       }
     }
     // Everything else is closed. No rule opens another path.

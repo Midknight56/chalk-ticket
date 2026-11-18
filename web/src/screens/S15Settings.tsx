@@ -26,6 +26,10 @@ export function S15Settings() {
   }
 
   function saveBackup() {
+    a.usage.count('backup_save_start');
+    try { saveFile(); a.usage.count('backup_save_end'); } catch { a.usage.count('backup_save_fail'); setNote(t('s15.backupFailed')); }
+  }
+  function saveFile() {
     const b = makeBackup(a.repo, withCustomers, a.work.stamp());
     const url = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
     const link = document.createElement('a');
@@ -37,9 +41,10 @@ export function S15Settings() {
   }
 
   async function openBackup(f: File) {
-    if (f.size > 50 * 1024 * 1024) { setNote(t('s15.backupTooBig')); return; }
+    a.usage.count('backup_open_start');
+    if (f.size > 50 * 1024 * 1024) { a.usage.count('backup_open_fail'); setNote(t('s15.backupTooBig')); return; }
     const r = readBackup(await f.text());
-    if (!r.ok) { setNote(r.reason === 'too_big' ? t('s15.backupTooBig') : t('s15.backupMismatch')); return; }
+    if (!r.ok) { a.usage.count('backup_open_fail'); setNote(r.reason === 'too_big' ? t('s15.backupTooBig') : t('s15.backupMismatch')); return; }
     setIncoming({ b: r.backup, ...summary(a.repo, r.backup) });
   }
 
@@ -63,7 +68,7 @@ export function S15Settings() {
         <section class="card">
           <h2>{t('s15.models')}</h2>
           <div class="row"><span class="grow">{t('s0.title')}</span><button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button></div>
-          <Switch label={t('s15.deviceOnly')} checked={shop.deviceOnly || cloudOff} disabled={cloudOff} help={cloudOff ? t('s15.cloudOffRegion') : undefined} onChange={(v) => set({ deviceOnly: v })} />
+          <Switch label={t('s15.deviceOnly')} checked={shop.deviceOnly || cloudOff} disabled={cloudOff} help={cloudOff ? t('s15.cloudOffRegion') : undefined} onChange={(v) => { if (v) a.usage.count('private_on'); else a.usage.count('private_off'); set({ deviceOnly: v }); }} />
           <Switch label={t('s15.secondReader')} checked={shop.secondReader} onChange={(v) => set({ secondReader: v })} />
           <p>{t('s15.cloudSteps')}: {cloudOff ? t('s15.cloudNotOffered') : t('s15.cloudOn')}</p>
         </section>
@@ -100,7 +105,7 @@ export function S15Settings() {
           <p>{t('s15.backupSummary', { n: incoming.n, newer: incoming.newer })}</p>
           <div class="row end">
             <button type="button" class="btn" onClick={() => setIncoming(null)}>{t('common.cancel')}</button>
-            <button type="button" class="btn main" onClick={async () => { const c = await mergeBackup(a.repo, incoming.b); setIncoming(null); setNote(t('s15.backupCounts', { ...c })); }}>{t('s15.merge')}</button>
+            <button type="button" class="btn main" onClick={async () => { try { const c = await mergeBackup(a.repo, incoming.b); a.usage.count('backup_open_end'); setIncoming(null); setNote(t('s15.backupCounts', { ...c })); } catch { a.usage.count('backup_open_fail'); setIncoming(null); setNote(t('s15.backupMismatch')); } }}>{t('s15.merge')}</button>
           </div>
         </Sheet>
       )}

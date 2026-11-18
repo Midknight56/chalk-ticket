@@ -29,6 +29,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const progress = signal<Record<string, { part: number; of: number }>>({});
   const errors = signal<Record<string, string>>({});
   const running = new Map<string, AbortController>();
+  const count429 = (e: unknown) => { if (e instanceof HybridError && e.kind === 'rate_limited') app.usage.count('cloud_429'); };
 
   const setP = (fid: string, v: { part: number; of: number } | null) => {
     const next = { ...progress.value };
@@ -52,6 +53,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     const ctl = new AbortController();
     running.set(fid, ctl);
     setE(fid, null);
+    app.usage.count('note_read_start');
     try {
       const earlier = app.work.stateLines(tid).map((l) => sentenceFor(l));
       const r = await readNote(router, {
@@ -61,8 +63,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       // Merge onto the newest copy: the person may have added a line while the model read.
       const latest = app.repo.fittings(tid).find((x) => x.id === fid);
       if (latest && latest.status === 'draft' && !ctl.signal.aborted) await app.work.saveFitting(tk, mergeRead(latest, r, now()));
+      app.usage.count('note_read_end');
     } catch (e) {
-      if (!ctl.signal.aborted) setE(fid, errorKey(e));
+      if (!ctl.signal.aborted) { setE(fid, errorKey(e)); app.usage.count('note_read_fail'); count429(e); }
     } finally {
       running.delete(fid);
       setP(fid, null);
@@ -78,26 +81,40 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     if (!shop?.secondReader || shop.deviceOnly || !app.cloudAllowed.value || !app.online.value) return;
     if (o.config && !o.config.bool('second_reader_enabled')) return;
     second.add(fid);
+    app.usage.count('second_read_start');
     try {
       const firstModel = f.readBy === 'cloud' || f.readBy === 'mixed' ? o.config?.modelList('read_chain')[0] ?? null : null;
       const earlier = app.work.stateLines(tid, f.seq - 1).map((l) => sentenceFor(l));
       const sr = await secondRead(router, { f, garment: tk.garment, earlier, firstModel, newId: o.newId, now: now() });
       const latest = app.repo.fittings(tid).find((x) => x.id === fid)!;
       if (JSON.stringify(sr) !== JSON.stringify(latest.secondReader)) await app.work.saveFitting(tk, { ...latest, secondReader: sr });
-    } finally { second.delete(fid); }
+      if (sr.status === 'failed') app.usage.count('second_read_fail'); else app.usage.count('second_read_end');
+    } catch (e) { app.usage.count('second_read_fail'); count429(e); } finally { second.delete(fid); }
   }
 
   // C6. Only the masked list is kept while it waits (spec 5f).
   const found = signal<PriceImport | null>(null);
   const digits = () => currencyDigits(app.repo.shop()?.currency ?? 'USD');
-  const readPrices = (text: string) => importPriceList(router, text, { digits: digits(), newId: o.newId });
+  const readPrices = async (text: string) => {
+    app.usage.count('prices_import_start');
+    try {
+      const r = await importPriceList(router, text, { digits: digits(), newId: o.newId });
+      if (r.waiting || (r.failedBlocks && !r.rows.length)) app.usage.count('prices_import_fail'); else app.usage.count('prices_import_end');
+      return r;
+    } catch (e) { app.usage.count('prices_import_fail'); count429(e); throw e; }
+  };
   const queuePrices = (text: string) => { try { localStorage.setItem(PRICE_KEY, mask(text.slice(0, 20000))); } catch { /* storage off */ } };
 
   const hooks: Hooks = {
     readPrices, queuePrices,
-    makeCopy: (sentences, lang) => makeCopy(router, sentences, lang, {
-      deviceOnly: !!app.repo.shop()?.deviceOnly || !app.cloudAllowed.value, deviceReady: gate.current().kind === 'available',
-    }),
+    async makeCopy(sentences, lang) {
+      app.usage.count('copy_start');
+      const r = await makeCopy(router, sentences, lang, {
+        deviceOnly: !!app.repo.shop()?.deviceOnly || !app.cloudAllowed.value, deviceReady: gate.current().kind === 'available',
+      });
+      if (r.status === 'ok') app.usage.count('copy_end'); else app.usage.count('copy_fail');
+      return r;
+    },
     takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
     startRead(tid, fid) { void run(tid, fid); },
@@ -108,7 +125,11 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     progress: (fid) => progress.value[fid] ?? null,
     error: (fid) => errors.value[fid] ?? null,
     stop(fid) { running.get(fid)?.abort(); },
-    download() { void gate.get().catch(() => undefined); },
+    download() {
+      app.usage.count('model_get_start');
+      void gate.get().then((g) => { if (g.kind === 'available') app.usage.count('model_get_end'); else app.usage.count('model_get_fail'); })
+        .catch(() => { app.usage.count('model_get_fail'); });
+    },
   };
 
   // Queued reads run when signal returns, while the app is open.

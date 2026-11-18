@@ -22,7 +22,8 @@ export function S11Pickup({ id }: { id: string }) {
   async function done() {
     const r = parsePriceField(paid, digits);
     if (!r.ok) { setErr(t('s11.err')); return; }
-    try { await a.work.pickUp(tk!, r.minor, remark); a.go('/queue', true); } catch { setErr(t('s11.err')); }
+    a.usage.count('pickup_start');
+    try { await a.work.pickUp(tk!, r.minor, remark); a.usage.count('pickup_end'); a.go('/queue', true); } catch { setErr(t('s11.err')); }
   }
 
   return (

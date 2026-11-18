@@ -1,7 +1,7 @@
 // S18. Customer copy: what will be done, in the customer's language. The instructions are a fixed code table.
 import { useEffect, useState } from 'preact/hooks';
 import type { CopyResult } from '../ai/copy';
-import { useApp } from '../app/app';
+import { printPage, useApp } from '../app/app';
 import { t } from '../strings';
 import { Empty, TopBar } from '../ui/parts';
 import { dueText } from '../ui/format';
@@ -61,7 +61,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
           {cur && cur !== 'writing' && cur.status === 'needsSignal' && <p class="soft no-print" lang="en">{t('s18.needsSignal')}</p>}
         </article>
         <div class="row no-print">
-          <button type="button" class="btn main" onClick={() => window.print()}>{t('common.print')}</button>
+          <button type="button" class="btn main" onClick={() => printPage(a)}>{t('common.print')}</button>
         </div>
       </div>
     </>

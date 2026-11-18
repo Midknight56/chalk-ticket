@@ -42,7 +42,7 @@ export function S00ModelGate() {
         </div>
         <div class="card">
           <Switch label={t('s0.deviceOnly')} help={locked ? t('s15.cloudOffRegion') : t('s0.deviceOnlyExplain')} checked={shop.deviceOnly || locked} disabled={locked}
-            onChange={(v) => a.work.updateShop({ deviceOnly: v })} />
+            onChange={(v) => { if (v) a.usage.count('private_on'); else a.usage.count('private_off'); void a.work.updateShop({ deviceOnly: v }); }} />
         </div>
         <div class="row end"><button type="button" class="btn main" onClick={done}>{t('common.done')}</button></div>
       </div>

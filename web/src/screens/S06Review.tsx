@@ -45,12 +45,20 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
   const [flash, setFlash] = useState<[number, number] | null>(null);
   const [error, setError] = useState('');
   const started = useRef(false);
+  const seenPins = useRef(new Set<string>());
 
   const ai = a.ai.value;
   useEffect(() => {
     if (started.current || !tk || !f || !ai) return;
     if (a.route.value.includes('read=1') && f.status === 'draft' && f.readBy === 'none') { started.current = true; ai.startRead(id, fid); }
   }, [ai]);
+  // Each pin counts once while this screen is open (4h pin_shown).
+  useEffect(() => {
+    if (!tk || !f || f.status === 'confirmed') return;
+    const p = a.work.pins(tk, f);
+    const keys = [...Object.entries(p.lines).flatMap(([lid, ps]) => ps.map((x) => `${lid}|${x.rule}`)), ...p.fitting.map((x) => `f|${x.rule}`), ...Object.keys(p.clauses).map((c) => `c|${c}`)];
+    for (const k of keys) if (!seenPins.current.has(k)) { seenPins.current.add(k); a.usage.count('pin_shown'); }
+  });
 
   if (!tk || !f) {
     return <><TopBar title={t('s6.title')} /><div class="page"><Empty><p>{t('s4.error')}</p><button type="button" class="btn main" onClick={() => a.go('/queue', true)}>{t('s4.backToQueue')}</button></Empty></div></>;
@@ -76,13 +84,15 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
     if (r.ui === 'approve') { a.go(`/t/${id}/approve`); return; }
     if (r.ui === 'new_fitting') { const n = a.work.newFitting(tk!, ''); await a.work.saveFitting(tk!, n); a.go(`/t/${id}/note/${n.id}`); return; }
     if (r.ui) return;
+    a.usage.count('pin_answered');
     let next: FittingRec = { ...f!, ...(r.fitting as Partial<FittingRec>) };
     if (r.clauseDecision) next = a.work.markRemark(next, r.clauseDecision.clauseId);
     await put(next);
   }
 
   async function confirm() {
-    try { await a.work.confirm(tk!, f!); ai?.afterConfirm?.(id, fid); a.go(`/t/${id}`, true); } catch { setError(t('s9.blocked.pins')); }
+    a.usage.count('lines_confirm_start');
+    try { await a.work.confirm(tk!, f!); a.usage.count('lines_confirm_end'); ai?.afterConfirm?.(id, fid); a.go(`/t/${id}`, true); } catch { setError(t('s9.blocked.pins')); }
   }
 
   function showQuote(l: Line) {
