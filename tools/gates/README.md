@@ -126,3 +126,41 @@ node tools/gates/layout_gate.mjs
 ```
 
 One route only: `node tools/gates/layout_gate.mjs --only settings`.
+
+## wiring_gate: the model features are real, not a mock
+
+`node tools/gates/wiring_gate.mjs` checks each platform on its own and prints one line per platform:
+`wiring_gate [web]: PASS` or `wiring_gate [android]: FAIL (n)`. It fails on:
+
+- **feature-no-caller**: a model feature is registered (a `{ id, mode }` spec on the web, `Feature(id, Mode.X, ...)`
+  on Android) but no screen reaches a call that passes its id. The gate follows callers function by function from
+  the call up to screen code (a `.tsx` file or a `screens`, `ui` or `components` folder; on Android a `ui` folder or
+  a `@Composable` file). A function only a test calls does not count. A screen that only compares or lists the id
+  (a ledger filter) does not count.
+- **model-name-in-ui**: a model id such as `gemini-2.5-flash` typed in screen code. Read model names from Remote
+  Config or the model's own answer.
+- **fixed-date**: a fixed date such as `"2026-11-17"` in code that ships. Use the clock.
+
+Check functions that nothing calls (`checkF1` and the like) print as `WARN`; they do not fail the gate.
+Test code is skipped: the folders `test`, `tests`, `__tests__`, `e2e`, `fixtures`, `testing`, `dev`, `mocks`,
+`androidTest`, `src/test`, and files named `*.test.*`, `*.spec.*`, `*Test.kt` or with fake, demo, mock, stub, seed
+or testModel in the name.
+
+Flags: `--platform web` or `--platform android` checks one; `--changed origin/main` checks only the platforms the
+change touches (a web only change passes on its own web result while Android is red); `--json` prints one row per
+problem with `platform`, `rule`, `file`, `line` and `detail`.
+
+A real exception goes in `kit.gates.json`, with its reason, and the gate prints it as `ALLOWED` each run:
+`"wiringAllow": [{ "rule": "fixed-date", "file": "web/src/logic/exportPdf.ts", "text": "2026-01-01", "why": "..." }]`.
+An entry with no `why` is a setup error (exit 2).
+
+### wiring_gate on iPhone (`--platform ios`)
+
+Features are found three ways: `FeatureSpec(id: "F8_price")`; a spec helper (a function whose `FeatureSpec` takes its
+own parameter) called with a string (`textSpec("F3_note")`, `spec("c1_read")`); or with an enum case
+(`spec(.scopeDraft)`), where every case of that enum and every `case "c4_read_whole":` inside the helper counts as a
+declared feature. Screen code is a `Screens`, `UI` or `Views` folder or a file with a `View`. Code inside `#if DEBUG`
+(the `#else` branch ships) and inside `#Preview` blocks does not ship, so it is neither a caller nor a problem. Test
+targets (`*Tests/`) and the vendored `Kit/` are skipped. One more rule on iPhone:
+
+- **release-fake**: a `Fake`, `Demo`, `Mock` or `Stub` type, or `import HybridKitTesting`, outside `#if DEBUG`.

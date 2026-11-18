@@ -2,14 +2,19 @@ import ChalkLogic
 import Foundation
 import FoundationModels
 import HybridKit
+import HybridKitFirebase
+#if DEBUG
 import HybridKitTesting
+#endif
 import Observation
+import OSLog
 
-/// The app's state and its acts. Until Firebase config files arrive, every record lives in the local workspace
-///; the Firestore store takes over at the first sign in.
+/// The app's state and its acts. Every record lives in the local workspace; the Firestore store takes over at the
+/// first sign in.
 @MainActor @Observable
 final class AppModel {
   static let firstRunKey = "chalk.firstRunDone"
+  static let log = Logger(subsystem: "com.midknightltd.chalkticket", category: "model")
 
   let rules: Rules
   let maps: GarmentMaps
@@ -22,9 +27,12 @@ final class AppModel {
   let signal = SignalHub()
   let remote = RemoteValues()
   let config: KitConfig
-  /// The model backend. Until the Firebase config files arrive it is the kit's scripted model with an empty script.
+  /// The model backend: the real one when the build holds the Firebase config, else the no model backend. The
+  /// scripted model only runs in debug screen runs (`Launch.scripted`) and in tests that pass it in.
   let backend: any ModelBackend
+  #if DEBUG
   let fake: FakeBackend?
+  #endif
   var read: ReadService!
 
   var shop: Shop?
@@ -38,7 +46,7 @@ final class AppModel {
   var revision = 0
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard,
-       availability: @escaping @Sendable () -> DeviceAvailability = AppModel.appleAvailability,
+       availability: (@Sendable () -> DeviceAvailability)? = nil,
        backend: (any ModelBackend)? = nil) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     #if DEBUG
@@ -53,12 +61,28 @@ final class AppModel {
     guards = (try? SchemaGuard.folder(sharedURL.appending(path: "schemas"))) ?? [:]
     workspace = LocalStore(file: "workspace.json", folder: folder, guards: guards)
     customerStore = LocalStore(file: "customers.json", folder: folder, guards: guards)
-    gate = ModelGate(read: availability)
+    let made: any ModelBackend
+    #if DEBUG
+    if let backend {
+      made = backend
+      fake = nil
+    } else if Launch.scripted {
+      let scripted = FakeBackend([], availability: (availability ?? AppModel.appleAvailability)())
+      made = scripted
+      fake = scripted
+    } else {
+      made = HybridStart.backend(appCheck: .debug, remoteDefaults: Self.configDefaults(sharedURL))
+      fake = nil
+    }
+    #else
+    made = backend ?? HybridStart.backend(appCheck: .appAttest, remoteDefaults: Self.configDefaults(sharedURL))
+    #endif
+    self.backend = made
+    // The gate asks the backend unless a test or a screen run names the device state.
+    gate = ModelGate(read: availability ?? { made.deviceAvailability() })
     gateState = gate.state
-    let fakeBackend = FakeBackend([], availability: availability())
-    fake = backend == nil ? fakeBackend : nil
-    self.backend = backend ?? fakeBackend
-    config = Self.kitConfig(sharedURL, remote: remote, defaults: defaults)
+    let real = made is FirebaseBackend
+    config = Self.kitConfig(sharedURL, source: real ? RemoteConfigSource() : remote, defaults: defaults)
     self.defaults = defaults
     firstRunDone = defaults.bool(forKey: Self.firstRunKey)
     reload()
@@ -68,18 +92,40 @@ final class AppModel {
     if Launch.seed { seedForScreens() }
     applyModelFlags()
     #endif
+    if real { connect() }
+  }
+
+  /// Signs in and fetches Remote Config; the cloud follows the live config from then on.
+  private func connect() {
+    Task {
+      let fetched = await HybridStart.connect()
+      if fetched { config.markFetched() }
+      signedIn = FirebaseBase.uid != nil
+      refreshGate()
+      #if DEBUG
+      Self.log.info("connect: signed in \(self.signedIn), fetched \(fetched), sign in error \(FirebaseBase.lastSignInError ?? "none", privacy: .public), cloud_enabled \(self.config.string("cloud_enabled") ?? "nil", privacy: .public), cloud on \(self.config.isCloudOn)")
+      #endif
+    }
   }
 
   let defaults: UserDefaults
 
-  /// Remote Config defaults and the allow list, from the shared model file. The cloud stays off until a fetch says so.
-  static func kitConfig(_ shared: URL, remote: RemoteValues, defaults: UserDefaults) -> KitConfig {
-    let file = (try? JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "rules/models.allow.json")))) as? [String: Any] ?? [:]
-    var values = (file["defaults"] as? [String: String]) ?? [:]
+  /// Remote Config defaults, from the shared model file. The cloud stays off until a fetch says so.
+  static func configDefaults(_ shared: URL) -> [String: String] {
+    var values = (modelFile(shared)["defaults"] as? [String: String]) ?? [:]
     values["cloud_enabled"] = "false"
     values["second_reader_enabled"] = "true"
-    return KitConfig(defaults: values, allowList: Set(file["models"] as? [String] ?? []), source: remote,
-                     store: UserDefaultsStore(defaults, prefix: "chalk-ticket."))
+    return values
+  }
+
+  private static func modelFile(_ shared: URL) -> [String: Any] {
+    (try? JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "rules/models.allow.json")))) as? [String: Any] ?? [:]
+  }
+
+  /// The defaults and the allow list over a config source: the live Remote Config, or the app's own values.
+  static func kitConfig(_ shared: URL, source: any ConfigSource, defaults: UserDefaults) -> KitConfig {
+    KitConfig(defaults: configDefaults(shared), allowList: Set(modelFile(shared)["models"] as? [String] ?? []), source: source,
+              store: UserDefaultsStore(defaults, prefix: "chalk-ticket."))
   }
 
   nonisolated static func appleAvailability() -> DeviceAvailability {

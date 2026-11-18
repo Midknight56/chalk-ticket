@@ -4,13 +4,24 @@ import SwiftUI
 /// Launch flags for screen tests. `-screen S4` opens a screen; `-seed` (debug builds only) fills an empty
 /// install with a shop, one customer and four tickets.
 enum Launch {
+  /// Screen runs are for debug builds only: a release build ignores the flags.
   static var screen: String? {
+    #if DEBUG
     let args = ProcessInfo.processInfo.arguments
     guard let i = args.firstIndex(of: "-screen"), i + 1 < args.count else { return nil }
     return args[i + 1]
+    #else
+    return nil
+    #endif
   }
 
-  static var seed: Bool { ProcessInfo.processInfo.arguments.contains("-seed") }
+  static var seed: Bool {
+    #if DEBUG
+    ProcessInfo.processInfo.arguments.contains("-seed")
+    #else
+    false
+    #endif
+  }
 }
 
 extension Launch {

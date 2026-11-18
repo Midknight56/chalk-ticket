@@ -132,6 +132,9 @@ final class ReadService {
       app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp()))
     } catch {
       lastFailure = String(describing: error)
+      #if DEBUG
+      AppModel.log.info("read failed: \(self.lastFailure ?? "", privacy: .public)")
+      #endif
       if !Task.isCancelled { errors[fid] = ModelRead.errorKey((error as? HybridError)?.kind.rawValue ?? "") }
     }
   }

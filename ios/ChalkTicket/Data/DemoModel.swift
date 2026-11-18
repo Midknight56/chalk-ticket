@@ -17,6 +17,9 @@ extension Launch {
 
   static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
 
+  /// Screen runs use the scripted model: `-fakeModel`, `-seed` or `-screen`, unless `-realModel` asks for the real one.
+  static var scripted: Bool { (has("-fakeModel") || seed || screen != nil) && !has("-realModel") }
+
   static var availability: (@Sendable () -> DeviceAvailability)? {
     switch value("-model") {
     case "device": { .available }

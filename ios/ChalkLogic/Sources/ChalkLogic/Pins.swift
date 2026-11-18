@@ -154,7 +154,7 @@ public struct Pins: Sendable {
         let negation = l.op != "cancel" && (rules.words.negationWords.contains { Units.hasWord(ctext, $0) }
           || units.parseNumbers(ctext).contains { $0.ambiguous && Self.rangeRe.firstMatch(in: ctext, range: ctextRange) != nil })
         let grounded = rules.groundExempt.contains(l.op) || basis == "same_as_before"
-          || (rules.ops[l.op]?.words ?? []).contains { Units.hasWord(ctext, $0) }
+          || (rules.ops[l.op]?.words ?? []).contains { !rules.shorthandWords.contains($0) && Units.hasWord(ctext, $0) }
         if negation || !grounded {
           let family = fam == "NONE" ? [] : opsOf(family: fam).map { "op:\($0)" }
           add(l, pin("R21", [:], family + (negation ? ["drop_planned"] : []) + ["edit"]))
@@ -279,7 +279,8 @@ public struct Pins: Sendable {
         guard let le = after["\(part)|left|\(fam)"], let ri = after["\(part)|right|\(fam)"], le.signedNm != ri.signedNm
         else { continue }
         let d = Self.asymDigest(part: part, family: fam, left: le.signedNm!, right: ri.signedNm!)
-        if (fitting.asymOk ?? []).contains(d) { continue }
+        // A Yes to this exact pair, in this fitting or an earlier one, holds: the digest has both values (g02).
+        if (fitting.asymOk ?? []).contains(d) || earlier.contains(where: { ($0.asymOk ?? []).contains(d) }) { continue }
         let vars = ["a": Units.amountText(abs(le.signedNm!), unitOrShop(le)),
                     "b": Units.amountText(abs(ri.signedNm!), unitOrShop(ri)), "digest": d]
         for l in lines where keys(l).contains(where: { $0 == le.key || $0 == ri.key }) { add(l, pin("R10", vars)) }

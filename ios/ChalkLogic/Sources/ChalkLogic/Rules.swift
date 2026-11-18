@@ -76,6 +76,8 @@ public struct Rules: Sendable {
   public var pinOrder: [String]
   /// Ops that need no word of their own in the clause.
   public var groundExempt: [String]
+  /// Shorthand (ti, lo) names an op but never grounds it: the tailor confirms (16.A1 step 9, decision D4).
+  public var shorthandWords: [String]
   /// English strings from `shared/rules/strings.en.json`, by key.
   public var strings: [String: String]
   public let shared: URL
@@ -85,10 +87,11 @@ public struct Rules: Sendable {
     let decoder = JSONDecoder()
     words = try decoder.decode(Words.self, from: Data(contentsOf: shared.appending(path: "rules/words.json")))
     limits = try decoder.decode(Limits.self, from: Data(contentsOf: shared.appending(path: "rules/limits.json")))
-    struct OpsFile: Decodable { var ops: [String: OpRow]; var groundExempt: [String]? }
+    struct OpsFile: Decodable { var ops: [String: OpRow]; var groundExempt: [String]?; var shorthandWords: [String]? }
     let opsFile = try decoder.decode(OpsFile.self, from: Data(contentsOf: shared.appending(path: "rules/ops.json")))
     ops = opsFile.ops
     groundExempt = opsFile.groundExempt ?? ["other"]
+    shorthandWords = opsFile.shorthandWords ?? []
     struct GarmentsFile: Decodable { var garments: [String: GarmentRow] }
     garments = try decoder.decode(GarmentsFile.self, from: Data(contentsOf: shared.appending(path: "rules/garments.json"))).garments
     struct PinsFile: Decodable { var order: [String]; var pins: [String: PinRow] }

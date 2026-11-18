@@ -80,7 +80,7 @@ public enum ModelRead {
     switch kind {
     case "rate_limited", "server_busy": "err.quota"
     case "offline": "s6.waitingCloud"
-    default: "s6.empty"
+    default: "s6.readFailed"
     }
   }
 }
