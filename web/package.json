@@ -34,6 +34,7 @@
     "@types/dom-chromium-ai": "0.0.18",
     "@types/node": "24.19.2",
     "ajv": "8.20.0",
+    "axe-core": "4.14.0",
     "fake-indexeddb": "6.2.8",
     "firebase-tools": "15.36.0",
     "jsdom": "31.0.1",
