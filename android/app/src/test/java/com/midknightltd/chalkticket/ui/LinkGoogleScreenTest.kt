@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.midknightltd.chalkticket.assertCounted
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.logic.TestShared
 import com.midknightltd.hybridkit.base.LinkResult
@@ -63,7 +64,8 @@ class LinkGoogleScreenTest {
         rule.waitUntil(5_000) { w.account.linkedWith != null }
         assertEquals(true, gotActivity)
         assertEquals("token-1", w.account.linkedWith)
-        assertTrue(w.core.usage.pending().containsKey("link_end"))
+        assertCounted(w, "link_start")
+        assertCounted(w, "link_end")
     }
 
     private fun settingsAfterLink(answer: LinkResult): DebugWorld {
@@ -90,8 +92,9 @@ class LinkGoogleScreenTest {
     }
 
     @Test fun aFailedLinkShowsItsLineAndACancelledPickerShowsNothing() {
-        settingsAfterLink(LinkResult.Failed("FirebaseAuthException"))
+        val w = settingsAfterLink(LinkResult.Failed("FirebaseAuthException"))
         rule.onNodeWithText(S("s15.linkFailed")).performScrollTo().assertIsDisplayed()
+        assertCounted(w, "link_fail")
     }
 
     @Test fun aCancelledPickerShowsNoLine() {

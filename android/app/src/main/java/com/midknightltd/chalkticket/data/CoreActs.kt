@@ -384,6 +384,21 @@ data class MergeCounts(val added: Int, val same: Int, val conflict: Int, val inv
  * fitting or a price row is replaced only by a later one; a version is never replaced; nothing is deleted.
  * Null when the file is not a backup at all, so nothing is merged.
  */
+/** Open backup (S15): the file the person picked, or null when it was too big or could not be read. Counted (4h): start, and fail when it cannot be used. */
+fun Core.openBackup(text: String?): BackupPreview? {
+    usage.count("backup_open_start")
+    val p = text?.let { previewBackup(it) }
+    if (p == null || p.mismatch) usage.count("backup_open_fail")
+    return p
+}
+
+/** Merge, after the backup summary. Counted (4h): end, or fail. */
+fun Core.mergeOpenedBackup(text: String): MergeCounts? {
+    val c = mergeBackup(text)
+    if (c != null) usage.count("backup_open_end") else usage.count("backup_open_fail")
+    return c
+}
+
 fun Core.mergeBackup(text: String): MergeCounts? {
     val o = runCatching { StoreJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
     val w = runCatching { StoreJson.decodeFromJsonElement(Workspace.serializer(), o.getValue("workspace")) }.getOrNull() ?: return null
@@ -451,7 +466,8 @@ private fun Part.word() = name
 suspend fun Core.deleteMyData(): Boolean {
     usage.count("delete_start")
     val ok = deleteMyDataRaw()
-    if (ok) { usage.count("delete_end"); usage.clear() } else usage.count("delete_fail")
+    // The waiting counts go with the data; the finished delete itself is counted after that, as on web.
+    if (ok) { usage.clear(); usage.count("delete_end") } else usage.count("delete_fail")
     return ok
 }
 
