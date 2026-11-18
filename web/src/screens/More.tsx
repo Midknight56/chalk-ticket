@@ -12,6 +12,7 @@ export function More() {
       <TopBar title={t('more.title')} />
       <div class="page">
         {ITEMS.map(([to, key]) => <button key={to} type="button" class="btn" onClick={() => a.go(to)}>{t(key)}</button>)}
+        <a class="btn" href="/privacy" target="_blank" rel="noopener">{t('more.privacy')}</a>
       </div>
     </>
   );

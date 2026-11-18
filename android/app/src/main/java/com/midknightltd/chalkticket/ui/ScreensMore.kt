@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.ui.platform.LocalUriHandler
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -83,8 +84,14 @@ fun MoreScreen(core: Core, nav: Nav) {
         NavRow(S("s0.title"), { nav.go(Route.Gate) })
         NavRow(S("s15.title"), { nav.go(Route.Settings) })
         NavRow(S("s16.title"), { nav.go(Route.About) })
+        // The policy page the web build makes from PRIVACY.md, opened in the browser.
+        val uri = LocalUriHandler.current
+        NavRow(S("more.privacy"), { uri.openUri(PRIVACY_URL) })
     }
 }
+
+/** The hosted policy page (firebase.json /privacy). */
+const val PRIVACY_URL = "https://chalk-ticket-mk.web.app/privacy"
 
 // ---- S12. History ----
 
