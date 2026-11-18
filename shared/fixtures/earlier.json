@@ -1,0 +1,58 @@
+{
+  "$comment": "Spec C line 1315: {EARLIER} is 'none', or up to 4 (small) or 12 (whole) state lines, one per row as 'part op side amount unit'. Which ones: first the lines whose part words (parts.json words) appear in the chunk, then the newest others. Rows keep state order. Web (shared/logic/earlier.ts) and Android (Core.earlierLines) both run these cases.",
+  "cases": [
+    {
+      "name": "no earlier lines",
+      "unit": "cm", "cap": 4, "chunk": "Shorten left leg 2 cm.",
+      "lines": [],
+      "want": "none"
+    },
+    {
+      "name": "a line whose part word is in the chunk comes first, then the newest others",
+      "unit": "cm", "cap": 4, "chunk": "Take the waistband in a little more.",
+      "lines": [
+        { "part": "waist", "op": "take_in", "side": "none", "nm": 10000000 },
+        { "part": "seat", "op": "let_out", "side": "none", "nm": 10000000 },
+        { "part": "hip", "op": "take_in", "side": "none", "nm": 15000000 },
+        { "part": "thigh", "op": "take_in", "side": "none", "nm": 10000000 },
+        { "part": "knee", "op": "take_in", "side": "none", "nm": 5000000 },
+        { "part": "rise", "op": "shorten", "side": "none", "nm": 10000000 }
+      ],
+      "want": "waist take_in none 1 cm\nthigh take_in none 1 cm\nknee take_in none 0.5 cm\nrise shorten none 1 cm"
+    },
+    {
+      "name": "the whole shape takes up to 12",
+      "unit": "cm", "cap": 12, "chunk": "Take the waistband in a little more.",
+      "lines": [
+        { "part": "waist", "op": "take_in", "side": "none", "nm": 10000000 },
+        { "part": "seat", "op": "let_out", "side": "none", "nm": 10000000 },
+        { "part": "hip", "op": "take_in", "side": "none", "nm": 15000000 }
+      ],
+      "want": "waist take_in none 1 cm\nseat let_out none 1 cm\nhip take_in none 1.5 cm"
+    },
+    {
+      "name": "a line with no amount, sides, and inches",
+      "unit": "in", "cap": 4, "chunk": "Hem both legs.",
+      "lines": [
+        { "part": "zipper", "op": "replace", "side": "none" },
+        { "part": "leg_hem", "op": "shorten", "side": "left", "nm": 25400000 },
+        { "part": "sleeve_hem", "op": "shorten", "side": "right", "nm": 12700000 }
+      ],
+      "want": "zipper replace none\nleg_hem shorten left 1 in\nsleeve_hem shorten right 1/2 in"
+    },
+    {
+      "name": "more matching lines than the cap: the newest matching ones",
+      "unit": "cm", "cap": 4, "chunk": "Legs and hem again.",
+      "lines": [
+        { "part": "leg_hem", "op": "shorten", "side": "left", "nm": 10000000 },
+        { "part": "waist", "op": "take_in", "side": "none", "nm": 10000000 },
+        { "part": "leg_hem", "op": "shorten", "side": "right", "nm": 20000000 },
+        { "part": "hem", "op": "lengthen", "side": "none", "nm": 10000000 },
+        { "part": "knee", "op": "take_in", "side": "none", "nm": 10000000 },
+        { "part": "leg_hem", "op": "lengthen", "side": "both", "nm": 5000000 },
+        { "part": "leg_hem", "op": "shorten", "side": "both", "nm": 30000000 }
+      ],
+      "want": "leg_hem shorten right 2 cm\nhem lengthen none 1 cm\nleg_hem lengthen both 0.5 cm\nleg_hem shorten both 3 cm"
+    }
+  ]
+}

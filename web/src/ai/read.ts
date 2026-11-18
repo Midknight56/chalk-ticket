@@ -1,5 +1,7 @@
 // The model read (spec 6c, 16.A1, 16.A12). The device reads small parts; with no device model the cloud reads the
 // whole note once. The model only proposes: shared code grounds every quote in the note and builds the lines.
+import { earlierText, EARLIER_CAP, type EarlierLine } from '@shared/logic/earlier';
+import type { Unit } from '@shared/logic/units';
 import { HybridError, type FeatureSpec, type Router } from '@kit/index';
 import { compareReadings } from '@shared/logic/compare';
 import { t } from '../strings';
@@ -20,17 +22,20 @@ export const FEATURES: FeatureSpec[] = [
   { id: 'c5_second', mode: 'ONLY_IN_CLOUD', modelListKey: 'model_second_reader', output: 'json', schemaId: 'ai/read-whole.wire.json', cloudTimeoutMs: 90_000 },
 ];
 
-export function readPrompt(garment: Garment | string, earlier: string[], text: string): string {
-  const prior = earlier.length ? earlier.map((s) => `- ${s}`).join('\n') : '(none)';
+/** [earlier] is the filled {EARLIER} block (shared/logic/earlier.ts, spec line 1315). */
+export function readPrompt(garment: Garment | string, earlier: string, text: string): string {
   // Function replacers: a "$" typed in a note stays as typed.
-  return readTxt.replace('{GARMENT}', () => String(garment)).replace('{EARLIER}', () => prior).replace('{TEXT}', () => text);
+  return readTxt.replace('{GARMENT}', () => String(garment)).replace('{EARLIER}', () => earlier).replace('{TEXT}', () => text);
 }
 
 export interface ReadInput {
   note: string;
   clauses: Clause[];
   garment: Garment;
-  earlier: string[];
+  /** The state before this fitting; each chunk's prompt picks its rows (spec line 1315). */
+  earlier: EarlierLine[];
+  /** The shop's unit, for the amounts in those rows. */
+  unit: Unit;
   deviceReady: boolean;
   newId: () => string;
   onProgress?: (part: number, of: number) => void;
@@ -60,7 +65,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
   for (let n = 0; n < chunks.length; n++) {
     i.onProgress?.(n + 1, chunks.length);
     const chunk = chunks[n];
-    const r = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt: readPrompt(i.garment, i.earlier, chunk.text) }, {
+    const r = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt: readPrompt(i.garment, earlierText(i.earlier, chunk.text, whole ? EARLIER_CAP.whole : EARLIER_CAP.small, i.unit), chunk.text) }, {
       ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}),
     });
     const origin = r.source === 'device' ? 'device' : 'cloud';
@@ -103,7 +108,8 @@ export function useNewLines(f: FittingRec, r: ReadResult, now: string): FittingR
 export interface SecondInput {
   f: FittingRec;
   garment: Garment;
-  earlier: string[];
+  earlier: EarlierLine[];
+  unit: Unit;
   /** The cloud model that made the first read, when the cloud made it. */
   firstModel: string | null;
   newId: () => string;
@@ -111,7 +117,7 @@ export interface SecondInput {
   consentGiven?: boolean;
 }
 
-const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'declined', 'cloud_off', 'app_check', 'unauthenticated']);
+const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'declined', 'cloud_off', 'unauthenticated']);
 
 /** C5 (spec 5e): a second cloud model reads the confirmed note; code compares the two readings (16.A3).
  *  A quota, signal or consent stop leaves it waiting. A broken answer twice is failed. */
@@ -120,7 +126,7 @@ export async function secondRead(router: Router, i: SecondInput): Promise<Second
   const chunk = wholeChunk(note)[0];
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await router.run<{ lines: WireLine[] }>('c5_second', { prompt: readPrompt(i.garment, i.earlier, note) }, i.consentGiven ? { consentGiven: true } : {});
+      const r = await router.run<{ lines: WireLine[] }>('c5_second', { prompt: readPrompt(i.garment, earlierText(i.earlier, note, EARLIER_CAP.whole, i.unit), note) }, i.consentGiven ? { consentGiven: true } : {});
       const b = checkRead({ answer: r.value?.lines ?? [], chunk: { text: chunk.text, start: chunk.start }, note, clauses: i.f.review.clauses, garment: i.garment, origin: 'cloud', newId: i.newId });
       const cmp = compareReadings(i.f.lines, b.lines, i.newId);
       const model = r.modelName ?? undefined;
@@ -135,6 +141,8 @@ export async function secondRead(router: Router, i: SecondInput): Promise<Second
     } catch (e) {
       const kind = e instanceof HybridError ? e.kind : 'other';
       if (WAIT.has(kind)) return { ...i.f.secondReader, status: 'waiting' };
+      // Spec 5c App Check refused: the saved reading stays waiting and the caller holds it until the next app start.
+      if (kind === 'app_check') throw e;
       if (kind !== 'bad_output') return { status: 'failed', at: i.now, diffs: [] };
     }
   }

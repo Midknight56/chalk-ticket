@@ -5,7 +5,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createKitConfig, createRouter, createMemoryStore, createManualSignal } from '@kit/index';
 import { createFakeBackend } from '@kit/testing';
-import { sentenceFor } from '@shared/logic/sentences';
 import { applyAnswer } from '@shared/logic/answer';
 import { guard } from '../../src/data/schemas';
 import { FEATURES, readNote, mergeRead } from '../../src/ai/read';
@@ -40,8 +39,8 @@ async function run(id: string): Promise<string[]> {
     let f = work.newFitting(repo.ticket(tk.id)!, fit.note);
     await work.saveFitting(repo.ticket(tk.id)!, f);
     backend.answer(f.noteText.slice(0, 40), [{ text: JSON.stringify({ lines: ans.fittings[i].lines }), source: 'cloud' }]);
-    const earlier = work.stateLines(tk.id).map((l) => sentenceFor(l));
-    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: gold.garment, earlier, deviceReady: false, newId: () => `01JD${String(++k).padStart(22, '0')}` });
+    const earlier = work.stateLines(tk.id).map((l) => ({ part: l.part, op: l.op, side: l.side, ...(l.nm !== undefined ? { nm: l.nm } : {}) }));
+    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: gold.garment, earlier, unit: repo.shop()!.unit, deviceReady: false, newId: () => `01JD${String(++k).padStart(22, '0')}` });
     f = mergeRead(repo.fittings(tk.id).find((x) => x.id === f.id)!, r, NOW);
     await work.saveFitting(repo.ticket(tk.id)!, f);
     f = repo.fittings(tk.id).find((x) => x.id === f.id)!;

@@ -1,7 +1,8 @@
 // The app's model hooks: start, stop and show a read; queue one for when signal returns; get the device model.
 import { signal } from '@preact/signals';
 import { HybridError, type KitConfig, type ModelGate, type Router } from '@kit/index';
-import { sentenceFor } from '@shared/logic/sentences';
+import type { StateLine } from '@shared/logic/state';
+import type { EarlierLine } from '@shared/logic/earlier';
 import { readNote, mergeRead, secondRead, useNewLines, type ReadResult } from './read';
 import { importPriceList, type PriceImport } from './prices';
 import { makeCopy } from './copy';
@@ -23,6 +24,7 @@ export function errorKey(e: unknown): string {
   const kind = e instanceof HybridError ? e.kind : '';
   if (kind === 'rate_limited' || kind === 'server_busy') return 'err.quota';
   if (kind === 'offline') return 's6.waitingCloud';
+  if (kind === 'app_check') return 'err.appCheck';
   return 's6.readFailed';
 }
 
@@ -38,6 +40,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     proposals.value = next;
   };
   const running = new Map<string, AbortController>();
+  // Spec line 1315: each earlier line goes up as `part op side amount unit` (shared/logic/earlier.ts).
+  const earlierOf = (l: StateLine): EarlierLine => ({ part: l.part, op: l.op, side: l.side, ...(l.nm !== undefined ? { nm: l.nm } : {}) });
+  const shopUnit = () => app.repo.shop()?.unit ?? 'cm';
   const loadRest = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(REST_KEY) ?? '{}'); } catch { return {}; } };
   const restOf = signal<Record<string, number>>(loadRest());
   const setRest = (fid: string, next: number | null) => {
@@ -81,9 +86,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     setE(fid, null);
     app.usage.count('note_read_start');
     try {
-      const earlier = app.work.stateLines(tid).map((l) => sentenceFor(l));
+      const earlier = app.work.stateLines(tid).map(earlierOf);
       const r = await readNote(router, {
-        note: f.noteText, clauses: f.review.clauses, garment: tk.garment, earlier, deviceReady, newId: o.newId,
+        note: f.noteText, clauses: f.review.clauses, garment: tk.garment, earlier, unit: shopUnit(), deviceReady, newId: o.newId,
         signal: ctl.signal, from, onProgress: (part, of) => setP(fid, { part, of }),
       });
       // Merge onto the newest copy: the person may have added a line while the model read.
@@ -104,7 +109,10 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   }
 
   const second = new Set<string>();
+  // Spec 5c: a second reader refused by App Check stays saved (waiting) and is not tried again in this run of the app.
+  const checkRefused = new Set<string>();
   async function runSecond(tid: string, fid: string) {
+    if (checkRefused.has(fid)) return;
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
     const shop = app.repo.shop();
@@ -115,14 +123,17 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     app.usage.count('second_read_start');
     try {
       const firstModel = f.readBy === 'cloud' || f.readBy === 'mixed' ? o.config?.modelList('read_chain')[0] ?? null : null;
-      const earlier = app.work.stateLines(tid, f.seq - 1).map((l) => sentenceFor(l));
-      const sr = await secondRead(router, { f, garment: tk.garment, earlier, firstModel, newId: o.newId, now: now() });
+      const earlier = app.work.stateLines(tid, f.seq - 1).map(earlierOf);
+      const sr = await secondRead(router, { f, garment: tk.garment, earlier, unit: shopUnit(), firstModel, newId: o.newId, now: now() });
       const latest = app.repo.fittings(tid).find((x) => x.id === fid)!;
       if (JSON.stringify(sr) !== JSON.stringify(latest.secondReader)) await app.work.saveFitting(tk, { ...latest, secondReader: sr });
       // 4h: end only for a finished reading; a reading left waiting (quota, signal, consent) is neither (as Android).
       if (sr.status === 'failed') app.usage.count('second_read_fail');
       else if (sr.status === 'agreed' || sr.status === 'differs') app.usage.count('second_read_end');
-    } catch (e) { app.usage.count('second_read_fail'); count429(e); } finally { second.delete(fid); }
+    } catch (e) {
+      if (e instanceof HybridError && e.kind === 'app_check') checkRefused.add(fid);
+      app.usage.count('second_read_fail'); count429(e);
+    } finally { second.delete(fid); }
   }
 
   // C6. Only the masked list is kept while it waits (spec 5f).
