@@ -175,9 +175,24 @@ suspend fun Core.importPrices(text: String): ImportResult {
     return r
 }
 
+private fun Core.pricesPrompt(text: String) = Shared.text("prompts/prices.txt").replace("{TEXT}", text).replace("{CURRENCY}", shop?.currency ?: "USD")
+
+/**
+ * The price_list job: a list read with no signal (the person said Send before it waited). It runs when signal
+ * returns, and its rows wait for review on S13 ([Core.queuedPrices]), as web. Counted (4h): end or fail.
+ */
+internal suspend fun Core.runQueuedPrices(text: String): com.midknightltd.hybridkit.queue.HandlerResult {
+    if (cloudState() != CloudState.ON) return com.midknightltd.hybridkit.queue.HandlerResult.Fail("cloud off")
+    return when (val r = readPriceList(text)) {
+        is ImportResult.Rows -> { usage.count("prices_import_end"); queuedPrices.value = r; com.midknightltd.hybridkit.queue.HandlerResult.Done() }
+        is ImportResult.Failed -> { usage.count("prices_import_fail"); com.midknightltd.hybridkit.queue.HandlerResult.Fail(r.kind.word) }
+        else -> com.midknightltd.hybridkit.queue.HandlerResult.Fail("not sent")
+    }
+}
+
 private suspend fun Core.importPricesRaw(text: String): ImportResult {
     if (cloudState() != CloudState.ON) return ImportResult.NotSent
-    val prompt = Shared.text("prompts/prices.txt").replace("{TEXT}", text).replace("{CURRENCY}", shop?.currency ?: "USD")
+    val prompt = pricesPrompt(text)
     val payload = Payload(Features.PRICES, prompt)
     if (whatGoesUp.ask(payload, alwaysAsk = true) != Decision.SEND) return ImportResult.NotSent
     saveRaw({ it.copy(lastSent = SentRecord(Features.PRICES, payload.text, payload.totalBytes, now())) })
@@ -185,6 +200,11 @@ private suspend fun Core.importPricesRaw(text: String): ImportResult {
         queue.enqueue("price_list", payload = text)
         return ImportResult.Queued
     }
+    return readPriceList(text)
+}
+
+private suspend fun Core.readPriceList(text: String): ImportResult {
+    val prompt = pricesPrompt(text)
     val r = router.obj(Features.PRICES, KitPrompt(prompt), KitSchema(PricesAnswer.serializer(), "schemas/ai/prices.wire.json") { PricesAnswer.firebaseAISchema() })
     return when (val m = r.map { it.rows }.capped(com.midknightltd.chalkticket.ai.MAX_PRICE_ROWS)) {
         is Mapped.Failed -> ImportResult.Failed(m.kind)
@@ -464,8 +484,9 @@ private fun Part.word() = name
  * where it stopped. Returns true only when every step is done; then the device is cleared.
  */
 suspend fun Core.deleteMyData(): Boolean {
+    deleting = true
     usage.count("delete_start")
-    val ok = deleteMyDataRaw()
+    val ok = try { deleteMyDataRaw() } finally { deleting = false }
     // The waiting counts go with the data; the finished delete itself is counted after that, as on web.
     if (ok) { usage.clear(); usage.count("delete_end") } else usage.count("delete_fail")
     return ok
@@ -555,8 +576,10 @@ private suspend fun Core.deleteMyDataRaw(): Boolean {
     if (!acc.deleteUser()) return false
     env.prefs.putString("delete.$uid", null)
     env.jobStore.all().forEach { queue.remove(it.id) }
-    // Nothing of the shop stays on the device: the ledger, the payload log, then every file and key the app keeps.
-    env.ledgerStore.clear()
-    whatGoesUp.log.clear()
-    return clearDevice() && env.wipeDevice()
+    // Nothing of the shop stays on the device: the kit's stores (key-value file with the payload log and ticks, the
+    // ledger, the job queue, the Firestore offline cache), then the app's own files.
+    val kitCleared = runCatching {
+        com.midknightltd.hybridkit.core.deleteDeviceData(stores = listOf(env.prefs), ledger = env.ledgerStore, queue = queue, cache = env.localCache)
+    }.isSuccess
+    return clearDevice() && env.wipeDevice() && kitCleared
 }

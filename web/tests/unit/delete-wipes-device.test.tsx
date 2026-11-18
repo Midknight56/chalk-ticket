@@ -41,6 +41,15 @@ describe('Delete my data on this device', () => {
   });
 });
 
+describe('the Firestore offline cache', () => {
+  it('is cleared by the device part of Delete my data', async () => {
+    const { wipeThisDevice } = await import('../../src/app/app');
+    let cleared = 0;
+    await wipeThisDevice({ clear: async () => {} }, localStorage, { clearLocalCache: async () => { cleared++; } });
+    expect(cleared).toBe(1);
+  });
+});
+
 describe('every local storage key the app writes is wiped by Delete my data', () => {
   it('starts with the app prefix', async () => {
     const { readFileSync, readdirSync, statSync } = await import('node:fs');

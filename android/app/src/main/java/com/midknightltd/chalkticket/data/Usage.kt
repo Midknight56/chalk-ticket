@@ -3,6 +3,7 @@ package com.midknightltd.chalkticket.data
 import com.midknightltd.chalkticket.logic.Shared
 import com.midknightltd.hybridkit.telemetry.Telemetry
 import com.midknightltd.hybridkit.telemetry.capCount
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 /**
@@ -23,6 +24,8 @@ class Usage(
     /** The kit's logger: refuses names not in the table (throws when strict). */
     val telemetry = Telemetry(NAMES.associateWith { emptyMap() }, strict)
     private val buf = LinkedHashMap<String, Int>()
+    /** Counts on their way to the account: still counts until the write answers (guarded by [buf]). */
+    private val sending = LinkedHashMap<String, Int>()
 
     /** Counts one act by its fixed name. */
     fun count(name: String) {
@@ -31,21 +34,36 @@ class Usage(
         synchronized(buf) { buf[name] = capCount((buf[name] ?: 0) + 1) }
     }
 
-    fun pending(): Map<String, Int> = synchronized(buf) { LinkedHashMap(buf) }
+    /** Counts not yet in the account: waiting, or in a write that has not answered. */
+    fun pending(): Map<String, Int> = synchronized(buf) {
+        LinkedHashMap(buf).also { out -> for ((k, n) in sending) out[k] = (out[k] ?: 0) + n }
+    }
 
     /** Sends the waiting counts with [write]. A failed write keeps them for the next flush. */
-    suspend fun flush(write: suspend (month: String, incs: Map<String, Int>) -> Boolean): Boolean {
+    private val flushing = kotlinx.coroutines.sync.Mutex()
+
+    /** Runs [read] when no send is running, so a count is in one place only: here or in the account. */
+    suspend fun <T> settled(read: () -> T): T = flushing.withLock { read() }
+
+    suspend fun flush(write: suspend (month: String, incs: Map<String, Int>) -> Boolean): Boolean = flushing.withLock { flushNow(write) }
+
+    private suspend fun flushNow(write: suspend (month: String, incs: Map<String, Int>) -> Boolean): Boolean {
         if (!enabled()) { clear(); return true }
-        val take = synchronized(buf) { LinkedHashMap(buf).also { buf.clear() } }
+        val take = synchronized(buf) {
+            LinkedHashMap(buf).also { t -> buf.clear(); for ((k, n) in t) sending[k] = (sending[k] ?: 0) + n }
+        }
         if (take.isEmpty()) return true
         val ok = runCatching { write(month(), take) }.getOrDefault(false)
-        if (!ok) synchronized(buf) { for ((k, n) in take) buf[k] = capCount((buf[k] ?: 0) + n) }
+        synchronized(buf) {
+            for ((k, n) in take) { val left = (sending[k] ?: 0) - n; if (left > 0) sending[k] = left else sending.remove(k) }
+            if (!ok) for ((k, n) in take) buf[k] = capCount((buf[k] ?: 0) + n)
+        }
         return ok
     }
 
     /** Delete my data: the waiting counts and the kept events go too. */
     fun clear() {
-        synchronized(buf) { buf.clear() }
+        synchronized(buf) { buf.clear(); sending.clear() }
         telemetry.clear()
     }
 }

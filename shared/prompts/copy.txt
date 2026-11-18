@@ -1,4 +1,5 @@
 Translate each sentence into {LANGUAGE}.
+You MUST respond in {LANGUAGE}.
 Rules:
 1. Give back the same number of sentences, in the same order.
 2. Keep every number exactly as written.

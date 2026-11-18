@@ -159,7 +159,9 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
         put: (v) => { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* the next try starts over */ } },
       });
     }
-    await wipeThisDevice(app.repo);
+    await wipeThisDevice(app.repo, globalThis.localStorage, kit);
+    // The cache clear starts a new Firestore: an emulator build points it at the emulator again, or it would reach the real project.
+    if (env.VITE_USE_EMULATORS === '1') connectFirestoreEmulator(kit.db, '127.0.0.1', 8083);
     await signOut(kit.auth).catch(() => undefined);
     app.sync.value = { kind: 'notYet' };
   }

@@ -96,9 +96,11 @@ class Env(
     val strictEvents: Boolean = true,
     /** Delete my data, last step: removes what the app keeps on the device outside these stores (MainActivity: DeviceWipe). */
     val wipeDevice: () -> Boolean = { true },
+    /** The kit's Firestore offline cache (MainActivity: KitFirebase). Delete my data clears it. */
+    val localCache: com.midknightltd.hybridkit.core.LocalCache? = null,
 ) {
     /** The same outside world with another device store. */
-    fun withStore(s: DeviceStore) = Env(s, account, engine, deviceControl, prefs, signal, configValue, refreshConfig, ledgerStore, jobStore, clock, deviceId, scope, today, strictEvents, wipeDevice)
+    fun withStore(s: DeviceStore) = Env(s, account, engine, deviceControl, prefs, signal, configValue, refreshConfig, ledgerStore, jobStore, clock, deviceId, scope, today, strictEvents, wipeDevice, localCache)
 }
 
 /** How a note read is going, for S5 and S6. */
@@ -159,6 +161,8 @@ class Core(env0: Env) {
     private val sheetFlow = MutableStateFlow<SheetRequest?>(null)
     val sheet: StateFlow<SheetRequest?> = sheetFlow.asStateFlow()
     private val sheetLock = kotlinx.coroutines.sync.Mutex()
+    /** A price list that waited for signal and has now been read: its rows wait for review on S13. */
+    val queuedPrices = MutableStateFlow<ImportResult.Rows?>(null)
 
     private val lock = Mutex()
     private val readJobs = mutableMapOf<String, Job>()
@@ -186,6 +190,7 @@ class Core(env0: Env) {
 
     /** Sends the waiting counts to shops/{uid}/usage/{month}: at most once a minute unless [force]. */
     suspend fun flushUsage(force: Boolean = false, shopSent: Boolean = shopInAccount()) {
+        if (deleting) return
         val signed = env.account.state.value as? SignInState.SignedIn ?: return
         // The rules take usage only once shops/{uid} exists, and Firestore drops a refused write: the counts wait.
         if (!shopSent) return
@@ -239,15 +244,17 @@ class Core(env0: Env) {
     )
 
     init {
-        router.register(Feature(Features.READ, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_read_cloud")) }))
+        // Device answer caps: READ 256 (spec C 5c, OnDeviceConfig maxOutputTokens = 256); COPY 120, as iPhone (spec C 5i gives about 120 out).
+        router.register(Feature(Features.READ, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_read_cloud")) }, deviceAnswerTokens = 256))
         // The second reader reads the whole note on a larger model in the background: more time, 2048 tokens out (spec C5).
         router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_second_reader")) }, cloudTimeoutMs = 90_000, maxOutputTokens = 2048))
         router.register(Feature(Features.PRICES, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_long")) }))
-        router.register(Feature(Features.COPY, Mode.PREFER_IN_CLOUD, { stepDown(config.models("model_copy")) }, deviceAfterQuota = false))
+        router.register(Feature(Features.COPY, Mode.PREFER_IN_CLOUD, { stepDown(config.models("model_copy")) }, deviceAfterQuota = false, deviceAnswerTokens = 120))
         queue.register("second_read") { job, _ ->
             val (t, f) = (job.target ?: return@register HandlerResult.Fail("no target")).split('/').let { it[0] to it[1] }
             runSecondRead(t, f, ask = false)
         }
+        queue.register("price_list") { job, _ -> runQueuedPrices(job.payload.orEmpty()) }
         queue.register("read_note") { job, _ -> runQueuedRead(job.target ?: return@register HandlerResult.Fail("no target"), job.payload.orEmpty()) }
     }
 
@@ -344,7 +351,11 @@ class Core(env0: Env) {
     /** Records the schema guard refused, by record key. They stay on the device and out of the account. */
     val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
 
+    /** True while Delete my data runs: no sync and no usage counts go up, as web stops its writer first. */
+    @Volatile internal var deleting = false
+
     suspend fun syncNow() = syncLock.withLock {
+        if (deleting) return@withLock
         val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
         val w = ws.value
         val done = mutableSetOf<String>()

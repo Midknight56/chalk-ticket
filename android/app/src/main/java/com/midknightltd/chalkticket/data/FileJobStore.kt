@@ -53,6 +53,13 @@ class FileJobStore(private val file: File) : JobStore {
     override suspend fun all(): List<CloudJob> = jobs.value.values.toList()
     override suspend fun put(job: CloudJob) = lock.withLock { write(jobs.value + (job.id to job)) }
     override suspend fun remove(id: String) = lock.withLock { write(jobs.value - id) }
+
+    /** Delete my data: the file goes and no job stays in memory. */
+    override suspend fun clearLocal() = lock.withLock {
+        File(file.path + ".tmp").delete()
+        if (file.exists() && !file.delete()) error("could not delete ${file.name}")
+        jobs.value = emptyMap()
+    }
     override suspend fun claim(id: String, deviceId: String, nowMs: Long, leaseMs: Long): CloudJob? = lock.withLock {
         val job = jobs.value[id] ?: return@withLock null
         if (job.status == JobStatus.DONE || (job.status == JobStatus.RUNNING && job.leaseUntil > nowMs)) return@withLock null

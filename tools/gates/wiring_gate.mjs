@@ -535,7 +535,7 @@ function askersOf(p, files) {
       if (asks.has(d.key)) continue;
       const body = d.file.code.slice(d.h.start, d.h.end);
       // An asker asks, calls an asker, or reads the saved yes (Signed First clauseStep reads hasStandingConsent).
-      if (base.test(body) || (named && named.test(body)) || SAVED_CONSENT.test(body)) { asks.add(d.key); changed = true; }
+      if (base.test(body) || (named && named.test(body)) || savedYesGuards(body)) { asks.add(d.key); changed = true; }
     }
     for (const d of defs) {
       if (set.has(d.h.name) || !asks.has(d.key)) continue;
@@ -564,7 +564,7 @@ function consented(p, files, file, pos, askers, cache, seen = new Set(), depth =
   }
   const base = consentRe(p);
   const named = askers.size ? new RegExp(`(?<![\\w$])(?:${[...askers].map(esc).join('|')})\\s*\\(`) : null;
-  if (base.test(before) || (named && named.test(before)) || SAVED_CONSENT.test(before) || inSheet(file.code, pos)) return { ok: true };
+  if (base.test(before) || (named && named.test(before)) || savedYesGuards(before) || inSheet(file.code, pos)) return { ok: true };
   if (routerCalls({ code: before, match: new Map() }).length) return { ok: true };
   const here = `${file.f}:${lineOf(file.text, pos)}${owner ? ` in ${owner.name}` : ''}`;
   // A queued job's handler: the yes comes where the job is put in the queue. Every enqueue of that job must be asked.
@@ -608,6 +608,45 @@ function consented(p, files, file, pos, askers, cache, seen = new Set(), depth =
   return { ok: true };
 }
 
+// A saved-yes read counts only where it guards the cloud: in an if / guard / when / require / check condition, in a
+// ternary that picks the mode (`standing ? .preferOnDevice : .onlyOnDevice`), or held in a name that one of those then
+// reads. A read used only as another value (a count, a log line) is not consent.
+const GUARD_BEFORE = /\b(?:if|guard|when|while|require|check|unless)\b/;
+function savedYesGuards(text) {
+  for (const m of text.matchAll(new RegExp(SAVED_CONSENT.source, 'g'))) {
+    const start = text.lastIndexOf('\n', m.index) + 1;
+    const endNl = text.indexOf('\n', m.index);
+    const before = text.slice(start, m.index);
+    const after = text.slice(m.index + m[0].length, endNl < 0 ? text.length : endNl);
+    if (GUARD_BEFORE.test(before) || /^[^?\n]*\?(?![.?:])/.test(after)) return true;
+    // let standing = hasStandingConsent(.x) ... later: if standing / standing ? ... : ...
+    const held = before.match(/\b(?:let|var|val)\s+(\w+)\s*(?::\s*[\w<>?]+\s*)?=\s*[^=]*$/);
+    if (held) {
+      const rest = text.slice(endNl < 0 ? text.length : endNl);
+      const use = new RegExp(String.raw`(?:${GUARD_BEFORE.source}[^\n]*\b${held[1]}\b|\b${held[1]}\b\s*\?(?![.?:]))`);
+      if (use.test(rest)) return true;
+    }
+  }
+  return false;
+}
+// Inside a call's own arguments, the read counts only as the value of a cloud switch: cloudOnSecondFail = ...,
+// cloud...: ..., consentGiven: ...
+function savedYesInCloudArg(args) {
+  for (const m of args.matchAll(new RegExp(SAVED_CONSENT.source, 'g'))) {
+    let depth = 0;
+    let k = m.index - 1;
+    for (; k > 0; k--) {
+      const c = args[k];
+      if (')]}'.includes(c)) depth++;
+      else if ('([{'.includes(c)) { if (depth === 0) break; depth--; }
+      else if (c === ',' && depth === 0) break;
+    }
+    const label = args.slice(k + 1, m.index).match(/^\s*(\w+)\s*[=:]/);
+    if (label && /^(?:cloud\w*|consentGiven)$/i.test(label[1])) return true;
+  }
+  return false;
+}
+
 function consentProblems(p, files, cache) {
   const askers = askersOf(p, files);
   const phoneOnly = deviceOnlyIds(files);
@@ -628,7 +667,7 @@ function consentProblems(p, files, cache) {
     }
     if (p === 'web' && (!/\bconsentGiven\b/.test(args) || /\bconsentGiven\s*:\s*false\b/.test(args))) continue;
     // The cloud step is switched on only by the saved yes, inside the call (cloudOnSecondFail = ... in consent.textFeatures).
-    if (SAVED_CONSENT.test(args)) continue;
+    if (savedYesInCloudArg(args)) continue;
     const r = consented(p, files, file, c.pos, askers, cache);
     if (r.ok) continue;
     const line = lineOf(file.text, c.pos);
@@ -636,6 +675,128 @@ function consentProblems(p, files, cache) {
       detail: `cloud call with no consent before it: ${file.f}:${line} ${c.label} (path with no ask: ${r.path.join(' <- ')})` });
   }
   return out;
+}
+
+// ---- queued jobs (rules queue-handler-no-router, queue-job-no-handler, queue-job-not-on-platform) ----
+// A job name from the raw text at a call: "x" or 'x', X_JOB (a constant, read back to its string), .scopeDraft (an
+// enum case). A lower case name (kind, job.kind) is a variable: not known here, so skipped.
+const NAME_RAW = String.raw`(['"][\w-]+['"]|\.?[A-Za-z_][\w.]*)`;
+function jobName(files, raw) {
+  if (!raw) return null;
+  if (/^['"]/.test(raw)) return raw.slice(1, -1);
+  if (raw.startsWith('.')) return raw.slice(1);
+  const last = raw.split('.').pop();
+  if (!/^[A-Z][A-Z0-9_]*$/.test(last)) return null;
+  const re = new RegExp(String.raw`\b${esc(last)}\s*(?::\s*\w+\s*)?=\s*["']([\w-]+)["']`);
+  for (const f of files) { const m = f.text.match(re); if (m) return m[1]; }
+  return last;
+}
+// scope_draft, scopeDraft and SCOPE_DRAFT are one job on three platforms.
+const normJob = (n) => n.toLowerCase().replace(/[_-]/g, '');
+
+// Kit queue handlers: queue.register("x") { ... } (Kotlin), queue.register(kind: "x") { ... } (Swift),
+// queue.register("x", handler), and web w.handlers.x = (p) => ...
+function queueHandlers(files) {
+  const out = [];
+  for (const file of files) {
+    const { code, text, match } = file;
+    const block = new RegExp(String.raw`\bqueue\w*\s*[?!]?\.\s*register\w*\(\s*(?:\w+\s*:\s*)?${NAME_RAW}\s*\)\s*\{`, 'g');
+    for (let m; (m = block.exec(text));) {
+      if (!code.startsWith('queue', m.index)) continue;
+      const open = m.index + m[0].length - 1;
+      if (match.has(open)) out.push({ file, pos: m.index, name: jobName(files, m[1]), start: open, end: match.get(open) });
+    }
+    const two = new RegExp(String.raw`\bqueue\w*\s*[?!]?\.\s*register\w*\(\s*(?:\w+\s*:\s*)?${NAME_RAW}\s*,`, 'g');
+    for (let m; (m = two.exec(text));) {
+      if (!code.startsWith('queue', m.index)) continue;
+      const open = m.index + m[0].indexOf('(');
+      if (match.has(open)) out.push({ file, pos: m.index, name: jobName(files, m[1]), start: m.index + m[0].length, end: match.get(open) });
+    }
+    const web = /\bhandlers\s*(?:\.\s*(\w+)|\[\s*['"]([\w-]+)['"]\s*\])\s*=(?![=>])/g;
+    for (let m; (m = web.exec(text));) {
+      if (!code.startsWith('handlers', m.index)) continue;
+      const k = m.index + m[0].length;
+      out.push({ file, pos: m.index, name: m[1] ?? m[2], start: k, end: exprEnd(code, k, indentAt(code, m.index)) });
+    }
+  }
+  return out;
+}
+
+// Places a job goes into a queue: queue.enqueue("x", ...), w.queue.enqueue('x', ...), enqueue(kind: "x", ...),
+// enqueue(feature: .x, ...). A bare enqueue("x", fn) with no queue receiver and no label is another queue (the sync
+// queue): not a job. Definitions (func enqueue(kind: String ...)) are not sites.
+function queueSites(files) {
+  const out = [];
+  const re = new RegExp(String.raw`(?:\b(\w*[Qq]ueue\w*)\s*[?!]?\.\s*)?\benqueue\w*\(\s*(?:(\w+)\s*:\s*)?${NAME_RAW}`, 'g');
+  for (const f of files) {
+    for (let m; (m = re.exec(f.text));) {
+      const at = m.index + m[0].search(/enqueue/);
+      if (!f.code.startsWith('enqueue', at)) continue;
+      if (/\b(?:func|fun|function)\s+$/.test(f.code.slice(Math.max(0, at - 16), at))) continue;
+      if (!m[1] && !m[2]) continue;
+      const name = jobName(files, m[3]);
+      if (name) out.push({ f, pos: at, name, line: lineOf(f.text, at) });
+    }
+  }
+  return out;
+}
+
+// Does the code in [s, e) reach a router call, itself or through the functions it calls (by name, any definition)?
+function reachesRouter(file, s, e, defs, memo, calls, depth = 0) {
+  if (!calls.has(file)) calls.set(file, routerCalls(file));
+  if (calls.get(file).some((c) => c.pos >= s && c.pos < e)) return true;
+  if (depth >= 8) return false;
+  const re = /(?<![\w$])([A-Za-z_$][\w$]*)\s*(?:<[^>(){};]*>)?\s*\(/g;
+  re.lastIndex = s;
+  for (let m; (m = re.exec(file.code)) && m.index < e;) {
+    if (KEYWORDS.has(m[1])) continue;
+    for (const d of defs.get(m[1]) ?? []) {
+      const key = `${d.file.f}:${d.h.nameAt}`;
+      if (!memo.has(key)) {
+        memo.set(key, false);
+        memo.set(key, reachesRouter(d.file, d.h.start, d.h.end, defs, memo, calls, depth + 1));
+      }
+      if (memo.get(key)) return true;
+    }
+  }
+  return false;
+}
+
+// Returns the problems on this platform, and the jobs it queues (normalized name -> first site) for the parity check.
+// A function named queue<Job> (queueSecondReader, queueDraft) counts as queueing that job on Android and iPhone:
+// some apps keep their own list instead of the kit queue.
+function queueProblems(p, files) {
+  const problems = [];
+  const handlers = queueHandlers(files);
+  const sites = queueSites(files);
+  const defs = new Map();
+  for (const file of files) for (const h of file.hs) { if (!defs.has(h.name)) defs.set(h.name, []); defs.get(h.name).push({ file, h }); }
+  const memo = new Map();
+  const calls = new Map();
+  for (const h of handlers) {
+    if (reachesRouter(h.file, h.start, h.end, defs, memo, calls)) continue;
+    const l = lineOf(h.file.text, h.pos);
+    const job = h.name ?? '(a job named by a variable)';
+    problems.push({ platform: p, rule: 'queue-handler-no-router', file: h.file.f, line: l, text: job,
+      detail: `queue handler for ${job} reaches no router call: ${h.file.f}:${l} (the job leaves the queue and no model runs)` });
+  }
+  if (handlers.length) {
+    const have = new Set(handlers.filter((h) => h.name).map((h) => normJob(h.name)));
+    const said = new Set();
+    for (const st of sites) {
+      const n = normJob(st.name);
+      if (have.has(n) || said.has(n)) continue;
+      said.add(n);
+      problems.push({ platform: p, rule: 'queue-job-no-handler', file: st.f.f, line: st.line, text: st.name,
+        detail: `job ${st.name} is put in the queue but no handler is registered for it: ${st.f.f}:${st.line} (it waits forever)` });
+    }
+  }
+  const jobs = new Map();
+  for (const st of sites) if (!jobs.has(normJob(st.name))) jobs.set(normJob(st.name), st);
+  // queue<Job> functions only answer "does this platform queue it", never add a job of their own (web queuePolicy).
+  const queueFns = new Set();
+  for (const file of files) for (const h of file.hs) { const m = h.name.match(/^queue([A-Z]\w*)$/); if (m) queueFns.add(normJob(m[1])); }
+  return { problems, jobs, queueFns };
 }
 
 function loadPlatform(p) {
@@ -844,11 +1005,47 @@ function refs(files, name, cache) {
 
 const CHECK_NAME = /^(check|verify|validate)[A-Z0-9_]|^findQuote$|^readyCheck$/;
 
+// ---- rule device-until-yes ----
+// kit.gates.json "deviceUntilYes": [{ "feature": "F2_line", "why": "the spec line that asks for it" }]: features the spec runs
+// ONLY_ON_DEVICE until the person's yes. Registering one with a mode that can reach the cloud fails, since
+// PREFER_ON_DEVICE falls back to the cloud inside the SDK with no ask. A mode that switches on the yes
+// (`if (yes) PREFER_ON_DEVICE else ONLY_ON_DEVICE`, `yes ? .preferOnDevice : .onlyOnDevice`) passes.
+const UNTIL_YES = config.deviceUntilYes ?? [];
+const IOS_MODE = { preferOnDevice: 'PREFER_ON_DEVICE', preferInCloud: 'PREFER_IN_CLOUD', onlyInCloud: 'ONLY_IN_CLOUD' };
+function cloudModeIn(expr) {
+  if (/\bONLY_ON_DEVICE\b|\.onlyOnDevice\b/.test(expr)) return null;
+  const m = expr.match(/\b(PREFER_ON_DEVICE|PREFER_IN_CLOUD|ONLY_IN_CLOUD)\b|\.(preferOnDevice|preferInCloud|onlyInCloud)\b/);
+  return m ? (m[1] ?? IOS_MODE[m[2]]) : null;
+}
+function untilYesProblems(p, files) {
+  if (!UNTIL_YES.length) return [];
+  const listed = new Map(UNTIL_YES.map((e) => [normJob(e.feature), e]));
+  const re = {
+    web: /\bid\s*:\s*(['"][\w-]+['"])\s*,\s*mode\s*:\s*['"](\w+)['"]/g,
+    android: /\bFeature\(\s*(['"][\w-]+['"]|[A-Za-z_][\w.]*)\s*,\s*([^,)]+(?:\([^)]*\)[^,)]*)*)/g,
+    ios: /\bFeatureSpec\(\s*id:\s*(['"][\w-]+['"]|[A-Za-z_][\w.]*)\s*,\s*mode:\s*([^,)]+)/g,
+  }[p];
+  const out = [];
+  for (const file of files) {
+    for (const m of file.text.matchAll(re)) {
+      const id = jobName(files, m[1]);
+      const e = id && listed.get(normJob(id));
+      if (!e) continue;
+      const mode = cloudModeIn(m[2]);
+      if (!mode) continue;
+      const line = lineOf(file.text, m.index);
+      out.push({ platform: p, rule: 'device-until-yes', file: file.f, line, text: e.feature,
+        detail: `feature ${e.feature} is registered ${mode}: ${file.f}:${line} can reach the cloud with no ask; it must be ONLY_ON_DEVICE until the yes (${e.why})` });
+    }
+  }
+  return out;
+}
+
 function checkPlatform(p) {
   const { files, skipped } = loadPlatform(p);
   const problems = [];
   const warns = [];
-  if (!files.length) return { p, files: 0, problems, warns, feats: 0, skipped };
+  if (!files.length) return { p, files: 0, problems, warns, feats: 0, skipped, jobs: new Map(), queueFns: new Set() };
   const cache = new Map();
   const feats = p === 'ios' ? iosFeatures(files) : features(p, files);
   const passers = passersOf(files);
@@ -863,6 +1060,9 @@ function checkPlatform(p) {
       detail: `feature ${feat.label} (${feat.file}:${feat.line}): no screen reaches it. ${how}` });
   }
   problems.push(...consentProblems(p, files, cache));
+  problems.push(...untilYesProblems(p, files));
+  const queued = queueProblems(p, files);
+  problems.push(...queued.problems);
   for (const file of files) {
     if (file.ui) {
       const seenLines = new Set();
@@ -905,7 +1105,7 @@ function checkPlatform(p) {
       if (refs(files, h.name, cache).length === 0) warns.push(`WARN [${p}] check function used by nothing: ${h.name} (${file.f}:${lineOf(file.text, h.nameAt)})`);
     }
   }
-  return { p, files: files.length, problems, warns, feats: feats.length, skipped };
+  return { p, files: files.length, problems, warns, feats: feats.length, skipped, jobs: queued.jobs, queueFns: queued.queueFns };
 }
 
 // ---- which platforms ----
@@ -930,6 +1130,8 @@ if (base) {
   if (!platforms.length) { say('wiring_gate: nothing to check (the change touches no web, android or ios code)'); if (json) console.log(JSON.stringify({ platforms: [], problems: [], log: out })); process.exit(0); }
 }
 
+const untilNoWhy = UNTIL_YES.filter((e) => !e?.feature || !e?.why);
+if (untilNoWhy.length) { console.log(`wiring_gate: setup error: each deviceUntilYes entry needs "feature" and "why" (${JSON.stringify(untilNoWhy[0])})`); process.exit(2); }
 const allow = config.wiringAllow ?? [];
 const noWhy = allow.filter((a) => !a.why || !a.rule || !a.file);
 if (noWhy.length) { console.log(`wiring_gate: setup error: each wiringAllow entry needs rule, file and why (${JSON.stringify(noWhy[0])})`); process.exit(2); }
@@ -937,8 +1139,22 @@ const allowedBy = (pr) => allow.find((a) => a.rule === pr.rule && a.file === pr.
 
 let failed = false;
 const rows = [];
+const results = new Map(platforms.map((p) => [p, checkPlatform(p)]));
+// Parity: a job web queues must be queued on each other platform that has code (or be allowed, with a why).
+const webJobs = results.get('web')?.jobs;
+if (webJobs) {
+  for (const [q, r] of results) {
+    if (q === 'web' || !r.files) continue;
+    for (const [n, st] of webJobs) {
+      // queueDraft covers scope_draft and queueReader covers second_reader: the job name ends with the function's.
+      if (r.jobs.has(n) || [...r.queueFns].some((q) => q === n || (q.length >= 5 && n.endsWith(q)))) continue;
+      r.problems.push({ platform: q, rule: 'queue-job-not-on-platform', file: st.f.f, line: st.line, text: st.name,
+        detail: `job ${st.name} is queued on web (${st.f.f}:${st.line}) but never on ${q}` });
+    }
+  }
+}
 for (const p of platforms) {
-  const r = checkPlatform(p);
+  const r = results.get(p);
   if (!r.files) { say(`wiring_gate [${p}]: no code (${ROOTS[p].join(', ')})`); continue; }
   const real = [];
   for (const pr of r.problems) {
