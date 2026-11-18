@@ -51,6 +51,8 @@ final class ReadService {
   @ObservationIgnored var beforeCall: ((_ prompt: String, _ whole: Bool) -> Void)?
 
   var progress: [String: Progress] = [:]
+  /// A new reading of a draft that already has model lines waits here until "Use new lines" (6.1).
+  var proposals: [String: ReadResult] = [:]
   var errors: [String: String] = [:]
   /// This service's question on the What goes up sheet, when one waits.
   var ask: Ask? { app.asks.pending.first { $0.owner == "read" } }
@@ -130,6 +132,8 @@ final class ReadService {
 
   private func run(_ ticket: Ticket, _ f: Fitting, deviceReady: Bool) async {
     let fid = f.id
+    // A new reading of a draft that already has model lines waits as a proposal (6.1); the first goes straight on.
+    let again = f.lines.contains { $0.origin != "manual" }
     defer {
       running[fid] = nil
       progress[fid] = nil
@@ -143,7 +147,7 @@ final class ReadService {
       }
       // Merge onto the newest copy: the person may have added a line while the model read.
       guard !Task.isCancelled, let latest = app.fittings(ticket.id).first(where: { $0.id == fid }), latest.status == "draft" else { return }
-      app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp()))
+      if again { proposals[fid] = r } else { app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp())) }
       app.usage.count("note_read_end")
     } catch {
       lastFailure = String(describing: error)
@@ -218,6 +222,13 @@ final class ReadService {
       }
       throw HybridError(.declined, "kept on this device, and no model is here")
     }
+  }
+
+  /// "Use new lines" on S6: the waiting reading replaces the untouched model proposals of the newest draft.
+  func useNew(_ ticketId: String, _ fittingId: String) {
+    guard let r = proposals[fittingId], let ticket = app.ticket(ticketId),
+          let latest = app.fittings(ticketId).first(where: { $0.id == fittingId }), latest.status == "draft" else { return }
+    if app.saveFitting(ticket, ModelRead.useNewLines(latest, r, now: Dates.stamp())) { proposals[fittingId] = nil }
   }
 
   // MARK: Reads that wait for signal

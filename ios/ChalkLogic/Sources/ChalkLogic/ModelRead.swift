@@ -59,6 +59,25 @@ public enum ModelRead {
     return out
   }
 
+  /// "Use new lines" (16.A1 step 12, web `useNewLines`): a new read replaces only the model's untouched proposals.
+  /// Lines the tailor added, edited, confirmed or removed stay, and so do their clause marks; the old dropped quotes
+  /// give way to the new ones.
+  public static func useNewLines(_ f: Fitting, _ r: ReadResult, now: String) -> Fitting {
+    var base = f
+    base.lines = f.lines.filter { $0.origin == "manual" || $0.status != "proposed" }
+    let keep = Set(base.lines.map(\.id))
+    if var review = f.review {
+      review.clauses = review.clauses.map { c in
+        var next = c
+        next.lineIds = c.lineIds.filter { keep.contains($0) }
+        return next
+      }
+      base.review = review
+    }
+    base.dropped = []
+    return merge(base, r, now: now)
+  }
+
   /// The read chain starts with model_read_cloud and steps down the list on a 429.
   public static func readChain(read: [String], stepDown: [String]) -> [String] { unique(read + stepDown) }
 

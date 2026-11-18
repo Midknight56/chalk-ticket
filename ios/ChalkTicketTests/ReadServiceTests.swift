@@ -175,4 +175,43 @@ struct ReadServiceTests {
     let device = try SchemaParity.differences(DeviceReadAnswer.self, shared: try #require(guards["read.wire.json"]).schema)
     #expect(device.isEmpty, "\(device)")
   }
+
+  /// CH-IOS-GAPS 6.1 (16.A1 step 12, web hooks.ts): Read again keeps the draft. When the draft holds model lines, the
+  /// new reading waits as a proposal; "Use new lines" then replaces only the untouched proposals. Lines the tailor
+  /// added or edited stay.
+  @Test func readAgainKeepsTheDraftUntilUseNewLines() async throws {
+    let (app, fake, t, f) = rig(device: true)
+    fake.push(.answer(Self.wire([Self.waist]), source: .onDevice))
+    app.read.start(t.id, f.id)
+    await app.read.wait(f.id)
+    var first = saved(app, t, f)
+    #expect(first.lines.map(\.part) == ["waist"])
+    // The tailor adds a line by hand.
+    let handId = ULID.make()
+    first.lines.append(Line(id: handId, part: "sleeve_hem", op: "shorten", side: .both, nm: 20_000_000, unit: "cm", basis: "total",
+                            status: "edited", origin: "manual"))
+    #expect(app.saveFitting(t, first), "\(app.lastError ?? "")")
+    fake.push(.answer(Self.wire([Self.waist, Self.leg]), source: .onDevice))
+    app.read.start(t.id, f.id)
+    await app.read.wait(f.id)
+    #expect(saved(app, t, f).lines.map(\.id) == first.lines.map(\.id), "the draft is kept as it was")
+    #expect(app.read.proposals[f.id]?.lines.count == 2)
+    app.read.useNew(t.id, f.id)
+    let after = saved(app, t, f)
+    #expect(after.lines.map(\.part) == ["sleeve_hem", "waist", "leg_hem"])
+    #expect(after.lines.first?.id == handId)
+    #expect(app.read.proposals[f.id] == nil)
+  }
+
+  @Test func theFirstReadGoesStraightOntoTheDraft() async {
+    let (app, fake, t, f) = rig(device: true)
+    var hand = saved(app, t, f)
+    hand.lines = [Line(id: ULID.make(), part: "waist", op: "take_in", side: .none, nm: 10_000_000, unit: "cm", basis: "total", status: "edited", origin: "manual")]
+    #expect(app.saveFitting(t, hand), "\(app.lastError ?? "")")
+    fake.push(.answer(Self.wire([Self.leg]), source: .onDevice))
+    app.read.start(t.id, f.id)
+    await app.read.wait(f.id)
+    #expect(saved(app, t, f).lines.map(\.id).count == 2)
+    #expect(app.read.proposals[f.id] == nil)
+  }
 }
