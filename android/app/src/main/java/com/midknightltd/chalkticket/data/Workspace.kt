@@ -55,9 +55,9 @@ class FileStore(private val dir: File) : DeviceStore {
     private val workspaceFile get() = File(dir, "local/workspace.json")
     private val customerFile get() = File(dir, "local/customers.json")
 
-    override fun loadWorkspace(): Workspace = read(workspaceFile)?.let { StoreJson.decodeFromString(Workspace.serializer(), it) } ?: Workspace()
+    override fun loadWorkspace(): Workspace = load(workspaceFile) { StoreJson.decodeFromString(Workspace.serializer(), it) } ?: Workspace()
     override fun saveWorkspace(w: Workspace) = write(workspaceFile, StoreJson.encodeToString(Workspace.serializer(), w))
-    override fun loadCustomers(): CustomerBook = read(customerFile)?.let { StoreJson.decodeFromString(CustomerBook.serializer(), it) } ?: CustomerBook()
+    override fun loadCustomers(): CustomerBook = load(customerFile) { StoreJson.decodeFromString(CustomerBook.serializer(), it) } ?: CustomerBook()
     override fun saveCustomers(c: CustomerBook) = write(customerFile, StoreJson.encodeToString(CustomerBook.serializer(), c))
     override fun archive(name: String, text: String) = write(File(dir, "archive/$name"), text)
 
@@ -68,6 +68,14 @@ class FileStore(private val dir: File) : DeviceStore {
 
     /** No file yet is a new shop. A file that is there but cannot be read throws: it is never taken as empty. */
     private fun read(f: File): String? = if (f.exists()) f.readText(Charsets.UTF_8) else null
+
+    /** Reads and decodes [f]. On a failure it first keeps a copy beside it (`<name>.damaged`), then throws. */
+    private fun <T> load(f: File, decode: (String) -> T): T? = try {
+        read(f)?.let(decode)
+    } catch (e: Exception) {
+        runCatching { val copy = File(f.parentFile, f.name + ".damaged"); if (!copy.exists()) f.copyTo(copy) }
+        throw e
+    }
 
     private fun write(f: File, text: String) {
         f.parentFile?.mkdirs()

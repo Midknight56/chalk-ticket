@@ -49,6 +49,7 @@ class LoadFailTest {
         assertFalse(c.startShop("cm", "USD"), "nothing is written while the file cannot be read")
         assertNull(c.createTicket(Core.TicketDraft(c.newNumber(), "coat", "Grey coat", "2026-11-25", rush = false)))
         assertEquals(damaged, file.readText(), "the saved file is untouched")
+        assertEquals(damaged, File(dir, "local/workspace.json.damaged").readText(), "a copy is kept beside it")
     }
 
     @Test fun aWorkspaceFileThatCannotBeReadIsNotSavedOver() {
@@ -73,6 +74,7 @@ class LoadFailTest {
         val c = coreOn(dir)
         assertTrue(c.loadFailed)
         assertEquals("{\"customers\": [", book.readText())
+        assertEquals("{\"customers\": [", File(dir, "local/customers.json.damaged").readText(), "a copy is kept beside it")
     }
 
     @Test fun noFileYetIsANewShopNotAFailure() {
