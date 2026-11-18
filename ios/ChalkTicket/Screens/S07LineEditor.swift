@@ -8,7 +8,8 @@ struct LineEditor: View {
   var ticket: Ticket
   var fitting: Fitting
   var draft: LineDraft
-  var save: (Line) -> Void
+  /// The saved line, and true when its sentence goes into the note too.
+  var save: (Line, Bool) -> Void
 
   @State private var part = ""
   @State private var op = "shorten"
@@ -95,6 +96,11 @@ struct LineEditor: View {
           TextField(T("s7.remark"), text: $remark, prompt: Text(T("s7.remark")).foregroundStyle(Tokens.inkSoft))
             .onChange(of: remark) { _, v in if v.count > 120 { remark = String(v.prefix(120)) } }
         }
+        if noSource {
+          Section {
+            Button(T("s7.addToNote")) { trySave(addToNote: true) }.accessibilityIdentifier("add-to-note")
+          }
+        }
       }
       .scrollContentBackground(.hidden)
       .background(Tokens.paper)
@@ -136,7 +142,10 @@ struct LineEditor: View {
     }
   }
 
-  private func trySave() {
+  /// A line with no note source can put its instruction in the note, linked (16.A15 S7).
+  private var noSource: Bool { draft.clause == nil && (draft.line?.quoteStart ?? -1) < 0 }
+
+  private func trySave(addToNote: Bool = false) {
     errors = [:]
     var line = draft.line ?? Line(id: ULID.make(), part: part, op: op, side: .none, unit: "none", basis: "total",
                                   status: "edited", origin: "manual")
@@ -184,7 +193,7 @@ struct LineEditor: View {
     }
     guard errors.isEmpty else { return }
     saveCloth()
-    save(line)
+    save(line, addToNote)
   }
 
   /// "Cloth there to let out" lives on the ticket (rule R12).

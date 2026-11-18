@@ -120,9 +120,10 @@ struct ReviewScreen: View {
     .navigationBarTitleDisplayMode(.inline)
     .onAppear { if Launch.screen == "S7" && editing == nil { editing = LineDraft(line: fitting.lines.first, clause: nil) } }
     .sheet(item: $editing) { draft in
-      LineEditor(ticket: ticket, fitting: fitting, draft: draft) { line in
+      LineEditor(ticket: ticket, fitting: fitting, draft: draft) { line, addToNote in
         update(ticket, fitting) { f in
           if let i = f.lines.firstIndex(where: { $0.id == line.id }) { f.lines[i] = line } else { f.lines.append(line) }
+          if addToNote, let next = app.addToNote(f, lineId: line.id) { f = next }
         }
         editing = nil
       }

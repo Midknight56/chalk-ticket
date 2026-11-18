@@ -316,3 +316,29 @@ extension AppModel {
     revision += 1
   }
 }
+
+extension AppModel {
+  /// "Add the instruction to the note" (16.A15 S7, web work.ts addToNote): a line with no note source puts its code
+  /// built sentence at the end of the note, one space before it, as a new pending clause linked to the line. Earlier
+  /// clauses stay. Nil when the line has a source or the note would pass its limit. Offsets count UTF-16, as the web.
+  func addToNote(_ f: Fitting, lineId: String) -> Fitting? {
+    guard let i = f.lines.firstIndex(where: { $0.id == lineId }), (f.lines[i].quoteStart ?? -1) < 0 else { return nil }
+    let l = f.lines[i]
+    let sentence = Sentences(rules).sentence(part: l.part, side: l.side, op: l.op, kind: .change, nm: l.nm, unit: l.unit)
+    let old = f.noteText ?? ""
+    let sep = old.isEmpty || old.last?.isWhitespace == true ? "" : " "
+    let start = (old as NSString).length + (sep as NSString).length
+    let end = start + (sentence as NSString).length
+    guard end <= rules.limits.noteMaxChars else { return nil }
+    var out = f
+    let note = old + sep + sentence
+    out.noteText = note
+    let clause = ClauseReview(id: ULID.make(), start: start, end: end, decision: "pending", lineIds: [l.id])
+    out.lines[i].quote = sentence
+    out.lines[i].quoteStart = start
+    out.lines[i].quoteEnd = end
+    out.lines[i].sourceClauseIds = [clause.id]
+    out.review = .init(noteDigest: Digest.sha256Hex(note), clauses: (f.review?.clauses ?? []) + [clause])
+    return out
+  }
+}
