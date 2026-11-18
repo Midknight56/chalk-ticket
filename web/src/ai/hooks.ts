@@ -21,7 +21,7 @@ export function errorKey(e: unknown): string {
   const kind = e instanceof HybridError ? e.kind : '';
   if (kind === 'rate_limited' || kind === 'server_busy') return 'err.quota';
   if (kind === 'offline') return 's6.waitingCloud';
-  return 's6.empty';
+  return 's6.readFailed';
 }
 
 export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { newId: () => string; now?: () => string; config?: KitConfig }): Hooks {

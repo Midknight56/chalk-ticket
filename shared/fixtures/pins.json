@@ -1890,6 +1890,43 @@
         ]
       },
       "boxed": []
+    },
+    {
+      "name": "R21: shorthand TI names the op but still asks to confirm (g38)",
+      "shopUnit": "cm",
+      "ticket": {
+        "garment": "trousers",
+        "allowances": []
+      },
+      "earlier": [],
+      "current": {
+        "id": "f1",
+        "seq": 1,
+        "status": "draft",
+        "noteText": "ti waist 2 cm",
+        "lines": [
+          {
+            "id": "a",
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "ti waist 2 cm",
+            "amount": 2,
+            "nm": 20000000
+          }
+        ],
+        "remarks": [],
+        "removedKeys": [],
+        "asymOk": []
+      },
+      "expect": {
+        "a": [
+          "R21"
+        ]
+      },
+      "boxed": []
     }
   ]
 }

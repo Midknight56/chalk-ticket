@@ -36,6 +36,8 @@ export interface PinResult {
 type OpRow = { shown: string; family: Family; needsAmount: boolean; words: string[] };
 const OPS = ops.ops as Record<string, OpRow>;
 const GROUND_EXEMPT = (ops as { groundExempt?: string[] }).groundExempt ?? ['other'];
+/** Shorthand (ti, lo) names the op but never grounds it: the tailor confirms (16.A1 step 9, decision D4). */
+const SHORTHAND = (ops as { shorthandWords?: string[] }).shorthandWords ?? [];
 const PINS = pinsTable.pins as Record<string, { colour: Pin['colour'] | 'band'; answers: string[] }>;
 const ORDER = pinsTable.order as Rule[];
 const GARMENT_PARTS = (garments.garments as Record<string, { parts: string[] }>);
@@ -95,7 +97,7 @@ export function pinsFor(input: PinInput): PinResult {
       const negation = l.op !== 'cancel' && (words.negationWords.some((w) => hasWord(ctext, w))
         || parseNumbers(ctext).some((n) => n.ambiguous && /\d\s*([-–—]|to|or)\s*\d/i.test(ctext)));
       const grounded = GROUND_EXEMPT.includes(l.op) || basis === 'same_as_before'
-        || (OPS[l.op]?.words ?? []).some((w) => hasWord(ctext, w));
+        || (OPS[l.op]?.words ?? []).some((w) => !SHORTHAND.includes(w) && hasWord(ctext, w));
       if (negation || !grounded) {
         const family = Object.entries(OPS).filter(([, o]) => o.family === fam && fam !== 'NONE').map(([k]) => `op:${k}`);
         add(l, pin('R21', {}, [...family, ...(negation ? ['drop_planned'] : []), 'edit']));

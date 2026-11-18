@@ -85,7 +85,7 @@ G['g35'] = ('jacket', None, [F('Shorten right sleeve 1 cm.', [L('sleeve_hem', 's
                              F('Do not shorten the right sleeve.', [L('sleeve_hem', 'cancel', 'right', None, 'none', U, 'Do not shorten the right sleeve')], ['R19', 'R21'])])
 G['g36'] = ('trousers', None, [F('Replace zipper.', [L('zipper', 'replace', 'none', None, 'none', U, 'Replace zipper')])])
 G['g37'] = ('dress', None, [F('Repair lining.', [L('lining', 'repair', 'none', None, 'none', U, 'Repair lining')])])
-G['g38'] = ('trousers', None, [F('TI waist 2.', [L('waist', 'take_in', 'none', 2, 'none', U, 'TI waist 2')], ['R3'])])
+G['g38'] = ('trousers', None, [F('TI waist 2.', [L('waist', 'take_in', 'none', 2, 'none', U, 'TI waist 2')], ['R3', 'R21'])])
 G['g39'] = ('trousers', None, [F('L hem 1.5 R hem 2.', [L('leg_hem', 'shorten', 'left', 1.5, 'none', U, 'L hem 1.5'), L('leg_hem', 'shorten', 'right', 2, 'none', U, 'R hem 2')], ['R3', 'R21'])])
 G['g40'] = ('dress', None, [F('Wants it Friday. Bring the belt.', [], ['R6'], boxed=2)])
 
