@@ -1,6 +1,7 @@
 package com.midknightltd.chalkticket.data
 
 import com.midknightltd.hybridkit.base.KitFirebase
+import com.midknightltd.hybridkit.base.LinkResult
 import com.midknightltd.hybridkit.base.SignInState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,11 +22,15 @@ interface Account {
     /** Writes one record. True once the account has it. */
     suspend fun write(path: String, data: JsonObject): Boolean
     suspend fun delete(path: String): Boolean
+    /** Adds usage counts to shops/{uid}/usage/{month} with increment (spec 4h). True once the account has them. */
+    suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean
     /** The ids in one collection, or null when the account could not be read. */
     suspend fun listIds(collection: String): List<String>?
     /** Deletes the sign in account itself. False when Firebase wants a fresh sign in first. */
     suspend fun deleteUser(): Boolean
     suspend fun signOut()
+    /** Link Google with an ID token from the picker; the shop keeps its user id (S15). */
+    suspend fun linkGoogle(idToken: String): LinkResult
 }
 
 /** No account at all (tests, captures, and a first run before sign in works). */
@@ -43,6 +48,13 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
         written.remove(path)
         return acceptWrites
     }
+    val counts = mutableMapOf<String, MutableMap<String, Int>>()
+    override suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean {
+        if (!acceptWrites) return false
+        val m = counts.getOrPut(path) { mutableMapOf() }
+        for ((k, n) in incs) m[k] = (m[k] ?: 0) + n
+        return true
+    }
     override suspend fun listIds(collection: String): List<String>? =
         if (!acceptWrites) null else written.keys.filter { it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' } }.map { it.substringAfterLast('/') }
     var userDeleted = false
@@ -54,6 +66,16 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     }
     override suspend fun signOut() {
         s.value = SignInState.Unknown
+    }
+    var linkAnswer: LinkResult = LinkResult.Failed("no account")
+    var linkedWith: String? = null
+        private set
+    override suspend fun linkGoogle(idToken: String): LinkResult {
+        linkedWith = idToken
+        val a = linkAnswer
+        val now = s.value
+        if (a is LinkResult.Linked && now is SignInState.SignedIn) s.value = now.copy(linkedEmail = a.email)
+        return a
     }
 }
 
@@ -72,6 +94,13 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
         true
     }.getOrDefault(false)
 
+    override suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean = runCatching {
+        val counts = incs.mapValues { com.google.firebase.firestore.FieldValue.increment(it.value.toLong()) }
+        val doc = mapOf("schemaVersion" to 1, "month" to month, "platform" to "android", "counts" to counts)
+        kit.firestore.document(path).set(doc, com.google.firebase.firestore.SetOptions.merge()).await()
+        true
+    }.getOrDefault(false)
+
     override suspend fun listIds(collection: String): List<String>? = runCatching {
         kit.firestore.collection(collection).get().await().documents.map { it.id }
     }.getOrNull()
@@ -82,6 +111,8 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     }.getOrDefault(false)
 
     override suspend fun signOut() = kit.signOut()
+
+    override suspend fun linkGoogle(idToken: String): LinkResult = kit.linkGoogle(idToken)
 
     /** Top level time keys become Firestore timestamps; the rules refuse them as text. */
     private fun cloudMap(o: JsonObject): Map<String, Any?> = o.mapValues { (k, v) ->

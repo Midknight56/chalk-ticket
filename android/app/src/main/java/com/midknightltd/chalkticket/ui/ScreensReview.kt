@@ -54,6 +54,10 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
     val progress = reads[id]?.takeIf { it.fittingId == fittingId }
     var showDropped by remember { mutableStateOf(false) }
     val pins = core.pinsOf(id, fittingId)
+    val seenPins = remember(fittingId) { mutableSetOf<String>() }
+    androidx.compose.runtime.LaunchedEffect(pins.map { it.id }) {
+        for (p in pins) if (seenPins.add("${p.lineId}|${p.rule}|${p.id}")) core.usage.count("pin_shown")
+    }
     val live = f.lines.filter { it.status != LineStatus.rejected }
     val redLeft = pins.count { it.red }
     val boxed = pins.filter { it.rule == "R6" }

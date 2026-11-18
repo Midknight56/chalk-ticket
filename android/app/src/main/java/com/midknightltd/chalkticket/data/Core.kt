@@ -32,6 +32,7 @@ import com.midknightltd.hybridkit.ai.HybridRouter
 import com.midknightltd.hybridkit.ai.KitPrompt
 import com.midknightltd.hybridkit.ai.KitSchema
 import com.midknightltd.hybridkit.ai.ModelEngine
+import com.midknightltd.hybridkit.ai.RunListener
 import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.hybridkit.base.ModelConfig
@@ -91,6 +92,8 @@ class Env(
     val deviceId: String,
     val scope: CoroutineScope,
     val today: () -> String = { Dates.todayLocal() },
+    /** Debug builds and tests refuse a usage name not in the table; a release build drops it quietly. */
+    val strictEvents: Boolean = true,
 )
 
 /** How a note read is going, for S5 and S6. */
@@ -155,13 +158,29 @@ class Core(val env: Env) {
 
     val ledger = HybridLedger(env.ledgerStore, env.clock)
 
+    /** Usage counts (spec 4h): the 48 names only, nothing while "Share usage counts" is off. */
+    val usage = Usage(enabled = { ws.value.shop?.shareUsage != false }, strict = env.strictEvents)
+    private var lastUsageFlushMs = 0L
+
+    /** Sends the waiting counts to shops/{uid}/usage/{month}: at most once a minute unless [force]. */
+    suspend fun flushUsage(force: Boolean = false) {
+        val signed = env.account.state.value as? SignInState.SignedIn ?: return
+        val now = env.clock.nowMs()
+        if (!force && now - lastUsageFlushMs < 60_000) return
+        lastUsageFlushMs = now
+        usage.flush { month, incs -> env.account.addCounts("shops/${signed.uid}/usage/$month", month, incs) }
+    }
+
     val router = HybridRouter(
         engine = env.engine,
         gate = gate,
         signal = env.signal,
         cloud = CloudSwitch { cloudState() == CloudState.ON },
         clock = env.clock,
-        listener = ledger,
+        listener = RunListener { r ->
+            if (r.failure == FailureKind.RATE_LIMITED) usage.count("cloud_429")
+            ledger.onRun(r)
+        },
     )
 
     val whatGoesUp = WhatGoesUp(
@@ -177,7 +196,11 @@ class Core(val env: Env) {
         presenter = PreviewPresenter { payload ->
             val req = SheetRequest(payload, CompletableDeferred())
             sheetFlow.value = req
-            try { req.answer.await() } finally { sheetFlow.value = null }
+            usage.count("preview_shown")
+            val d = try { req.answer.await() } finally { sheetFlow.value = null }
+            if (d == Decision.NOT_NOW) usage.count("preview_refused")
+            if (d == Decision.PRIVATE) usage.count("private_on")
+            d
         },
     )
 
@@ -265,7 +288,9 @@ class Core(val env: Env) {
     fun startShop(unitWord: String, currency: String): Boolean {
         val t = now()
         val s = Shop(shopId = newId(), unit = unitWord, currency = currency, createdAt = t, updatedAt = t)
-        return save({ it.copy(shop = s, tourDone = true) }, "shop")
+        val ok = save({ it.copy(shop = s, tourDone = true) }, "shop")
+        if (ok) usage.count("tour_end")
+        return ok
     }
 
     fun updateShop(change: (Shop) -> Shop): Boolean {
@@ -299,6 +324,7 @@ class Core(val env: Env) {
             }
         }
         problemsFlow.value = problems
+        flushUsage()
         if (done.isNotEmpty()) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)
             runCatching { env.store.saveWorkspace(next) }
@@ -357,7 +383,9 @@ class Core(val env: Env) {
             id = id, number = d.number, garment = d.garment, label = d.label.take(60), dueDate = d.dueDate, rush = d.rush,
             customerRef = ref, createdAt = t, updatedAt = t,
         )
-        return if (save({ it.copy(tickets = it.tickets + (id to ticket)) }, "ticket/$id")) id else null
+        if (!save({ it.copy(tickets = it.tickets + (id to ticket)) }, "ticket/$id")) return null
+        usage.count("ticket_new_end")
+        return id
     }
 
     fun updateTicket(id: String, change: (Ticket) -> Ticket): Boolean {
@@ -451,6 +479,7 @@ class Core(val env: Env) {
 
     /** Confirms every live line of the fitting and the ticket summary together (16.A9 step 5). */
     fun confirmLines(ticketId: String, fittingId: String): Boolean {
+        usage.count("lines_confirm_start")
         val t = now()
         val w = ws.value
         val f = w.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return false
@@ -470,6 +499,7 @@ class Core(val env: Env) {
         )
         val ok = save({ it.copy(fittings = it.fittings + (ticketId to fittings), tickets = it.tickets + (ticketId to newTicket)) },
             "fitting/$ticketId/$fittingId", "ticket/$ticketId")
+        if (ok) usage.count("lines_confirm_end")
         if (ok) startSecondRead(ticketId, fittingId)
         return ok
     }
@@ -512,6 +542,7 @@ class Core(val env: Env) {
      */
     fun readNote(ticketId: String, rawNote: String): StoredFitting? {
         val f = newFitting(ticketId, rawNote, readBy = "none") ?: return null
+        usage.count("note_read_start")
         readJobs[ticketId]?.cancel()
         readJobs[ticketId] = env.scope.launch { runRead(ticketId, f.id) }
         return f
@@ -605,6 +636,7 @@ class Core(val env: Env) {
             }
         }
         readsFlow.update { it + (ticketId to ReadProgress(fittingId, parts.size, parts.size, running = false, signalLostParts = lost, lastFailure = lastFailure)) }
+        if (lastFailure == null) usage.count("note_read_end") else usage.count("note_read_fail")
     }
 
     private fun ReadLine.wire() = WireLine(part, op, side, amount, unit, basis, quote)

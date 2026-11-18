@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.getModel
 import com.midknightltd.chalkticket.data.Customer
 import com.midknightltd.chalkticket.data.outOfDate
 import com.midknightltd.chalkticket.logic.Dates
@@ -91,12 +92,12 @@ fun GateScreen(core: Core, nav: Nav) {
             Text(S("s0.whatThisMeans"), style = Type.label)
             Text(S("s16.model"), style = Type.small)
         }
-        if (g is GateState.CanDownload) TapeButton(S("s0.get"), { scope.launch { core.gate.download() } }, Modifier.fillMaxWidth())
-        if (g is GateState.DownloadFailed) TapeButton(S("common.tryAgain"), { scope.launch { core.gate.download() } }, Modifier.fillMaxWidth())
+        if (g is GateState.CanDownload) TapeButton(S("s0.get"), { scope.launch { core.getModel() } }, Modifier.fillMaxWidth())
+        if (g is GateState.DownloadFailed) TapeButton(S("common.tryAgain"), { scope.launch { core.getModel() } }, Modifier.fillMaxWidth())
         if (g !is GateState.Ready && !deviceOnly && !missing || g is GateState.Missing && online && !deviceOnly) {
             PaperButton(S("s0.useCloud"), { nav.back() }, Modifier.fillMaxWidth())
         }
-        SwitchRow(S("s0.deviceOnly"), deviceOnly, { on -> core.updateShop { it.copy(deviceOnly = on) } },
+        SwitchRow(S("s0.deviceOnly"), deviceOnly, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } },
             enabled = !core.cloudNotOffered, note = S("s0.deviceOnlyExplain"))
     }
 }
@@ -109,6 +110,7 @@ fun TourScreen(core: Core, nav: Nav) {
     var unit by rememberSaveable { mutableStateOf<String?>(null) }
     var currency by rememberSaveable { mutableStateOf(runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrDefault("USD")) }
     var error by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { core.usage.count("tour_start") }
     Column(Modifier.fillMaxSize().background(Tokens.paper).navigationBarsPadding().testTag("screen:S1")) {
         RulerStrip()
         Column(
@@ -266,6 +268,7 @@ fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, ou
 @Composable
 fun NewTicketScreen(core: Core, nav: Nav, editId: String?) {
     val existing = editId?.let { core.workspace.value.tickets[it] }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (editId == null) core.usage.count("ticket_new_start") }
     var number by rememberSaveable { mutableStateOf(existing?.number ?: core.newNumber()) }
     var garment by rememberSaveable { mutableStateOf(existing?.garment) }
     var label by rememberSaveable { mutableStateOf(existing?.label ?: "") }

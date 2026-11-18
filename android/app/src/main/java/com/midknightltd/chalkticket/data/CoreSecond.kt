@@ -56,6 +56,14 @@ fun Core.secondReaderPrompt(ticketId: String, f: StoredFitting): String = prompt
  * Offline or out of quota: the job waits in the queue and the status stays "waiting".
  */
 suspend fun Core.runSecondRead(ticketId: String, fittingId: String, ask: Boolean): HandlerResult {
+    usage.count("second_read_start")
+    val r = runSecondReadRaw(ticketId, fittingId, ask)
+    val st = workspace.value.fittings[ticketId]?.firstOrNull { it.id == fittingId }?.secondReader?.get("status")?.let { (it as? JsonPrimitive)?.content }
+    if (st == "agreed" || st == "differs") usage.count("second_read_end") else if (st == "failed") usage.count("second_read_fail")
+    return r
+}
+
+private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, ask: Boolean): HandlerResult {
     val f = workspace.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
     if (!f.confirmed) return HandlerResult.Done(null)
     val prompt = secondReaderPrompt(ticketId, f)
