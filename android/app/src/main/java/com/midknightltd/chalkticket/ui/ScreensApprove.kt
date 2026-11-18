@@ -48,6 +48,7 @@ import com.midknightltd.chalkticket.data.Core
 import com.midknightltd.chalkticket.data.approve
 import com.midknightltd.chalkticket.data.approveBlocker
 import com.midknightltd.chalkticket.data.outOfDate
+import com.midknightltd.chalkticket.data.startAnother
 import com.midknightltd.chalkticket.data.pickUp
 import com.midknightltd.chalkticket.data.secondReaderState
 import com.midknightltd.chalkticket.data.openSecondReaderDiffs
@@ -145,6 +146,7 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
     Screen(S("s9.title"), barState(core, nav), onBack = { nav.back() }, tag = "S9",
         footer = {
             if (blocker != null) Text(blocker, style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("s9:blocked"))
+            if (blocker == S("s4.linkedFull")) TapeButton(S("s4.linkedFull"), { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }, Modifier.fillMaxWidth(), tag = "s9:linked")
             if (error != null) Text(error!!, style = Type.label.copy(color = Tokens.pinRed))
             HoldToApprove(enabled = blocker == null && totals?.capOk != false) { doApprove() }
             PaperButton(S("s9.confirmApprove"), { ask = true }, Modifier.fillMaxWidth(), enabled = blocker == null && totals?.capOk != false)
