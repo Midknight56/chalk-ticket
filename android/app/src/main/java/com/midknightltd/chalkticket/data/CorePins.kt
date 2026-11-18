@@ -126,6 +126,11 @@ private fun extentWord(i: Int): String =
  * opened by the screen itself and never reach here.
  */
 fun Core.answerPin(ticketId: String, fittingId: String, pin: PinView, answer: String): PinOutcome {
+    usage.count("pin_answered")
+    return answerPinRaw(ticketId, fittingId, pin, answer)
+}
+
+private fun Core.answerPinRaw(ticketId: String, fittingId: String, pin: PinView, answer: String): PinOutcome {
     val f = workspace.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return PinOutcome.Failed
     val r = pinResult(ticketId, f) ?: return PinOutcome.Failed
     val raw: Pin = when {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -40,7 +39,7 @@ data class BarState(val sync: String, val syncWarn: Boolean, val model: String, 
 /** The top bar: back, the screen name, the sync chip and the model chip, then the ruler strip. */
 @Composable
 fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composable () -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().background(Tokens.paper).statusBarsPadding()) {
+    Column(Modifier.fillMaxWidth().background(Tokens.paper)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Tokens.edge),
             verticalAlignment = Alignment.CenterVertically,

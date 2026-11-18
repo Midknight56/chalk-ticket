@@ -138,8 +138,8 @@ class GoldenNotesTest {
         return bad
     }
 
-    @Test fun thereAre40EachWithAModelAnswerPerFitting() {
-        assertEquals(40, ids.size)
+    @Test fun thereAre47EachWithAModelAnswerPerFitting() {
+        assertEquals(47, ids.size)
         for (id in ids) assertEquals(fixture("model-answers", id).getValue("fittings").jsonArray.size, fixture("golden", id).getValue("fittings").jsonArray.size, id)
     }
 

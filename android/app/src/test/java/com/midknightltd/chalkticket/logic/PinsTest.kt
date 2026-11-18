@@ -225,4 +225,17 @@ class PinsTest {
         assertEquals(listOf(Op.take_in, Op.let_out), Pins.opsOfFamily(Op.take_in))
         assertEquals(listOf(Op.taper), Pins.opsOfFamily(Op.taper))
     }
+
+    // Decision D10: a negation word counts only in its own piece of the clause and for the part it names.
+    @Test fun d10APieceThatNamesAnotherPartDoesNotNegateTheLine() {
+        assertEquals(false, Pins.negatedFor("sleeves up 1.5 both", "sleeve_hem", "sleeves up 1.5 both, keep buttons"))
+        assertEquals(false, Pins.negatedFor("shorten sleeves 2 cm", "sleeve_hem", "shorten sleeves 2 cm, do not touch the cuffs"))
+        assertEquals(false, Pins.negatedFor("take in seat 1 cm", "seat", "take in seat 1 cm and keep the waistband"))
+    }
+
+    @Test fun d10APieceThatNamesThisPartOrNoPartOrTheQuoteStillNegates() {
+        assertEquals(true, Pins.negatedFor("sleeves up 1.5 both", "sleeve_hem", "sleeves up 1.5 both, keep the sleeves as they are"))
+        assertEquals(true, Pins.negatedFor("take in seat 1 cm", "seat", "take in seat 1 cm, but not yet"))
+        assertEquals(true, Pins.negatedFor("do not shorten the right sleeve", "sleeve_hem", "do not shorten the right sleeve"))
+    }
 }

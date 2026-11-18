@@ -102,7 +102,15 @@ object TicketPaper {
         return true
     }
 
+    /** Print, counted (4h): start, then end when the print system has the job, or fail. */
     fun print(context: Context, core: Core, t: Ticket, v: Version): Boolean {
+        core.usage.count("print_start")
+        val ok = runCatching { printRaw(context, core, t, v) }.getOrDefault(false)
+        if (ok) core.usage.count("print_end") else core.usage.count("print_fail")
+        return ok
+    }
+
+    private fun printRaw(context: Context, core: Core, t: Ticket, v: Version): Boolean {
         val f = pdf(context, core, t, v) ?: return false
         val pm = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return false
         pm.print("${S("app.name")} ${v.ticketSnapshot.number}", object : PrintDocumentAdapter() {

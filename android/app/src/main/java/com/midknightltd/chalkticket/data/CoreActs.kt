@@ -70,6 +70,13 @@ fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
 
 /** Writes the version and the ticket summary in one write (16.A9 step 5). [versionId] is made when the hold starts. */
 fun Core.approve(ticketId: String, versionId: String, cuts: Map<String, String>, overrides: Map<String, Long>, customerAgreed: Boolean, secondReader: String): Version? {
+    usage.count("approve_start")
+    val v = approveRaw(ticketId, versionId, cuts, overrides, customerAgreed, secondReader)
+    if (v != null) usage.count("approve_end") else usage.count("approve_fail")
+    return v
+}
+
+private fun Core.approveRaw(ticketId: String, versionId: String, cuts: Map<String, String>, overrides: Map<String, Long>, customerAgreed: Boolean, secondReader: String): Version? {
     val w = workspace.value
     val t = w.tickets[ticketId] ?: return null
     w.versionsOf(ticketId).firstOrNull { it.id == versionId }?.let { return it }
@@ -122,8 +129,13 @@ fun Core.outOfDate(ticketId: String): Boolean {
 
 fun Core.setState(ticketId: String, state: String): Boolean = updateTicket(ticketId) { it.copy(state = state) }
 
-fun Core.pickUp(ticketId: String, paidMinor: Long, remark: String): Boolean = updateTicket(ticketId) {
-    it.copy(state = "picked_up", paidMinor = paidMinor, pickedUpAt = now(), remarks = if (remark.isBlank()) it.remarks else (it.remarks + remark.take(280)).take(20))
+fun Core.pickUp(ticketId: String, paidMinor: Long, remark: String): Boolean {
+    usage.count("pickup_start")
+    val ok = updateTicket(ticketId) {
+        it.copy(state = "picked_up", paidMinor = paidMinor, pickedUpAt = now(), remarks = if (remark.isBlank()) it.remarks else (it.remarks + remark.take(280)).take(20))
+    }
+    if (ok) usage.count("pickup_end")
+    return ok
 }
 
 fun Core.cancelTicket(ticketId: String): Boolean = setState(ticketId, "cancelled")
@@ -156,6 +168,14 @@ sealed interface ImportResult {
 
 /** "Read the list": shows what goes up, then reads the pasted list in the cloud (spec 5f). Quotes must be in the list. */
 suspend fun Core.importPrices(text: String): ImportResult {
+    usage.count("prices_import_start")
+    val r = importPricesRaw(text)
+    if (r is ImportResult.Rows) usage.count("prices_import_end")
+    if (r is ImportResult.Failed) usage.count("prices_import_fail")
+    return r
+}
+
+private suspend fun Core.importPricesRaw(text: String): ImportResult {
     if (cloudState() != CloudState.ON) return ImportResult.NotSent
     val prompt = Shared.text("prompts/prices.txt").replace("{TEXT}", text).replace("{CURRENCY}", shop?.currency ?: "USD")
     val payload = Payload(Features.PRICES, prompt)
@@ -247,6 +267,13 @@ private val COPY_WAIT_KINDS = setOf(
 
 /** The fixed sentences of the approval sheet in another language, written by a model and checked by code (spec 5g). */
 suspend fun Core.copyIn(ticketId: String, language: String): CopyResult {
+    usage.count("copy_start")
+    val r = copyInRaw(ticketId, language)
+    if (r is CopyResult.Ready) usage.count("copy_end") else usage.count("copy_fail")
+    return r
+}
+
+private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResult {
     val english = sheetLines(ticketId).map { it.sentence }
     if (english.isEmpty()) return CopyResult.Ready(emptyList(), Side.APP)
     val langName = mapOf("es" to "Spanish", "fr" to "French")[language] ?: return CopyResult.Failed
@@ -388,6 +415,42 @@ private fun Part.word() = name
  * where it stopped. Returns true only when every step is done; then the device is cleared.
  */
 suspend fun Core.deleteMyData(): Boolean {
+    usage.count("delete_start")
+    val ok = deleteMyDataRaw()
+    if (ok) { usage.count("delete_end"); usage.clear() } else usage.count("delete_fail")
+    return ok
+}
+
+/**
+ * Link Google (S15), as web: [token] opens the Google picker and gives its ID token, or null when the person
+ * cancels. The shop keeps its user id. Counted (4h): start, then end or fail.
+ */
+suspend fun Core.linkGoogle(token: suspend () -> String?): com.midknightltd.hybridkit.base.LinkResult {
+    usage.count("link_start")
+    val r = runCatching { token() }.fold(
+        { t -> if (t == null) com.midknightltd.hybridkit.base.LinkResult.Cancelled else env.account.linkGoogle(t) },
+        { e -> com.midknightltd.hybridkit.base.LinkResult.Failed(e.javaClass.simpleName) },
+    )
+    if (r is com.midknightltd.hybridkit.base.LinkResult.Linked) usage.count("link_end") else usage.count("link_fail")
+    return r
+}
+
+/** The model screen's Get: the download, counted (4h). */
+suspend fun Core.getModel() {
+    usage.count("model_get_start")
+    runCatching { gate.download() }
+    if (gate.isReady) usage.count("model_get_end") else usage.count("model_get_fail")
+}
+
+/** The backup file: written by the screen, counted (4h). */
+fun Core.saveBackup(write: (String) -> Unit, includeCustomers: Boolean): Boolean {
+    usage.count("backup_save_start")
+    val ok = runCatching { write(backupJson(includeCustomers)) }.isSuccess
+    if (ok) usage.count("backup_save_end") else usage.count("backup_save_fail")
+    return ok
+}
+
+private suspend fun Core.deleteMyDataRaw(): Boolean {
     val acc = env.account
     val signed = acc.ensure(online) as? com.midknightltd.hybridkit.base.SignInState.SignedIn ?: return false
     val uid = signed.uid

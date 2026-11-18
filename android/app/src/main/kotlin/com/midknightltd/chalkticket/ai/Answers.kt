@@ -30,7 +30,7 @@ data class ReadLine(
 @Serializable
 @Generable(description = "The alterations in one part of a fitting note")
 data class ReadAnswer(
-    @Guide(description = "One line per alteration", maxItems = 2)
+    @Guide(description = "One line per alteration", maxItems = 4)
     val lines: List<ReadLine>,
 ) {
     companion object
