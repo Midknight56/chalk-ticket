@@ -1,0 +1,264 @@
+{
+  "app" : "chalk-ticket",
+  "format" : "hybrid-sync-payloads\/1",
+  "platform" : "ios",
+  "writes" : [
+    {
+      "data" : {
+        "createdAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "currency" : "USD",
+        "deleting" : false,
+        "deviceOnly" : false,
+        "printName" : false,
+        "rushPct" : 25,
+        "schemaVersion" : 1,
+        "secondReader" : true,
+        "shareUsage" : true,
+        "shopId" : "00000000000000000000000001",
+        "shopName" : "Seam Room",
+        "taxPct" : 8,
+        "unit" : "cm",
+        "updatedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        }
+      },
+      "kind" : "shop",
+      "op" : "set",
+      "path" : "shops\/{uid}"
+    },
+    {
+      "data" : {
+        "allowances" : [
+
+        ],
+        "approvedFittingSeq" : 1,
+        "createdAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "createdOn" : "ios",
+        "currentVersion" : 1,
+        "currentVersionId" : "00000000000000000000000002",
+        "cutChoices" : [
+
+        ],
+        "dueDate" : "2026-11-24",
+        "fittingCount" : 0,
+        "garment" : "trousers",
+        "id" : "00000000000000000000000003",
+        "label" : "Navy suit",
+        "number" : "K7M2",
+        "openPins" : 0,
+        "remarks" : [
+
+        ],
+        "rush" : true,
+        "schemaVersion" : 1,
+        "stale" : false,
+        "state" : "approved",
+        "updatedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        }
+      },
+      "kind" : "ticket",
+      "op" : "set",
+      "path" : "shops\/{uid}\/tickets\/00000000000000000000000003"
+    },
+    {
+      "data" : {
+        "asymOk" : [
+
+        ],
+        "createdAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "createdOn" : "ios",
+        "dropped" : [
+
+        ],
+        "id" : "00000000000000000000000004",
+        "lines" : [
+
+        ],
+        "noteText" : "Shorten left leg 2 cm.",
+        "readBy" : "none",
+        "remarks" : [
+
+        ],
+        "removedKeys" : [
+
+        ],
+        "review" : {
+          "clauses" : [
+            {
+              "decision" : "pending",
+              "end" : 22,
+              "id" : "00000000000000000000000005",
+              "lineIds" : [
+
+              ],
+              "start" : 0
+            }
+          ],
+          "noteDigest" : "b0f66f7c9a84f23742d8786ea7a3fcb93e68b7d1226b35a3fef044b81d984239"
+        },
+        "schemaVersion" : 1,
+        "secondReader" : {
+          "diffs" : [
+
+          ],
+          "status" : "off"
+        },
+        "seq" : 1,
+        "status" : "confirmed",
+        "updatedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        }
+      },
+      "kind" : "fitting",
+      "op" : "set",
+      "path" : "shops\/{uid}\/tickets\/00000000000000000000000003\/fittings\/00000000000000000000000004"
+    },
+    {
+      "data" : {
+        "approvalDigest" : "10a56e140364341723703545f363607d95e5c989478d842306428aa400a13b9e",
+        "approvedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "approvedOn" : "ios",
+        "code" : "3B50",
+        "currency" : "USD",
+        "fittingId" : "00000000000000000000000004",
+        "fittingSeq" : 1,
+        "id" : "00000000000000000000000002",
+        "lines" : [
+
+        ],
+        "n" : 1,
+        "remarks" : [
+
+        ],
+        "rushMinor" : 0,
+        "rushPct" : 25,
+        "schemaVersion" : 1,
+        "secondReader" : "off",
+        "subtotalMinor" : 0,
+        "taxMinor" : 0,
+        "taxPct" : 8,
+        "ticketSnapshot" : {
+          "dueDate" : "2026-11-24",
+          "garment" : "trousers",
+          "label" : "Navy suit",
+          "number" : "K7M2",
+          "rush" : true,
+          "shopName" : "Seam Room"
+        },
+        "totalMinor" : 0
+      },
+      "kind" : "version",
+      "op" : "set",
+      "path" : "shops\/{uid}\/tickets\/00000000000000000000000003\/versions\/00000000000000000000000002"
+    },
+    {
+      "data" : {
+        "chargeScope" : "each_side",
+        "createdAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "currency" : "USD",
+        "garment" : "trousers",
+        "id" : "00000000000000000000000006",
+        "label" : "Hem",
+        "op" : "shorten",
+        "origin" : "manual",
+        "part" : "leg_hem",
+        "priceMinor" : 2000,
+        "schemaVersion" : 1,
+        "updatedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        }
+      },
+      "kind" : "price",
+      "op" : "set",
+      "path" : "shops\/{uid}\/priceRows\/00000000000000000000000006"
+    },
+    {
+      "data" : {
+        "createdAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "currency" : "USD",
+        "deleting" : true,
+        "deviceOnly" : false,
+        "printName" : false,
+        "rushPct" : 25,
+        "schemaVersion" : 1,
+        "secondReader" : true,
+        "shareUsage" : true,
+        "shopId" : "00000000000000000000000001",
+        "shopName" : "Seam Room",
+        "taxPct" : 8,
+        "unit" : "cm",
+        "updatedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        }
+      },
+      "kind" : "shop",
+      "op" : "set",
+      "path" : "shops\/{uid}"
+    },
+    {
+      "data" : {
+        "schemaVersion" : 1,
+        "startedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "state" : "deleting"
+      },
+      "kind" : "account-deletion",
+      "op" : "set",
+      "path" : "accountDeletions\/{uid}"
+    },
+    {
+      "kind" : "fitting",
+      "op" : "delete",
+      "path" : "shops\/{uid}\/tickets\/00000000000000000000000003\/fittings\/00000000000000000000000004"
+    },
+    {
+      "kind" : "version",
+      "op" : "delete",
+      "path" : "shops\/{uid}\/tickets\/00000000000000000000000003\/versions\/00000000000000000000000002"
+    },
+    {
+      "kind" : "ticket",
+      "op" : "delete",
+      "path" : "shops\/{uid}\/tickets\/00000000000000000000000003"
+    },
+    {
+      "kind" : "price",
+      "op" : "delete",
+      "path" : "shops\/{uid}\/priceRows\/00000000000000000000000006"
+    },
+    {
+      "kind" : "shop",
+      "op" : "delete",
+      "path" : "shops\/{uid}"
+    },
+    {
+      "data" : {
+        "finishedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "schemaVersion" : 1,
+        "startedAt" : {
+          "$timestamp" : "2026-11-17T20:00:00.000Z"
+        },
+        "state" : "deleted"
+      },
+      "kind" : "account-deletion",
+      "op" : "set",
+      "path" : "accountDeletions\/{uid}"
+    }
+  ]
+}
