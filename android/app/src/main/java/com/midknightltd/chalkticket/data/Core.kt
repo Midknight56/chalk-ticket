@@ -233,7 +233,12 @@ class Core(env0: Env) {
             if (d == Decision.PRIVATE) usage.count("private_on")
             d
         } },
-    )
+    ).also { g ->
+        // 16.A7, R-16: only C7 (the customer copy, fixed text the code builds) may remember a yes; every other yes is a
+        // receipt for one payload. The signed in uid is part of each receipt, so another account is asked again.
+        g.canRememberFor = { it == Features.COPY }
+        g.account = { (env.account.state.value as? SignInState.SignedIn)?.uid }
+    }
 
     val queue = CloudQueue(
         store = env.jobStore,

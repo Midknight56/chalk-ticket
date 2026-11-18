@@ -533,7 +533,8 @@ private fun PayloadBox(text: String) {
 @Composable
 fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
     var dontShow by remember { mutableStateOf(false) }
-    val allowSkip = req.payload.feature == Features.COPY
+    // The box shows only for a feature that may remember a yes (16.A7: C7 only).
+    val allowSkip = core.whatGoesUp.canRemember(req.payload.feature)
     fun answer(d: Decision) {
         if (dontShow && allowSkip && d == Decision.SEND) core.whatGoesUp.setSkip(req.payload.feature, true)
         req.answer.complete(d)

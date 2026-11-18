@@ -76,7 +76,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   }
   effect(() => { if (app.online.value) void begin(); });
   // Model calls: AI Logic needs the anonymous sign in first (signed in users mode); a read starts from a tap.
-  if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: signedInFirst(createFirebaseBackend(kit.ai), { currentUser: () => kit.currentUser(), online: () => app.online.value, signIn: quietSignIn }), source: kit.remoteSource(DEFAULTS) });
+  if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: signedInFirst(createFirebaseBackend(kit.ai), { currentUser: () => kit.currentUser(), online: () => app.online.value, signIn: quietSignIn }), source: kit.remoteSource(DEFAULTS), account: () => kit.currentUser()?.uid ?? null });
 
   // Link Google and the "This account has a shop" choice (S15, spec line 3497).
   async function readTree(db: Firestore, uid: string): Promise<ShopTree> {
