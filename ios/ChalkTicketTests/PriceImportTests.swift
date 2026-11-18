@@ -136,6 +136,28 @@ struct PriceImportTests {
     #expect(fake.requests.isEmpty && app.prices.queued.count == 1)
   }
 
+  /// The lead's check (c): a waiting list refused by App Check or sign in after one refresh ends blocked, not failed.
+  /// S14 lists it with Try now; signal coming back does not run it again.
+  @Test func aRefusedSignInEndsBlockedAndTryNowReadsIt() async throws {
+    let (app, fake) = rig(online: false)
+    let a = answering(app, .send)
+    #expect(await app.prices.importList(Self.list) == .queued)
+    a.cancel()
+    app.signal.forcedOffline = false
+    fake.push(.fail(.appCheck))
+    fake.push(.fail(.appCheck))
+    await app.prices.signalChanged(true)
+    #expect(app.prices.found == nil && app.prices.queued.count == 1 && app.prices.queued.first?.blocked == true)
+    let id = try #require(app.prices.queued.first?.id)
+    #expect(await app.ledgerPage().blocked == [LedgerPage.Blocked(feature: "prices", id: id)])
+    let calls = fake.requests.count
+    await app.prices.signalChanged(true)
+    #expect(fake.requests.count == calls)
+    fake.push(.answer(Self.answer, source: .inCloud, model: "m"))
+    await app.prices.tryNow(id)
+    #expect(app.prices.found?.count == 2 && app.prices.queued.isEmpty)
+  }
+
   @Test func aQueuedListWithNoSendNeverSends() async {
     let (app, fake) = rig(online: false)
     app.prices.queued = [QueuedList(text: Self.list, approved: false)]

@@ -177,6 +177,26 @@ struct SecondReaderTests {
     #expect(app.usage.pending["preview_shown"] == 2)
   }
 
+  /// The lead's check (c), spec B V48: App Check or sign in refused after the router's one refresh ends blocked, not
+  /// failed. It waits on S14 with Try now; signal coming back does not run it.
+  @Test func aRefusedSignInEndsBlockedAndTryNowRunsIt() async {
+    let (app, fake, t, f) = await confirmed()
+    fake.push(.fail(.appCheck))
+    fake.push(.fail(.appCheck))
+    app.second.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.second.wait(f.id)
+    #expect(status(app, t, f) == "waiting")
+    #expect(app.second.queued == [QueuedSecond(ticketId: t.id, fittingId: f.id, approved: true, blocked: true)])
+    #expect(await app.ledgerPage().blocked == [LedgerPage.Blocked(feature: "second", id: f.id)])
+    let calls = cloudCalls(fake)
+    await app.second.signalChanged(true)
+    #expect(cloudCalls(fake) == calls && app.second.queued.count == 1)
+    fake.push(.answer(Self.wire([Self.waist, Self.leg]), source: .inCloud, model: "m"))
+    await app.second.tryNow(f.id)
+    #expect(status(app, t, f) == "agreed" && app.second.queued.isEmpty)
+  }
+
   @Test func aQueuedReadWithNoSendNeverRuns() async {
     let (app, fake, t, f) = await confirmed()
     app.second.queued = [QueuedSecond(ticketId: t.id, fittingId: f.id, approved: false)]

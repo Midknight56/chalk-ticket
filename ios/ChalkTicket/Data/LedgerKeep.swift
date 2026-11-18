@@ -38,6 +38,9 @@ struct LedgerPage {
   var last: [Call]
   var waiting: [Wait]
   var bytes: Int
+  /// Jobs refused by App Check or sign in after one refresh: S14 lists them with Try now and Remove.
+  struct Blocked: Equatable { var feature: String; var id: String }
+  var blocked: [Blocked] = []
   var empty: Bool { rows.allSatisfy { $0.device + $0.cloud + $0.app + $0.waiting == 0 } }
 
   static let features = ["read", "second", "prices", "copy"]
@@ -63,9 +66,11 @@ extension AppModel {
                             app: mine.filter { $0.source == .byApp }.count, waiting: f == "read" ? waiting.count : f == "prices" ? prices.queued.count
                               : f == "second" ? second.queued.filter(\.approved).count : 0)
     }
+    let blocked = second.queued.filter { $0.blocked == true }.map { LedgerPage.Blocked(feature: "second", id: $0.fittingId) }
+      + prices.queued.filter { $0.blocked == true }.compactMap { q in q.id.map { LedgerPage.Blocked(feature: "prices", id: $0) } }
     let last = entries.suffix(20).reversed().map {
       LedgerPage.Call(feature: LedgerPage.feature($0.feature), source: $0.source, ms: $0.milliseconds, model: $0.modelName, at: $0.at)
     }
-    return LedgerPage(rows: rows, last: Array(last), waiting: waiting, bytes: entries.reduce(0) { $0 + $1.bytesUp })
+    return LedgerPage(rows: rows, last: Array(last), waiting: waiting, bytes: entries.reduce(0) { $0 + $1.bytesUp }, blocked: blocked)
   }
 }

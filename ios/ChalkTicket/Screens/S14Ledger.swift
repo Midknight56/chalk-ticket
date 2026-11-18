@@ -40,6 +40,20 @@ struct LedgerScreen: View {
               }
             }
           }
+          // Spec B V48: a job refused by App Check or sign in after one refresh waits here for Try now.
+          ForEach(page.blocked, id: \.id) { b in
+            CardBox {
+              Text(T("s14.f.\(b.feature)")).font(Tokens.Fonts.section)
+              Text(T("s14.blocked")).font(Tokens.small)
+              HStack(spacing: Tokens.gap) {
+                Button(T("s14.tryNow")) { Task { await tryNow(b); tick += 1 } }
+                  .buttonStyle(StitchButtonStyle()).disabled(!app.signal.isOnline)
+                Button(T("common.remove")) { remove(b); tick += 1 }
+                  .buttonStyle(StitchButtonStyle(filled: false))
+              }
+            }
+            .accessibilityIdentifier("blocked:\(b.feature)")
+          }
           HStack {
             Text(T("s14.bytes"))
             Spacer()
@@ -66,6 +80,14 @@ struct LedgerScreen: View {
     .background(Tokens.paper)
     .navigationTitle(T("s14.title"))
     .task(id: tick) { page = await app.ledgerPage() }
+  }
+
+  private func tryNow(_ b: LedgerPage.Blocked) async {
+    if b.feature == "second" { await app.second.tryNow(b.id) } else { await app.prices.tryNow(b.id) }
+  }
+
+  private func remove(_ b: LedgerPage.Blocked) {
+    if b.feature == "second" { app.second.remove(b.id) } else { app.prices.remove(b.id) }
   }
 
   private func count(_ label: String, _ n: Int, _ color: Color) -> some View {

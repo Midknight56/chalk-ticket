@@ -8,6 +8,8 @@ struct QueuedSecond: Codable, Equatable {
   var ticketId: String
   var fittingId: String
   var approved: Bool
+  /// App Check or sign in refused after one refresh (spec B V48): waits for Try now, not for signal.
+  var blocked: Bool? = nil
 }
 
 /// F3, the second reader before the cut (spec 5e C5, 16.A3; Android CoreSecond.kt): after Confirm lines a different,
@@ -17,6 +19,8 @@ struct QueuedSecond: Codable, Equatable {
 @MainActor @Observable
 final class SecondReadService {
   static let queueKey = "chalk-ticket.secondQueue"
+  /// App Check or sign in refused after the router's one refresh: the reading waits for Try now (spec B V48).
+  static let blockedBy: Set<FailureKind> = [.appCheck, .unauthenticated]
   /// The cloud is out of reach or busy: the reading waits (Android: offline, rate limited, server busy, timeout).
   static let wait: Set<FailureKind> = [.offline, .rateLimited, .serverBusy, .timeout]
 
@@ -99,6 +103,11 @@ final class SecondReadService {
     let limits = app.read.limits
     let r = await router.run(app.read.spec("c5_second"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, "read-whole.wire.json") })
     guard let a = r.answer else {
+      if Self.blockedBy.contains(r.failure ?? .other) {
+        queued = queued.filter { $0.fittingId != fittingId } + [QueuedSecond(ticketId: ticketId, fittingId: fittingId, approved: true, blocked: true)]
+        set(ticketId, fittingId, status: "waiting")
+        return true
+      }
       if Self.wait.contains(r.failure ?? .other) {
         if r.failure == .rateLimited { app.usage.count("cloud_429") }
         set(ticketId, fittingId, status: "waiting")
@@ -213,13 +222,30 @@ final class SecondReadService {
     set(ticketId, fittingId, status: "waiting")
   }
 
+  /// S14 Try now on a blocked reading: it runs now, with its Send.
+  func tryNow(_ fittingId: String) async {
+    guard let job = queued.first(where: { $0.fittingId == fittingId }) else { return }
+    queued = queued.filter { $0.fittingId != fittingId }
+    if !(await run(job.ticketId, job.fittingId, ask: false)) {
+      queued = queued.filter { $0.fittingId != fittingId } + [QueuedSecond(ticketId: job.ticketId, fittingId: fittingId, approved: true)]
+    }
+  }
+
+  /// S14 Remove: the reading stops waiting and nothing is sent.
+  func remove(_ fittingId: String) {
+    guard let job = queued.first(where: { $0.fittingId == fittingId }) else { return }
+    queued = queued.filter { $0.fittingId != fittingId }
+    set(job.ticketId, fittingId, status: "off")
+  }
+
   /// When signal returns, while the app is open: each reading with its own Send runs; one with no Send never does.
   func signalChanged(_ online: Bool) async {
     guard online else { return }
     let waiting = queued
-    queued = waiting.filter { !$0.approved }
+    // A reading with no Send never runs; a blocked one waits for Try now.
+    queued = waiting.filter { !$0.approved || $0.blocked == true }
     for job in waiting {
-      guard job.approved else { continue }
+      guard job.approved, job.blocked != true else { continue }
       if !(await run(job.ticketId, job.fittingId, ask: false)) {
         queued = queued.filter { $0.fittingId != job.fittingId } + [job]
       }
