@@ -230,6 +230,16 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val sided = part?.let { StateLogic.sidedOf(Part.fromString(it)) } ?: "may"
     val quote = old?.quote ?: clause?.let { f.noteText.substring(it.start, it.end).trim() } ?: ""
+    // Spec amounts: a value that is not a whole number of nm shows its rounded value and needs "Use this value" (as web
+    // S07LineEditor). The tap is kept for this exact amount and unit; a model line that was not confirmed starts without it.
+    var ackFor by rememberSaveable {
+        mutableStateOf(if (old != null && old.valueConfirmed != false && old.unit != LineUnit.none) "${old.inputText ?: old.amount?.let { trimNumber(it) }}|${old.unit.name}" else "")
+    }
+    val typed = if (amount.isBlank()) null else (Units.parseAmountField(amount) as? com.midknightltd.chalkticket.logic.FieldResult.Ok)?.value
+    val unitNow = unit
+    val conv = if (typed != null && unitNow != null) Units.nmOf(typed, LengthUnit.parse(unitNow)) else null
+    val rounded = conv?.takeIf { !it.exact }?.nm
+    val acked = rounded == null || ackFor == "${amount.trim()}|$unitNow"
     fun save(addToNote: Boolean = false) {
         val e = mutableMapOf<String, String>()
         val parsed = if (amount.isBlank()) null else (Units.parseAmountField(amount) as? com.midknightltd.chalkticket.logic.FieldResult.Ok)?.value
@@ -241,7 +251,7 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
         if (amount.isNotBlank() && unit == null) e["unit"] = S("s7.err.unit")
         if (sided == "must" && side == "none") e["side"] = S("s7.err.side")
         errors = e
-        if (e.isNotEmpty()) return
+        if (e.isNotEmpty() || !acked) return
         val value = parsed
         val u = unit?.let { LengthUnit.parse(it) }
         val nm = if (value != null && u != null) Units.nmOf(value, u).nm else null
@@ -264,10 +274,10 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
         footer = {
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 PaperButton(S("common.cancel"), { nav.back() }, Modifier.weight(1f))
-                TapeButton(S("common.save"), { save() }, Modifier.weight(1f))
+                TapeButton(S("common.save"), { save() }, Modifier.weight(1f), enabled = acked)
             }
             // 16.A15 S7: a line with no note source can put its instruction in the note, linked.
-            if (quote.isBlank()) PaperButton(S("s7.addToNote"), { save(addToNote = true) }, Modifier.fillMaxWidth())
+            if (quote.isBlank()) PaperButton(S("s7.addToNote"), { save(addToNote = true) }, Modifier.fillMaxWidth(), enabled = acked)
         }) {
         if (quote.isNotBlank()) PaperCard { Text(S("s7.quote"), style = Type.small); Text("“$quote”", style = Type.body) }
         SectionTitle(S("s7.part"))
@@ -286,6 +296,10 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
         val units = if (core.unit == LengthUnit.IN) listOf("in", "cm") else listOf("cm", "in")
         ChipGroup(units, unit, { it }, "unit") { unit = it }
         errors["unit"]?.let { ErrorLine(it) }
+        if (rounded != null && unitNow != null) PaperCard {
+            Text(S("sentence.about") + Units.showNm(rounded, LengthUnit.parse(unitNow)).text + " " + unitNow, style = Type.body)
+            PaperButton(S("s7.useValue"), { ackFor = "${amount.trim()}|$unitNow" }, Modifier.fillMaxWidth(), enabled = !acked)
+        }
         SectionTitle(S("s7.basis"))
         ChipGroup(listOf("total", "additional", "finished", "same_as_before"), basis, { S("s7.basis.$it") }, "basis") { basis = it }
         if (op == "let_out" || op == "lengthen") {
