@@ -8,7 +8,8 @@ with a held press and print the ticket.
 
 ## Open it
 
-- Web: `https://chalk-ticket-mk.web.app` in Chrome on a computer. **OWED: the site is not live yet.**
+- Web: `https://chalk-ticket-mk.web.app` in Chrome on a computer or a phone. **OWED: the site is not live yet.**
+  On a phone the steps are the same, and the cloud reads the notes.
 - Android: `chalk-ticket.apk` on an Android phone (Android 8 or newer). See **Install on Android** below. **OWED: the download link.**
 - iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
   this app.
@@ -35,7 +36,8 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
 
 1. The first screen shows three cards. Press **Skip**, or **Next** to read them.
 2. Under **Your unit**, press **cm**. Press **Start**.
-3. The **Model** screen says whether this computer can read notes by itself. Press **Done**.
+3. The **Model** screen says whether this computer can read notes by itself. Press **Done**. On a phone it says
+   "This browser has no built in model. Notes are read in the cloud when you have signal." Press **Done** and go on.
    - To get the model: update Chrome (`chrome://settings/help`), then press **Get the model**. No Chrome flags are
      needed. On 17 Nov a new Chrome 157 profile with no flags offered the model and downloaded it in a few minutes.
    - Chrome's own needs for the model (https://developer.chrome.com/docs/ai/prompt-api): Chrome 148 or later, 22 GB free, and more than 4 GB of video memory, or 16 GB of memory and 4 processor cores.

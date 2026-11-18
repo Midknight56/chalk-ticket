@@ -9,6 +9,9 @@ import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
 import { startSideChrome } from '../../../tools/gates/chrome_side.mjs';
+const { PHONE, measure, noBuiltInModel } = await import('./phone-layout.mjs');
+const MOBILE = process.env.PHONE === '1'; // phone size: 390 x 844, touch, phone browser name
+const layoutAll = [];
 
 holdIfGameUp('judge-walk');
 const BASE = (process.env.BASE ?? 'https://chalk-ticket-mk--judges-tht4ihx7.web.app').replace(/\/$/, '');
@@ -38,6 +41,10 @@ async function step(n, says, run) {
   try { ({ happened, missing = [] } = await run()); } catch (e) { happened = `error: ${e.message.split('\n')[0]}`; missing.push('the step could not finish'); }
   const shot = `step-${String(n).replace(/\W/g, '_')}.png`;
   await page.screenshot({ path: join(OUT, shot), fullPage: true }).catch(() => undefined);
+  const layout = MOBILE ? await measure(page).catch((e) => [`measure failed: ${e.message}`]) : [];
+  layoutAll.push({ step: n, shot, layout });
+  if (MOBILE) writeFileSync(join(OUT, 'layout.json'), JSON.stringify(layoutAll, null, 2));
+  if (layout.length) console.log(`  layout step ${n}: ${layout.join(' | ')}`);
   rows.push({ step: n, says, happened, pass: missing.length === 0, missing, shot: join(OUT, shot), at: secs() });
   console.log(`${missing.length ? 'FAIL' : 'PASS'} step ${n} at ${secs()} s: ${happened}${missing.length ? ' | missing: ' + missing.join('; ') : ''}`);
 }
@@ -59,8 +66,9 @@ const mainText = async () => (await page.locator('main').innerText()).replace(/\
 try {
   let browser;
   for (let i = 0; i < 20 && !browser; i++) { try { browser = await chromium.connectOverCDP(side.cdp); } catch { await new Promise((r) => setTimeout(r, 500)); } }
-  const ctx = browser.contexts()[0];
-  page = ctx.pages()[0] ?? await ctx.newPage();
+  const ctx = MOBILE ? await browser.newContext(PHONE) : browser.contexts()[0];
+  if (MOBILE) await noBuiltInModel(ctx);
+  page = MOBILE ? await ctx.newPage() : (ctx.pages()[0] ?? await ctx.newPage());
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<masked>').slice(0, 200)); });
   await page.goto(`${BASE}/`);
 
