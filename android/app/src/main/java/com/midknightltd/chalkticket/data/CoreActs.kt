@@ -467,13 +467,14 @@ private suspend fun Core.deleteMyDataRaw(): Boolean {
     })
     val t = now()
     if (started == null) {
+        // The shop is marked first, so the rules refuse new business writes from any device. It must go before the
+        // deletion record: once that exists the rules refuse every shop write, this one too.
+        shop?.let { s ->
+            val r = cloudRecord(uid, "shop", workspace.value.copy(shop = s.copy(deleting = true)))
+            if (r is Core.CloudRecord.Ok && !acc.write(r.path, r.data)) return false
+        }
         if (!acc.write("accountDeletions/$uid", obj("schemaVersion" to 1, "state" to "deleting", "startedAt" to t))) return false
         phase("marked:$t")
-    }
-    // The shop is marked so the rules refuse new business writes from any device.
-    shop?.let { s ->
-        val r = cloudRecord(uid, "shop", workspace.value.copy(shop = s.copy(deleting = true)))
-        if (r is Core.CloudRecord.Ok && !acc.write(r.path, r.data)) return false
     }
     phase("children:${env.prefs.getString("delete.$uid")?.substringAfter(':')}")
     val tickets = acc.listIds("$base/tickets") ?: return false

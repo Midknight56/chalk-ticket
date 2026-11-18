@@ -1,0 +1,313 @@
+{
+  "format": "hybrid-sync-payloads/1",
+  "app": "chalk-ticket",
+  "platform": "android",
+  "writes": [
+    {
+      "kind": "shop",
+      "path": "shops/{uid}",
+      "op": "set",
+      "data": {
+        "createdAt": {
+          "$timestamp": "2026-11-17T20:00:00.000Z"
+        },
+        "currency": "USD",
+        "deleting": false,
+        "deviceOnly": false,
+        "printName": false,
+        "rushPct": 25.0,
+        "schemaVersion": 1,
+        "secondReader": true,
+        "shareUsage": true,
+        "shopId": "00000000000000000000000001",
+        "shopName": "Seam Room",
+        "taxPct": 8.0,
+        "unit": "cm",
+        "updatedAt": {
+          "$timestamp": "2026-11-17T20:00:00.002Z"
+        }
+      }
+    },
+    {
+      "kind": "ticket",
+      "path": "shops/{uid}/tickets/00000000000000000000000002",
+      "op": "set",
+      "data": {
+        "allowances": [],
+        "approvedFittingSeq": 1,
+        "createdAt": {
+          "$timestamp": "2026-11-17T20:00:00.003Z"
+        },
+        "createdOn": "android",
+        "currentVersion": 1,
+        "currentVersionId": "00000000000000000000000003",
+        "cutChoices": [
+          {
+            "choice": "cut",
+            "instructionDigest": "f58fd7d689ec42567e00e299543d4860e9c4cf032b352d1e01f68c5d8931b446",
+            "key": "leg_hem|left|LENGTH",
+            "nm": 20000000
+          }
+        ],
+        "dueDate": "2026-11-24",
+        "fittingCount": 1,
+        "garment": "trousers",
+        "id": "00000000000000000000000002",
+        "label": "Navy suit",
+        "number": "K7M2",
+        "openPins": 0,
+        "remarks": [],
+        "rush": true,
+        "schemaVersion": 1,
+        "stale": false,
+        "state": "approved",
+        "updatedAt": {
+          "$timestamp": "2026-11-17T20:00:00.016Z"
+        }
+      }
+    },
+    {
+      "kind": "fitting",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/fittings/00000000000000000000000004",
+      "op": "set",
+      "data": {
+        "asymOk": [],
+        "confirmedAt": {
+          "$timestamp": "2026-11-17T20:00:00.010Z"
+        },
+        "createdAt": {
+          "$timestamp": "2026-11-17T20:00:00.005Z"
+        },
+        "createdOn": "android",
+        "dropped": [],
+        "id": "00000000000000000000000004",
+        "lines": [
+          {
+            "amount": 2.0,
+            "basis": "unstated",
+            "id": "00000000000000000000000005",
+            "inputText": "2",
+            "nm": 20000000,
+            "op": "shorten",
+            "origin": "manual",
+            "part": "leg_hem",
+            "quote": "Shorten left leg 2 cm",
+            "quoteEnd": 21,
+            "quoteStart": 0,
+            "side": "left",
+            "status": "confirmed",
+            "unit": "cm"
+          }
+        ],
+        "noteText": "Shorten left leg 2 cm.",
+        "readBy": "manual",
+        "remarks": [],
+        "removedKeys": [],
+        "review": {
+          "clauses": [
+            {
+              "decision": "pending",
+              "end": 22,
+              "id": "00000000000000000000000006",
+              "lineIds": [],
+              "start": 0
+            }
+          ],
+          "noteDigest": "b0f66f7c9a84f23742d8786ea7a3fcb93e68b7d1226b35a3fef044b81d984239"
+        },
+        "schemaVersion": 1,
+        "secondReader": {
+          "diffs": [],
+          "status": "off"
+        },
+        "seq": 1,
+        "status": "confirmed",
+        "updatedAt": {
+          "$timestamp": "2026-11-17T20:00:00.010Z"
+        }
+      }
+    },
+    {
+      "kind": "version",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/versions/00000000000000000000000003",
+      "op": "set",
+      "data": {
+        "approvalDigest": "67273d1b46b1989f36805e62363a2ca3b8c4b626a60bd16c9ad4353a1cc1f7cb",
+        "approvedAt": {
+          "$timestamp": "2026-11-17T20:00:00.016Z"
+        },
+        "approvedOn": "android",
+        "code": "81F1",
+        "currency": "USD",
+        "customerAgreedAt": {
+          "$timestamp": "2026-11-17T20:00:00.016Z"
+        },
+        "fittingId": "00000000000000000000000004",
+        "fittingSeq": 1,
+        "id": "00000000000000000000000003",
+        "lines": [
+          {
+            "cut": "cut",
+            "key": "leg_hem|left|LENGTH",
+            "kind": "change",
+            "nm": 20000000,
+            "op": "shorten",
+            "part": "leg_hem",
+            "priceMinor": 2000,
+            "sentence": "Shorten the left leg hem by 2 cm.",
+            "side": "left",
+            "unit": "cm"
+          }
+        ],
+        "n": 1,
+        "remarks": [],
+        "rushMinor": 500,
+        "rushPct": 25.0,
+        "schemaVersion": 1,
+        "secondReader": "off",
+        "subtotalMinor": 2000,
+        "taxMinor": 200,
+        "taxPct": 8.0,
+        "ticketSnapshot": {
+          "dueDate": "2026-11-24",
+          "garment": "trousers",
+          "label": "Navy suit",
+          "number": "K7M2",
+          "rush": true,
+          "shopName": "Seam Room"
+        },
+        "totalMinor": 2700
+      }
+    },
+    {
+      "kind": "price",
+      "path": "shops/{uid}/priceRows/00000000000000000000000007",
+      "op": "set",
+      "data": {
+        "chargeScope": "both",
+        "createdAt": {
+          "$timestamp": "2026-11-17T20:00:00.012Z"
+        },
+        "currency": "USD",
+        "garment": "any",
+        "id": "00000000000000000000000007",
+        "label": "Hem",
+        "op": "shorten",
+        "origin": "manual",
+        "part": "any",
+        "priceMinor": 2000,
+        "schemaVersion": 1,
+        "updatedAt": {
+          "$timestamp": "2026-11-17T20:00:00.014Z"
+        }
+      }
+    },
+    {
+      "kind": "usage",
+      "path": "shops/{uid}/usage/2026-11",
+      "op": "merge",
+      "data": {
+        "counts": {
+          "approve_end": {
+            "$increment": 1
+          },
+          "approve_start": {
+            "$increment": 1
+          },
+          "lines_confirm_end": {
+            "$increment": 1
+          },
+          "lines_confirm_start": {
+            "$increment": 1
+          },
+          "ticket_new_end": {
+            "$increment": 1
+          },
+          "tour_end": {
+            "$increment": 1
+          }
+        },
+        "month": "2026-11",
+        "platform": "android",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "kind": "shop",
+      "path": "shops/{uid}",
+      "op": "set",
+      "data": {
+        "createdAt": {
+          "$timestamp": "2026-11-17T20:00:00.000Z"
+        },
+        "currency": "USD",
+        "deleting": true,
+        "deviceOnly": false,
+        "printName": false,
+        "rushPct": 25.0,
+        "schemaVersion": 1,
+        "secondReader": true,
+        "shareUsage": true,
+        "shopId": "00000000000000000000000001",
+        "shopName": "Seam Room",
+        "taxPct": 8.0,
+        "unit": "cm",
+        "updatedAt": {
+          "$timestamp": "2026-11-17T20:00:00.002Z"
+        }
+      }
+    },
+    {
+      "kind": "account-deletion",
+      "path": "accountDeletions/{uid}",
+      "op": "set",
+      "data": {
+        "schemaVersion": 1,
+        "startedAt": {
+          "$timestamp": "2026-11-17T20:00:00.019Z"
+        },
+        "state": "deleting"
+      }
+    },
+    {
+      "kind": "fitting",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/fittings/00000000000000000000000004",
+      "op": "delete"
+    },
+    {
+      "kind": "version",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/versions/00000000000000000000000003",
+      "op": "delete"
+    },
+    {
+      "kind": "ticket",
+      "path": "shops/{uid}/tickets/00000000000000000000000002",
+      "op": "delete"
+    },
+    {
+      "kind": "price",
+      "path": "shops/{uid}/priceRows/00000000000000000000000007",
+      "op": "delete"
+    },
+    {
+      "kind": "shop",
+      "path": "shops/{uid}",
+      "op": "delete"
+    },
+    {
+      "kind": "account-deletion",
+      "path": "accountDeletions/{uid}",
+      "op": "set",
+      "data": {
+        "finishedAt": {
+          "$timestamp": "2026-11-17T20:00:00.020Z"
+        },
+        "schemaVersion": 1,
+        "startedAt": {
+          "$timestamp": "2026-11-17T20:00:00.019Z"
+        },
+        "state": "deleted"
+      }
+    }
+  ]
+}
