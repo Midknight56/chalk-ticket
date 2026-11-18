@@ -295,6 +295,16 @@ private fun Count(label: String, n: Int, color: androidx.compose.ui.graphics.Col
 
 // ---- S15. Settings ----
 
+/** Gets a Google ID token for Link Google. Tests give their own; the app uses Credential Manager. */
+val LocalGoogleToken = androidx.compose.runtime.staticCompositionLocalOf<(suspend (android.content.Context) -> String?)?> { null }
+
+/** The Activity under a context: Credential Manager needs one for its picker, and Compose may hand a ContextWrapper. */
+fun activityOf(ctx: android.content.Context): android.content.Context {
+    var c = ctx
+    while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
+    return c
+}
+
 @Composable
 fun SettingsScreen(core: Core, nav: Nav) {
     val w by core.workspace.collectAsState()
@@ -349,12 +359,19 @@ fun SettingsScreen(core: Core, nav: Nav) {
         when (val s = sign) {
             is SignInState.SignedIn -> {
                 s.linkedEmail?.let { e -> Text("${e.first()}…@${e.substringAfter('@')}", style = Type.body) }
-                // Link Google: debug builds only, since only the debug signing key is registered with the sign in client.
+                // Link Google in every build: the debug and release keys each have a sign in client in the config file.
+                // When that Google account already has its own shop, web shows no choice (it counts link_fail), so
+                // neither does this screen.
                 val webClient = remember { context.resources.getIdentifier("default_web_client_id", "string", context.packageName) }
-                if (s.linkedEmail == null && com.midknightltd.chalkticket.BuildConfig.DEBUG && webClient != 0) {
+                val tokenHook = LocalGoogleToken.current
+                if (s.linkedEmail == null && (tokenHook != null || webClient != 0)) {
                     PaperButton(if (online) S("s15.link") else S("common.needsSignal"), {
                         scope.launch {
-                            val r = core.linkGoogle { com.midknightltd.hybridkit.base.GoogleSignIn.idToken(context, context.getString(webClient)) }
+                            val activity = activityOf(context)
+                            val r = core.linkGoogle {
+                                if (tokenHook != null) tokenHook(activity)
+                                else com.midknightltd.hybridkit.base.GoogleSignIn.idToken(activity, context.getString(webClient))
+                            }
                             if (r is com.midknightltd.hybridkit.base.LinkResult.Linked) message = S("common.done")
                         }
                     }, Modifier.fillMaxWidth(), enabled = online, tag = "link")
