@@ -45,6 +45,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.cancelTicket
+import com.midknightltd.chalkticket.data.setState
+import androidx.compose.ui.platform.LocalContext
 import com.midknightltd.chalkticket.data.getModel
 import com.midknightltd.chalkticket.data.Customer
 import com.midknightltd.chalkticket.data.outOfDate
@@ -230,15 +233,38 @@ fun QueueScreen(core: Core, nav: Nav) {
             EmptyState(S("s2.empty"))
         }
         for (t in list) {
-            TicketCard(t, Dates.isOverdue(t.dueDate, today, t.state), core.outOfDate(t.id)) { nav.go(Route.Ticket(t.id)) }
+            QueueCard(core, nav, t, Dates.isOverdue(t.dueDate, today, t.state))
         }
     }
 }
 
+/**
+ * A queue card. A long press offers the quick actions of spec S2 (Android / iPhone) with the rules of section 16:
+ * "Mark ready" only for an in work, current version; "Print" only for an approved current version; "Picked up" only
+ * for ready; "Cancel ticket" for any open ticket, asked first as on S4.
+ */
+@Composable
+private fun QueueCard(core: Core, nav: Nav, t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean) {
+    val context = LocalContext.current
+    val outOfDate = core.outOfDate(t.id)
+    val current = core.workspace.value.versionsOf(t.id).firstOrNull()?.takeIf { !outOfDate }
+    var menu by remember { mutableStateOf(false) }
+    var askCancel by remember { mutableStateOf(false) }
+    Box {
+        TicketCard(t, overdue, outOfDate, onLongClick = { menu = true }) { nav.go(Route.Ticket(t.id)) }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (t.state == "in_work" && current != null) DropdownMenuItem(text = { Text(S("s2.markReady")) }, onClick = { menu = false; core.setState(t.id, "ready") })
+            if (current != null) DropdownMenuItem(text = { Text(S("common.print")) }, onClick = { menu = false; TicketPaper.print(context, core, t, current) })
+            if (t.state == "ready") DropdownMenuItem(text = { Text(S("s10.pickedUp")) }, onClick = { menu = false; nav.go(Route.Pickup(t.id)) })
+            DropdownMenuItem(text = { Text(S("s2.cancelTicket"), color = Tokens.pinRed) }, onClick = { menu = false; askCancel = true })
+        }
+    }
+    if (askCancel) AskDialog(S("s4.cancelAsk", "number" to t.number), { askCancel = false; core.cancelTicket(t.id) }, { askCancel = false })
+}
 
 @Composable
-fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean, onClick: () -> Unit) {
-    PaperCard(onClick = onClick, tag = "ticket:${t.number}") {
+fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    PaperCard(onClick = onClick, tag = "ticket:${t.number}", onLongClick = onLongClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             GarmentIcon(t.garment)
             Column(Modifier.weight(1f)) {

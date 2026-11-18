@@ -51,6 +51,12 @@ class LinkFlow(private val core: Core) {
         }
     }
 
+    /** "Use an existing shop": the same Google step; when that account has a shop, it opens at once (web: useExisting). */
+    suspend fun useExisting(token: suspend () -> String?) {
+        link(token)
+        if (v.value is LinkView.InUse) openIt()
+    }
+
     /** "Open it". */
     suspend fun openIt() = switchTo(move = false)
 
