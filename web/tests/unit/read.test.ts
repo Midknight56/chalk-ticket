@@ -49,7 +49,8 @@ describe('read', () => {
       { part: 'hem', op: 'shorten', side: 'none', unit: 'none', basis: 'unstated', quote: 'not in the note at all' },
     ]), source: 'cloud' }]);
     const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: 'trousers', earlier: [], unit: 'cm', deviceReady: false, newId });
-    expect(backend.calls).toHaveLength(1);
+    // The made up quote gets one repair turn (spec 5d); the fake has no second answer, so the first answer stands.
+    expect(backend.calls).toHaveLength(2);
     expect(backend.calls[0].mode).toBe('ONLY_IN_CLOUD');
     expect(r.readBy).toBe('cloud');
     expect(r.lines).toHaveLength(2);

@@ -9,6 +9,7 @@ import { smallChunks, wholeChunk } from '@shared/logic/chunk';
 import { checkRead, type Dropped, type WireLine } from '@shared/logic/check';
 import type { Clause, Garment, Line } from '@shared/logic/types';
 import readTxt from '@shared/prompts/read.txt?raw';
+import repairTxt from '@shared/prompts/repair.txt?raw';
 import limits from '@shared/rules/limits.json';
 import type { FittingRec, SecondReaderRec } from '../data/types';
 
@@ -65,13 +66,48 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
   for (let n = 0; n < chunks.length; n++) {
     i.onProgress?.(n + 1, chunks.length);
     const chunk = chunks[n];
-    const r = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt: readPrompt(i.garment, earlierText(i.earlier, chunk.text, whole ? EARLIER_CAP.whole : EARLIER_CAP.small, i.unit), chunk.text) }, {
-      ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}),
-    });
-    const origin = r.source === 'device' ? 'device' : 'cloud';
+    const prompt = readPrompt(i.garment, earlierText(i.earlier, chunk.text, whole ? EARLIER_CAP.whole : EARLIER_CAP.small, i.unit), chunk.text);
+    const base = { ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}) };
+    // The same side again, with no second sheet: the person already said yes to this read, and a repair adds only
+    // the model's own quotes.
+    const again = (side: string | null | undefined) => ({ ...base, consentGiven: true, mode: side === 'device' ? 'ONLY_ON_DEVICE' as const : 'ONLY_IN_CLOUD' as const });
+    const check = (answer: WireLine[], origin: 'device' | 'cloud') =>
+      checkRead({ answer, chunk: { text: chunk.text, start: chunk.start }, note: i.note, clauses: i.clauses, garment: i.garment, origin, newId: i.newId });
+    let r: Awaited<ReturnType<typeof router.run<{ lines: WireLine[] }>>>;
+    try {
+      r = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt }, base);
+    } catch (e) {
+      if (!(e instanceof HybridError) || e.kind !== 'bad_output') throw e;
+      // Spec 5c: an answer that is not JSON (or breaks the schema) is asked once more. A second bad answer leaves
+      // the chunk with no line, so R6 boxes its sentences, and the read goes on.
+      try {
+        r = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt }, again(e.source));
+      } catch (e2) {
+        if (!(e2 instanceof HybridError) || e2.kind !== 'bad_output') throw e2;
+        sources.add(e2.source === 'device' ? 'device' : 'cloud');
+        if (e2.modelName) models.add(e2.modelName);
+        continue;
+      }
+    }
+    let origin: 'device' | 'cloud' = r.source === 'device' ? 'device' : 'cloud';
+    let c = check(r.value?.lines ?? [], origin);
+    // Spec 5d (call C4), once per chunk: quotes not in the note go back once on the same side, after the C1 prompt
+    // and a blank line. The repaired answer replaces the first; a line that still fails is dropped (R6 boxes its
+    // sentence). A repair call that fails keeps the first answer.
+    const failed = c.dropped.filter((d) => d.reason === 'quote_not_in_note');
+    if (failed.length) {
+      const repair = repairTxt.trimEnd().replace('{N}', () => String(failed.length)).replace('{LIST}', () => failed.map((d) => `- "${d.quote}"`).join('\n'));
+      try {
+        const fixed = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt: `${prompt}\n\n${repair}` }, again(r.source));
+        r = fixed;
+        origin = fixed.source === 'device' ? 'device' : 'cloud';
+        c = check(fixed.value?.lines ?? [], origin);
+      } catch (e) {
+        if (!(e instanceof HybridError) || e.kind === 'app_check') throw e;
+      }
+    }
     sources.add(origin);
     if (r.modelName) models.add(r.modelName);
-    const c = checkRead({ answer: r.value?.lines ?? [], chunk: { text: chunk.text, start: chunk.start }, note: i.note, clauses: i.clauses, garment: i.garment, origin, newId: i.newId });
     lines.push(...c.lines);
     dropped.push(...c.dropped);
   }
