@@ -1,5 +1,6 @@
 import ChalkLogic
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The More tab: History, Ledger, Settings, About.
 struct MoreScreen: View {
@@ -7,7 +8,7 @@ struct MoreScreen: View {
   var showGate: () -> Void
   @State private var path = NavigationPath()
 
-  enum Page: Hashable { case history, ledger, settings, about, customers }
+  enum Page: Hashable { case history, ledger, settings, about, customers, sent }
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -33,6 +34,7 @@ struct MoreScreen: View {
         case .settings: SettingsScreen(showGate: showGate)
         case .about: AboutScreen()
         case .customers: CustomersScreen()
+        case .sent: LastSentScreen()
         }
       }
       .workRoutes($path, showGate: showGate)
@@ -45,6 +47,7 @@ struct MoreScreen: View {
       case "S15": path.append(Page.settings)
       case "S16": path.append(Page.about)
       case "S19": path.append(Page.settings); path.append(Page.customers)
+      case "S17": path.append(Page.settings); path.append(Page.sent)
       default: break
       }
     }
@@ -59,6 +62,12 @@ struct SettingsScreen: View {
   @State private var typing = false
   @State private var typed = ""
   @State private var deleteFailed = false
+  @State private var includeCustomers = false
+  @State private var exporting: BackupFile?
+  @State private var importing = false
+  @State private var opened: (data: Data, result: BackupOpen)?
+  @State private var message: String?
+  @State private var askClear = false
 
   var body: some View {
     if let shop = app.shop {
@@ -81,9 +90,25 @@ struct SettingsScreen: View {
           }
           Toggle(T("s15.deviceOnly"), isOn: binding(shop, \.deviceOnly))
           Toggle(T("s15.secondReader"), isOn: binding(shop, \.secondReader))
+          LabeledContent(T("s15.cloudModels"), value: app.config.modelList("model_step_down").joined(separator: ", "))
+          LabeledContent(T("s15.cloudSteps"), value: shop.deviceOnly || !app.config.isCloudOn ? T("chip.model.deviceOnly") : T("s15.cloudOn"))
         } header: { header(T("s15.models")) }
         Section {
+          Text(T("s15.whatGoesUp.text")).font(.subheadline)
+          NavigationLink(T("s15.showLast"), value: MoreScreen.Page.sent)
+        } header: { header(T("s15.whatGoesUp")) }
+        Section {
           NavigationLink(T("s15.customers"), value: MoreScreen.Page.customers)
+          Toggle(T("s15.backupCustomers"), isOn: $includeCustomers)
+          Button(T("s15.backup")) {
+            exporting = app.backupData(includeCustomers: includeCustomers).map(BackupFile.init)
+            if exporting == nil { message = T("s15.backupFailed") }
+          }
+          .accessibilityIdentifier("backup-save")
+          Button(T("s15.openBackup")) { importing = true }.accessibilityIdentifier("backup-open")
+          if let opened { openedRow(opened.data, opened.result) }
+          if let message { Notice(text: message).accessibilityIdentifier("data-message") }
+          Button(T("s15.clear"), role: .destructive) { askClear = true }.accessibilityIdentifier("clear-device")
           Toggle(T("s15.shareUsage"), isOn: binding(shop, \.shareUsage))
           Button(T("s15.delete"), role: .destructive) { askDelete = true }
             .accessibilityIdentifier("delete-my-data")
@@ -103,6 +128,47 @@ struct SettingsScreen: View {
         }
       }
       .sheet(isPresented: $typing) { deleteSheet }
+      .alert(app.clearAsk ? T("s15.clearAsk") : T("s15.clear") + "?", isPresented: $askClear) {
+        Button(T("common.cancel"), role: .cancel) {}
+        Button(T("s15.clear"), role: .destructive) { app.clearDevice() }
+      }
+      .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }), document: exporting,
+                    contentType: .json, defaultFilename: "chalk-ticket-backup.json") { result in
+        let ok = app.saveBackup(includeCustomers: includeCustomers) { _ in _ = try result.get() }
+        message = T(ok ? "s15.backupSaved" : "s15.backupFailed")
+        exporting = nil
+      }
+      .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+        guard case let .success(url) = result else { return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let data = (try? Data(contentsOf: url)) ?? Data()
+        message = nil
+        opened = (data, app.openBackup(data))
+      }
+    }
+  }
+
+  /// The opened file: its summary and Merge, or why it cannot be used.
+  @ViewBuilder
+  private func openedRow(_ data: Data, _ result: BackupOpen) -> some View {
+    switch result {
+    case .tooBig: Notice(text: T("s15.backupTooBig"), error: true)
+    case .mismatch: Notice(text: T("s15.backupMismatch"), error: true)
+    case let .ready(p):
+      VStack(alignment: .leading, spacing: Tokens.Space.m) {
+        Text(T("s15.backupSummary", ["n": "\(p.tickets)", "newer": "\(p.newerHere)"]))
+        Button(T("s15.merge")) {
+          if let c = app.mergeBackup(data) {
+            message = T("s15.backupCounts", ["added": "\(c.added)", "same": "\(c.same)", "conflict": "\(c.conflict)", "invalid": "\(c.invalid)"])
+          } else {
+            message = T("s15.backupMismatch")
+          }
+          opened = nil
+        }
+        .buttonStyle(StitchButtonStyle())
+        .accessibilityIdentifier("backup-merge")
+      }
     }
   }
 
@@ -180,6 +246,7 @@ struct AboutScreen: View {
         .accessibilityIdentifier("usage-names")
         SectionTitle(text: T("s16.licences"))
         Text(T("s16.noLicences"))
+        if let code = Privacy.codeURL { Link(T("s16.codeLink"), destination: code).tint(Tokens.leaf) }
       }
       .foregroundStyle(Tokens.ink)
       .padding(Tokens.edge)

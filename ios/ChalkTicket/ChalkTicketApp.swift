@@ -61,7 +61,7 @@ struct RootView: View {
     switch Launch.screen {
     case "S0": showGate = true
     case "S13", "S13e", "S13p": tab = .prices
-    case "More", "S12", "S14", "S15", "S16", "S19": tab = .more
+    case "More", "S12", "S14", "S15", "S16", "S17", "S19": tab = .more
     default: break
     }
   }

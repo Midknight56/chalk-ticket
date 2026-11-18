@@ -1,4 +1,6 @@
+import ChalkLogic
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// S17. What goes up: the exact text that will leave the device, and its size, before it leaves. Send, Not this time,
 /// Device model only. Consent is bound to this exact text.
@@ -41,4 +43,44 @@ struct WhatGoesUpSheet: View {
       .navigationBarTitleDisplayMode(.inline)
     }
   }
+}
+
+/// S17 read only (spec S17, Android ScreensMore.kt SentScreen): the last text that left this device and when.
+struct LastSentScreen: View {
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: Tokens.gap) {
+        if let last = app.read.lastSent {
+          Text(T("s17.lastAt", ["time": PaperSheet.time(last.at)])).foregroundStyle(Tokens.ink)
+          Text(last.text)
+            .font(.footnote.monospaced())
+            .foregroundStyle(Tokens.ink)
+            .padding(Tokens.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+            .textSelection(.enabled)
+            .accessibilityIdentifier("last-payload")
+          Text(T("s17.size", ["n": "\(last.text.utf8.count)"])).foregroundStyle(Tokens.ink)
+          Text(T("s17.notSent")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+        } else {
+          Text(T("s17.nothing")).foregroundStyle(Tokens.ink).accessibilityIdentifier("nothing-sent")
+        }
+      }
+      .padding(Tokens.edge)
+    }
+    .background(Tokens.paper)
+    .navigationTitle(T("s17.title"))
+  }
+}
+
+/// The backup bytes for the save panel.
+struct BackupFile: FileDocument {
+  static let readableContentTypes: [UTType] = [.json]
+  var data: Data
+
+  init(data: Data) { self.data = data }
+  init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+  func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
