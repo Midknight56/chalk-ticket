@@ -109,3 +109,45 @@ export async function measure(page) {
     return [...new Set(out)];
   }, { GUTTER, GAP });
 }
+
+/**
+ * Covered buttons, at any screen size: each enabled control is scrolled into view, and the element at its centre
+ * must be that control (or inside it, or its own label). Every scroll is put back after. Returns lines like
+ *   'covered: "Send" by "div.sheet-backdrop"'
+ * and the number of controls it checked as `.checked`, so a run that checked nothing shows as 0, not as a pass.
+ */
+export async function covered(page) {
+  return page.evaluate(() => {
+    const out = [];
+    const seen = (el) => {
+      const s = getComputedStyle(el);
+      if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 2 && r.height > 2;
+    };
+    const name = (el) => (el.innerText || el.getAttribute('aria-label') || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    const tag = (el) => name(el) || `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : ''}`;
+    const ctl = [...document.querySelectorAll('button, a[href], [role="button"], [role="tab"], input:not([type="hidden"]), select, textarea')]
+      .filter(seen)
+      .filter((el) => !el.disabled && el.getAttribute('aria-disabled') !== 'true')
+      .filter((el) => !el.closest('[aria-hidden="true"], [inert]'));
+    const scrolled = [document.scrollingElement, ...document.querySelectorAll('body *')]
+      .filter((e) => e && (e.scrollTop || e.scrollLeft || e.scrollHeight > e.clientHeight + 1))
+      .map((e) => [e, e.scrollTop, e.scrollLeft]);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    for (const c of ctl) {
+      c.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      const r = c.getBoundingClientRect();
+      const x = Math.min(Math.max(r.left + r.width / 2, 0), W - 1);
+      const y = Math.min(Math.max(r.top + r.height / 2, 0), H - 1);
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || hit === c || c.contains(hit) || hit.contains(c)) continue;
+      const label = hit.closest('label');
+      if (label && label.contains(c)) continue;
+      out.push(`covered: "${tag(c)}" by "${tag(hit)}"`);
+    }
+    for (const [e, t, l] of scrolled) { e.scrollTop = t; e.scrollLeft = l; }
+    return { faults: [...new Set(out)], checked: ctl.length };
+  }).then(({ faults, checked }) => Object.assign(faults, { checked }));
+}

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
 import { startSideChrome } from '../../../tools/gates/chrome_side.mjs';
-const { PHONE, measure, noBuiltInModel } = await import('./phone-layout.mjs');
+const { PHONE, measure, covered, noBuiltInModel } = await import('./phone-layout.mjs');
 const MOBILE = process.env.PHONE === '1'; // phone size: 390 x 844, touch, phone browser name
 const layoutAll = [];
 
@@ -42,8 +42,11 @@ async function step(n, says, run) {
   const shot = `step-${String(n).replace(/\W/g, '_')}.png`;
   await page.screenshot({ path: join(OUT, shot), fullPage: true }).catch(() => undefined);
   const layout = MOBILE ? await measure(page).catch((e) => [`measure failed: ${e.message}`]) : [];
-  layoutAll.push({ step: n, shot, layout });
-  if (MOBILE) writeFileSync(join(OUT, 'layout.json'), JSON.stringify(layoutAll, null, 2));
+  // At both sizes: every enabled button on the screen must be the top element at its centre, or a stranger cannot press it.
+  const cover = await covered(page).catch((e) => [`covered check failed: ${e.message.split('\n')[0]}`]);
+  missing.push(...cover);
+  layoutAll.push({ step: n, shot, layout, covered: cover, buttonsChecked: cover.checked ?? 0 });
+  writeFileSync(join(OUT, 'layout.json'), JSON.stringify(layoutAll, null, 2));
   if (layout.length) console.log(`  layout step ${n}: ${layout.join(' | ')}`);
   rows.push({ step: n, says, happened, pass: missing.length === 0, missing, shot: join(OUT, shot), at: secs() });
   console.log(`${missing.length ? 'FAIL' : 'PASS'} step ${n} at ${secs()} s: ${happened}${missing.length ? ' | missing: ' + missing.join('; ') : ''}`);
