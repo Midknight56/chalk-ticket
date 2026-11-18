@@ -11,6 +11,7 @@ struct ReviewScreen: View {
   @State private var editing: LineDraft?
   @State private var showDropped = false
   @State private var noteOpen = true
+  @State private var pointAt: String?
 
   var body: some View {
     if let ticket = app.ticket(ticketId), let fitting = app.fittings(ticketId).first(where: { $0.id == fittingId }) {
@@ -27,7 +28,8 @@ struct ReviewScreen: View {
     let pinsLeft = pins.lines.values.flatMap { $0 }.filter { $0.colour == "red" }.count
     let progress = app.read.progress[fittingId]
     let readNothing = !["none", "manual"].contains(fitting.readBy ?? "none") && fitting.lines.isEmpty && progress == nil
-    return ScrollView {
+    let nothing = live.isEmpty && (fitting.remarks ?? []).isEmpty
+    return ScrollViewReader { scroll in ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         noteCard(ticket, fitting, pins: pins, locked: locked)
         if let p = progress {
@@ -51,6 +53,11 @@ struct ReviewScreen: View {
                    answer: { pin, code in answer(ticket, fitting, line, pin, code) },
                    edit: { editing = LineDraft(line: line, clause: nil) },
                    remove: { update(ticket, fitting) { $0.lines[$0.lines.firstIndex { $0.id == line.id }!].status = "rejected" } })
+            .outlined(pointAt == line.id)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("line-card")
+            .accessibilityValue(pointAt == line.id ? "pointed" : "")
+            .id(line.id)
         }
         if !locked {
           Button(T("s6.addLine")) { editing = LineDraft(line: nil, clause: nil) }
@@ -67,21 +74,24 @@ struct ReviewScreen: View {
         if locked {
           Label(T("s6.locked"), systemImage: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
         } else {
+          let why = confirmWhy(fitting, pins: pins, progress: progress, nothing: nothing, scroll: scroll)
           Button(T("s6.confirm")) {
             if app.confirmFitting(ticket, fitting) { dismiss() }
           }
           .buttonStyle(StitchButtonStyle())
-          .disabled(!pins.canConfirm || progress != nil || (live.isEmpty && (fitting.remarks ?? []).isEmpty))
+          .disabled(!pins.canConfirm || progress != nil || nothing)
+          .tapWhenGreyed(why?.go)
+          .accessibilityIdentifier("confirm-lines")
+          if let why { WhyLine(text: why.text, go: why.go) }
           if !(fitting.noteText ?? "").isEmpty && progress == nil {
             Button(T("s6.readAgain")) { app.read.start(ticketId, fittingId) }
               .buttonStyle(StitchButtonStyle(filled: false))
               .accessibilityIdentifier("read-again")
           }
-          if !pins.canConfirm { Text(T("s9.blocked.pins")).font(.footnote).foregroundStyle(Tokens.pinRed) }
         }
       }
       .padding(Tokens.edge)
-    }
+    } }
     .background(Tokens.paper)
     .navigationTitle(T("s6.title"))
     .navigationBarTitleDisplayMode(.inline)
@@ -142,13 +152,38 @@ struct ReviewScreen: View {
         .padding(Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.chip).stroke(boxed ? Tokens.pinRed : .clear, lineWidth: Tokens.Stroke.bold))
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.chip).fill(pointAt == c.id ? Tokens.pinRed.opacity(Tokens.Opacity.point) : .clear))
+        .id(c.id)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(pointAt == c.id ? "pointed" : "")
         .accessibilityHint(boxed ? T("pin.R6") : "")
       }
     }
   }
 
+  /// Why "Confirm lines" is greyed, and where a tap goes: the reading in progress (no tap), the first red pin, or a
+  /// new line when there is nothing to confirm.
+  private func confirmWhy(_ fitting: Fitting, pins: PinResult, progress: ReadService.Progress?, nothing: Bool,
+                          scroll: ScrollViewProxy) -> (text: String, go: (() -> Void)?)? {
+    if let p = progress { return (T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), nil) }
+    if !pins.canConfirm {
+      let red = fitting.lines.first { (pins.lines[$0.id] ?? []).contains { $0.colour == "red" } }?.id
+        ?? (fitting.review?.clauses ?? []).first { pins.clauses[$0.id] != nil }?.id
+      return (T("s9.blocked.pins"), red.map { id in { point(id, scroll) } })
+    }
+    if nothing { return ("Add a line first.", { editing = LineDraft(line: nil, clause: nil) }) } // words-ok: no key
+    return nil
+  }
+
+  /// Scrolls to the place a greyed button needs and marks it until the tailor answers a pin or changes a line.
+  private func point(_ id: String, _ scroll: ScrollViewProxy) {
+    noteOpen = true
+    withAnimation { scroll.scrollTo(id, anchor: .center) }
+    pointAt = id
+  }
+
   private func update(_ ticket: Ticket, _ fitting: Fitting, _ change: (inout Fitting) -> Void) {
+    pointAt = nil
     var f = fitting
     change(&f)
     app.saveFitting(ticket, f)
@@ -167,6 +202,7 @@ struct ReviewScreen: View {
   /// One pin answer: the shared answer logic changes the fitting; the tailor only picks.
   private func answer(_ ticket: Ticket, _ fitting: Fitting, _ line: Line, _ pin: Pin, _ code: String) {
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    pointAt = nil
     let clauses = (fitting.review?.clauses ?? []).map { (id: $0.id, start: $0.start, end: $0.end) }
     guard let r = try? Answers(app.rules).apply(fitting: fitting, pin: AnswerPin(rule: pin.rule, vars: pin.vars, lineId: line.id),
                                                  answer: code, clauses: clauses, newId: { ULID.make() }) else { return }

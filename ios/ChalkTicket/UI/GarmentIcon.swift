@@ -41,7 +41,8 @@ nonisolated struct GarmentDrawing: Shape {
       case .quad(let cx, let cy, let x, let y): path.addQuadCurve(to: p(x, y), control: p(cx, cy))
       case .close: path.closeSubpath()
       case .circle(let x, let y, let r):
-        path.addEllipse(in: CGRect(x: f.x + (x - r) * f.scale, y: f.y + (y - r) * f.scale, width: 2 * r * f.scale, height: 2 * r * f.scale))
+        let across = (r + r) * f.scale
+        path.addEllipse(in: CGRect(x: f.x + (x - r) * f.scale, y: f.y + (y - r) * f.scale, width: across, height: across))
       }
     }
     return path

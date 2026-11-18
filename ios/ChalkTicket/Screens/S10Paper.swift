@@ -39,10 +39,13 @@ struct PaperScreen: View {
           Button(T("common.print")) { printPdf() }
             .buttonStyle(StitchButtonStyle(filled: false))
             .disabled(outOfDate || pdf == nil)
+            .accessibilityIdentifier("print")
           if let pdf {
-            ShareLink(item: pdf) { Text(T("s10.pdf")) }.buttonStyle(StitchButtonStyle(filled: false))
+            ShareLink(item: pdf) { Text(T("s10.pdf")) }.buttonStyle(StitchButtonStyle(filled: false)).disabled(outOfDate)
           }
         }
+        // The sheet's own out of date band may be scrolled away; the reason sits under the greyed Print too.
+        if outOfDate { WhyLine(text: T("s10.outOfDate")) }
       }
       .padding(Tokens.edge)
     }
