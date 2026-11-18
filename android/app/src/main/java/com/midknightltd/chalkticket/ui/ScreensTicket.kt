@@ -158,14 +158,15 @@ fun PriceRows(core: Core, sub: Long, rush: Long, tax: Long, total: Long, showRus
 fun MoneyRow(label: String, value: String, strong: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = if (strong) Type.bodyStrong else Type.body, modifier = Modifier.weight(1f))
-        Text(value, style = if (strong) Type.amount else Type.monoBody)
+        Text(value, style = if (strong) Type.amount else Type.monoBody, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun FittingRow(f: StoredFitting, onClick: () -> Unit) {
     PaperCard(onClick = onClick, tag = "fitting:${f.seq}") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+        // The source chips go under the name when the font is large, so "Fitting 1" never breaks in the middle.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.tight), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(S("s4.fittingRow", "n" to f.seq), style = Type.label, modifier = Modifier.weight(1f))
             when (f.readBy) {
                 "device" -> SourceChip(AnswerSide.DEVICE)
@@ -255,7 +256,7 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
         Text(S("s5.privacy"), style = Type.small)
         when (reader) {
             Reader.DEVICE -> Text(S("s5.who.device"), style = Type.body.copy(color = Tokens.leaf), modifier = Modifier.testTag("s5:who"))
-            Reader.CLOUD, Reader.QUEUE -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Reader.CLOUD, Reader.QUEUE -> FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(S("s5.who.cloud"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("s5:who"))
                 LinkButton(S("s5.who.cloudLink"), { nav.go(Route.Sent) })
             }

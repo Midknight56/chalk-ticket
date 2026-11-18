@@ -570,7 +570,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                 PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.weight(1f))
             }
         }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (l in langs) ChoiceChip(S("lang.$l"), lang == l, { lang = l }, tag = "lang:$l")
         }
         Column(Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.rule, Tokens.ink).padding(Tokens.edge).testTag("copy"), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {

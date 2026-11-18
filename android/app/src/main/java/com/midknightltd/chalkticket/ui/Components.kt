@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -145,7 +144,7 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.label, maxLines = 1)
+        Text(text, style = Type.label, textAlign = TextAlign.Center)
     }
 }
 
@@ -214,7 +213,7 @@ fun BarChip(text: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier,
             Modifier.background(Tokens.card, RoundedCornerShape(18.dp)).border(1.dp, tone, RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text, style = Type.small.copy(color = tone, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, style = Type.small.copy(color = tone, fontSize = 12.sp), textAlign = TextAlign.Center)
         }
     }
 }
@@ -330,7 +329,7 @@ fun NavRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, va
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = Type.body.copy(color = if (enabled) Tokens.ink else Tokens.inkSoft), modifier = Modifier.weight(1f))
-        if (value != null) Text(value, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Tokens.gap))
+        if (value != null) Text(value, style = Type.small, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = Tokens.gap))
         Text("›", style = Type.heading.copy(color = Tokens.inkSoft), modifier = Modifier.padding(start = Tokens.inner))
     }
 }

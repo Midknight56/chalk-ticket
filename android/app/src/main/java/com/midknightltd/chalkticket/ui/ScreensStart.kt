@@ -243,9 +243,9 @@ fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, ou
             GarmentIcon(t.garment)
             Column(Modifier.weight(1f)) {
                 Text(t.number, style = Type.amount)
-                Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body, maxLines = 1)
+                Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body)
             }
-            Column(horizontalAlignment = Alignment.End) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Text(dayText(t.dueDate), style = Type.label.copy(color = if (overdue) Tokens.pinRed else Tokens.ink))
                 Text(S("state.${t.state}"), style = Type.small)
             }
@@ -305,7 +305,9 @@ fun NewTicketScreen(core: Core, nav: Nav, editId: String?) {
         }
         if (garment == null) Text(S("s3.pickGarment"), style = Type.small)
         val garments = listOf("trousers", "jeans", "skirt", "dress", "jacket", "coat", "shirt", "other")
-        for (rowItems in garments.chunked(4)) {
+        // Four tiles a row, two when the phone's font is large, so a garment name never breaks in the middle.
+        val perRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 4
+        for (rowItems in garments.chunked(perRow)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 for (g in rowItems) GarmentTile(g, garment == g, Modifier.weight(1f)) { garment = g }
             }
@@ -345,7 +347,7 @@ private fun GarmentTile(g: String, selected: Boolean, modifier: Modifier, onClic
         verticalArrangement = Arrangement.spacedBy(Tokens.tight),
     ) {
         GarmentIcon(g, size = Tokens.garmentIcon)
-        Text(S("garment.$g"), style = Type.small.copy(color = Tokens.ink), textAlign = TextAlign.Center, maxLines = 1)
+        Text(S("garment.$g"), style = Type.small.copy(color = Tokens.ink), textAlign = TextAlign.Center)
     }
 }
 
