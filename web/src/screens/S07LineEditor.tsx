@@ -38,7 +38,7 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
   const showCloth = op === 'let_out' || op === 'lengthen' || open.cloth;
   const units: ('cm' | 'in')[] = shopUnit === 'cm' ? ['cm', 'in'] : ['in', 'cm'];
 
-  async function save() {
+  async function save(addToNote = false) {
     const e: Record<string, string> = {};
     if (!part) e.part = t('s7.part');
     if (!op) e.op = t('s7.do');
@@ -51,7 +51,7 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
     if (Object.keys(e).length) return;
     const parsed = ok ? parseAmountField(amount) : null;
     const value = parsed && parsed.ok ? parsed.value.num / parsed.value.den : undefined;
-    const next = a.work.putLine(f, {
+    let next = a.work.putLine(f, {
       ...(l ? { id: l.id } : {}), part: part as Line['part'], op: op as Line['op'], side: (sided === 'never' ? 'none' : side || 'none') as Line['side'],
       ...(value !== undefined ? { amount: value, amountText: amount.trim() } : {}), unit: unit || 'none', basis, ...(remark.trim() ? { remark: remark.trim() } : {}),
       ...(open.clause && !l ? { quoteStart: open.clause.start, quoteEnd: open.clause.end } : {}),
@@ -59,6 +59,10 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
     if (showCloth && cloth.trim()) {
       const c = parseAmountField(cloth);
       if (c.ok) await a.work.setAllowance(tk, { part: part as Line['part'], side: side === 'left' || side === 'right' ? side : 'none', amount: c.value.num / c.value.den, unit: clothUnit });
+    }
+    if (addToNote) {
+      const lineId = l?.id ?? next.lines.find((x) => !f.lines.some((y) => y.id === x.id))?.id;
+      if (lineId) next = a.work.addToNote(next, lineId);
     }
     await onSave(next);
   }
@@ -115,7 +119,9 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
       <label class="field">{t('s7.remark')}<input value={remark} maxLength={120} onInput={(e) => setRemark((e.target as HTMLInputElement).value)} /></label>
       <div class="row end">
         <button type="button" class="btn" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" class="btn main" onClick={save}>{t('common.save')}</button>
+        {/* 16.A15 S7: a line with no note source can put its instruction in the note, linked. */}
+        {!quote && <button type="button" class="btn" onClick={() => void save(true)}>{t('s7.addToNote')}</button>}
+        <button type="button" class="btn main" onClick={() => void save()}>{t('common.save')}</button>
       </div>
     </Sheet>
   );
