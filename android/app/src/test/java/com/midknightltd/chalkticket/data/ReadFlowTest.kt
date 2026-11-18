@@ -22,17 +22,16 @@ import kotlin.test.fail
 class ReadFlowTest {
     @BeforeTest fun setUp() = TestShared.install()
 
-    private fun answer(quote: String, part: String, op: String, side: String, cm: Int) = FakeAnswer(
-        "read_note", match = quote,
-        obj = Json.parseToJsonElement("""{"lines":[{"part":"$part","op":"$op","side":"$side","amount":$cm,"unit":"cm","basis":"unstated","quote":"$quote"}]}"""),
-    )
-
     @Test fun aDeviceReadMakesLinesThatFitTheSchema() = runTest {
         // A plain child scope: advanceUntilIdle runs it, which it does not do for backgroundScope.
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         val w = DebugWorld(
             scope, FakeDeviceControl(DeviceStatus.AVAILABLE), FakeWorld(deviceAvailable = true),
-            answers = listOf(answer("Shorten left leg 2 cm", "leg_hem", "shorten", "left", 2), answer("Take in waist 3 cm", "waist", "take_in", "none", 3)),
+            // Spec 6c: two short sentences (joined 280 or less) are one chunk, so one answer holds both lines.
+            answers = listOf(FakeAnswer(
+                "read_note", match = "Shorten left leg 2 cm",
+                obj = Json.parseToJsonElement("""{"lines":[{"part":"leg_hem","op":"shorten","side":"left","amount":2,"unit":"cm","basis":"unstated","quote":"Shorten left leg 2 cm"},{"part":"waist","op":"take_in","side":"none","amount":3,"unit":"cm","basis":"unstated","quote":"Take in waist 3 cm"}]}"""),
+            )),
             config = mutableMapOf("cloud_enabled" to "false"),
         )
         val core = w.core

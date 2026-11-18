@@ -638,6 +638,21 @@ class Core(env0: Env) {
         readJobs[ticketId] = env.scope.launch { runRead(ticketId, fittingId, again) }
     }
 
+    /** "Read the rest" (spec 6c step 4): the next chunk of a read that stopped at 12, kept on this device; null when none. */
+    fun restOf(fittingId: String): Int? = env.prefs.getString("read.rest.$fittingId")?.toIntOrNull()
+
+    private fun setRest(fittingId: String, next: Int?) = env.prefs.putString("read.rest.$fittingId", next?.toString())
+
+    /** Reads the next 12 chunks of the draft onto it. */
+    fun readRest(ticketId: String, fittingId: String) {
+        val from = restOf(fittingId) ?: return
+        val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
+        if (f.confirmed || f.noteText.isBlank()) return
+        usage.count("note_read_start")
+        readJobs[ticketId]?.cancel()
+        readJobs[ticketId] = env.scope.launch { runRead(ticketId, fittingId, again = false, from = from) }
+    }
+
     /** "Use new lines": the waiting reading replaces only the model's untouched proposals (Lines.useNew). */
     fun useNewLines(ticketId: String, fittingId: String): Boolean {
         val p = proposalsFlow.value[fittingId] ?: return false
@@ -669,7 +684,7 @@ class Core(env0: Env) {
 
     fun addByHand(ticketId: String, rawNote: String): StoredFitting? = newFitting(ticketId, rawNote, readBy = "manual")
 
-    private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false) {
+    private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false, from: Int = 0) {
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
         var cloud = cloudState() == CloudState.ON
         val ready = gate.isReady
@@ -685,7 +700,14 @@ class Core(env0: Env) {
             }
         }
         when {
-            ready -> readParts(ticketId, fittingId, Chunk.splitClauses(f.noteText), small = true, force = if (cloud) null else Side.DEVICE, again = again)
+            ready -> {
+                // Spec 6c step 4: chunks of one or two sentences, at most 12 in one go; the rest waits for "Read the rest".
+                val all = Chunk.smallChunks(f.noteText)
+                val start = from.coerceIn(0, all.size)
+                val parts = all.drop(start).take(chunksPerRead)
+                readParts(ticketId, fittingId, parts, small = true, force = if (cloud) null else Side.DEVICE, again = again,
+                    rest = (start + parts.size).takeIf { it < all.size })
+            }
             cloud && online -> readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, again = again)
             // A second reading with no signal waits for a tap: the queued read only fills an empty draft.
             again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = cloud)) }
@@ -708,7 +730,9 @@ class Core(env0: Env) {
         return HandlerResult.Done(null)
     }
 
-    private suspend fun readParts(ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?, again: Boolean = false) {
+    private val chunksPerRead: Int by lazy { Shared.json("rules/limits.json").getValue("chunksPerRead").jsonPrimitive.content.toInt() }
+
+    private suspend fun readParts(ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?, again: Boolean = false, rest: Int? = null) {
         val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
         val note = fit.noteText
         val garment = Garment.fromString(ws.value.tickets[ticketId]?.garment ?: "other")
@@ -756,6 +780,7 @@ class Core(env0: Env) {
                 }
             }
         }
+        setRest(fittingId, rest)
         readsFlow.update { it + (ticketId to ReadProgress(fittingId, parts.size, parts.size, running = false, signalLostParts = lost, lastFailure = lastFailure)) }
         if (lastFailure == null) usage.count("note_read_end") else usage.count("note_read_fail")
     }

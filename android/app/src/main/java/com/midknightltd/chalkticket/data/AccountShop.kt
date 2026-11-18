@@ -4,6 +4,7 @@ import com.midknightltd.hybridkit.base.LinkResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /** Another account's shop as read from Firestore (customers never leave a device, so none are here). */
 data class ShopTree(
@@ -13,6 +14,28 @@ data class ShopTree(
     val versions: Map<String, List<Version>>,
     val priceRows: List<PriceRowRec>,
 )
+
+/** A queue or account search match: number or label (any case), or the garment id. */
+fun ticketMatches(t: Ticket, search: String): Boolean {
+    val q = search.trim()
+    return q.isNotEmpty() && (t.number.contains(q, true) || t.label.contains(q, true) || t.garment.contains(q.lowercase()))
+}
+
+/** "Search all tickets" with signal (16.A15 S2): the account's matching tickets this device lacks come down as they are. */
+fun Core.searchAccount(search: String) {
+    if (!online || search.isBlank()) return
+    env.scope.launch {
+        val tree = env.account.searchTickets(search.trim()) ?: return@launch
+        saveRaw({ ws ->
+            val missing = tree.tickets.filter { it.id !in ws.tickets }
+            ws.copy(
+                tickets = ws.tickets + missing.associateBy { it.id },
+                fittings = ws.fittings + missing.associate { it.id to tree.fittings[it.id].orEmpty() },
+                versions = ws.versions + missing.associate { it.id to tree.versions[it.id].orEmpty() },
+            )
+        })
+    }
+}
 
 /** What S15 shows after "Link this shop". */
 sealed interface LinkView {

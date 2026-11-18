@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.approvedOffline
 import com.midknightltd.chalkticket.data.forkOf
 import com.midknightltd.chalkticket.data.approve
 import com.midknightltd.chalkticket.data.approveBlocker
@@ -295,6 +296,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
             Text(v.id, style = Type.idTiny)
             Text(S("s10.lastChecked", "time" to timeText(core.now())), style = Type.small)
             if (!online) Text(S("s10.offline"), style = Type.small.copy(color = Tokens.pinRed))
+            if (core.approvedOffline(id, v.id)) Text(S("s10.offlineApproval"), style = Type.small.copy(color = Tokens.pinRed))
             if (v.customerAgreedAt == null) Text(S("s10.noAgreement"), style = Type.small)
             Text(S("s10.approvedAt", "time" to timeText(v.approvedAt)), style = Type.small)
             Text(S("s10.sr", "state" to S(when (v.secondReader) { "agreed" -> "s10.sr.agrees"; "differs" -> "s10.sr.differs"; else -> "s10.sr.notRun" })), style = Type.small)

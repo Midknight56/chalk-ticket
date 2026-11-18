@@ -100,6 +100,9 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
             }
         }
         if (progress?.waitingCloud == true) Band(S("s6.waitingCloud"), red = false)
+        if (!f.confirmed && !readOn && core.restOf(fittingId) != null) {
+            TapeButton(S("s6.readRest"), { core.readRest(id, fittingId) }, Modifier.fillMaxWidth(), tag = "s6:readRest")
+        }
         if (!f.confirmed && !readOn && proposals.containsKey(fittingId)) {
             TapeButton(S("s6.useNew"), { core.useNewLines(id, fittingId) }, Modifier.fillMaxWidth())
         }

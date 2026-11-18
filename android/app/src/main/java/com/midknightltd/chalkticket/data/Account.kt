@@ -35,6 +35,8 @@ interface Account {
     suspend fun peekShop(credential: Any): ShopTree?
     /** Signs in as the account behind [credential]. Its user id, or null when that failed. */
     suspend fun signInWith(credential: Any): String?
+    /** "Search all tickets" (16.A15 S2): this account's tickets that match, with their fittings and versions. Null when unread. */
+    suspend fun searchTickets(search: String): ShopTree? = null
 }
 
 /** No account at all (tests, captures, and a first run before sign in works). */
@@ -114,6 +116,17 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     /** The other account's user id for [signInWith]; null means the sign in fails. */
     var otherUid: String? = "uid-account"
     override suspend fun peekShop(credential: Any): ShopTree? = otherShop
+
+    /** Test hook: what this account holds for "Search all tickets", and each search asked of it. */
+    @Volatile var accountTree: ShopTree? = null
+    val searches: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    override suspend fun searchTickets(search: String): ShopTree? {
+        searches += search
+        val tree = accountTree ?: return null
+        val found = tree.tickets.filter { ticketMatches(it, search) }
+        val ids = found.map { it.id }.toSet()
+        return ShopTree(null, found, tree.fittings.filterKeys { it in ids }, tree.versions.filterKeys { it in ids }, emptyList())
+    }
     override suspend fun signInWith(credential: Any): String? = otherUid?.also { s.value = SignInState.SignedIn(it, null) }
 }
 
@@ -154,21 +167,26 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     override suspend fun peekShop(credential: Any): ShopTree? =
         (credential as? com.google.firebase.auth.AuthCredential)?.let { c -> kit.peek(c) { db, uid -> readTree(db, uid) } }
 
+    override suspend fun searchTickets(search: String): ShopTree? = runCatching {
+        val uid = kit.auth.currentUser?.uid ?: return null
+        readTree(kit.firestore, uid) { ticketMatches(it, search) }
+    }.getOrNull()
+
     override suspend fun signInWith(credential: Any): String? =
         ((credential as? com.google.firebase.auth.AuthCredential)?.let { kit.signInWith(it) } as? SignInState.SignedIn)?.uid
 
     /** One account's shop, tickets, fittings, versions and prices; a record that does not decode stays out. */
-    private suspend fun readTree(db: com.google.firebase.firestore.FirebaseFirestore, uid: String): ShopTree {
+    private suspend fun readTree(db: com.google.firebase.firestore.FirebaseFirestore, uid: String, only: ((Ticket) -> Boolean)? = null): ShopTree {
         val base = "shops/$uid"
         fun obj(m: Map<String, Any?>, extra: Map<String, String> = emptyMap()) =
             JsonObject(m.mapValues { fromCloud(it.value) } + extra.mapValues { JsonPrimitive(it.value) })
         fun <T> dec(s: kotlinx.serialization.KSerializer<T>, o: JsonObject) = runCatching { StoreJson.decodeFromJsonElement(s, o) }.getOrNull()
         suspend fun docs(path: String) = db.collection(path).get().await().documents.mapNotNull { it.data }
-        val shop = db.document(base).get().await().data?.let { dec(Shop.serializer(), obj(it)) }
-        val tickets = docs("$base/tickets").mapNotNull { dec(Ticket.serializer(), obj(it)) }
+        val shop = if (only != null) null else db.document(base).get().await().data?.let { dec(Shop.serializer(), obj(it)) }
+        val tickets = docs("$base/tickets").mapNotNull { dec(Ticket.serializer(), obj(it)) }.filter { only?.invoke(it) ?: true }
         val fittings = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/fittings").mapNotNull { dec(StoredFitting.serializer(), obj(it, mapOf("ticketId" to t.id))) } }
         val versions = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/versions").mapNotNull { dec(Version.serializer(), obj(it, mapOf("ticketId" to t.id))) } }
-        val prices = docs("$base/priceRows").mapNotNull { dec(PriceRowRec.serializer(), obj(it)) }
+        val prices = if (only != null) emptyList() else docs("$base/priceRows").mapNotNull { dec(PriceRowRec.serializer(), obj(it)) }
         return ShopTree(shop, tickets, fittings, versions, prices)
     }
 
