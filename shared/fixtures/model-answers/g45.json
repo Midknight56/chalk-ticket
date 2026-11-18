@@ -1,0 +1,18 @@
+{
+  "id": "g45",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "seat",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in seat 1 cm",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

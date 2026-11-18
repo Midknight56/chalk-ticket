@@ -1,0 +1,32 @@
+{
+  "id": "g41",
+  "garment": "jacket",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "sleeves up 1.5 both, keep buttons",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "both",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1.5
+          }
+        ],
+        "pins": [
+          "R3"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

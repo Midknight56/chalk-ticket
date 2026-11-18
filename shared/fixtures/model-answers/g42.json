@@ -1,0 +1,18 @@
+{
+  "id": "g42",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "lengthen",
+          "side": "both",
+          "amount": 1.5,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "sleeves up 1.5 both"
+        }
+      ]
+    }
+  ]
+}

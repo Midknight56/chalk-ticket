@@ -94,7 +94,7 @@ export function pinsFor(input: PinInput): PinResult {
 
     // R21: negation or range in the clause, or no word of the op in it (16.A1 steps 8 and 9).
     if (l.origin !== 'manual' && !l.meaningConfirmed) {
-      const negation = l.op !== 'cancel' && (words.negationWords.some((w) => hasWord(ctext, w))
+      const negation = l.op !== 'cancel' && (negatedFor(l, ctext)
         || parseNumbers(ctext).some((n) => n.ambiguous && /\d\s*([-–—]|to|or)\s*\d/i.test(ctext)));
       const grounded = GROUND_EXEMPT.includes(l.op) || basis === 'same_as_before'
         || (OPS[l.op]?.words ?? []).some((w) => !SHORTHAND.includes(w) && hasWord(ctext, w));
@@ -252,6 +252,22 @@ export function pinsFor(input: PinInput): PinResult {
   }
   const red = Object.values(out).flat().filter((p) => p.colour === 'red').length + Object.keys(clauses).length;
   return { lines: out, clauses, fitting: fittingPins, red, canConfirm: red === 0 };
+}
+
+/** Decision D10: a negation word counts for a line when it is in the line's quote, or in a piece of the clause (cut at a
+ *  comma, a semicolon, "and", "but") that names the line's part or names no part at all. "keep buttons" names the
+ *  buttons, so it does not stop "sleeves up 1.5". */
+export function negatedFor(l: Pick<Line, 'quote' | 'part'>, clauseLower: string): boolean {
+  const neg = (t: string) => words.negationWords.some((w) => hasWord(t, w));
+  if (neg(l.quote.toLowerCase())) return true;
+  const partWords = (parts.parts as Record<string, { words: string[] }>);
+  const mine = partWords[l.part]?.words ?? [];
+  for (const piece of clauseLower.split(/\s*(?:[,;]|\band\b|\bbut\b)\s*/)) {
+    if (!neg(piece)) continue;
+    const named = Object.values(partWords).some((p) => p.words.some((w) => hasWord(piece, w)));
+    if (!named || mine.some((w) => hasWord(piece, w))) return true;
+  }
+  return false;
 }
 
 /** The ops of one family, for the S7 picker and R21 chips. */

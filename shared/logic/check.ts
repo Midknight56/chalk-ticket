@@ -1,4 +1,5 @@
 // Checking one model answer against the note (spec 6d, 16.A1 steps 3 to 7). The model proposes; code grounds.
+import ops from '../rules/ops.json';
 import parts from '../rules/parts.json';
 import words from '../rules/words.json';
 import type { Basis, Clause, Garment, Line, LineUnit, Op, Part, Side } from './types';
@@ -16,6 +17,39 @@ export interface CheckInput {
   newId: () => string;
 }
 export interface CheckResult { lines: Line[]; dropped: Dropped[]; places: Record<string, number> }
+
+type OpRule = { family: string; words: string[] };
+const OPS = ops.ops as Record<string, OpRule>;
+const SHORTHAND = (ops as { shorthandWords?: string[] }).shorthandWords ?? [];
+const PARTS = parts.parts as Record<string, { words: string[] }>;
+const LENGTH_PARTS = (parts as { lengthParts?: string[] }).lengthParts ?? [];
+const opNamed = (lower: string, op: string) => (OPS[op]?.words ?? []).some((w) => !SHORTHAND.includes(w) && hasWord(lower, w));
+
+const KEEP_OPS = ['cancel', ...((ops as { groundExempt?: string[] }).groundExempt ?? [])];
+
+/** Decision D9: the line's own quote settles the op when the model's op is not named there and exactly one op is.
+ *  Never for cancel or other, and never when the quote has a negation word: "Do not shorten" must not become work. */
+export function settleOp(op: string, quote: string): string {
+  const lower = quote.toLowerCase();
+  if (KEEP_OPS.includes(op) || opNamed(lower, op)) return op;
+  if ((words.negationWords as string[]).some((w) => hasWord(lower, w))) return op;
+  const named = Object.keys(OPS).filter((k) => opNamed(lower, k));
+  return named.length === 1 ? named[0] : op;
+}
+
+/** Decision D9: when two parts share the quote's word (sleeve), the op's family picks between them, but only for an op
+ *  the quote names: a part never follows a guessed op. */
+export function settlePart(part: string, op: string, quote: string): string {
+  const fam = OPS[op]?.family;
+  if (fam !== 'LENGTH' && fam !== 'WIDTH' && fam !== 'TAPER') return part;
+  const lower = quote.toLowerCase();
+  if (!opNamed(lower, op)) return part;
+  const said = (PARTS[part]?.words ?? []).filter((w) => hasWord(lower, w));
+  if (!said.length) return part;
+  const group = Object.keys(PARTS).filter((k) => k === part || PARTS[k].words.some((w) => said.includes(w)));
+  const want = group.filter((k) => LENGTH_PARTS.includes(k) === (fam === 'LENGTH'));
+  return want.length === 1 ? want[0] : part;
+}
 
 const CURLY: Record<string, string> = { '‘': "'", '’': "'", '“': '"', '”': '"' };
 
@@ -83,7 +117,9 @@ export function checkRead(input: CheckInput): CheckResult {
       ? input.clauses.filter((c) => sourceClauseIds.includes(c.id)).map((c) => note.slice(c.start, c.end)).join(' ')
       : quote;
 
-    const part = w.part as Part;
+    // The model proposes the op and part; the tailor's words settle them where they can (D9).
+    const op = settleOp(w.op, quote) as Op;
+    const part = settlePart(w.part, op, quote) as Part;
     const sided = (parts.parts as Record<string, { sided: string }>)[part]?.sided ?? 'may';
     let side: Side = 'none';
     if (sided !== 'never') {
@@ -94,7 +130,7 @@ export function checkRead(input: CheckInput): CheckResult {
 
     const basis = basisIn(clauseText);
     const line: Line = {
-      id: input.newId(), part, op: w.op as Op, side, unit: 'none', basis,
+      id: input.newId(), part, op, side, unit: 'none', basis,
       quote, quoteStart, quoteEnd, status: 'proposed', origin: input.origin, sourceClauseIds,
     };
     if (basis !== 'same_as_before') {

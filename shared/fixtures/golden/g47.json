@@ -1,0 +1,34 @@
+{
+  "id": "g47",
+  "garment": "skirt",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten hem 2 cm, but not yet.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R21"
+        ],
+        "boxed": 0
+      },
+      "answers": {
+        "R21": "Shorten"
+      }
+    }
+  ]
+}
