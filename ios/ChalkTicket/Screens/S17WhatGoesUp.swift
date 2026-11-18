@@ -35,6 +35,10 @@ struct WhatGoesUpSheet: View {
             Button(T("s17.notThisTime")) { ask.answer(.notNow) }.buttonStyle(StitchButtonStyle(filled: false))
             Button(T("s0.deviceOnly")) { ask.answer(.keepPrivate) }.buttonStyle(StitchButtonStyle(filled: false))
           }
+          // Only the customer copy may stop asking (spec C 16.A7).
+          if ask.canRemember {
+            Button(T("s17.dontShow")) { ask.remember() }.buttonStyle(StitchButtonStyle(filled: false)).accessibilityIdentifier("dont-show")
+          }
         }
         .padding(Tokens.edge)
         .background(Tokens.paper)

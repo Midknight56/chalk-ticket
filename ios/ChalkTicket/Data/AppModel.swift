@@ -35,7 +35,7 @@ final class AppModel {
   let fake: FakeBackend?
   #endif
   /// Every What goes up question, one sheet at a time.
-  let asks = AskQueue()
+  let asks: AskQueue
   var read: ReadService!
   var prices: PriceService!
   var second: SecondReadService!
@@ -96,6 +96,7 @@ final class AppModel {
     let real = made is FirebaseBackend
     config = Self.kitConfig(sharedURL, source: real ? RemoteConfigSource() : remote, defaults: defaults)
     self.defaults = defaults
+    asks = AskQueue(memory: AskQueue.memory(defaults))
     ledger = Ledger(store: DefaultsLedgerStore(defaults))
     firstRunDone = defaults.bool(forKey: Self.firstRunKey)
     reload()
