@@ -28,16 +28,19 @@ key.
    - Chrome's own needs for the model (https://developer.chrome.com/docs/ai/prompt-api): Chrome 148 or later, 22 GB free, and more than 4 GB of video memory, or 16 GB of memory and 4 processor cores.
    - Without the model the app still works. Press **Use the cloud for now**. Each line then says where it was read.
 4. On **Queue**, press **New ticket**. Pick **Trousers**. Press **Save and write the note**.
-5. Type: `Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.` Press **Read note**.
+5. Type: `Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.` Press **Read note**. When the cloud reads it,
+   a box called **What goes up** shows the exact words that will be sent. Press **Send**.
 6. **Review lines** shows each line beside the words it came from, and a chip that says who read it:
    **On this device**, **In the cloud** or **By hand**. This note gets two pins. A blue pin on the leg lines says
    "Left 1.5 cm, right 2 cm. On purpose?". Press **Yes**. A red pin on the right leg line says "Check what should be
-   done.", because "right leg 2 cm" does not say shorten. Press **Shorten**. Then press **Confirm lines**.
+   done.", because "right leg 2 cm" does not say shorten. Press **Shorten**. Then press **Confirm lines**. The second
+   reader asks the same way in a **What goes up** box. Press **Send**, or **Not this time**. The ticket opens.
 7. Press **Approve**. Choose **Cut** or **Turn up, keep cloth**. Hold **Hold to approve**. The **Ticket** opens.
-   Press **Print**.
-8. Back on the ticket, press **New fitting**. Type `Waist now 1 in total.` and read it. It shows two pins: one
-   for the changed unit, "Last time: 2 cm. Now: 1 in", and "Check what should be done.", because the sentence does
-   not say take in. **Compare** shows what changed between fittings.
+   Press **Print**. Then press **Back** to return to the ticket.
+8. On the ticket, press **New fitting**. Type `Waist now 1 in total.` Press **Read note**, then **Send**. It shows
+   two pins: one for the changed unit, "Last time: 2 cm. Now: 1 in", and "Check what should be done.", because the
+   sentence does not say take in. Press **Take in** and **Keep 1 in**. Press **Confirm lines**, then **Send** or
+   **Not this time**. On the ticket, press **Compare** to see what changed between the two fittings.
 
 ## What each AI path shows
 
@@ -56,7 +59,8 @@ The cloud steps are on in the United States, Canada, Australia, New Zealand and 
 
 - **More**, **Ledger**: which side answered each call.
 - **More**, **Model**: the model state of this device.
-- **More**, **Settings**, **Delete my data**: removes every ticket, price and customer. It asks you to type DELETE.
+- **More**, **Settings**, **Delete my data**: removes every ticket, price and customer. It asks twice: press **Yes**,
+  then type DELETE.
 
 ## Android and iPhone
 
