@@ -65,6 +65,26 @@ object Pins {
 
     private val rxRange = Regex("""\d\s*([-–—]|to|or)\s*\d""", RegexOption.IGNORE_CASE)
 
+    private val rxPieces = Regex("""\s*(?:[,;]|\band\b|\bbut\b)\s*""")
+
+    /** Decision D10: a negation word counts for a line when it is in the line's quote, or in a piece of the clause (cut
+     *  at a comma, a semicolon, "and", "but") that names the line's part or names no part at all. "keep buttons" names
+     *  the buttons, so it does not stop "sleeves up 1.5". */
+    fun negatedFor(quote: String, part: String, clauseLower: String): Boolean {
+        val negWords = wordsJson.getValue("negationWords").jsonArray.map { it.jsonPrimitive.content }
+        fun neg(t: String) = negWords.any { Units.hasWord(t, it) }
+        if (neg(quote.lowercase())) return true
+        val all = partsJson.getValue("parts").jsonObject
+        fun wordsOf(k: String) = all[k]?.jsonObject?.get("words")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        val mine = wordsOf(part)
+        for (piece in clauseLower.split(rxPieces)) {
+            if (!neg(piece)) continue
+            val named = all.keys.any { k -> wordsOf(k).any { Units.hasWord(piece, it) } }
+            if (!named || mine.any { Units.hasWord(piece, it) }) return true
+        }
+        return false
+    }
+
     fun asymDigest(part: String, family: String, left: Long, right: Long): String =
         Digest.sha256Hex("$part|$family|$left|$right")
 
@@ -155,7 +175,7 @@ object Pins {
             // R21: negation or range in the clause, or no word of the op in it (16.A1 steps 8 and 9).
             if (l.origin != LineOrigin.manual && l.meaningConfirmed != true) {
                 val negation = l.op != Op.cancel && (
-                    negationWords.any { Units.hasWord(ctext, it) } ||
+                    negatedFor(l.quote, l.part.name, ctext) ||
                     (Units.parseNumbers(ctext).any { it.ambiguous } && rxRange.containsMatchIn(ctext))
                 )
                 val grounded = groundExempt.contains(l.op.name) ||
