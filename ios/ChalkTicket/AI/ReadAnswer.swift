@@ -18,8 +18,20 @@ nonisolated enum ReadValues {
 /// The shape the model is guided by. No limits here: the cloud model refuses a guide schema with limits ("too many
 /// states"), so the row count is checked after the answer against the shared schema.
 @Generable
-nonisolated struct ReadAnswer: Sendable {
+nonisolated struct ReadAnswer: ReadShape {
   var lines: [ReadRow]
+}
+
+/// The part read's shape. It runs only on the device (c1 has no cloud model), so it can carry the row limit the cloud
+/// refuses. Without it the device model once repeated one row until the answer ran out (ReadShapeTests keeps the 2
+/// equal to `read.wire.json` maxItems).
+@Generable
+nonisolated struct DeviceReadAnswer: ReadShape {
+  @Guide(.maximumCount(2)) var lines: [ReadRow]
+}
+
+nonisolated protocol ReadShape: Generable, Sendable {
+  var lines: [ReadRow] { get }
 }
 
 @Generable
@@ -47,7 +59,7 @@ nonisolated struct ReadLimits: Sendable {
     return .fail(rule: "keep to the limits: " + issues.prefix(3).map { Self.words($0) }.joined(separator: "; "))
   }
 
-  func check(_ answer: ReadAnswer, _ file: String) -> HybridKit.CheckResult { check(json: answer.generatedContent.jsonString, file) }
+  func check(_ answer: some ReadShape, _ file: String) -> HybridKit.CheckResult { check(json: answer.generatedContent.jsonString, file) }
 
   /// A missing amount may come back as null; the shared schema leaves it out instead.
   static func withoutNulls(_ value: JSONValue) -> JSONValue {

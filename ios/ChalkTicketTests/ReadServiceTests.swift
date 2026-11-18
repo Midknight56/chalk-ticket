@@ -157,6 +157,9 @@ struct ReadServiceTests {
     #expect(!c5.cloudModels.contains(c4.cloudModels[0]))
     // A small part never reaches the cloud without the sheet.
     #expect(app.read.spec("c1_read").cloudModels.isEmpty)
+    // The device read is capped (a runaway answer once filled the 4096 token window); the cloud is not.
+    #expect(app.read.spec("c1_read").deviceAnswerTokens == 400)
+    #expect(c4.deviceAnswerTokens == nil)
   }
 
   @Test func theReadShapeMatchesTheSharedSchema() throws {
@@ -168,5 +171,8 @@ struct ReadServiceTests {
       let left = found.filter { !$0.contains("maxItems: shared has") }
       #expect(left.isEmpty, "\(file): \(left)")
     }
+    // The device part read carries the row limit itself, the same as the shared file.
+    let device = try SchemaParity.differences(DeviceReadAnswer.self, shared: try #require(guards["read.wire.json"]).schema)
+    #expect(device.isEmpty, "\(device)")
   }
 }
