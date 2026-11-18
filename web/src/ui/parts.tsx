@@ -6,6 +6,7 @@ import { useApp } from '../app/app';
 import { t } from '../strings';
 import { markersFor, type MapLine } from '@shared/logic/garmentMap';
 import anchors from '@shared/garments/anchors.json';
+import { money } from './format';
 
 const svgs = import.meta.glob('../../../shared/garments/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 const SVG: Record<string, string> = Object.fromEntries(Object.entries(svgs).map(([p, v]) => [p.replace(/^.*\/(\w+)\.svg$/, '$1'), v]));
@@ -164,4 +165,50 @@ export function useDebounced(fn: () => void, deps: unknown[], ms = 600) {
 
 export function Empty({ children }: { children: ComponentChildren }) {
   return <div class="empty card">{children}</div>;
+}
+
+// Design batch (DESIGN-BRIEF-MOBBIN 18 Nov): layout patterns only; the words, colours and fonts are the spec's.
+
+/** The ticket state as a coloured pill. Each group has its own palette pair; nothing is grey. */
+const PILL: Record<string, string> = {
+  draft: 'todo', read: 'todo', fitted: 'todo', approved: 'agreed', in_work: 'agreed', ready: 'ready', picked_up: 'ready', cancelled: 'stopped',
+};
+export function StatusPill({ state }: { state: string }) {
+  return <span class={`pill pill-${state} pill-${PILL[state] ?? 'todo'}`}>{t(`state.${state}`)}</span>;
+}
+
+/** Price rows: label left, amount right, then a ruled bold total row. Amounts are minor units. */
+export function PriceRows({ rows, total, currency }: { rows: [string, number][]; total: [string, number]; currency: string }) {
+  return (
+    <table class="price-rows">
+      <tbody>
+        {rows.map(([label, minor]) => <tr key={label}><td>{label}</td><td class="amt">{money(minor, currency)}</td></tr>)}
+        <tr class="total"><td>{total[0]}</td><td class="amt">{money(total[1], currency)}</td></tr>
+      </tbody>
+    </table>
+  );
+}
+
+/** The screen's main action: full width, held at the bottom above the nav bar and the safe area. */
+export function BottomBar({ children }: { children: ComponentChildren }) {
+  return <div class="bottom-bar no-print">{children}</div>;
+}
+
+/** A list card: icon, title, meta lines; the amount top right with the status under it. */
+export function ListCard({ icon, title, lines, amount, status, onOpen, testId }: {
+  icon: ComponentChildren; title: ComponentChildren; lines: ComponentChildren; amount?: string; status: ComponentChildren; onOpen: () => void; testId?: string;
+}) {
+  return (
+    <button type="button" class="card click list-card slide-in" data-testid={testId} onClick={onOpen}>
+      <span class="list-icon">{icon}</span>
+      <span class="stack hair grow list-main">
+        <span class="row snug">{title}</span>
+        {lines}
+      </span>
+      <span class="stack snug end list-side">
+        {amount !== undefined && <span class="list-amount mono" data-testid="card-amount">{amount}</span>}
+        {status}
+      </span>
+    </button>
+  );
 }

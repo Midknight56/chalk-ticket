@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Ask, Empty, GarmentMap, Sheet, SourceChip, TopBar } from '../ui/parts';
-import { dueText, money, timeText } from '../ui/format';
+import { Ask, Empty, GarmentMap, PriceRows, Sheet, SourceChip, StatusPill, TopBar } from '../ui/parts';
+import { dueText, timeText } from '../ui/format';
 import { sentenceFor } from '@shared/logic/sentences';
 import type { FittingRec, Ticket } from '../data/types';
 
@@ -85,9 +85,9 @@ export function S04Ticket({ id }: { id: string }) {
       </TopBar>
       <div class="page">
         <div class="card">
-          <div class="row">
+          <div class="title-row">
+            <StatusPill state={tk.state} />
             <span class="big-num mono">{tk.number}</span>
-            <span class="chip">{t(`state.${tk.state}`)}</span>
             {tk.rush && <span class="chip red">{t('s3.rush')}</span>}
           </div>
           <p>{t(`garment.${tk.garment}`)}{tk.label ? ` · ${tk.label}` : ''}</p>
@@ -134,6 +134,16 @@ export function S04Ticket({ id }: { id: string }) {
               {tk.remarks.length > 0 && <div class="stack tight"><h3>{t('s10.notes')}</h3>{tk.remarks.map((r, i) => <p key={i} class="soft">{r}</p>)}</div>}
             </section>
             <section class="card">
+              <h2>{t('s4.price')}</h2>
+              {draftTotals ? (
+                <PriceRows currency={shop.currency} total={[t('s4.total'), draftTotals.totalMinor]} rows={[
+                  [t('s4.subtotal'), draftTotals.subtotalMinor],
+                  ...(tk.rush ? [[t('s4.rush'), draftTotals.rushMinor] as [string, number]] : []),
+                  [t('s4.tax'), draftTotals.taxMinor],
+                ]} />
+              ) : <p class="soft">{t('s4.noPrice')}</p>}
+            </section>
+            <section class="card">
               <h2>{t('s4.fittings')}</h2>
               {fittings.map((f) => {
                 const live = f.lines.filter((l) => l.status !== 'rejected').length;
@@ -156,17 +166,6 @@ export function S04Ticket({ id }: { id: string }) {
                     <span class="mono">{v.code}</span><span class="soft">{timeText(v.approvedAt)}</span></span>
                 </button>
               ))}
-            </section>
-            <section class="card">
-              <h2>{t('s4.price')}</h2>
-              {draftTotals ? (
-                <table class="money-table"><tbody>
-                  <tr><td>{t('s4.subtotal')}</td><td>{money(draftTotals.subtotalMinor, shop.currency)}</td></tr>
-                  {tk.rush && <tr><td>{t('s4.rush')}</td><td>{money(draftTotals.rushMinor, shop.currency)}</td></tr>}
-                  <tr><td>{t('s4.tax')}</td><td>{money(draftTotals.taxMinor, shop.currency)}</td></tr>
-                  <tr><td><strong>{t('s4.total')}</strong></td><td class="amount">{money(draftTotals.totalMinor, shop.currency)}</td></tr>
-                </tbody></table>
-              ) : <p class="soft">{t('s4.noPrice')}</p>}
             </section>
           </div>
         </div>

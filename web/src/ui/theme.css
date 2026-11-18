@@ -104,7 +104,6 @@ button.chip, a.chip { min-height: var(--touch); padding: var(--pad) 14px; font-s
 /* Cards and fields. */
 .card { background: var(--card); border: 2px solid var(--line); border-radius: var(--corner); padding: var(--edge); display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .card.click { cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; }
-.ticket-card { display: grid; grid-template-columns: auto 1fr auto; gap: var(--gap); align-items: center; }
 .placeholder { background: var(--paper); border: 2px dashed var(--line); border-radius: var(--corner); min-height: 76px; opacity: 0.6; }
 label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 .field input, .field select, .field textarea, input.input, select.input, textarea.input {
@@ -208,3 +207,30 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
   .price-table .wide-col { display: none; }
   .price-table .narrow-sub { display: block; padding: 0 var(--pad); }
 }
+
+/* Design batch (DESIGN-BRIEF-MOBBIN 18 Nov): shared parts. Colours only from the palette variables. */
+.pill {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 2px 12px; border-radius: 999px;
+  border: 1.5px solid currentColor; font: 600 13px/1.2 var(--font-body); white-space: nowrap;
+}
+.pill-todo { background: var(--main); color: var(--onMain); border-color: var(--line); }
+.pill-agreed { background: var(--blueBg); color: var(--blue); }
+.pill-ready { background: var(--leafBg); color: var(--leaf); }
+.pill-stopped { background: var(--card); color: var(--red); }
+.price-rows { width: 100%; border-collapse: collapse; }
+.price-rows td { padding: var(--pad) 0; }
+.price-rows td.amt { text-align: right; font-family: var(--font-mono); font-weight: 500; }
+.price-rows tr.total td { border-top: 2px solid var(--line); padding-top: var(--gap); font-weight: 600; font-size: 18px; }
+.price-rows tr.total td.amt { font-size: 22px; }
+.bottom-bar {
+  position: sticky; bottom: calc(var(--touch) + 2 * var(--edge) + 2px + env(safe-area-inset-bottom)); z-index: 3;
+  display: flex; flex-direction: column; gap: var(--gap); background: var(--paper); padding-top: var(--pad);
+}
+.bottom-bar .btn { width: 100%; }
+@media (min-width: 900px) { .bottom-bar { bottom: 0; padding-bottom: var(--edge); } }
+.list-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--gap); align-items: start; }
+.list-icon { align-self: center; }
+.list-side { align-self: stretch; justify-content: space-between; }
+.list-amount { font-size: 18px; font-weight: 600; }
+.title-row { display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; }
+.receipt .receipt-head { border-bottom: 2px dashed var(--line); padding-bottom: var(--gap); }
