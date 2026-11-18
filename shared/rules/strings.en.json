@@ -300,6 +300,7 @@
   "s13.cap": "This price list has 2000 rows. Remove a row or keep this import as a file.",
   "s13.removeAsk": "Remove this price?",
   "s13.newCurrency": "Start a price list in {currency}?",
+  "s13.keepFile": "Keep this import as a file",
   "chargeScope.each_side": "Each side",
   "chargeScope.both": "Both sides once",
   "chargeScope.whole_garment": "Whole garment",

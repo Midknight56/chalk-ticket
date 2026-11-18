@@ -17,6 +17,7 @@
   "priceListMaxChars": 20000,
   "priceBlockChars": 4000,
   "priceRowsPerBlock": 60,
+  "priceRowsMax": 2000,
   "copyCloudBatch": 6,
   "copyDeviceBatch": 1,
   "taxPctMax": 30,
