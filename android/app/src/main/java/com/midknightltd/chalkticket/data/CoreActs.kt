@@ -197,7 +197,7 @@ private suspend fun Core.importPricesRaw(text: String): ImportResult {
     if (whatGoesUp.ask(payload, alwaysAsk = true) != Decision.SEND) return ImportResult.NotSent
     saveRaw({ it.copy(lastSent = SentRecord(Features.PRICES, payload.text, payload.totalBytes, now())) })
     if (!online) {
-        queue.enqueue("price_list", payload = text)
+        queue.enqueue("price_list", payload = text, approved = true)
         return ImportResult.Queued
     }
     return readPriceList(text)

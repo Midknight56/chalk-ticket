@@ -2,7 +2,7 @@
 // reCAPTCHA for about 40 s before it fails.
 import { describe, expect, it, vi } from 'vitest';
 
-async function rig() {
+async function rig(answer: 'send' | 'not_now' = 'send') {
   const { createFakeBackend } = await import('@kit/testing');
   const { createMemoryStore } = await import('@kit/index');
   const { createRepo } = await import('../../src/data/repo');
@@ -20,9 +20,10 @@ async function rig() {
   backend.answer(/./, [{ hang: true }, { hang: true }, { hang: true }, { hang: true }]);
   const setup = startAi(app, { backend, source: { fetchAndActivate: async () => true, getString: (k: string) => (k === 'cloud_enabled' ? 'true' : undefined), hasFetched: () => true }, languageModel: undefined });
   await vi.waitFor(() => expect(app.cloudAllowed.value).toBe(true));
-  app.consent.subscribe((c) => c?.answer('send'));
+  let asked = 0;
+  app.consent.subscribe((c) => { if (c) { asked++; c.answer(answer); } });
   app.online.value = false;
-  return { app, work, backend, hooks: setup.hooks };
+  return { app, work, backend, hooks: setup.hooks, asked: () => asked };
 }
 
 describe('no signal: a cloud job waits at once', () => {
@@ -49,6 +50,22 @@ describe('no signal: a cloud job waits at once', () => {
     const { backend, hooks } = await rig();
     const r = await Promise.race([hooks.makeCopy!(['Take in waist 2 cm.'], 'es'), new Promise<'hung'>((ok) => setTimeout(() => ok('hung'), 1000))]);
     expect(r).toEqual({ status: 'needsSignal' });
+    expect(backend.calls).toHaveLength(0);
+  });
+});
+
+describe('a queued cloud job needs a yes when it runs (kit 882ee5a)', () => {
+  it('a queued read asks again when signal returns, and "Not now" sends nothing', async () => {
+    const { app, work, backend, hooks, asked } = await rig('not_now');
+    const tk = await work.newTicket({ garment: 'trousers', label: '', dueDate: '2026-11-20', rush: false });
+    const f = work.newFitting(tk, 'Take in waist 2 cm.');
+    await work.saveFitting(tk, f);
+    hooks.startRead(tk.id, f.id);
+    await vi.waitFor(() => expect(hooks.error(f.id)).toBe('s6.waitingCloud'), { timeout: 1000 });
+    const before = asked();
+    app.online.value = true;
+    await vi.waitFor(() => expect(asked()).toBe(before + 1), { timeout: 1000 });
+    await new Promise((r) => setTimeout(r, 50));
     expect(backend.calls).toHaveLength(0);
   });
 });

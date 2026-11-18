@@ -241,6 +241,9 @@ class Core(env0: Env) {
         models = { kind -> stepDown() },
         deviceId = env.deviceId,
         clock = env.clock,
+        // Spec C asks before every read, second reading and price list (the What goes up sheet with alwaysAsk), so no
+        // job kind has a standing yes: a job runs only when it was made after the person pressed Send (approved).
+        hasStandingYes = { false },
     )
 
     init {
@@ -687,7 +690,7 @@ class Core(env0: Env) {
             // A second reading with no signal waits for a tap: the queued read only fills an empty draft.
             again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = cloud)) }
             cloud && !online -> {
-                queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId")
+                queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true)
                 readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = true)) }
                 updateFitting(ticketId, fittingId) { it.copy(readBy = "manual") }
             }
@@ -699,6 +702,8 @@ class Core(env0: Env) {
         val (ticketId, fittingId) = target.split('/').let { it[0] to it[1] }
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
         if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
+        // The yes was taken back after queueing (Keep on this device, or the cloud turned off): nothing goes up.
+        if (cloudState() != CloudState.ON) return HandlerResult.Fail("cloud off")
         readParts(ticketId, fittingId, Chunk.wholeChunk(note), small = false, force = Side.CLOUD)
         return HandlerResult.Done(null)
     }
