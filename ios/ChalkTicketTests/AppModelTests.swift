@@ -88,9 +88,11 @@ struct AppModelTests {
     #expect(app.tickets.isEmpty)
   }
 
-  @Test func countedWords() {
-    #expect(counted(1, "ticket") == "1 ticket")
-    #expect(counted(2, "fitting") == "2 fittings")
-    #expect(counted(0, "ticket") == "0 tickets")
+  @Test func theTicketCountReadsTheSharedPluralKey() {
+    _ = AppModel(folder: FileManager.default.temporaryDirectory.appending(path: "chalk-count-\(UUID().uuidString)"),
+                 defaults: UserDefaults(suiteName: "chalk-count-\(UUID().uuidString)")!, availability: { .deviceNotEligible })
+    #expect(T("s19.tickets", ["n": "1"]) == "1 ticket")
+    #expect(T("s19.tickets", ["n": "2"]) == "2 tickets")
+    #expect(T("s19.tickets", ["n": "0"]) == "0 tickets")
   }
 }
