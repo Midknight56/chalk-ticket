@@ -64,7 +64,7 @@ export function Root() {
       <Nav path={path} />
       <main class="main">{body ?? <S02Queue />}</main>
       {a.consent.value && (
-        <WhatGoesUp text={a.consent.value.text} onSend={() => a.consent.value?.answer('send')}
+        <WhatGoesUp text={a.consent.value.text} repair={a.consent.value.repair} onSend={() => a.consent.value?.answer('send')}
           onSkip={() => a.consent.value?.answer('not_now')} onDeviceOnly={() => a.consent.value?.answer('private')} />
       )}
     </div>

@@ -2,12 +2,20 @@
 // on screen; its answer settles that ask's promise.
 import type { PayloadDescription, PreviewDecision } from '@kit/index';
 import type { App } from '../app/app';
+import repairTxt from '@shared/prompts/repair.txt?raw';
+
+/** Spec line 3439: a read's preview includes the repair content, since a cloud read may send it once (spec 5d). */
+export function repairShown(feature: string): string | undefined {
+  return feature === 'c1_read' || feature === 'c4_read_whole' ? repairTxt.trimEnd() : undefined;
+}
 
 export function createSheetAsk(app: Pick<App, 'usage' | 'consent' | 'lastPayload' | 'work'>): (d: PayloadDescription) => Promise<PreviewDecision> {
   const show = (d: PayloadDescription) => new Promise<PreviewDecision>((resolve) => {
     app.usage.count('preview_shown');
+    const repair = repairShown(d.feature);
     app.consent.value = {
       text: d.text,
+      ...(repair ? { repair } : {}),
       answer: (x) => {
         app.consent.value = null;
         if (x === 'send') app.lastPayload.value = { text: d.text, at: new Date().toISOString() };
