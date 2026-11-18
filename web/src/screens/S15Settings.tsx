@@ -18,6 +18,14 @@ export function S15Settings() {
   const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
   const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | null>(null);
   const [typed, setTyped] = useState('');
+  // Delete my data that stopped (16.A8): nothing is called deleted, this device keeps its copy, Try again goes on.
+  const [deleteState, setDeleteState] = useState<'idle' | 'working' | 'failed'>('idle');
+  const runDelete = async () => {
+    setAsk(null);
+    setDeleteState('working');
+    try { await a.deleteAll(); setDeleteState('idle'); a.go('/', true); } catch { setDeleteState('failed'); }
+  };
+  const needsSignal = !a.online.value && !!flow;
   const file = useRef<HTMLInputElement>(null);
   const cloudOff = !a.cloudAllowed.value;
   const set = (patch: Partial<Shop>) => a.work.updateShop(patch);
@@ -119,7 +127,13 @@ export function S15Settings() {
             onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openBackup(f); }} />
           <Switch label={t('s15.shareUsage')} checked={shop.shareUsage} onChange={(v) => set({ shareUsage: v })} />
           <button type="button" class="btn" onClick={() => setAsk('clear')}>{t('s15.clear')}</button>
-          <button type="button" class="btn danger" disabled={!a.online.value && !!flow} onClick={() => setAsk('delete1')}>{t('s15.delete')}</button>
+          <button type="button" class="btn danger" disabled={needsSignal || deleteState === 'working'} onClick={() => setAsk('delete1')}>{needsSignal ? t('common.needsSignal') : t('s15.delete')}</button>
+          {deleteState === 'failed' && (
+            <div class="notice row" role="alert" data-testid="delete-not-done">
+              <span class="grow">{t('s15.deleteNotDone')}</span>
+              <button type="button" class="btn danger" disabled={needsSignal} onClick={() => void runDelete()}>{t('common.tryAgain')}</button>
+            </div>
+          )}
           {note && <p role="status" class="notice">{note}</p>}
         </section>
         <button type="button" class="btn" onClick={() => a.go('/about')}>{t('s15.about')}</button>
@@ -140,7 +154,7 @@ export function S15Settings() {
           <input class="input" aria-label={t('s15.deleteAsk2')} value={typed} onInput={(e) => setTyped((e.target as HTMLInputElement).value)} />
           <div class="row end">
             <button type="button" class="btn" onClick={() => setAsk(null)}>{t('common.cancel')}</button>
-            <button type="button" class="btn danger" disabled={typed !== 'DELETE'} onClick={async () => { setAsk(null); await a.deleteAll(); a.go('/', true); }}>{t('s15.delete')}</button>
+            <button type="button" class="btn danger" disabled={typed !== 'DELETE'} onClick={() => void runDelete()}>{t('s15.delete')}</button>
           </div>
         </Sheet>
       )}

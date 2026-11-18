@@ -7,23 +7,60 @@ export function usageFields(month: string, incs: Record<string, number>, increme
   return { schemaVersion: 1, month, platform: 'web', counts: Object.fromEntries(Object.entries(incs).map(([k, n]) => [k, increment(n)])) };
 }
 
-export interface EraseStep { op: 'set' | 'update' | 'delete'; path: string; data?: Record<string, unknown> }
+/** The cloud side of Delete my data. firebase.ts gives Firestore and Auth; tests give a fake. */
+export interface EraseCloud {
+  /** The ids in one collection, read from the server (never the cache). */
+  list(collection: string): Promise<string[]>;
+  set(path: string, data: Record<string, unknown>): Promise<void>;
+  update(path: string, data: Record<string, unknown>): Promise<void>;
+  remove(path: string): Promise<void>;
+  /** Deletes the sign in itself. */
+  deleteUser(): Promise<void>;
+  now(): unknown;
+}
+
+/** Where the step a stopped delete reached is kept on this device, so the next try goes on from it. */
+export interface EraseSaved { get(): string | null; put(v: string | null): void }
+
+/** Every collection under shops/{uid} that the web or Android app writes. Tickets hold fittings and versions. */
+export const SHOP_COLLECTIONS = ['tickets', 'priceRows', 'jobs', 'aiRuns', 'meta', 'usage'] as const;
 
 /**
- * Delete my data, one write at a time and in this order: the marker (deleting), every fitting, version and ticket,
- * every price row, every usage month, the shop, then the marker (deleted). A generator, so `now` is read when each
- * step is sent: finishedAt is the time the last delete went through.
+ * Delete my data, the cloud side, with the same steps as Android (CoreActs.deleteMyDataRaw):
+ * 1. The deletion record (deleting), once: after it the rules refuse every shop write from any device.
+ * 2. Every fitting and version, then its ticket; then every price row, job, AI run, ledger and usage month; each
+ *    collection listed from the server, so records from another device go too. Then the shop.
+ * 3. A read from the server that nothing is left under the shop.
+ * 4. The record says deleted, once (the rules allow that change once).
+ * 5. The sign in.
+ * A step that fails throws, and the sign in stays so the next try can still reach the records. The next try goes on
+ * from the step kept in [saved]. [_repo] is not read: the server, not this device's copy, says what is there.
  */
-export function* eraseSteps(repo: Repo, uid: string, usageIds: string[], now: () => unknown): Generator<EraseStep> {
+export async function eraseAccount(cloud: EraseCloud, _repo: Repo, uid: string, saved: EraseSaved): Promise<void> {
   const base = `shops/${uid}`;
-  yield { op: 'set', path: `accountDeletions/${uid}`, data: { schemaVersion: 1, state: 'deleting', startedAt: now() } };
-  for (const tk of repo.tickets()) {
-    for (const f of repo.fittings(tk.id)) yield { op: 'delete', path: `${base}/tickets/${tk.id}/fittings/${f.id}` };
-    for (const v of repo.versions(tk.id)) yield { op: 'delete', path: `${base}/tickets/${tk.id}/versions/${v.id}` };
-    yield { op: 'delete', path: `${base}/tickets/${tk.id}` };
+  const record = `accountDeletions/${uid}`;
+  if (saved.get() === null) {
+    await cloud.set(record, { schemaVersion: 1, state: 'deleting', startedAt: cloud.now() });
+    saved.put('marked');
   }
-  for (const p of repo.priceRows()) yield { op: 'delete', path: `${base}/priceRows/${p.id}` };
-  for (const m of usageIds) yield { op: 'delete', path: `${base}/usage/${m}` };
-  yield { op: 'delete', path: base };
-  yield { op: 'update', path: `accountDeletions/${uid}`, data: { state: 'deleted', finishedAt: now() } };
+  const finished = saved.get() === 'finished';
+  for (const t of await cloud.list(`${base}/tickets`)) {
+    for (const sub of ['fittings', 'versions']) {
+      for (const id of await cloud.list(`${base}/tickets/${t}/${sub}`)) await cloud.remove(`${base}/tickets/${t}/${sub}/${id}`);
+    }
+    await cloud.remove(`${base}/tickets/${t}`);
+  }
+  for (const c of SHOP_COLLECTIONS.slice(1)) {
+    for (const id of await cloud.list(`${base}/${c}`)) await cloud.remove(`${base}/${c}/${id}`);
+  }
+  await cloud.remove(base);
+  for (const c of SHOP_COLLECTIONS) {
+    if ((await cloud.list(`${base}/${c}`)).length) throw new Error(`erase: ${c} is not empty yet`);
+  }
+  if (!finished) {
+    await cloud.update(record, { state: 'deleted', finishedAt: cloud.now() });
+    saved.put('finished');
+  }
+  await cloud.deleteUser();
+  saved.put(null);
 }
