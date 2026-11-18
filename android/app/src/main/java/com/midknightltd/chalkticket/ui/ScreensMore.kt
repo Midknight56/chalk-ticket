@@ -307,7 +307,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
     var backupText by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        if (uri != null) message = runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(core.backupJson(includeCustomers).toByteArray()) }; S("common.done") }.getOrElse { S("err.storage") }
+        if (uri != null) message = runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(core.backupJson(includeCustomers).toByteArray()) }; S("common.done") }.getOrElse { S("s15.backupFailed") }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) backupText = runCatching { context.contentResolver.openInputStream(uri)!!.use { s -> if (s.available() > 50_000_000) null else s.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
