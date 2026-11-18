@@ -19,6 +19,7 @@ import com.midknightltd.chalkticket.logic.TotalsOptions
 import com.midknightltd.chalkticket.logic.VersionCodeInput
 import com.midknightltd.hybridkit.ai.KitPrompt
 import com.midknightltd.hybridkit.ai.KitSchema
+import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.Side
@@ -204,29 +205,122 @@ sealed interface CopyResult {
     data object Failed : CopyResult
 }
 
+sealed interface CopyCheck {
+    data object Ok : CopyCheck
+    data class Failed(val reason: String) : CopyCheck
+}
+
+private val COPY_NUMS_REGEX = Regex("""\d+(?:[.,]\d+)?""")
+private val COPY_UNITS_REGEX = Regex("""\d\s*(cm|in)(?!\p{L})""")
+
+fun checkCopy(sent: List<String>, got: List<String>): CopyCheck {
+    if (got.size != sent.size) return CopyCheck.Failed("count")
+    for (i in sent.indices) {
+        val g = got[i]
+        val s = sent[i]
+        if (g.isBlank()) return CopyCheck.Failed("empty")
+        val sNums = COPY_NUMS_REGEX.findAll(s).map { it.value.replace(',', '.').toDouble() }.sorted().toList()
+        val gNums = COPY_NUMS_REGEX.findAll(g).map { it.value.replace(',', '.').toDouble() }.sorted().toList()
+        if (sNums != gNums) return CopyCheck.Failed("numbers")
+        val have = COPY_UNITS_REGEX.findAll(g).map { it.groupValues[1] }.toMutableList()
+        for (u in COPY_UNITS_REGEX.findAll(s).map { it.groupValues[1] }) {
+            if (!have.remove(u)) return CopyCheck.Failed("unit")
+        }
+    }
+    return CopyCheck.Ok
+}
+
+fun copyPrompt(sentences: List<String>, languageName: String): String {
+    val numbered = sentences.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
+    return Shared.text("prompts/copy.txt")
+        .replace("{LANGUAGE}", languageName)
+        .replace("{NUMBERED}", numbered)
+}
+
+private val COPY_WAIT_KINDS = setOf(
+    FailureKind.RATE_LIMITED,
+    FailureKind.SERVER_BUSY,
+    FailureKind.OFFLINE,
+    FailureKind.TIMEOUT,
+    FailureKind.CLOUD_OFF,
+)
+
 /** The fixed sentences of the approval sheet in another language, written by a model and checked by code (spec 5g). */
 suspend fun Core.copyIn(ticketId: String, language: String): CopyResult {
     val english = sheetLines(ticketId).map { it.sentence }
     if (english.isEmpty()) return CopyResult.Ready(emptyList(), Side.APP)
-    val name = mapOf("es" to "Spanish", "fr" to "French")[language] ?: return CopyResult.Failed
+    val langName = mapOf("es" to "Spanish", "fr" to "French")[language] ?: return CopyResult.Failed
     if (!gate.isReady && (cloudState() != CloudState.ON || !online)) return CopyResult.NeedsSignal
-    val prompt = Shared.text("prompts/copy.txt").replace("{LANGUAGE}", name).replace("{TEXT}", english.joinToString("\n"))
-    if (!gate.isReady) {
-        val p = Payload(Features.COPY, prompt)
-        if (whatGoesUp.ask(p) != Decision.SEND) return CopyResult.NeedsSignal
-    }
-    val r = router.obj(Features.COPY, KitPrompt(prompt), KitSchema(CopyAnswer.serializer(), "schemas/ai/copy.wire.json") { CopyAnswer.firebaseAISchema() })
-    return when (val m = r.map { it.sentences }) {
-        is Mapped.Failed -> if (m.kind == FailureKind.OFFLINE) CopyResult.NeedsSignal else CopyResult.Failed
-        is Mapped.Ok -> {
-            // Same count, and every number and unit kept exactly (rules 1 to 3 of the prompt).
-            val nums = Regex("\\d+(?:[.,]\\d+)?|½|¼|¾|\\bcm\\b|\\bin\\b")
-            val ok = m.value.size == english.size && m.value.zip(english).all { (a, b) ->
-                nums.findAll(b).map { it.value }.toList().filter { it != "in" }.all { a.contains(it) }
+
+    val out = mutableListOf<String>()
+    var device = shop?.deviceOnly == true || cloudState() != CloudState.ON || !online
+    var usedDevice = false
+    var rest = english.toList()
+
+    while (rest.isNotEmpty()) {
+        val chunkSize = if (device) 1 else 6
+        val chunk = rest.take(chunkSize)
+        val prompt = copyPrompt(chunk, langName)
+
+        if (!device) {
+            val p = Payload(Features.COPY, prompt)
+            if (whatGoesUp.ask(p) != Decision.SEND) {
+                if (gate.isReady) {
+                    device = true
+                    continue
+                }
+                return CopyResult.NeedsSignal
             }
-            if (ok) CopyResult.Ready(m.value, m.side) else CopyResult.Failed
+        }
+
+        val force = if (device) Side.DEVICE else null
+        val r = router.obj(
+            Features.COPY,
+            KitPrompt(prompt),
+            KitSchema(CopyAnswer.serializer(), "schemas/ai/copy.wire.json") { CopyAnswer.firebaseAISchema() },
+            force = force,
+        )
+
+        when (r) {
+            is RunResult.Ok -> {
+                var answer = r.reply.value.sentences
+                var check = checkCopy(chunk, answer)
+                if (check !is CopyCheck.Ok) {
+                    val retryPrompt = KitPrompt(prompt).plus(router.retryLine.replace("{rule}", (check as CopyCheck.Failed).reason))
+                    val r2 = router.obj(
+                        Features.COPY,
+                        retryPrompt,
+                        KitSchema(CopyAnswer.serializer(), "schemas/ai/copy.wire.json") { CopyAnswer.firebaseAISchema() },
+                        force = r.reply.side,
+                    )
+                    if (r2 is RunResult.Ok) {
+                        val check2 = checkCopy(chunk, r2.reply.value.sentences)
+                        if (check2 is CopyCheck.Ok) {
+                            answer = r2.reply.value.sentences
+                            check = check2
+                        }
+                    }
+                }
+                if (check is CopyCheck.Ok) {
+                    out.addAll(answer)
+                    if (r.reply.side == Side.DEVICE) usedDevice = true
+                    rest = rest.drop(chunk.size)
+                    continue
+                }
+                // An answer came from cloud or device, but check failed: no device fallback after a cloud answer
+                return CopyResult.Failed
+            }
+            is RunResult.Failed -> {
+                val wait = r.failure.kind in COPY_WAIT_KINDS
+                if (!device && wait && gate.isReady) {
+                    device = true
+                    continue
+                }
+                return if (wait) CopyResult.NeedsSignal else CopyResult.Failed
+            }
         }
     }
+    return CopyResult.Ready(out, if (usedDevice) Side.DEVICE else Side.CLOUD)
 }
 
 // ---- data: backup, clear, delete ----

@@ -78,6 +78,8 @@ public struct Rules: Sendable {
   public var groundExempt: [String]
   /// Shorthand (ti, lo) names an op but never grounds it: the tailor confirms (16.A1 step 9, decision D4).
   public var shorthandWords: [String]
+  /// When two parts share the clause's word (sleeve), a LENGTH op takes the one listed here (decision D9).
+  public var lengthParts: [String]
   /// English strings from `shared/rules/strings.en.json`, by key.
   public var strings: [String: String]
   public let shared: URL
@@ -98,8 +100,10 @@ public struct Rules: Sendable {
     let pinsFile = try decoder.decode(PinsFile.self, from: Data(contentsOf: shared.appending(path: "rules/pins.json")))
     pins = pinsFile.pins
     pinOrder = pinsFile.order
-    struct PartsFile: Decodable { var parts: [String: PartRow] }
-    parts = try decoder.decode(PartsFile.self, from: Data(contentsOf: shared.appending(path: "rules/parts.json"))).parts
+    struct PartsFile: Decodable { var parts: [String: PartRow]; var lengthParts: [String]? }
+    let partsFile = try decoder.decode(PartsFile.self, from: Data(contentsOf: shared.appending(path: "rules/parts.json")))
+    parts = partsFile.parts
+    lengthParts = partsFile.lengthParts ?? []
     enums = try decoder.decode(Enums.self, from: Data(contentsOf: shared.appending(path: "rules/enums.json")))
     let en = try JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "rules/strings.en.json")))
     strings = (en as? [String: Any])?.compactMapValues { $0 as? String } ?? [:]

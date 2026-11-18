@@ -72,9 +72,10 @@ final class ReadService {
 
   /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 is the whole note
   /// in the cloud. c5, the second reader, is declared like the web's and not run yet.
-  /// The device answer cap. The read answer holds at most 2 lines (`read.wire.json` maxItems), about 200 tokens, so a
-  /// longer answer is a runaway: it stops here and fails fast instead of filling the device's 4096 token window.
-  static let deviceAnswerTokens = 400
+  /// The device answer cap. The read answer holds at most 4 lines (`read.wire.json` maxItems). A real line took about
+  /// 60 tokens, so 4 lines with long quotes fit well under 600; a longer answer is a runaway that stops here and fails
+  /// fast instead of filling the device's 4096 token window.
+  static let deviceAnswerTokens = 600
 
   func spec(_ id: String) -> FeatureSpec {
     let read = app.config.modelList("model_read_cloud")

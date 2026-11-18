@@ -110,6 +110,33 @@ public struct Checker: Sendable {
     return found.count == 1 ? found[0] : "unstated"
   }
 
+  private func opNamed(_ lower: String, _ op: String) -> Bool {
+    (rules.ops[op]?.words ?? []).contains { !rules.shorthandWords.contains($0) && Units.hasWord(lower, $0) }
+  }
+
+  /// Decision D9: the line's own quote settles the op when the model's op is not named there and exactly one op is.
+  /// Never for cancel or other, and never when the quote has a negation word: "Do not shorten" must not become work.
+  public func settleOp(_ op: String, _ quote: String) -> String {
+    let lower = quote.lowercased()
+    if (["cancel"] + rules.groundExempt).contains(op) || opNamed(lower, op) { return op }
+    if rules.words.negationWords.contains(where: { Units.hasWord(lower, $0) }) { return op }
+    let named = rules.ops.keys.filter { opNamed(lower, $0) }
+    return named.count == 1 ? named[0] : op
+  }
+
+  /// Decision D9: when two parts share the quote's word (sleeve), the op's family picks between them, but only for an op
+  /// the quote names: a part never follows a guessed op.
+  public func settlePart(_ part: String, _ op: String, _ quote: String) -> String {
+    guard let fam = rules.ops[op]?.family, ["LENGTH", "WIDTH", "TAPER"].contains(fam) else { return part }
+    let lower = quote.lowercased()
+    guard opNamed(lower, op) else { return part }
+    let said = (rules.parts[part]?.words ?? []).filter { Units.hasWord(lower, $0) }
+    if said.isEmpty { return part }
+    let group = rules.parts.filter { k, row in k == part || row.words.contains { said.contains($0) } }.map(\.key)
+    let want = group.filter { rules.lengthParts.contains($0) == (fam == "LENGTH") }
+    return want.count == 1 ? want[0] : part
+  }
+
   public func checkRead(answer: [WireLine], chunk: (text: String, start: Int), note: String, clauses: [Clause],
                         garment: String, origin: String, newId: () -> String) -> CheckResult {
     let noteNS = note as NSString
@@ -140,7 +167,10 @@ public struct Checker: Sendable {
         : clauses.filter { sourceClauseIds.contains($0.id) }
           .map { noteNS.substring(with: NSRange(location: $0.start, length: $0.end - $0.start)) }.joined(separator: " ")
 
-      let sided = rules.parts[w.part]?.sided ?? "may"
+      // The model proposes the op and part; the tailor's words settle them where they can (D9).
+      let op = settleOp(w.op, quote)
+      let part = settlePart(w.part, op, quote)
+      let sided = rules.parts[part]?.sided ?? "may"
       var side = Side.none
       if sided != "never" {
         let e = units.sideIn(quote)
@@ -148,7 +178,7 @@ public struct Checker: Sendable {
       }
 
       let basis = basisIn(clauseText)
-      var line = Line(id: newId(), part: w.part, op: w.op, side: side, unit: "none", basis: basis, status: "proposed",
+      var line = Line(id: newId(), part: part, op: op, side: side, unit: "none", basis: basis, status: "proposed",
                       origin: origin)
       line.quote = quote
       line.quoteStart = quoteStart

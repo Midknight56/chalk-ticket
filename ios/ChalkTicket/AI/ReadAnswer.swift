@@ -23,11 +23,11 @@ nonisolated struct ReadAnswer: ReadShape {
 }
 
 /// The part read's shape. It runs only on the device (c1 has no cloud model), so it can carry the row limit the cloud
-/// refuses. Without it the device model once repeated one row until the answer ran out (ReadShapeTests keeps the 2
-/// equal to `read.wire.json` maxItems).
+/// refuses. Without it the device model once repeated one row until the answer ran out (the parity test keeps the 4
+/// equal to `read.wire.json` maxItems: a part is up to 2 sentences with up to 4 lines).
 @Generable
 nonisolated struct DeviceReadAnswer: ReadShape {
-  @Guide(.maximumCount(2)) var lines: [ReadRow]
+  @Guide(.maximumCount(4)) var lines: [ReadRow]
 }
 
 nonisolated protocol ReadShape: Generable, Sendable {

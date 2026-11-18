@@ -353,6 +353,8 @@ struct FlowChips: View {
           .foregroundStyle(Tokens.ink)
       }
     }
+    // A full width proposal: measured at the width it is drawn at, so a wrapped row never falls below the box.
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
