@@ -50,6 +50,13 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     if (!tk || !f || f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
     const deviceReady = gate.current().kind === 'available';
     if (!deviceReady && (!app.cloudAllowed.value || app.repo.shop()?.deviceOnly)) return;
+    // No signal and no device model: the read waits for signal now. A cloud call would first wait about 40 s for an
+    // App Check token (reCAPTCHA cannot load offline) and only then fail.
+    if (!deviceReady && !app.online.value) {
+      writeQueue([...readQueue().filter(([, x]) => x !== fid), [tid, fid]]);
+      setE(fid, 's6.waitingCloud');
+      return;
+    }
     const ctl = new AbortController();
     running.set(fid, ctl);
     setE(fid, null);
@@ -97,6 +104,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const digits = () => currencyDigits(app.repo.shop()?.currency ?? 'USD');
   const readPrices = async (text: string) => {
     app.usage.count('prices_import_start');
+    // The price list is read in the cloud: with no signal it waits at once (no App Check token wait).
+    if (!app.online.value) { app.usage.count('prices_import_fail'); return { rows: [], dropped: 0, failedBlocks: 0, waiting: true }; }
     try {
       const r = await importPriceList(router, text, { digits: digits(), newId: o.newId });
       if (r.waiting || (r.failedBlocks && !r.rows.length)) app.usage.count('prices_import_fail'); else app.usage.count('prices_import_end');
@@ -109,6 +118,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     readPrices, queuePrices,
     async makeCopy(sentences, lang) {
       app.usage.count('copy_start');
+      // No signal and no device model: needs signal now, with no cloud call. With a device model the router keeps it
+      // on the device (it knows the signal).
+      if (!app.online.value && gate.current().kind !== 'available') { app.usage.count('copy_fail'); return { status: 'needsSignal' }; }
       const r = await makeCopy(router, sentences, lang, {
         deviceOnly: !!app.repo.shop()?.deviceOnly || !app.cloudAllowed.value, deviceReady: gate.current().kind === 'available',
       });

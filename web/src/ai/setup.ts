@@ -98,7 +98,19 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   };
   const refreshLedger = () => { void ledgerViewOf(base0, waitingNow()).then((v) => { ledgerView.value = v; }).catch(() => undefined); };
   const ledger = { ...base0, async record(row: Parameters<typeof base0.record>[0]) { const e = await base0.record(row); refreshLedger(); return e; } };
-  router = createRouter({ backend: o.backend, config, gate, features, guard, preview, ledger });
+  // The router knows the signal, so PREFER_IN_CLOUD stays on a ready device model with no signal.
+  const signal = {
+    online: () => app.online.value,
+    subscribe: (cb: (on: boolean) => void) => app.online.subscribe(cb),
+    inFront: () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
+    onFront: (cb: () => void) => {
+      if (typeof document === 'undefined') return () => undefined;
+      const h = () => { if (document.visibilityState !== 'hidden') cb(); };
+      document.addEventListener('visibilitychange', h);
+      return () => document.removeEventListener('visibilitychange', h);
+    },
+  };
+  router = createRouter({ backend: o.backend, config, gate, features, guard, preview, ledger, signal });
   refreshLedger();
   app.rev.subscribe(() => refreshLedger());
   const hooks = createAiHooks(app, router, gate, { newId: () => newId(), config });
