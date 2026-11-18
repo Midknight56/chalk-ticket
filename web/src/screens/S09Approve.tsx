@@ -145,6 +145,9 @@ export function S09Approve({ id }: { id: string }) {
           <button type="button" class="btn" onClick={() => a.go(`/t/${id}/copy`)}>{t('s9.copy')}</button>
         </section>
         {block && <p class="err" role="status" data-testid="approve-block">{block}</p>}
+        {block === t('s4.linkedFull') && (
+          <button type="button" class="btn main" onClick={async () => { const n = await a.work.linkedTicket(a.repo.ticket(id)!); a.go(`/t/${n.id}`); }}>{t('s4.linkedFull')}</button>
+        )}
         {error && <p class="err" role="alert">{error}</p>}
         <HoldToApprove disabled={!!block || !draft.totals.capOk} onDone={approve} />
         <p id="hold-help" class="sr">{t('s9.hold')}</p>
