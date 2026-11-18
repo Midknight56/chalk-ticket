@@ -644,6 +644,37 @@ class Core(val env: Env) {
     // ---- prices, versions and the rest live in CoreActs.kt ----
 
     internal fun saveRaw(change: (Workspace) -> Workspace, vararg dirty: String): Boolean = save(change, *dirty)
+
+    /** Link Google and the "This account has a shop" choice (S15). */
+    val linkFlow: LinkFlow by lazy { LinkFlow(this) }
+
+    /** Keeps this device's workspace as a file. False when the file could not be written. */
+    internal fun archiveWorkspace(): Boolean = runCatching {
+        env.store.archive("workspace-${env.clock.nowMs()}.json", StoreJson.encodeToString(Workspace.serializer(), ws.value))
+        true
+    }.getOrDefault(false)
+
+    /**
+     * Signs in to another account and puts [next] in place, with sync held so no record of this device reaches the
+     * other account before the person's choice is in the workspace. False when the sign in or the save failed.
+     */
+    internal suspend fun switchAccount(credential: Any, next: (Workspace) -> Workspace): Boolean {
+        val ok = syncLock.withLock {
+            env.account.signInWith(credential) ?: return@withLock false
+            val n = next(ws.value)
+            try {
+                env.store.saveWorkspace(n)
+                ws.value = n
+                writeError.value = null
+                true
+            } catch (e: Exception) {
+                writeError.value = e.message ?: "write failed"
+                false
+            }
+        }
+        if (ok) env.scope.launch { syncNow() }
+        return ok
+    }
     internal fun saveBookRaw(change: (CustomerBook) -> CustomerBook): Boolean = saveBook(change)
     internal fun setRead(ticketId: String, p: ReadProgress?) = readsFlow.update { if (p == null) it - ticketId else it + (ticketId to p) }
 }

@@ -431,7 +431,12 @@ suspend fun Core.linkGoogle(token: suspend () -> String?): com.midknightltd.hybr
         { t -> if (t == null) com.midknightltd.hybridkit.base.LinkResult.Cancelled else env.account.linkGoogle(t) },
         { e -> com.midknightltd.hybridkit.base.LinkResult.Failed(e.javaClass.simpleName) },
     )
-    if (r is com.midknightltd.hybridkit.base.LinkResult.Linked) usage.count("link_end") else usage.count("link_fail")
+    // In use: the count waits for the person's choice (link_end once a shop opens or tickets move, link_fail if not).
+    when (r) {
+        is com.midknightltd.hybridkit.base.LinkResult.Linked -> usage.count("link_end")
+        is com.midknightltd.hybridkit.base.LinkResult.InUse -> Unit
+        else -> usage.count("link_fail")
+    }
     return r
 }
 

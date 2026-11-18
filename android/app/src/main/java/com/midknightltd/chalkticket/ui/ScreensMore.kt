@@ -52,7 +52,7 @@ import com.midknightltd.chalkticket.data.clearDevice
 import com.midknightltd.chalkticket.data.copyIn
 import com.midknightltd.chalkticket.data.deleteMyData
 import com.midknightltd.chalkticket.data.importPrices
-import com.midknightltd.chalkticket.data.linkGoogle
+import com.midknightltd.chalkticket.data.LinkView
 import com.midknightltd.chalkticket.data.mergeBackup
 import com.midknightltd.chalkticket.data.previewBackup
 import com.midknightltd.chalkticket.data.removePrice
@@ -360,22 +360,40 @@ fun SettingsScreen(core: Core, nav: Nav) {
             is SignInState.SignedIn -> {
                 s.linkedEmail?.let { e -> Text("${e.first()}…@${e.substringAfter('@')}", style = Type.body) }
                 // Link Google in every build: the debug and release keys each have a sign in client in the config file.
-                // When that Google account already has its own shop, web shows no choice (it counts link_fail), so
-                // neither does this screen.
+                // When that Google account already has its own shop, the person picks "Open it" or "Move tickets"
+                // (spec line 3497); every other failure shows its own line; a cancelled picker shows nothing.
                 val webClient = remember { context.resources.getIdentifier("default_web_client_id", "string", context.packageName) }
                 val tokenHook = LocalGoogleToken.current
+                val flow = core.linkFlow
+                val lv by flow.view.collectAsState()
+                val busy = lv is LinkView.Busy
                 if (s.linkedEmail == null && (tokenHook != null || webClient != 0)) {
                     PaperButton(if (online) S("s15.link") else S("common.needsSignal"), {
                         scope.launch {
                             val activity = activityOf(context)
-                            val r = core.linkGoogle {
+                            flow.link {
                                 if (tokenHook != null) tokenHook(activity)
                                 else com.midknightltd.hybridkit.base.GoogleSignIn.idToken(activity, context.getString(webClient))
                             }
-                            if (r is com.midknightltd.hybridkit.base.LinkResult.Linked) message = S("common.done")
                         }
-                    }, Modifier.fillMaxWidth(), enabled = online, tag = "link")
+                    }, Modifier.fillMaxWidth(), enabled = online && !busy, tag = "link")
                 } else if (s.linkedEmail == null) Text(S("s15.link") + " · " + S("common.needsSignal").takeIf { !online }.orEmpty(), style = Type.small)
+                LaunchedEffect(lv) { if (lv is LinkView.Done) message = S("common.done") }
+                when (val v = lv) {
+                    is LinkView.Failed -> Text(S("s15.linkFailed"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("link:failed"))
+                    is LinkView.OpenFailed -> Text(S("s21.openFailed"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("link:openFailed"))
+                    is LinkView.InUse -> PaperCard(tag = "link:inUse") {
+                        Text(S("s21.hasShop"), style = Type.body)
+                        TapeButton(S("s21.openIt"), { scope.launch { flow.openIt() } }, Modifier.fillMaxWidth(), enabled = online)
+                        PaperButton(S("s21.move"), { flow.move() }, Modifier.fillMaxWidth())
+                    }
+                    is LinkView.MovePreview -> PaperCard(tag = "link:move") {
+                        Text(S("s21.movePreview", "n" to v.n), style = Type.body)
+                        TapeButton(S("s21.move"), { scope.launch { flow.confirmMove() } }, Modifier.fillMaxWidth(), enabled = online)
+                        PaperButton(S("common.cancel"), { flow.keep() }, Modifier.fillMaxWidth())
+                    }
+                    else -> Unit
+                }
                 PaperButton(S("s15.signOut"), { if (w.unsynced.isNotEmpty()) ask = "signOut" else scope.launch { core.env.account.signOut() } }, Modifier.fillMaxWidth())
             }
             else -> Text(S("s15.syncNotReady"), style = Type.small)

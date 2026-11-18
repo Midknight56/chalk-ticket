@@ -10,6 +10,9 @@ import type { Shop } from '../data/types';
 export function S15Settings() {
   const a = useApp();
   const shop = a.repo.shop()!;
+  const flow = a.link.value;
+  const lv = flow?.view.value;
+  const busy = lv?.kind === 'busy';
   const [withCustomers, setWithCustomers] = useState(false);
   const [note, setNote] = useState('');
   const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
@@ -81,9 +84,30 @@ export function S15Settings() {
           <h2>{t('s15.account')}</h2>
           <p class="soft">{a.sync.value.kind === 'notYet' ? t('chip.sync.notYet') : t('chip.sync.allSaved')}</p>
           <div class="row">
-            <button type="button" class="btn" disabled={!a.online.value || !a.account.value} onClick={() => a.account.value?.link()}>{a.online.value ? t('s15.link') : t('common.needsSignal')}</button>
-            <button type="button" class="btn" disabled={!a.online.value || !a.account.value} onClick={() => a.account.value?.useExisting()}>{t('s15.useExisting')}</button>
+            <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.link()}>{a.online.value ? t('s15.link') : t('common.needsSignal')}</button>
+            <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.useExisting()}>{t('s15.useExisting')}</button>
           </div>
+          {lv?.kind === 'failed' && <p class="err" role="alert">{t('s15.linkFailed')}</p>}
+          {lv?.kind === 'openFailed' && <p class="err" role="alert">{t('s21.openFailed')}</p>}
+          {lv?.kind === 'done' && <p class="soft">{t('common.done')}</p>}
+          {lv?.kind === 'inUse' && (
+            <div class="card" role="group" aria-label={t('s21.title')}>
+              <p>{t('s21.hasShop')}</p>
+              <div class="row">
+                <button type="button" class="btn main" onClick={() => void flow?.openIt()}>{t('s21.openIt')}</button>
+                <button type="button" class="btn" onClick={() => flow?.move()}>{t('s21.move')}</button>
+              </div>
+            </div>
+          )}
+          {lv?.kind === 'movePreview' && (
+            <div class="card" role="group" aria-label={t('s21.title')}>
+              <p>{t('s21.movePreview', { n: lv.n })}</p>
+              <div class="row">
+                <button type="button" class="btn main" onClick={() => void flow?.confirmMove()}>{t('s21.move')}</button>
+                <button type="button" class="btn" onClick={() => flow?.keep()}>{t('common.cancel')}</button>
+              </div>
+            </div>
+          )}
         </section>
         <section class="card">
           <h2>{t('s15.data')}</h2>
@@ -95,7 +119,7 @@ export function S15Settings() {
             onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openBackup(f); }} />
           <Switch label={t('s15.shareUsage')} checked={shop.shareUsage} onChange={(v) => set({ shareUsage: v })} />
           <button type="button" class="btn" onClick={() => setAsk('clear')}>{t('s15.clear')}</button>
-          <button type="button" class="btn danger" disabled={!a.online.value && !!a.account.value} onClick={() => setAsk('delete1')}>{t('s15.delete')}</button>
+          <button type="button" class="btn danger" disabled={!a.online.value && !!flow} onClick={() => setAsk('delete1')}>{t('s15.delete')}</button>
           {note && <p role="status" class="notice">{note}</p>}
         </section>
         <button type="button" class="btn" onClick={() => a.go('/about')}>{t('s15.about')}</button>

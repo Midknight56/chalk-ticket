@@ -1,4 +1,5 @@
 // The running app: the device store, the actions, and the few live values every screen reads.
+import type { LinkFlow } from '../data/accountShop';
 import { signal, type Signal } from '@preact/signals';
 import type { Repo } from '../data/repo';
 import type { Work } from '../data/work';
@@ -50,7 +51,8 @@ export interface App {
   ai: Signal<AiHooks | null>;
   gate: Signal<GateView>;
   /** Google link and "Use an existing shop" (16.A8). Null until Firebase starts. */
-  account: Signal<{ link(): void; useExisting(): void } | null>;
+  /** Link Google and the "This account has a shop" choice; null with no Firebase in the build. */
+  link: Signal<LinkFlow | null>;
   /** The last text sent to the cloud, for S17's read only form. */
   lastPayload: Signal<{ text: string; at: string } | null>;
   /** The What goes up sheet waiting for an answer (16.A7): consent is bound to this exact text. */
@@ -81,7 +83,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     cloudAllowed: signal(false),
     ai: signal<AiHooks | null>(null),
     gate: signal<GateView>({ kind: 'missing', reason: 'noApi' }),
-    account: signal<{ link(): void; useExisting(): void } | null>(null),
+    link: signal<LinkFlow | null>(null),
     lastPayload: signal<{ text: string; at: string } | null>(null),
     consent: signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
     usage: createUsage({ enabled: () => repo.shop()?.shareUsage !== false, strict: import.meta.env.MODE !== 'production' }),

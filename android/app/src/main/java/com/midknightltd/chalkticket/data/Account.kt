@@ -31,6 +31,10 @@ interface Account {
     suspend fun signOut()
     /** Link Google with an ID token from the picker; the shop keeps its user id (S15). */
     suspend fun linkGoogle(idToken: String): LinkResult
+    /** Reads the shop of the account behind [credential] without leaving this sign in. Null when that fails. */
+    suspend fun peekShop(credential: Any): ShopTree?
+    /** Signs in as the account behind [credential]. Its user id, or null when that failed. */
+    suspend fun signInWith(credential: Any): String?
 }
 
 /** No account at all (tests, captures, and a first run before sign in works). */
@@ -77,6 +81,12 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
         if (a is LinkResult.Linked && now is SignInState.SignedIn) s.value = now.copy(linkedEmail = a.email)
         return a
     }
+    /** The other account's shop for [peekShop]; null means it could not be read. */
+    var otherShop: ShopTree? = null
+    /** The other account's user id for [signInWith]; null means the sign in fails. */
+    var otherUid: String? = "uid-account"
+    override suspend fun peekShop(credential: Any): ShopTree? = otherShop
+    override suspend fun signInWith(credential: Any): String? = otherUid?.also { s.value = SignInState.SignedIn(it, null) }
 }
 
 /** Firestore under shops/{uid}. Firestore keeps unsent writes in its own cache across a restart. */
@@ -113,6 +123,39 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     override suspend fun signOut() = kit.signOut()
 
     override suspend fun linkGoogle(idToken: String): LinkResult = kit.linkGoogle(idToken)
+
+    override suspend fun peekShop(credential: Any): ShopTree? =
+        (credential as? com.google.firebase.auth.AuthCredential)?.let { c -> kit.peek(c) { db, uid -> readTree(db, uid) } }
+
+    override suspend fun signInWith(credential: Any): String? =
+        ((credential as? com.google.firebase.auth.AuthCredential)?.let { kit.signInWith(it) } as? SignInState.SignedIn)?.uid
+
+    /** One account's shop, tickets, fittings, versions and prices; a record that does not decode stays out. */
+    private suspend fun readTree(db: com.google.firebase.firestore.FirebaseFirestore, uid: String): ShopTree {
+        val base = "shops/$uid"
+        fun obj(m: Map<String, Any?>, extra: Map<String, String> = emptyMap()) =
+            JsonObject(m.mapValues { fromCloud(it.value) } + extra.mapValues { JsonPrimitive(it.value) })
+        fun <T> dec(s: kotlinx.serialization.KSerializer<T>, o: JsonObject) = runCatching { StoreJson.decodeFromJsonElement(s, o) }.getOrNull()
+        suspend fun docs(path: String) = db.collection(path).get().await().documents.mapNotNull { it.data }
+        val shop = db.document(base).get().await().data?.let { dec(Shop.serializer(), obj(it)) }
+        val tickets = docs("$base/tickets").mapNotNull { dec(Ticket.serializer(), obj(it)) }
+        val fittings = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/fittings").mapNotNull { dec(StoredFitting.serializer(), obj(it, mapOf("ticketId" to t.id))) } }
+        val versions = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/versions").mapNotNull { dec(Version.serializer(), obj(it, mapOf("ticketId" to t.id))) } }
+        val prices = docs("$base/priceRows").mapNotNull { dec(PriceRowRec.serializer(), obj(it)) }
+        return ShopTree(shop, tickets, fittings, versions, prices)
+    }
+
+    /** A Firestore value as the device store keeps it: timestamps back to ISO text. */
+    private fun fromCloud(v: Any?): JsonElement = when (v) {
+        null -> JsonNull
+        is com.google.firebase.Timestamp -> JsonPrimitive(v.toDate().toInstant().toString())
+        is String -> JsonPrimitive(v)
+        is Boolean -> JsonPrimitive(v)
+        is Number -> JsonPrimitive(v)
+        is Map<*, *> -> JsonObject(v.entries.associate { it.key.toString() to fromCloud(it.value) })
+        is List<*> -> JsonArray(v.map { fromCloud(it) })
+        else -> JsonPrimitive(v.toString())
+    }
 
     /** Top level time keys become Firestore timestamps; the rules refuse them as text. */
     private fun cloudMap(o: JsonObject): Map<String, Any?> = o.mapValues { (k, v) ->

@@ -28,9 +28,9 @@ class LinkAndUsageFlowTest {
         assertIs<LinkResult.Linked>(w.core.linkGoogle { "token-1" })
         assertEquals("token-1", w.account.linkedWith)
         assertEquals("avery@example.com", (w.account.state.value as SignInState.SignedIn).linkedEmail)
-        assertEquals(1, w.core.usage.pending()["link_start"])
-        assertEquals(1, w.core.usage.pending()["link_end"])
-        assertNull(w.core.usage.pending()["link_fail"])
+        assertEquals(1, counted(w, "link_start"))
+        assertEquals(1, counted(w, "link_end"))
+        assertNull(counted(w, "link_fail"))
     }
 
     @Test fun aCancelledPickerSendsNoTokenAndCountsAFail() = runBlocking {
@@ -38,7 +38,7 @@ class LinkAndUsageFlowTest {
         w.core.startShop("cm", "USD")
         assertIs<LinkResult.Cancelled>(w.core.linkGoogle { null })
         assertNull(w.account.linkedWith)
-        assertEquals(1, w.core.usage.pending()["link_fail"])
+        assertEquals(1, counted(w, "link_fail"))
     }
 
     @Test fun aPickerErrorOrAFailedLinkCountsAFailAndKeepsTheShop() = runBlocking {
@@ -47,7 +47,7 @@ class LinkAndUsageFlowTest {
         assertIs<LinkResult.Failed>(w.core.linkGoogle { error("no Google account on this phone") })
         w.account.linkAnswer = LinkResult.Failed("FirebaseAuthException")
         assertIs<LinkResult.Failed>(w.core.linkGoogle { "token-2" })
-        assertEquals(2, w.core.usage.pending()["link_fail"])
+        assertEquals(2, counted(w, "link_fail"))
         assertEquals("uid-test", (w.account.state.value as SignInState.SignedIn).uid)
     }
 
@@ -56,6 +56,7 @@ class LinkAndUsageFlowTest {
         w.core.startShop("cm", "USD")
         w.core.createTicket(Core.TicketDraft(w.core.newNumber(), "trousers", "Navy suit", "2026-11-24", rush = false))!!
         w.core.syncNow()
+        w.core.flushUsage(force = true) // a background sync from startShop may have used this minute's send
         val (path, counts) = w.account.counts.entries.single()
         assertTrue(Regex("""^shops/uid-test/usage/\d{4}-\d{2}$""").matches(path), path)
         assertEquals(1, counts["tour_end"])
@@ -67,4 +68,10 @@ class LinkAndUsageFlowTest {
         w.core.flushUsage(force = true)
         assertEquals(1, w.account.counts.getValue(path)["ticket_new_end"])
     }
+}
+
+/** A usage count, waiting or already sent: startShop starts a background sync that may send the counts first. */
+internal fun counted(w: com.midknightltd.chalkticket.debug.DebugWorld, name: String): Int? {
+    val n = (w.core.usage.pending()[name] ?: 0) + w.account.counts.values.sumOf { it[name] ?: 0 }
+    return n.takeIf { it > 0 }
 }

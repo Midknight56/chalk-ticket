@@ -46,6 +46,8 @@ interface DeviceStore {
     fun saveWorkspace(w: Workspace)
     fun loadCustomers(): CustomerBook
     fun saveCustomers(c: CustomerBook)
+    /** Keeps a copy of this device's workspace as a file (archive/), for "Open it" on another account's shop. */
+    fun archive(name: String, text: String)
     fun clear()
 }
 
@@ -57,6 +59,7 @@ class FileStore(private val dir: File) : DeviceStore {
     override fun saveWorkspace(w: Workspace) = write(workspaceFile, StoreJson.encodeToString(Workspace.serializer(), w))
     override fun loadCustomers(): CustomerBook = read(customerFile)?.let { StoreJson.decodeFromString(CustomerBook.serializer(), it) } ?: CustomerBook()
     override fun saveCustomers(c: CustomerBook) = write(customerFile, StoreJson.encodeToString(CustomerBook.serializer(), c))
+    override fun archive(name: String, text: String) = write(File(dir, "archive/$name"), text)
 
     override fun clear() {
         workspaceFile.delete()
@@ -87,6 +90,11 @@ class MemoryStore(var workspace: Workspace = Workspace(), var customers: Custome
     override fun saveCustomers(c: CustomerBook) {
         check(!failWrites) { "write failed" }
         customers = c
+    }
+    val archives = mutableMapOf<String, String>()
+    override fun archive(name: String, text: String) {
+        check(!failWrites) { "write failed" }
+        archives[name] = text
     }
     override fun clear() {
         workspace = Workspace()

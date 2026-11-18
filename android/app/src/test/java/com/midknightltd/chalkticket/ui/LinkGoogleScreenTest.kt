@@ -6,7 +6,10 @@ import android.content.ContextWrapper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.midknightltd.chalkticket.debug.DebugWorld
@@ -61,5 +64,39 @@ class LinkGoogleScreenTest {
         assertEquals(true, gotActivity)
         assertEquals("token-1", w.account.linkedWith)
         assertTrue(w.core.usage.pending().containsKey("link_end"))
+    }
+
+    private fun settingsAfterLink(answer: LinkResult): DebugWorld {
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), signedIn = true).also { Seed.shop(it.core); Seed.ticket(it.core); Seed.ticket(it.core, "jacket", "Grey jacket") }
+        w.account.linkAnswer = answer
+        rule.setContent {
+            CompositionLocalProvider(LocalGoogleToken provides { _: Context -> "token-1" }) { ChalkApp(w.core, Route.Settings) }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("btn:link").performScrollTo().performClick()
+        rule.waitUntil(5_000) { w.core.linkFlow.view.value !is com.midknightltd.chalkticket.data.LinkView.Busy }
+        rule.waitForIdle()
+        return w
+    }
+
+    @Test fun anAccountThatHasAShopShowsTheQuestionWithOpenItAndMoveTicketsAndMoveShowsTheCount() {
+        settingsAfterLink(LinkResult.InUse(com.google.firebase.auth.GoogleAuthProvider.getCredential("google-id-token", null)))
+        rule.onNodeWithText(S("s21.hasShop")).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("btn:" + S("s21.openIt")).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("btn:" + S("s21.move")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(S("s21.movePreview", "n" to 2)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("btn:" + S("common.cancel")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aFailedLinkShowsItsLineAndACancelledPickerShowsNothing() {
+        settingsAfterLink(LinkResult.Failed("FirebaseAuthException"))
+        rule.onNodeWithText(S("s15.linkFailed")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aCancelledPickerShowsNoLine() {
+        settingsAfterLink(LinkResult.Cancelled)
+        assertEquals(0, rule.onAllNodesWithText(S("s15.linkFailed")).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText(S("s21.hasShop")).fetchSemanticsNodes().size)
     }
 }
