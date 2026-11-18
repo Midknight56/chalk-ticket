@@ -374,7 +374,8 @@ object Pins {
                 val ri = after["${part.name}|right|$famStr"]
                 if (le == null || ri == null || le.signedNm == null || ri.signedNm == null || le.signedNm == ri.signedNm) continue
                 val d = asymDigest(part.name, famStr, le.signedNm, ri.signedNm)
-                if (fitting.asymOk.contains(d)) continue
+                // A Yes to this exact pair, in this fitting or an earlier one, holds: the digest has both values (g02).
+                if (fitting.asymOk.contains(d) || input.earlier.any { it.asymOk.contains(d) }) continue
                 fun u(e: Entry): LengthUnit = if (e.inputUnit == LineUnit.none) shopUnit else if (e.inputUnit == LineUnit.cm) LengthUnit.CM else LengthUnit.IN
                 val vars = mapOf(
                     "a" to Units.amountText(Math.abs(le.signedNm), u(le)),
