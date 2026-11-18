@@ -101,6 +101,23 @@ struct AccountSyncTests {
     return p[2]
   }
 
+  /// firestore.rules fitting create: status draft, or confirmedAt a timestamp. The rules replay refused an iPhone fitting
+  /// that said confirmed with no confirmedAt; every confirmed fitting the sync sends carries it as a time key.
+  @Test func aConfirmedFittingGoesUpWithConfirmedAtAsATime() async throws {
+    let acc = MemoryChalkAccount()
+    let a = app(acc)
+    fill(a)
+    await a.syncNow()
+    let fittings = acc.log.filter { kind($0.path) == "fitting" && $0.op != "delete" }
+    #expect(!fittings.isEmpty)
+    for op in fittings {
+      let p = try #require(Self.payload(op.data) as? [String: Any])
+      if p["status"] as? String == "draft" { continue }
+      let at = p["confirmedAt"] as? [String: String]
+      #expect(at?["$timestamp"]?.isEmpty == false, "\(op.path): confirmed with no confirmedAt time")
+    }
+  }
+
   @Test func everyRecordGoesUpParentsFirstCutToItsSchema() async throws {
     let acc = MemoryChalkAccount()
     let a = app(acc)
