@@ -4,6 +4,7 @@
     "url": "http://127.0.0.1:4176"
   },
   "playwrightFrom": "web",
+  "a11yReportOnly": [],
   "waitFor": "main",
   "settleMs": 400,
   "routes": [

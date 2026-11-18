@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Empty, GarmentIcon, PinIcon, TopBar } from '../ui/parts';
-import { dueText } from '../ui/format';
+import { Empty, GarmentIcon, ListCard, PinIcon, StatusPill, TopBar } from '../ui/parts';
+import { dueText, money } from '../ui/format';
 import { isOverdue, todayLocal } from '@shared/logic/dates';
 import type { QueueFilter } from '../data/work';
 import type { Ticket } from '../data/types';
@@ -14,22 +14,23 @@ export function TicketCard({ tk, onOpen }: { tk: Ticket; onOpen: () => void }) {
   const a = useApp();
   const today = todayLocal(new Date(a.work.stamp()));
   const out = a.work.isOutOfDate(tk);
+  // The customer and the price S4 shows for this ticket: the name when it is on this device, the approved total
+  // while that version is current.
+  const customer = tk.customerRef ? a.repo.customer(tk.customerRef) : undefined;
+  const v = tk.currentVersionId && !out ? a.repo.versions(tk.id).find((x) => x.id === tk.currentVersionId) : undefined;
   return (
-    <button type="button" class="card click ticket-card slide-in" data-testid="ticket-card" onClick={onOpen}>
-      <GarmentIcon garment={tk.garment} />
-      <span class="stack tight grow">
-        <span class="row snug">
-          <span class="big-num mono num-card">{tk.number}</span>
-          {out && <span class="stamp">{t('s2.outOfDate')}</span>}
-        </span>
+    <ListCard testId="ticket-card" onOpen={onOpen} icon={<GarmentIcon garment={tk.garment} />}
+      title={<><span class="big-num mono num-card">{tk.number}</span>{out && <span class="stamp">{t('s2.outOfDate')}</span>}</>}
+      lines={<>
+        {customer && <strong class="wrap">{customer.name}</strong>}
         <span class="wrap">{tk.label || t(`garment.${tk.garment}`)}</span>
         <span class={isOverdue(tk.dueDate, today, tk.state) ? 'overdue' : 'soft'}>{dueText(tk.dueDate)}</span>
-      </span>
-      <span class="stack snug end">
-        <span class="chip">{t(`state.${tk.state}`)}</span>
+      </>}
+      {...(v ? { amount: money(v.totalMinor, v.currency) } : {})}
+      status={<>
+        <StatusPill state={tk.state} />
         {tk.openPins > 0 && <span class="chip red"><PinIcon colour="red" size={14} />{tk.openPins}</span>}
-      </span>
-    </button>
+      </>} />
   );
 }
 

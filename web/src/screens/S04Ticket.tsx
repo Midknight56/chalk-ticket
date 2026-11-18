@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Ask, Empty, GarmentMap, Sheet, SourceChip, TopBar } from '../ui/parts';
-import { dueText, money, timeText } from '../ui/format';
+import { Ask, Empty, GarmentMap, PriceRows, Sheet, SourceChip, StatusPill, TopBar } from '../ui/parts';
+import { dueText, timeText } from '../ui/format';
 import { sentenceFor } from '@shared/logic/sentences';
 import type { FittingRec, Ticket } from '../data/types';
 
@@ -28,6 +28,10 @@ export function S04Ticket({ id }: { id: string }) {
   const forked = !!tk && a.work.forkOf(tk).forked;
   const full = !!tk && !draft && a.work.fittingsFull(tk);
   const canApprove = !!tk && !closed && !draft && confirmed.length > 0 && tk.state === 'fitted' && !notCached && !forked;
+  // Why Approve is off, in one line under the buttons. The bands above already explain "not saved" and "two devices".
+  const approveWhy = !tk || canApprove || notCached || forked || tk.state === 'cancelled' ? null
+    : ['approved', 'in_work', 'ready', 'picked_up'].includes(tk.state) ? 's4.why.approved'
+    : draft ? 's4.why.draft' : confirmed.length === 0 ? 's4.why.noFitting' : null;
   const lines = tk ? a.work.stateLines(id) : [];
 
   async function linked(target: Ticket) {
@@ -85,9 +89,9 @@ export function S04Ticket({ id }: { id: string }) {
       </TopBar>
       <div class="page">
         <div class="card">
-          <div class="row">
+          <div class="title-row">
+            <StatusPill state={tk.state} />
             <span class="big-num mono">{tk.number}</span>
-            <span class="chip">{t(`state.${tk.state}`)}</span>
             {tk.rush && <span class="chip red">{t('s3.rush')}</span>}
           </div>
           <p>{t(`garment.${tk.garment}`)}{tk.label ? ` · ${tk.label}` : ''}</p>
@@ -115,8 +119,10 @@ export function S04Ticket({ id }: { id: string }) {
                 <button type="button" class="btn main" onClick={() => newFitting(tk)}>{draft ? t('s4.resume') : full ? t('s4.linkedFull') : t('s4.newFitting')}</button>
               )}
               <button type="button" class="btn" disabled={confirmed.length < 2} onClick={() => a.go(`/t/${id}/compare`)}>{t('s4.compare')}</button>
-              <button type="button" class="btn" disabled={!canApprove} onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button>
+              <button type="button" class="btn" disabled={!canApprove} aria-describedby={approveWhy ? 'approve-why' : undefined}
+                onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button>
             </div>
+            {approveWhy && <p id="approve-why" class="help">{t(approveWhy)}</p>}
           </div>
           <div class="stack">
             <section class="card">
@@ -132,6 +138,16 @@ export function S04Ticket({ id }: { id: string }) {
                 </ul>
               )}
               {tk.remarks.length > 0 && <div class="stack tight"><h3>{t('s10.notes')}</h3>{tk.remarks.map((r, i) => <p key={i} class="soft">{r}</p>)}</div>}
+            </section>
+            <section class="card">
+              <h2>{t('s4.price')}</h2>
+              {draftTotals ? (
+                <PriceRows currency={shop.currency} total={[t('s4.total'), draftTotals.totalMinor]} rows={[
+                  [t('s4.subtotal'), draftTotals.subtotalMinor],
+                  ...(tk.rush ? [[t('s4.rush'), draftTotals.rushMinor] as [string, number]] : []),
+                  [t('s4.tax'), draftTotals.taxMinor],
+                ]} />
+              ) : <p class="soft">{t('s4.noPrice')}</p>}
             </section>
             <section class="card">
               <h2>{t('s4.fittings')}</h2>
@@ -156,17 +172,6 @@ export function S04Ticket({ id }: { id: string }) {
                     <span class="mono">{v.code}</span><span class="soft">{timeText(v.approvedAt)}</span></span>
                 </button>
               ))}
-            </section>
-            <section class="card">
-              <h2>{t('s4.price')}</h2>
-              {draftTotals ? (
-                <table class="money-table"><tbody>
-                  <tr><td>{t('s4.subtotal')}</td><td>{money(draftTotals.subtotalMinor, shop.currency)}</td></tr>
-                  {tk.rush && <tr><td>{t('s4.rush')}</td><td>{money(draftTotals.rushMinor, shop.currency)}</td></tr>}
-                  <tr><td>{t('s4.tax')}</td><td>{money(draftTotals.taxMinor, shop.currency)}</td></tr>
-                  <tr><td><strong>{t('s4.total')}</strong></td><td class="amount">{money(draftTotals.totalMinor, shop.currency)}</td></tr>
-                </tbody></table>
-              ) : <p class="soft">{t('s4.noPrice')}</p>}
             </section>
           </div>
         </div>
