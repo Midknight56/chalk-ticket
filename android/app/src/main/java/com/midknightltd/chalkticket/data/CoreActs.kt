@@ -555,5 +555,8 @@ private suspend fun Core.deleteMyDataRaw(): Boolean {
     if (!acc.deleteUser()) return false
     env.prefs.putString("delete.$uid", null)
     env.jobStore.all().forEach { queue.remove(it.id) }
-    return clearDevice()
+    // Nothing of the shop stays on the device: the ledger, the payload log, then every file and key the app keeps.
+    env.ledgerStore.clear()
+    whatGoesUp.log.clear()
+    return clearDevice() && env.wipeDevice()
 }

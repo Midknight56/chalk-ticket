@@ -94,9 +94,11 @@ class Env(
     val today: () -> String = { Dates.todayLocal() },
     /** Debug builds and tests refuse a usage name not in the table; a release build drops it quietly. */
     val strictEvents: Boolean = true,
+    /** Delete my data, last step: removes what the app keeps on the device outside these stores (MainActivity: DeviceWipe). */
+    val wipeDevice: () -> Boolean = { true },
 ) {
     /** The same outside world with another device store. */
-    fun withStore(s: DeviceStore) = Env(s, account, engine, deviceControl, prefs, signal, configValue, refreshConfig, ledgerStore, jobStore, clock, deviceId, scope, today, strictEvents)
+    fun withStore(s: DeviceStore) = Env(s, account, engine, deviceControl, prefs, signal, configValue, refreshConfig, ledgerStore, jobStore, clock, deviceId, scope, today, strictEvents, wipeDevice)
 }
 
 /** How a note read is going, for S5 and S6. */
@@ -156,6 +158,7 @@ class Core(env0: Env) {
 
     private val sheetFlow = MutableStateFlow<SheetRequest?>(null)
     val sheet: StateFlow<SheetRequest?> = sheetFlow.asStateFlow()
+    private val sheetLock = kotlinx.coroutines.sync.Mutex()
 
     private val lock = Mutex()
     private val readJobs = mutableMapOf<String, Job>()
@@ -214,7 +217,9 @@ class Core(env0: Env) {
         ),
         log = PayloadLog(env.prefs),
         clock = env.clock,
-        presenter = PreviewPresenter { payload ->
+        // One sheet at a time: the second reader can ask on its own while the person asks for something else, and a
+        // second ask written over the first would leave the first waiting for ever.
+        presenter = PreviewPresenter { payload -> sheetLock.withLock {
             val req = SheetRequest(payload, CompletableDeferred())
             sheetFlow.value = req
             usage.count("preview_shown")
@@ -222,7 +227,7 @@ class Core(env0: Env) {
             if (d == Decision.NOT_NOW) usage.count("preview_refused")
             if (d == Decision.PRIVATE) usage.count("private_on")
             d
-        },
+        } },
     )
 
     val queue = CloudQueue(

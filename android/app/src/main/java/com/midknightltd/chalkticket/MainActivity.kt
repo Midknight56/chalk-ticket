@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     deviceId = deviceId,
                     scope = app.scope,
                     strictEvents = BuildConfig.DEBUG,
+                    wipeDevice = { com.midknightltd.chalkticket.data.DeviceWipe.run(applicationContext) },
                 ),
             ).also { app.core = it }
         }
