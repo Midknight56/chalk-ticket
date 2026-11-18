@@ -160,7 +160,7 @@ private fun LineCard(
                 Text(listOf(partWord(l.part.name), opWord(l.op.name), if (l.side != Side.none) S("side.${l.side.name}") else null).filterNotNull().joinToString(" · "),
                     style = Type.bodyStrong.copy(color = ink, textDecoration = strike))
                 val amount = l.amount?.let { a -> l.inputText ?: trimNumber(a) }
-                if (amount != null) Text("$amount ${if (l.unit != LineUnit.none) l.unit.name else ""}".trim(), style = Type.amount.copy(color = ink, textDecoration = strike))
+                if (amount != null) Text(listOfNotNull(amount, if (l.unit != LineUnit.none) S("ans.unit_${l.unit.name}") else null).joinToString(" "), style = Type.amount.copy(color = ink, textDecoration = strike))
                 if (l.basis != Basis.unstated && l.basis != Basis.total) Text(S("s6.basis.${l.basis.name}"), style = Type.small)
             }
             when (l.origin) {
