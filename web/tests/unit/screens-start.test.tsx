@@ -8,7 +8,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 describe('S1 first run', () => {
   it('shows the three cards, then the choices, and Start makes the shop and opens the model screen once', async () => {
     const { repo } = await boot('/', undefined, { shop: false });
-    expect(screen.getByText('Type the fitting note. The phone reads it.')).toBeTruthy();
+    expect(screen.getByText('Type the fitting note. This device reads it.')).toBeTruthy();
     click('Next');
     expect(screen.getByText('A wrong unit or a missing side gets a pin.')).toBeTruthy();
     click('Skip');

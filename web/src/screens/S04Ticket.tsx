@@ -70,7 +70,7 @@ export function S04Ticket({ id }: { id: string }) {
   return (
     <>
       <TopBar title={`${t('s4.ticket')} ${tk.number}`} back="/queue">
-        <button type="button" class="btn" aria-label="More actions" onClick={() => setMenu(true)}>...</button>
+        <button type="button" class="btn" aria-label={t('s4.moreActions')} onClick={() => setMenu(true)}>...</button>
       </TopBar>
       <div class="page">
         <div class="card">

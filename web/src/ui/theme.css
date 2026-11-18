@@ -34,12 +34,12 @@ a { color: var(--blue); }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .page {
   flex: 1; padding: var(--edge); padding-left: max(var(--edge), env(safe-area-inset-left));
-  padding-right: max(var(--edge), env(safe-area-inset-right)); padding-bottom: calc(var(--touch) + 2 * var(--edge) + env(safe-area-inset-bottom));
+  padding-right: max(var(--edge), env(safe-area-inset-right)); padding-bottom: calc(var(--touch) + 3 * var(--edge) + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: var(--gap); max-width: 100%;
 }
 .nav {
   position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: var(--gap); background: var(--card);
-  border-top: 2px solid var(--line); padding: var(--pad) var(--edge) calc(var(--pad) + env(safe-area-inset-bottom)); z-index: 5;
+  border-top: 2px solid var(--line); padding: var(--edge) var(--edge) calc(var(--edge) + env(safe-area-inset-bottom)); z-index: 5;
 }
 .nav a {
   flex: 1; min-height: var(--touch); display: flex; align-items: center; justify-content: center; text-decoration: none;
@@ -57,11 +57,11 @@ a { color: var(--blue); }
 /* Top bar with the ruler strip. */
 .top { background: var(--card); border-bottom: 2px solid var(--line); position: sticky; top: 0; z-index: 4; }
 .top-row {
-  display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; padding: var(--pad) var(--edge);
-  min-height: calc(var(--touch) + 2 * var(--pad));
+  display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; padding: var(--edge);
+  min-height: calc(var(--touch) + 2 * var(--edge));
 }
 .top-row h1 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.top-chips { display: flex; gap: var(--pad); flex-wrap: wrap; }
+.top-chips { display: flex; gap: var(--gap); flex-wrap: wrap; }
 .ruler { display: block; width: 100%; height: 14px; color: var(--ink); background: var(--main); }
 
 /* Buttons. Tape: yellow fill, ink outline, a dashed stitch line inside the edge. */
@@ -98,7 +98,7 @@ button.chip, a.chip { min-height: var(--touch); padding: var(--pad) 14px; font-s
 .chip.device { background: var(--leafBg); color: var(--leaf); border-color: var(--leaf); }
 .chip.cloud { background: var(--blueBg); color: var(--blue); border-color: var(--blue); }
 .chip.red { background: var(--card); color: var(--red); border-color: var(--red); }
-.chips { display: flex; gap: var(--pad); flex-wrap: wrap; }
+.chips { display: flex; gap: var(--gap); flex-wrap: wrap; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 
 /* Cards and fields. */
@@ -130,9 +130,11 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 /* Sheets (dialogs). */
 .scrim { position: fixed; inset: 0; background: rgba(30, 26, 22, 0.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .sheet {
-  background: var(--paper); color: var(--ink); width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: var(--corner) var(--corner) 0 0;
-  border: 2px solid var(--line); padding: var(--edge); padding-bottom: calc(var(--edge) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--gap);
+  background: var(--paper); color: var(--ink); width: 100%; max-width: 560px; max-height: 92vh; overflow: hidden; border-radius: var(--corner) var(--corner) 0 0;
+  border: 2px solid var(--line); padding: 0 0 calc(var(--edge) + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
 }
+/* The sheet scrolls inside this box, which ends 16 px above the screen edge, so no control sits closer. */
+.sheet-body { overflow: auto; min-height: 0; padding: var(--edge) var(--edge) 0; display: flex; flex-direction: column; gap: var(--gap); }
 @media (min-width: 600px) { .scrim { align-items: center; } .sheet { border-radius: var(--corner); } }
 
 /* The note with quotes underlined and boxed clauses. */
@@ -172,7 +174,7 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 .clickable { cursor: pointer; }
 .btn.start { justify-content: flex-start; text-align: left; }
 .btn.small { font-size: 14px; }
-.btn.cell-link { padding: 0; min-height: 32px; }
+.btn.cell-link { justify-content: flex-start; text-align: left; }
 .btn-xl { min-height: 64px; font-size: 22px; }
 .btn.tile { flex-direction: column; min-height: 96px; }
 .num-card { font-size: 24px; }
@@ -194,3 +196,7 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 .payload { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 2px solid var(--line); border-radius: var(--corner); padding: var(--gap); margin: 0; font-size: 14px; }
 .compare-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
 @media (max-width: 599px) { .compare-cols { grid-template-columns: 1fr; } }
+
+/* First run: the words are the largest text; the step number is a small marker. */
+.step-num { font-family: var(--font-mono); font-size: 14px; color: var(--inkSoft); }
+.first-cards h2 { font-size: 24px; line-height: 1.25; }

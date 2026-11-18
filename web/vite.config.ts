@@ -4,10 +4,18 @@ import { resolve } from 'node:path';
 import { kitDir } from './kitPath.ts';
 
 const web = import.meta.dirname;
-export default defineConfig({
-  plugins: [preact()],
-  resolve: { alias: { '@shared': resolve(web, '../shared'), '@kit': kitDir(web) } },
-  server: { port: 4170, strictPort: true, fs: { allow: [resolve(web, '..')] } },
-  preview: { port: 4171, strictPort: true },
-  build: { outDir: 'dist', emptyOutDir: true, sourcemap: false, target: 'es2022' },
+// Mode "testbuild": the scripted model and the sample records, no Firebase, built to dist-test (port 4175).
+// The release build (default mode) never contains either.
+export default defineConfig(({ mode }) => {
+  const test = mode === 'testbuild';
+  return {
+    plugins: [preact()],
+    resolve: { alias: { '@shared': resolve(web, '../shared'), '@kit': kitDir(web) } },
+    server: { port: 4170, strictPort: true, fs: { allow: [resolve(web, '..')] } },
+    preview: { port: test ? 4175 : 4171, strictPort: true },
+    build: { outDir: test ? 'dist-test' : 'dist', emptyOutDir: true, sourcemap: false, target: 'es2022' },
+    ...(test ? {
+      define: { 'import.meta.env.VITE_TEST_MODEL': '"1"', 'import.meta.env.VITE_FB_API_KEY': '""' },
+    } : {}),
+  };
 });

@@ -86,7 +86,7 @@ export function S15Settings() {
           <Switch label={t('s15.backupCustomers')} checked={withCustomers} onChange={setWithCustomers} />
           <button type="button" class="btn" onClick={saveBackup}>{t('s15.backup')}</button>
           <button type="button" class="btn" onClick={() => file.current?.click()}>{t('s15.openBackup')}</button>
-          <input ref={file} type="file" accept="application/json,.json" class="sr" aria-label={t('s15.openBackup')}
+          <input ref={file} type="file" accept="application/json,.json" hidden aria-label={t('s15.openBackup')}
             onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openBackup(f); }} />
           <Switch label={t('s15.shareUsage')} checked={shop.shareUsage} onChange={(v) => set({ shareUsage: v })} />
           <button type="button" class="btn" onClick={() => setAsk('clear')}>{t('s15.clear')}</button>

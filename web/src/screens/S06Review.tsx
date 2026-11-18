@@ -82,7 +82,7 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
   }
 
   async function confirm() {
-    try { await a.work.confirm(tk!, f!); a.go(`/t/${id}`, true); } catch { setError(t('s9.blocked.pins')); }
+    try { await a.work.confirm(tk!, f!); ai?.afterConfirm?.(id, fid); a.go(`/t/${id}`, true); } catch { setError(t('s9.blocked.pins')); }
   }
 
   function showQuote(l: Line) {

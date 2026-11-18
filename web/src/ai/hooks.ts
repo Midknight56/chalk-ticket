@@ -1,8 +1,8 @@
 // The app's model hooks: start, stop and show a read; queue one for when signal returns; get the device model.
 import { signal } from '@preact/signals';
-import { HybridError, type ModelGate, type Router } from '@kit/index';
+import { HybridError, type KitConfig, type ModelGate, type Router } from '@kit/index';
 import { sentenceFor } from '@shared/logic/sentences';
-import { readNote, mergeRead } from './read';
+import { readNote, mergeRead, secondRead } from './read';
 import type { AiHooks, App } from '../app/app';
 
 const QUEUE_KEY = 'chalk-ticket.readQueue';
@@ -19,7 +19,7 @@ export function errorKey(e: unknown): string {
   return 's6.empty';
 }
 
-export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { newId: () => string; now?: () => string }): Hooks {
+export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { newId: () => string; now?: () => string; config?: KitConfig }): Hooks {
   const now = o.now ?? (() => new Date().toISOString());
   const progress = signal<Record<string, { part: number; of: number }>>({});
   const errors = signal<Record<string, string>>({});
@@ -64,7 +64,26 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     }
   }
 
+  const second = new Set<string>();
+  async function runSecond(tid: string, fid: string) {
+    const tk = app.repo.ticket(tid);
+    const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
+    const shop = app.repo.shop();
+    if (!tk || !f || f.status !== 'confirmed' || f.secondReader.status !== 'waiting' || second.has(fid)) return;
+    if (!shop?.secondReader || shop.deviceOnly || !app.cloudAllowed.value || !app.online.value) return;
+    if (o.config && !o.config.bool('second_reader_enabled')) return;
+    second.add(fid);
+    try {
+      const firstModel = f.readBy === 'cloud' || f.readBy === 'mixed' ? o.config?.modelList('read_chain')[0] ?? null : null;
+      const earlier = app.work.stateLines(tid, f.seq - 1).map((l) => sentenceFor(l));
+      const sr = await secondRead(router, { f, garment: tk.garment, earlier, firstModel, newId: o.newId, now: now() });
+      const latest = app.repo.fittings(tid).find((x) => x.id === fid)!;
+      if (JSON.stringify(sr) !== JSON.stringify(latest.secondReader)) await app.work.saveFitting(tk, { ...latest, secondReader: sr });
+    } finally { second.delete(fid); }
+  }
+
   const hooks: Hooks = {
+    afterConfirm(tid, fid) { void runSecond(tid, fid); },
     startRead(tid, fid) { void run(tid, fid); },
     async queueRead(tid, fid) {
       const q = readQueue().filter(([, f]) => f !== fid);
@@ -82,6 +101,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     const q = readQueue();
     writeQueue([]);
     for (const [tid, fid] of q) void run(tid, fid);
+    // Second readers that waited for signal.
+    for (const tk of app.repo.tickets()) for (const f of app.repo.fittings(tk.id)) if (f.status === 'confirmed' && f.secondReader.status === 'waiting') void runSecond(tk.id, f.id);
   });
   return hooks;
 }

@@ -221,6 +221,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       const last = repo.fittings(tk.id).filter((f) => f.status === 'confirmed').pop();
       if (!last) return t('s4.empty');
       if (repo.fittings(tk.id).some((f) => f.status === 'draft' && f.seq > last.seq && f.lines.length)) return t('s9.blocked.pins');
+      if (last.secondReader.status === 'differs' && last.secondReader.diffs.some((d) => d.kind === 'meaning' && !d.kept)) return t('s9.blocked.meaning');
       const l = stateLines(tk.id).find((x) => needsCut(x) && !cutOf(tk, x));
       return l ? t('s9.blocked.cut', { where: whereOf(l.part, l.side) }) : null;
     },

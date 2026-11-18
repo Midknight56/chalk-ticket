@@ -79,7 +79,7 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
     }),
   });
   router = createRouter({ backend: o.backend, config, gate, features, guard, preview });
-  const hooks = createAiHooks(app, router, gate, { newId: () => newId() });
+  const hooks = createAiHooks(app, router, gate, { newId: () => newId(), config });
 
   const show = (s: GateState) => { app.gate.value = gateView(s); };
   show(gate.current());

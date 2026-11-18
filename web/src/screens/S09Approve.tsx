@@ -55,6 +55,18 @@ export function S09Approve({ id }: { id: string }) {
   const srText = !sr || sr.status === 'off' ? t('s9.sr.off') : sr.status === 'agreed' ? t('s9.sr.agrees')
     : sr.status === 'differs' ? t('s9.sr.differs', { n: sr.diffs.filter((d) => !d.kept).length }) : sr.status === 'failed' ? t('s9.sr.failed') : t('s9.sr.waiting');
 
+  async function keepMine(diffId: string) {
+    const cur = a.repo.fittings(id).find((f) => f.id === last!.id)!;
+    const diffs = cur.secondReader.diffs.map((d) => (d.id === diffId ? { ...d, kept: true } : d));
+    await a.work.saveFitting(a.repo.ticket(id)!, { ...cur, secondReader: { ...cur.secondReader, diffs, kept: diffs.every((d) => d.kept) } });
+  }
+  async function fixInNew(quote: string) {
+    const t0 = a.repo.ticket(id)!;
+    const f = a.work.newFitting(t0, quote);
+    await a.work.saveFitting(t0, f);
+    a.go(`/t/${id}/note/${f.id}`);
+  }
+
   async function approve() {
     setError('');
     try {
@@ -116,6 +128,17 @@ export function S09Approve({ id }: { id: string }) {
         </section>
         <section class="card">
           <div class="row"><PinIcon colour="blue" /><span data-testid="second-reader">{srText}</span></div>
+          {sr?.sameModel && <p class="help">{t('s9.sr.sameModel')}</p>}
+          {sr?.status === 'differs' && sr.diffs.filter((d) => !d.kept).map((d) => (
+            <div key={d.id} class="stack snug ruled" data-testid="sr-diff">
+              <p>{d.text}</p>
+              <p class="quote">"{d.quote}"</p>
+              <div class="row">
+                <button type="button" class="btn" onClick={() => void keepMine(d.id)}>{t('ans.keep_mine')}</button>
+                <button type="button" class="btn" onClick={() => void fixInNew(d.quote)}>{t('ans.fix_new_fitting')}</button>
+              </div>
+            </div>
+          ))}
           <Switch label={t('s9.agreed')} checked={agreed} onChange={setAgreed} />
           <button type="button" class="btn" onClick={() => a.go(`/t/${id}/copy`)}>{t('s9.copy')}</button>
         </section>

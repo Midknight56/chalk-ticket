@@ -1,6 +1,7 @@
 // Shared screen parts: top bar with the ruler strip, chips, pins, sheets, fields, the garment drawings.
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { markersFor, type MapLine } from '@shared/logic/garmentMap';
@@ -67,22 +68,41 @@ export function PinIcon({ colour, size = 20 }: { colour: 'red' | 'blue'; size?: 
   );
 }
 
+// Open sheets, bottom to top. Each sheet renders in its own layer on <body>; everything under the top layer
+// (the app and any lower sheet) is inert, so it cannot be clicked or tabbed to while a sheet is open.
+const layers: HTMLElement[] = [];
+function setInert() {
+  const app = document.getElementById('app');
+  const all = [app, ...layers].filter(Boolean) as HTMLElement[];
+  all.forEach((el, i) => { if (i < all.length - 1) el.setAttribute('inert', ''); else el.removeAttribute('inert'); });
+}
+
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [layer] = useState(() => { const d = document.createElement('div'); d.className = 'layer'; return d; });
+  useLayoutEffect(() => {
+    document.body.appendChild(layer);
+    layers.push(layer);
+    setInert();
+    return () => { layers.splice(layers.indexOf(layer), 1); layer.remove(); setInert(); };
+  }, []);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && layers[layers.length - 1] === layer) onClose(); };
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('keydown', key); prev?.focus?.(); };
   }, []);
-  return (
+  return createPortal(
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
-        <h2>{title}</h2>
-        {children}
+        <div class="sheet-body">
+          <h2>{title}</h2>
+          {children}
+        </div>
       </div>
-    </div>
+    </div>,
+    layer,
   );
 }
 

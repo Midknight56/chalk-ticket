@@ -21,6 +21,8 @@ export interface AiHooks {
   stop(fittingId: string): void;
   /** A string key for the last read failure of this fitting, or null. */
   error?(fittingId: string): string | null;
+  /** After Confirm lines: the second reader (C5) when it is on. */
+  afterConfirm?(ticketId: string, fittingId: string): void;
   /** "Get the model": starts the download on this tap (S0). */
   download(): void;
 }

@@ -7,9 +7,10 @@ import type { App } from '../app/app';
 export function startTestModel(app: App) {
   const backend = createFakeBackend();
   (globalThis as { __fakeModel?: unknown }).__fakeModel = backend;
-  startAi(app, {
+  const setup = startAi(app, {
     backend,
     source: { fetchAndActivate: async () => true, getString: (k) => (k === 'cloud_enabled' ? 'true' : undefined), hasFetched: () => true },
     languageModel: backend.languageModel,
   });
+  (globalThis as { __chalkGate?: unknown }).__chalkGate = setup.gate;
 }

@@ -5,7 +5,8 @@ import { t } from '../strings';
 import { Ruler } from '../ui/parts';
 import { CURRENCIES, deviceCurrency } from '../ui/currency';
 
-const CARDS = ['s1.card1', 's1.card2', 's1.card3'];
+// Web says "this device": the app may run on a computer (clarity check, 17 Nov).
+const CARDS = ['s1.card1.web', 's1.card2', 's1.card3'];
 
 export function S01FirstRun() {
   const a = useApp();
@@ -35,7 +36,7 @@ export function S01FirstRun() {
             <div class="first-cards">
               {CARDS.map((k, i) => (
                 <div key={k} class="card" data-active={i === step} hidden={i !== step} data-wide-show>
-                  <span class="big-num">{i + 1}</span>
+                  <span class="step-num">{i + 1}</span>
                   <h2>{t(k)}</h2>
                 </div>
               ))}

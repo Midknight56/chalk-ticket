@@ -92,7 +92,9 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
       needTicket(t);
       check('fitting.schema.json', f);
       const old = fittings.get(t)?.get(f.id);
-      if (old && old.status === 'confirmed') throw new Error(`fitting ${f.id} is confirmed and never changes`);
+      // A confirmed fitting never changes, except its second reader result (as firestore.rules).
+      const rest = (x: FittingRec) => JSON.stringify({ ...x, secondReader: null, updatedAt: null });
+      if (old && old.status === 'confirmed' && rest(old) !== rest(f)) throw new Error(`fitting ${f.id} is confirmed and never changes`);
       await put(K.fitting(t, f.id), f); under(fittings, t).set(f.id, f); tell();
     },
     async addVersion(t, v) {

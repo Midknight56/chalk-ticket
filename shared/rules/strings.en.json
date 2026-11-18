@@ -511,5 +511,14 @@
   "s15.backupSaved": "Backup saved.",
   "s15.cleared": "This device is clear.",
   "s16.noLicences": "Open source licences are listed in the NOTICE file of the code.",
-  "s17.nothing": "Nothing has been sent from this device."
+  "s17.nothing": "Nothing has been sent from this device.",
+  "s4.moreActions": "More actions",
+  "s1.card1.web": "Type the fitting note. This device reads it.",
+  "s9.blocked.meaning": "The second reader reads a different meaning. Keep your lines or fix them in a new fitting.",
+  "s9.sr.kind.extra": "Found a line you do not have",
+  "s9.sr.kind.missing": "Second reader did not find this line.",
+  "s9.sr.kind.meaning": "Reads a different meaning",
+  "s9.sr.kind.incomplete": "Amount or unit is missing",
+  "s9.sr.kind.amount": "Reads a different amount",
+  "s9.sr.kind.unit": "Reads a different unit"
 }
