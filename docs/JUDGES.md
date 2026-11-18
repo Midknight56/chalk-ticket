@@ -53,7 +53,7 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
 7. Press **Approve**. Choose **Cut** or **Turn up, keep cloth**. Hold **Hold to approve**. The **Ticket** opens.
    Press **Print**. Then press **Back** to return to the ticket.
 8. On the ticket, press **New fitting**. Type `Waist now 1 in total.` Press **Read note**, then **Send**. It shows
-   two pins: one for the changed unit, "Last time: 2 cm. Now: 1 in", and "Check what should be done.", because the
+   two pins: one for the changed unit, "Last time: 2 cm. Now: 1 in (2.54 cm).", and "Check what should be done.", because the
    sentence does not say take in. Press **Take in** and **Keep 1 in**. Press **Confirm lines**, then **Send** or
    **Not this time**. On the ticket, press **Compare** to see what changed between the two fittings.
 

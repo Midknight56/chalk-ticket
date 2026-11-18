@@ -151,7 +151,7 @@ try {
     }
     return { happened: `Cut chips ${n}; ticket ${print ? 'opened, Print pressed, Back pressed' : 'not opened'}`, missing: m };
   });
-  await step(8, 'On the ticket, press New fitting. Type Waist now 1 in total. Press Read note, then Send. Two pins: "Last time: 2 cm. Now: 1 in" and "Check what should be done.". Press Take in and Keep 1 in. Press Confirm lines, then Send or Not this time. On the ticket, press Compare.', async () => {
+  await step(8, 'On the ticket, press New fitting. Type Waist now 1 in total. Press Read note, then Send. Two pins: "Last time: 2 cm. Now: 1 in (2.54 cm)." and "Check what should be done.". Press Take in and Keep 1 in. Press Confirm lines, then Send or Not this time. On the ticket, press Compare.', async () => {
     const m = [];
     if (!(await press('New fitting'))) { m.push('no New fitting button'); return { happened: 'stopped', missing: m }; }
     await page.getByRole('textbox').first().fill('Waist now 1 in total.');
@@ -159,7 +159,7 @@ try {
     await answerBox(m);
     const r = await readDone();
     const txt = await mainText();
-    const unit = /Last time: 2 cm\. Now: 1 in/.test(txt);
+    const unit = txt.includes('Last time: 2 cm. Now: 1 in (2.54 cm).'); // word for word, as JUDGES.md quotes it
     const check = txt.includes('Check what should be done.');
     if (!unit) m.push('no unit change pin');
     if (!check) m.push('no "Check what should be done." pin');
