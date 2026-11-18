@@ -1,0 +1,32 @@
+{
+  "id": "g45",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Leave the waist, take in seat 1 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "seat"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [
+          "R6"
+        ],
+        "boxed": 1
+      },
+      "answers": {}
+    }
+  ]
+}
