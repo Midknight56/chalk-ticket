@@ -267,10 +267,10 @@ class Core(env0: Env) {
         router.register(Feature(Features.COPY, Mode.PREFER_IN_CLOUD, { stepDown(config.models("model_copy")) }, deviceAfterQuota = false, deviceAnswerTokens = 120))
         queue.register("second_read") { job, _ ->
             val (t, f) = (job.target ?: return@register HandlerResult.Fail("no target")).split('/').let { it[0] to it[1] }
-            runSecondRead(t, f, ask = false)
+            runSecondRead(t, f, ask = false, jobId = job.id)
         }
-        queue.register("price_list") { job, _ -> runQueuedPrices(job.payload.orEmpty()) }
-        queue.register("read_note") { job, _ -> runQueuedRead(job.target ?: return@register HandlerResult.Fail("no target"), job.payload.orEmpty()) }
+        queue.register("price_list") { job, _ -> runQueuedPrices(job.payload.orEmpty(), job.id) }
+        queue.register("read_note") { job, _ -> runQueuedRead(job.id, job.target ?: return@register HandlerResult.Fail("no target"), job.payload.orEmpty()) }
     }
 
     /** The first model, then the step down list without repeats. */
@@ -611,7 +611,8 @@ class Core(env0: Env) {
         val lines = state(ticketId, uptoSeq).lines.takeLast(cap)
         if (lines.isEmpty()) return "none"
         return lines.joinToString("\n") { l ->
-            val amount = l.nm?.let { com.midknightltd.chalkticket.logic.Units.amountText(it, unit) } ?: ""
+            // Spec line 1315: `part op side amount unit`, the unit once (showNm gives the number only).
+            val amount = l.nm?.let { com.midknightltd.chalkticket.logic.Units.showNm(it, unit).text } ?: ""
             listOf(l.part.name, l.op.name, l.side.name, amount, if (amount.isEmpty()) "" else unit.word).filter { it.isNotEmpty() }.joinToString(" ")
         }
     }
@@ -712,7 +713,8 @@ class Core(env0: Env) {
         var cloud = cloudState() == CloudState.ON
         val ready = gate.isReady
         if (cloud) {
-            val payload = Payload(Features.READ, promptFor(ticketId, f.noteText, small = !ready))
+            // The exact text the read sends: small chunks with the device model ready, the whole note in the cloud.
+            val payload = Payload(Features.READ, promptFor(ticketId, f.noteText, small = ready))
             if (env.prefs.getString("consent.read.${Digest.sha256Hex(payload.text)}") == null) {
                 when (whatGoesUp.ask(payload, alwaysAsk = true)) {
                     Decision.SEND -> env.prefs.putString("consent.read.${Digest.sha256Hex(payload.text)}", now())
@@ -736,6 +738,7 @@ class Core(env0: Env) {
             again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = cloud)) }
             cloud && !online -> {
                 queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true)
+                    .also { keepJobReceipt(it.id, Payload(Features.READ, promptFor(ticketId, f.noteText, small = false))) }
                 readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = true)) }
                 updateFitting(ticketId, fittingId) { it.copy(readBy = "manual") }
             }
@@ -743,19 +746,36 @@ class Core(env0: Env) {
         }
     }
 
-    private suspend fun runQueuedRead(target: String, note: String): HandlerResult {
+    private suspend fun runQueuedRead(jobId: String, target: String, note: String): HandlerResult {
         val (ticketId, fittingId) = target.split('/').let { it[0] to it[1] }
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
         if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
         // The yes was taken back after queueing (Keep on this device, or the cloud turned off): nothing goes up.
         if (cloudState() != CloudState.ON) return HandlerResult.Fail("cloud off")
-        readParts(ticketId, fittingId, Chunk.wholeChunk(note), small = false, force = Side.CLOUD)
+        // 16.A7: the text built now must be the text approved at Send, or the sheet asks again.
+        if (!jobStillApproved(jobId, Payload(Features.READ, promptFor(ticketId, f.noteText, small = false)))) {
+            readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false)) }
+            return HandlerResult.Done(null)
+        }
+        readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, queueOn429 = false)
+        val failed = readsFlow.value[ticketId]?.takeIf { it.fittingId == fittingId }?.lastFailure
+        // Still 429: the same job waits again (the queue's quota wait), never a second job.
+        if (failed == FailureKind.RATE_LIMITED) return HandlerResult.Retry(com.midknightltd.hybridkit.core.KitFailure(failed, "read"))
+        // No access (App Check or sign in): the queue refreshes once, then holds the job as BLOCKED for "Try now".
+        if (failed == FailureKind.APP_CHECK || failed == FailureKind.UNAUTHENTICATED) {
+            return HandlerResult.Retry(com.midknightltd.hybridkit.core.KitFailure(failed, "read"))
+        }
         return HandlerResult.Done(null)
     }
 
     private val chunksPerRead: Int by lazy { Shared.json("rules/limits.json").getValue("chunksPerRead").jsonPrimitive.content.toInt() }
 
-    private suspend fun readParts(ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?, again: Boolean = false, rest: Int? = null) {
+    private suspend fun readParts(
+        ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?,
+        again: Boolean = false, rest: Int? = null,
+        /** False inside the read_note job itself: its 429 goes back to the queue, not into a second job. */
+        queueOn429: Boolean = true,
+    ) {
         val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
         val note = fit.noteText
         val garment = Garment.fromString(ws.value.tickets[ticketId]?.garment ?: "other")
@@ -764,6 +784,7 @@ class Core(env0: Env) {
         var lost = 0
         var sides = mutableSetOf<Side>()
         var lastFailure: FailureKind? = null
+        var retryAfterMs: Long? = null
         for ((i, part) in parts.withIndex()) {
             readsFlow.update { it + (ticketId to ReadProgress(fittingId, i + 1, parts.size, running = true, signalLostParts = lost)) }
             val prompt = KitPrompt(promptFor(ticketId, part.text, small))
@@ -800,8 +821,16 @@ class Core(env0: Env) {
                 is Mapped.Failed -> {
                     lastFailure = result.kind
                     if (result.kind == FailureKind.OFFLINE) lost++
+                    if (result.kind == FailureKind.RATE_LIMITED) retryAfterMs = result.retryAfterMs ?: retryAfterMs
                 }
             }
+        }
+        // Spec 5c "On a 429": every model in the step down list said 429. The note waits as a read_note job (its yes
+        // is the Send already given, bound to this text) and reads when the cloud is free; the box says why.
+        if (lastFailure == FailureKind.RATE_LIMITED && queueOn429 && !again && force != Side.DEVICE) {
+            val job = queue.enqueue("read_note", payload = note, target = "$ticketId/$fittingId", approved = true)
+            keepJobReceipt(job.id, Payload(Features.READ, promptFor(ticketId, note, small = false)))
+            retryAfterMs?.let { wait -> env.jobStore.put(job.copy(nextTryAt = env.clock.nowMs() + wait)) }
         }
         setRest(fittingId, rest)
         readsFlow.update { it + (ticketId to ReadProgress(fittingId, parts.size, parts.size, running = false, signalLostParts = lost, lastFailure = lastFailure)) }
@@ -858,7 +887,8 @@ object RunTrace {
 /** A model result reduced to what the screens need. */
 sealed interface Mapped<out T> {
     data class Ok<T>(val value: T, val side: Side, val model: String?) : Mapped<T>
-    data class Failed(val kind: FailureKind) : Mapped<Nothing>
+    /** [retryAfterMs]: the wait a 429 asked for ("Please retry in 11h24m"), or null. */
+    data class Failed(val kind: FailureKind, val retryAfterMs: Long? = null) : Mapped<Nothing>
 }
 
 /** A list over the shared cap is a bad answer, as the full schema says (the model schema leaves the cap out). */
@@ -872,6 +902,6 @@ fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
             "${failure.kind.word} http=${failure.httpStatus} tried=$triedModels | " +
                 generateSequence(failure as Throwable) { it.cause }.take(6).joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message?.take(300)}" },
         )
-        Mapped.Failed(failure.kind)
+        Mapped.Failed(failure.kind, failure.retryAfterMs)
     }
 }

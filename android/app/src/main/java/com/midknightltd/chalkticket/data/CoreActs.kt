@@ -222,8 +222,10 @@ private fun Core.pricesPrompt(text: String) = Shared.text("prompts/prices.txt").
  * The price_list job: a list read with no signal (the person said Send before it waited). It runs when signal
  * returns, and its rows wait for review on S13 ([Core.queuedPrices]), as web. Counted (4h): end or fail.
  */
-internal suspend fun Core.runQueuedPrices(text: String): com.midknightltd.hybridkit.queue.HandlerResult {
+internal suspend fun Core.runQueuedPrices(text: String, jobId: String): com.midknightltd.hybridkit.queue.HandlerResult {
     if (cloudState() != CloudState.ON) return com.midknightltd.hybridkit.queue.HandlerResult.Fail("cloud off")
+    // 16.A7: the text built now must be the text approved at Send, or the sheet asks again.
+    if (!jobStillApproved(jobId, Payload(Features.PRICES, pricesPrompt(text)))) return com.midknightltd.hybridkit.queue.HandlerResult.Done()
     return when (val r = readPriceList(text)) {
         is ImportResult.Rows -> { usage.count("prices_import_end"); queuedPrices.value = r; com.midknightltd.hybridkit.queue.HandlerResult.Done() }
         // No access (App Check or sign in): the queue refreshes once, then holds the job as BLOCKED for "Try now".
@@ -241,7 +243,7 @@ private suspend fun Core.importPricesRaw(text: String): ImportResult {
     if (whatGoesUp.ask(payload, alwaysAsk = true) != Decision.SEND) return ImportResult.NotSent
     saveRaw({ it.copy(lastSent = SentRecord(Features.PRICES, payload.text, payload.totalBytes, now())) })
     if (!online) {
-        queue.enqueue("price_list", payload = text, approved = true)
+        queue.enqueue("price_list", payload = text, approved = true).also { keepJobReceipt(it.id, payload) }
         return ImportResult.Queued
     }
     return readPriceList(text)
