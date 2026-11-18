@@ -6,12 +6,14 @@ import { createWork } from './data/work';
 import { makeApp } from './app/app';
 import { Root } from './app/Root';
 import { applyPalette } from './ui/tokens';
+import { openOrShowError } from './app/openStore';
 import { startFirebase } from './app/firebase';
 import './ui/theme.css';
 
 async function start() {
   applyPalette();
-  const repo = await createRepo(createIdbStore('chalk-ticket', 'records'));
+  const repo = await openOrShowError(() => createRepo(createIdbStore('chalk-ticket', 'records')), document.getElementById('app')!);
+  if (!repo) return;
   const work = createWork(repo);
   const app = makeApp(repo, work);
   // Named values only, each read as import.meta.env.NAME: the whole env object would copy every VITE_ value into the bundle.
