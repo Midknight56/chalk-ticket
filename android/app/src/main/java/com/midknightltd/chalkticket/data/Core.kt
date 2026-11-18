@@ -97,6 +97,9 @@ class Env(
 )
 
 /** How a note read is going, for S5 and S6. */
+/** A second reading of a fitting that had model lines, held off the draft until "Use new lines" (16.A1 step 12). */
+data class ReadProposal(val lines: List<Line> = emptyList(), val dropped: List<DroppedAnswer> = emptyList(), val sides: Set<Side> = emptySet())
+
 data class ReadProgress(
     val fittingId: String,
     val part: Int,
@@ -137,6 +140,9 @@ class Core(val env: Env) {
 
     private val readsFlow = MutableStateFlow<Map<String, ReadProgress>>(emptyMap())
     val reads: StateFlow<Map<String, ReadProgress>> = readsFlow.asStateFlow()
+    private val proposalsFlow = MutableStateFlow<Map<String, ReadProposal>>(emptyMap())
+    /** Waiting second readings by fitting id, for S6's "Use new lines". */
+    val proposals: StateFlow<Map<String, ReadProposal>> = proposalsFlow.asStateFlow()
 
     private val sheetFlow = MutableStateFlow<SheetRequest?>(null)
     val sheet: StateFlow<SheetRequest?> = sheetFlow.asStateFlow()
@@ -562,6 +568,44 @@ class Core(val env: Env) {
         return f
     }
 
+    /**
+     * "Read again" (spec S6): reads the same draft again. When it already has model lines, the new reading waits in
+     * [proposals] until "Use new lines"; lines by hand are never wiped (16.A1 step 12).
+     */
+    fun readAgain(ticketId: String, fittingId: String) {
+        val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
+        if (f.confirmed || f.noteText.isBlank()) return
+        val again = f.lines.any { it.origin != LineOrigin.manual }
+        usage.count("note_read_start")
+        proposalsFlow.update { it - fittingId }
+        readJobs[ticketId]?.cancel()
+        readJobs[ticketId] = env.scope.launch { runRead(ticketId, fittingId, again) }
+    }
+
+    /** "Use new lines": the waiting reading replaces only the model's untouched proposals (Lines.useNew). */
+    fun useNewLines(ticketId: String, fittingId: String): Boolean {
+        val p = proposalsFlow.value[fittingId] ?: return false
+        proposalsFlow.update { it - fittingId }
+        return updateFitting(ticketId, fittingId) { f ->
+            val kept = f.lines.filter { it.origin == LineOrigin.manual || it.status != LineStatus.proposed }
+            val keep = kept.map { it.id }.toSet()
+            val add = p.lines
+            val clauses = f.review?.clauses.orEmpty().map { c ->
+                c.copy(lineIds = c.lineIds.filter { it in keep } + add.filter { c.id in it.sourceClauseIds.orEmpty() }.map { it.id })
+            }
+            f.copy(
+                lines = kept + add, dropped = p.dropped, readAt = now(),
+                review = f.review?.copy(clauses = clauses),
+                readBy = when {
+                    p.sides.size > 1 -> "mixed"
+                    Side.CLOUD in p.sides -> "cloud"
+                    Side.DEVICE in p.sides -> "device"
+                    else -> f.readBy
+                },
+            )
+        }
+    }
+
     fun stopReading(ticketId: String) {
         readJobs.remove(ticketId)?.cancel()
         readsFlow.update { m -> m[ticketId]?.let { m + (ticketId to it.copy(running = false)) } ?: m }
@@ -569,7 +613,7 @@ class Core(val env: Env) {
 
     fun addByHand(ticketId: String, rawNote: String): StoredFitting? = newFitting(ticketId, rawNote, readBy = "manual")
 
-    private suspend fun runRead(ticketId: String, fittingId: String) {
+    private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false) {
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
         var cloud = cloudState() == CloudState.ON
         val ready = gate.isReady
@@ -585,8 +629,10 @@ class Core(val env: Env) {
             }
         }
         when {
-            ready -> readParts(ticketId, fittingId, Chunk.splitClauses(f.noteText), small = true, force = if (cloud) null else Side.DEVICE)
-            cloud && online -> readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD)
+            ready -> readParts(ticketId, fittingId, Chunk.splitClauses(f.noteText), small = true, force = if (cloud) null else Side.DEVICE, again = again)
+            cloud && online -> readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, again = again)
+            // A second reading with no signal waits for a tap: the queued read only fills an empty draft.
+            again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = cloud)) }
             cloud && !online -> {
                 queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId")
                 readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = true)) }
@@ -604,7 +650,7 @@ class Core(val env: Env) {
         return HandlerResult.Done(null)
     }
 
-    private suspend fun readParts(ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?) {
+    private suspend fun readParts(ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?, again: Boolean = false) {
         val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
         val note = fit.noteText
         val garment = Garment.fromString(ws.value.tickets[ticketId]?.garment ?: "other")
@@ -630,7 +676,10 @@ class Core(val env: Env) {
                     val checked = Check.checkRead(
                         CheckInput(result.value.map { it.wire() }, CheckChunk(part.text, part.start), note, clauses, garment, origin) { newId() },
                     )
-                    updateFitting(ticketId, fittingId) { x ->
+                    if (again) {
+                        val add = ReadProposal(checked.lines, checked.dropped.map { DroppedAnswer(it.reason, it.quote) }, setOf(result.side))
+                        proposalsFlow.update { m -> val o = m[fittingId] ?: ReadProposal(); m + (fittingId to ReadProposal(o.lines + add.lines, o.dropped + add.dropped, o.sides + add.sides)) }
+                    } else updateFitting(ticketId, fittingId) { x ->
                         x.copy(
                             lines = x.lines + checked.lines,
                             dropped = x.dropped + checked.dropped.map { DroppedAnswer(it.reason, it.quote) },
