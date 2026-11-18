@@ -37,6 +37,7 @@ final class AppModel {
   /// Every What goes up question, one sheet at a time.
   let asks = AskQueue()
   var read: ReadService!
+  var prices: PriceService!
   /// Every model run on this device, for S14 (kept in the defaults).
   private(set) var ledger = Ledger()
   var copy: CopyService!
@@ -100,7 +101,13 @@ final class AppModel {
     usage = Usage(shared: sharedURL) { [weak self] in self?.shop?.shareUsage ?? true }
     read = ReadService(app: self)
     copy = CopyService(app: self)
-    signal.path.onChange = { [weak self] on in Task { @MainActor in self?.read.signalChanged(on) } }
+    prices = PriceService(app: self)
+    signal.path.onChange = { [weak self] on in
+      Task { @MainActor in
+        self?.read.signalChanged(on)
+        await self?.prices.signalChanged(on)
+      }
+    }
     #if DEBUG
     if Launch.seed { seedForScreens() }
     applyModelFlags()
@@ -290,8 +297,9 @@ final class AppModel {
     }
     try? workspace.clear()
     try? customerStore.clear()
-    for key in [Self.firstRunKey, ReadService.queueKey, DefaultsLedgerStore.key] { defaults.removeObject(forKey: key) }
+    for key in [Self.firstRunKey, ReadService.queueKey, PriceService.queueKey, DefaultsLedgerStore.key] { defaults.removeObject(forKey: key) }
     read.lastPayload = nil
+    prices.found = nil
     firstRunDone = false
     signedIn = false
     reload()

@@ -21,5 +21,6 @@
     "web/dist"
   ],
   "secretsIgnore": [],
-  "deviceUntilYes": []
+  "deviceUntilYes": [],
+  "consentState": "\\bconsent\\w*\\??\\.\\s*(?:textFeatures|text_features)\\b|\\b(?:has)?[Ss]tandingConsent\\b|\\b\\w+\\.approved\\b"
 }

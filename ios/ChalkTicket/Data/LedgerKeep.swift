@@ -60,7 +60,7 @@ extension AppModel {
     let rows = LedgerPage.features.map { f in
       let mine = entries.filter { LedgerPage.feature($0.feature) == f }
       return LedgerPage.Row(feature: f, device: mine.filter { $0.source == .onDevice }.count, cloud: mine.filter { $0.source == .inCloud }.count,
-                            app: mine.filter { $0.source == .byApp }.count, waiting: f == "read" ? waiting.count : 0)
+                            app: mine.filter { $0.source == .byApp }.count, waiting: f == "read" ? waiting.count : f == "prices" ? prices.queued.count : 0)
     }
     let last = entries.suffix(20).reversed().map {
       LedgerPage.Call(feature: LedgerPage.feature($0.feature), source: $0.source, ms: $0.milliseconds, model: $0.modelName, at: $0.at)

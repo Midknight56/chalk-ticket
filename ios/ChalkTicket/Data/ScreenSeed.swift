@@ -102,6 +102,7 @@ extension AppModel {
   func seedForScreens() {
     if shop == nil { startShop(unit: .cm, currency: "CAD") }
     if Launch.screen == "S14" { seedLedger() }
+    if Launch.screen == "S13p" { seedFoundPrices() }
     guard tickets.isEmpty else { return }
     if var s = shop {
       s.taxPct = 15
@@ -201,3 +202,17 @@ extension AppModel {
     }
   }
 }
+
+extension AppModel {
+  /// S13 picture: two found rows waiting for review, one with both pins.
+  func seedFoundPrices() {
+    let block = "Hem trousers ........ $15\nTake in waist (any garment) 20 / rush 30"
+    let rows = PriceList.check([
+      WirePrice(label: "Hem trousers", garment: "trousers", part: "leg_hem", op: "shorten", price: 15, quote: "Hem trousers ........ $15"),
+      WirePrice(label: "Take in waist", garment: "any", part: "waist", op: "take_in", price: 20, quote: "Take in waist (any garment) 20 / rush 30"),
+      WirePrice(label: "Take in waist rush", garment: "any", part: "waist", op: "take_in", price: 30, quote: "Take in waist (any garment) 20 / rush 30"),
+    ], block: block, digits: 2, newId: { ULID.make() }).rows
+    prices.found = rows.map { FoundRow(row: $0) }
+  }
+}
+
