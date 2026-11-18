@@ -226,7 +226,10 @@ internal suspend fun Core.runQueuedPrices(text: String): com.midknightltd.hybrid
     if (cloudState() != CloudState.ON) return com.midknightltd.hybridkit.queue.HandlerResult.Fail("cloud off")
     return when (val r = readPriceList(text)) {
         is ImportResult.Rows -> { usage.count("prices_import_end"); queuedPrices.value = r; com.midknightltd.hybridkit.queue.HandlerResult.Done() }
-        is ImportResult.Failed -> { usage.count("prices_import_fail"); com.midknightltd.hybridkit.queue.HandlerResult.Fail(r.kind.word) }
+        // No access (App Check or sign in): the queue refreshes once, then holds the job as BLOCKED for "Try now".
+        is ImportResult.Failed -> if (r.kind == FailureKind.APP_CHECK || r.kind == FailureKind.UNAUTHENTICATED) {
+            com.midknightltd.hybridkit.queue.HandlerResult.Retry(com.midknightltd.hybridkit.core.KitFailure(r.kind, "price list"))
+        } else { usage.count("prices_import_fail"); com.midknightltd.hybridkit.queue.HandlerResult.Fail(r.kind.word) }
         else -> com.midknightltd.hybridkit.queue.HandlerResult.Fail("not sent")
     }
 }

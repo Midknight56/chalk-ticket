@@ -16,6 +16,8 @@ import com.midknightltd.chalkticket.ui.ChalkApp
 import com.midknightltd.hybridkit.ai.FirebaseEngine
 import com.midknightltd.hybridkit.base.AndroidSignal
 import com.midknightltd.hybridkit.base.KitFirebase
+import com.google.firebase.appcheck.appCheck
+import kotlinx.coroutines.tasks.await
 import com.midknightltd.hybridkit.core.Clock
 import com.midknightltd.hybridkit.core.PrefsKeyValueStore
 import com.midknightltd.hybridkit.gate.FirebaseDeviceControl
@@ -66,6 +68,11 @@ class MainActivity : ComponentActivity() {
                     strictEvents = BuildConfig.DEBUG,
                     wipeDevice = { com.midknightltd.chalkticket.data.DeviceWipe.run(applicationContext) },
                     localCache = kit,
+                    // Kit ac38d71: after an App Check or sign in refusal, a fresh App Check token and a sign in check.
+                    refreshAuth = {
+                        runCatching { com.google.firebase.Firebase.appCheck.getAppCheckToken(true).await() }
+                        kit.ensureSignedIn(true)
+                    },
                 ),
             ).also { app.core = it }
         }

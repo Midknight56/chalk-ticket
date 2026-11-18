@@ -318,6 +318,8 @@
   "s14.bytes": "Bytes sent to the cloud, all time",
   "s14.empty": "Nothing read yet.",
   "s14.runNow": "Run now",
+  "s14.tryNow": "Try now",
+  "s14.blocked": "Could not sign in. Try again with signal.",
   "s14.last": "Last 20 calls",
   "s15.title": "Settings",
   "s15.shop": "Shop",
