@@ -19,6 +19,7 @@ struct LineEditor: View {
   @State private var cloth = ""
   @State private var remark = ""
   @State private var extent = ""
+  @State private var extentOther = ""
   @State private var scope = ""
   @State private var errors: [String: String] = [:]
 
@@ -75,7 +76,12 @@ struct LineEditor: View {
           Section {
             Picker(T("s7.extent"), selection: $extent) {
               Text("Pick").tag("")
-              ForEach(["whole", "knee", "other"], id: \.self) { Text(T("extent.\($0)")).tag(T("extent.\($0)")) }
+              ForEach(["whole", "knee", "other"], id: \.self) { Text(T("extent.\($0)")).tag($0) }
+            }
+            if extent == "other" {
+              TextField(T("s7.extent"), text: $extentOther, prompt: Text(T("extent.other")).foregroundStyle(Tokens.inkSoft))
+                .onChange(of: extentOther) { _, v in if v.count > 120 { extentOther = String(v.prefix(120)) } }
+                .accessibilityIdentifier("extent-other")
             }
             Picker(T("s7.scope"), selection: $scope) {
               Text("Pick").tag("")
@@ -120,7 +126,9 @@ struct LineEditor: View {
       unit = l.unit == "none" ? "" : l.unit
       basis = l.basisResolved ?? (l.basis == "unstated" ? "total" : l.basis)
       remark = l.remark ?? ""
-      extent = l.extent ?? ""
+      let taper = Self.taperChoice(l.extent)
+      extent = taper.choice
+      extentOther = taper.other
       scope = l.measurementScope ?? ""
       if let a = ticket.allowances.first(where: { $0.part == l.part }) { cloth = Pins.jsNumber(a.amount) }
     } else {
@@ -138,8 +146,10 @@ struct LineEditor: View {
     line.basis = basis
     line.basisResolved = nil
     line.remark = remark.isEmpty ? nil : remark
-    line.extent = extent.isEmpty ? nil : extent
-    line.measurementScope = scope.isEmpty ? nil : scope
+    // 16.A2: a taper keeps its extent and scope through an edit; another op has neither.
+    let taper = Self.taperValues(op: op, choice: extent, other: extentOther, scope: scope)
+    line.extent = taper.extent
+    line.measurementScope = taper.scope
     line.status = "edited"
     if let c = draft.clause {
       line.quote = c.text
@@ -185,5 +195,32 @@ struct LineEditor: View {
     t.allowances.removeAll { $0.part == part }
     t.allowances.append(Allowance(part: part, side: "none", amount: v.value, unit: u))
     app.saveTicket(t)
+  }
+}
+
+/// What S7 saves for a taper line (16.A2): `extent` and `measurementScope`, or nothing.
+struct TaperValues: Equatable {
+  var extent: String?
+  var scope: String?
+}
+
+/// "Taper from" as S7 shows it: whole, knee or other, and the other text.
+struct TaperChoice: Equatable {
+  var choice: String
+  var other: String
+}
+
+extension LineEditor {
+  /// Only a taper line has them; "other" saves its text (at most 120 characters), whole and knee save their code.
+  static func taperValues(op: String, choice: String, other: String, scope: String) -> TaperValues {
+    guard op == "taper" else { return TaperValues(extent: nil, scope: nil) }
+    let text = choice == "other" ? String(other.trimmingCharacters(in: .whitespaces).prefix(120)) : choice
+    return TaperValues(extent: text.isEmpty ? nil : text, scope: scope.isEmpty ? nil : scope)
+  }
+
+  /// A saved extent back into the S7 fields, so an edit keeps it.
+  static func taperChoice(_ extent: String?) -> TaperChoice {
+    guard let extent, !extent.isEmpty else { return TaperChoice(choice: "", other: "") }
+    return extent == "whole" || extent == "knee" ? TaperChoice(choice: extent, other: "") : TaperChoice(choice: "other", other: extent)
   }
 }

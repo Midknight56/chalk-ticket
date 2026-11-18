@@ -11,6 +11,16 @@ public struct Pin: Equatable, Sendable {
   public var answers: [String]
   public var lineId: String?
   public var clauseId: String?
+
+  public init(rule: String, colour: String = "red", vars: [String: String] = [:], answers: [String] = [], lineId: String? = nil,
+              clauseId: String? = nil) {
+    self.rule = rule
+    self.colour = colour
+    self.vars = vars
+    self.answers = answers
+    self.lineId = lineId
+    self.clauseId = clauseId
+  }
 }
 
 public struct PinClause: Sendable {
