@@ -260,19 +260,28 @@ class Core(val env: Env) {
         queue.runDue(true)
     }
 
+    /**
+     * Every read, change and write of the workspace holds this lock, so a save on the screen and the sync's last step
+     * never put back an older copy (a ticket saved while the sync wrote its result was lost without it).
+     */
+    private val wsLock = Any()
+
     private fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
-        val (counted, more) = withPinCounts(change(ws.value), dirty)
-        val next = counted.copy(unsynced = counted.unsynced + dirty + more)
-        return try {
-            env.store.saveWorkspace(next)
-            ws.value = next
-            writeError.value = null
-            if (dirty.isNotEmpty()) env.scope.launch { syncNow() }
-            true
-        } catch (e: Exception) {
-            writeError.value = e.message ?: "write failed"
-            false
+        val ok = synchronized(wsLock) {
+            val (counted, more) = withPinCounts(change(ws.value), dirty)
+            val next = counted.copy(unsynced = counted.unsynced + dirty + more)
+            try {
+                env.store.saveWorkspace(next)
+                ws.value = next
+                writeError.value = null
+                true
+            } catch (e: Exception) {
+                writeError.value = e.message ?: "write failed"
+                false
+            }
         }
+        if (ok && dirty.isNotEmpty()) env.scope.launch { syncNow() }
+        return ok
     }
 
     private fun saveBook(change: (CustomerBook) -> CustomerBook): Boolean = try {
@@ -325,7 +334,7 @@ class Core(val env: Env) {
         }
         problemsFlow.value = problems
         flushUsage()
-        if (done.isNotEmpty()) {
+        if (done.isNotEmpty()) synchronized(wsLock) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)
             runCatching { env.store.saveWorkspace(next) }
             ws.value = next
@@ -661,15 +670,17 @@ class Core(val env: Env) {
     internal suspend fun switchAccount(credential: Any, next: (Workspace) -> Workspace): Boolean {
         val ok = syncLock.withLock {
             env.account.signInWith(credential) ?: return@withLock false
-            val n = next(ws.value)
-            try {
-                env.store.saveWorkspace(n)
-                ws.value = n
-                writeError.value = null
-                true
-            } catch (e: Exception) {
-                writeError.value = e.message ?: "write failed"
-                false
+            synchronized(wsLock) {
+                val n = next(ws.value)
+                try {
+                    env.store.saveWorkspace(n)
+                    ws.value = n
+                    writeError.value = null
+                    true
+                } catch (e: Exception) {
+                    writeError.value = e.message ?: "write failed"
+                    false
+                }
             }
         }
         if (ok) env.scope.launch { syncNow() }
