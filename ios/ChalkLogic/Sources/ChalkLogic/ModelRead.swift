@@ -22,8 +22,22 @@ public struct ReadResult: Equatable, Sendable {
 public enum ModelRead {
   /// The read prompt with the garment, the earlier lines and the note filled in. A "$" in a note stays as typed.
   public static func prompt(_ template: String, garment: String, earlier: [String], text: String) -> String {
-    let prior = earlier.isEmpty ? "(none)" : earlier.map { "- \($0)" }.joined(separator: "\n")
+    let prior = earlier.isEmpty ? "none" : earlier.joined(separator: "\n")
     return first(first(first(template, "{GARMENT}", garment), "{EARLIER}", prior), "{TEXT}", text)
+  }
+
+  /// `{EARLIER}` (spec line 1315): one row per state line as `part op side amount unit`, at most `cap` (4 small, 12
+  /// whole). First the lines whose part words are in the chunk, then the newest others, in the state's order.
+  public static func earlierRows(_ state: [StateLine], chunk: String, cap: Int, rules: Rules) -> [String] {
+    let lower = chunk.lowercased()
+    let said = state.indices.filter { i in (rules.parts[state[i].part]?.words ?? []).contains { Units.hasWord(lower, $0) } }
+    let first = Array(said.suffix(cap))
+    let rest = Array(state.indices.filter { !first.contains($0) }.suffix(cap - first.count))
+    return (first + rest).sorted().map { i in
+      let l = state[i]
+      let amount = l.nm.flatMap { nm in Unit(rawValue: l.unit).map { Units.amountText(nm, $0) } }
+      return ([l.part, l.op, l.side.rawValue] + (amount.map { [$0] } ?? [])).joined(separator: " ")
+    }
   }
 
   /// Replaces only the first place, like the web's string replace.

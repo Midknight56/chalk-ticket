@@ -188,6 +188,23 @@ public struct StateLine: Equatable, Sendable {
   public var remark: String?
   public var extent: String?
   public var measurementScope: String?
+
+  public init(part: String, side: Side, op: String, kind: EntryKind, nm: Int? = nil, unit: String, text: String? = nil, approx: Bool? = nil,
+              keys: [String] = [], sourceLineIds: [String] = [], remark: String? = nil, extent: String? = nil, measurementScope: String? = nil) {
+    self.part = part
+    self.side = side
+    self.op = op
+    self.kind = kind
+    self.nm = nm
+    self.unit = unit
+    self.text = text
+    self.approx = approx
+    self.keys = keys
+    self.sourceLineIds = sourceLineIds
+    self.remark = remark
+    self.extent = extent
+    self.measurementScope = measurementScope
+  }
 }
 
 public struct StateIssue: Equatable, Sendable {

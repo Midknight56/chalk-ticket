@@ -47,6 +47,53 @@ struct ReadServiceTests {
     Issue.record("the What goes up sheet never showed")
   }
 
+  /// 26 lines from an earlier confirmed fitting, each on its own part and side.
+  func earlierFitting(_ app: AppModel, _ t: Ticket) {
+    var f = app.newFitting(t, note: "earlier")
+    f.lines = ["seat", "hip", "thigh", "knee", "leg_hem", "rise", "side_seam", "zipper", "lining", "button", "pocket", "other", "waist"]
+      .flatMap { part in [Side.left, .right].map { side in
+        var l = Line(id: ULID.make(), part: part, op: "take_in", side: side, unit: "cm", basis: "unstated", status: "confirmed", origin: "manual")
+        l.amount = 1
+        l.nm = 10_000_000
+        return l
+      } }
+    f.status = "confirmed"
+    #expect(app.saveFitting(t, f))
+  }
+
+  func earlierRows(_ prompt: String) -> [String] {
+    guard let a = prompt.range(of: "Do not repeat them:\n"), let b = prompt.range(of: "\nNote:") else { return [] }
+    return prompt[a.upperBound..<b.lowerBound].split(separator: "\n").map(String.init)
+  }
+
+  /// 18.10 and 18.11 (spec line 1315): earlier lines go up as short rows, at most 4 on the device and 12 in the
+  /// cloud, with the chunk's own parts first; the sheet shows the exact text the read sends.
+  @Test func earlierLinesAreCappedRowsAndTheSheetShowsWhatIsSent() async {
+    let (app, fake, t, f) = rig(device: false)
+    earlierFitting(app, t)
+    fake.push(.answer(Self.wire([Self.waist, Self.leg]), source: .inCloud, model: "m"))
+    app.read.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.read.wait(f.id)
+    let sent = try! #require(fake.requests.last?.prompt)
+    let rows = earlierRows(sent)
+    #expect(rows.count == 12)
+    // The state joins left and right into one row; the note's parts come first, so the oldest other row (seat) goes.
+    #expect(rows.contains("waist take_in none 1 cm") && rows.contains("leg_hem take_in both 1 cm"))
+    #expect(!rows.contains { $0.hasPrefix("seat") })
+    #expect(app.read.lastPayload == sent)
+
+    let (app2, fake2, t2, f2) = rig(device: true)
+    earlierFitting(app2, t2)
+    fake2.push(.answer(Self.wire([Self.waist]), source: .onDevice))
+    fake2.push(.answer(Self.wire([Self.leg]), source: .onDevice))
+    app2.read.start(t2.id, f2.id)
+    await app2.read.wait(f2.id)
+    let first = earlierRows(fake2.requests.first?.prompt ?? "")
+    #expect(first.count == 4)
+    #expect(first.first == "waist take_in none 1 cm")
+  }
+
   @Test func theDeviceReadFillsTheDraftLinesAndLinksClauses() async {
     let (app, fake, t, f) = rig(device: true)
     fake.push(.answer(Self.wire([Self.waist, Self.leg]), source: .onDevice))

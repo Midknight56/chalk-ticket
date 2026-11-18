@@ -7,11 +7,27 @@ struct ModelReadTests {
   let template = try! String(contentsOf: sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)
 
   @Test func promptHoldsGarmentEarlierLinesAndNoteAndKeepsADollarSign() {
-    let p = ModelRead.prompt(template, garment: "trousers", earlier: ["Shorten the left leg hem by 2 cm."], text: "Hem $5 extra")
+    let p = ModelRead.prompt(template, garment: "trousers", earlier: ["leg_hem shorten left 2 cm"], text: "Hem $5 extra")
     #expect(p.contains("Garment: trousers"))
-    #expect(p.contains("- Shorten the left leg hem by 2 cm."))
+    #expect(p.contains("Do not repeat them:\nleg_hem shorten left 2 cm\nNote:"))
     #expect(p.contains("<<<\nHem $5 extra\n>>>"))
-    #expect(ModelRead.prompt(template, garment: "skirt", earlier: [], text: "x").contains("Do not repeat them:\n(none)"))
+    #expect(ModelRead.prompt(template, garment: "skirt", earlier: [], text: "x").contains("Do not repeat them:\nnone\nNote:"))
+  }
+
+  /// Spec line 1315 (CH-IOS-GAPS 18.11): one row per earlier line as `part op side amount unit`, at most 4 (small)
+  /// or 12 (whole); first the lines whose part words are in the chunk, then the newest others.
+  @Test func earlierLinesAreShortRowsCappedWithTheChunksPartsFirst() {
+    func l(_ part: String, _ op: String, _ side: Side, nm: Int?) -> StateLine {
+      StateLine(part: part, side: side, op: op, kind: .change, nm: nm, unit: nm == nil ? "none" : "cm")
+    }
+    let waist = l("waist", "take_in", .none, nm: 20_000_000)
+    let others = (0..<13).map { l("button", "replace_\($0)", .none, nm: nil) }
+    let state = [waist] + others
+    #expect(ModelRead.earlierRows([waist], chunk: "", cap: 4, rules: rules) == ["waist take_in none 2 cm"])
+    let small = ModelRead.earlierRows(state, chunk: "Take in the waist 1 cm.", cap: 4, rules: rules)
+    #expect(small == ["waist take_in none 2 cm", "button replace_10 none", "button replace_11 none", "button replace_12 none"])
+    #expect(ModelRead.earlierRows(state, chunk: "Shorten hem.", cap: 12, rules: rules).count == 12)
+    #expect(ModelRead.earlierRows(state, chunk: "Shorten hem.", cap: 12, rules: rules).first == "button replace_1 none")
   }
 
   func draft() -> Fitting {

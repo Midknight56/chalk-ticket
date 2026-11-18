@@ -139,8 +139,7 @@ final class ReadService {
       progress[fid] = nil
     }
     do {
-      let s = Sentences(app.rules)
-      let earlier = app.currentState(ticket.id).lines.map { s.sentence($0) }
+      let earlier = app.currentState(ticket.id).lines
       let r = try await read(note: f.noteText ?? "", clauses: (f.review?.clauses ?? []).map { Clause(id: $0.id, start: $0.start, end: $0.end) },
                              garment: ticket.garment.rawValue, earlier: earlier, deviceReady: deviceReady) { [weak self] part, of in
         self?.progress[fid] = Progress(part: part, of: of)
@@ -164,7 +163,7 @@ final class ReadService {
   }
 
   /// Reads a note: small parts on the device, or the whole note once in the cloud.
-  func read(note: String, clauses: [Clause], garment: String, earlier: [String], deviceReady: Bool,
+  func read(note: String, clauses: [Clause], garment: String, earlier: [StateLine], deviceReady: Bool,
             progress: (Int, Int) -> Void) async throws -> ReadResult {
     let whole = !deviceReady
     let chunks = whole ? Chunker.wholeChunk(note) : Chunker(app.rules).smallChunks(note)
@@ -176,7 +175,9 @@ final class ReadService {
     for (n, chunk) in chunks.enumerated() {
       try Task.checkCancellation()
       progress(n + 1, chunks.count)
-      let prompt = ModelRead.prompt(template, garment: garment, earlier: earlier, text: chunk.text)
+      // Spec line 1315: the earlier state as short rows, 4 on the device, 12 in the cloud.
+      let rows = ModelRead.earlierRows(earlier, chunk: chunk.text, cap: whole ? 12 : 4, rules: app.rules)
+      let prompt = ModelRead.prompt(template, garment: garment, earlier: rows, text: chunk.text)
       if whole { try await confirm(prompt) }
       let file = whole ? "read-whole.wire.json" : "read.wire.json"
       let limits = self.limits
