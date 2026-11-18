@@ -15,6 +15,8 @@ export function S15Settings() {
   const busy = lv?.kind === 'busy';
   const [withCustomers, setWithCustomers] = useState(false);
   const [note, setNote] = useState('');
+  // 16.A5: a currency change starts a new price list; old rows and versions keep their own currency.
+  const [newCurrency, setNewCurrency] = useState<string | null>(null);
   const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
   const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | 'signOut' | null>(null);
   const email = a.account.value?.email ?? null;
@@ -74,7 +76,7 @@ export function S15Settings() {
             {(['cm', 'in'] as const).map((u) => <button key={u} type="button" class="chip" aria-pressed={shop.unit === u} onClick={() => set({ unit: u })}>{u}</button>)}
           </div>
           <label class="field">{t('s15.currency')}
-            <select value={shop.currency} onChange={(e) => set({ currency: (e.target as HTMLSelectElement).value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+            <select value={shop.currency} onChange={(e) => { const c = (e.target as HTMLSelectElement).value; if (c !== shop.currency) setNewCurrency(c); }}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
           </label>
           <label class="field">{t('s15.tax')}<input inputMode="decimal" defaultValue={String(shop.taxPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 30); if (n !== null) void set({ taxPct: n }); }} /></label>
           <label class="field">{t('s15.rushPct')}<input inputMode="decimal" defaultValue={String(shop.rushPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 100); if (n !== null) void set({ rushPct: n }); }} /></label>
@@ -172,6 +174,7 @@ export function S15Settings() {
           </div>
         </Sheet>
       )}
+      {newCurrency && <Ask text={t('s13.newCurrency', { currency: newCurrency })} onNo={() => setNewCurrency(null)} onYes={() => { const c = newCurrency; setNewCurrency(null); void set({ currency: c }); }} />}
     </>
   );
 }

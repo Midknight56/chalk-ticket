@@ -6,6 +6,7 @@ import { Ask, Empty, Sheet, TopBar } from '../ui/parts';
 import type { PriceImport } from '../ai/prices';
 import { money } from '../ui/format';
 import { currencyDigits } from '@shared/logic/price';
+import limits from '@shared/rules/limits.json';
 import { parsePriceField } from '@shared/logic/units';
 import garments from '@shared/rules/garments.json';
 import parts from '@shared/rules/parts.json';
@@ -68,7 +69,16 @@ export function S13Prices() {
   const [keep, setKeep] = useState<Record<string, boolean>>(() => Object.fromEntries((found?.rows ?? []).map((x) => [x.id, true])));
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [capHit, setCapHit] = useState(false);
   const ai = a.ai.value;
+  function keepFile() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(found, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'chalk-ticket-price-import.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function readList() {
     if (!ai?.readPrices) return;
@@ -84,6 +94,8 @@ export function S13Prices() {
   }
   async function saveFound() {
     const kept = found!.rows.filter((r) => keep[r.id]);
+    // 16.A15 S13: at most 2000 rows; past that nothing is saved and the draft stays.
+    if (a.repo.priceRows().length + kept.length > limits.priceRowsMax) { setCapHit(true); return; }
     for (const r of kept) await a.work.savePrice({ label: r.label, garment: r.garment, part: r.part, op: r.op, priceMinor: r.priceMinor, chargeScope: 'whole_garment', quote: r.quote, origin: 'cloud' });
     setNote(t('s13.done', { added: kept.length, dropped: found!.dropped + found!.rows.length - kept.length }));
     setFound(null);
@@ -96,7 +108,7 @@ export function S13Prices() {
       <TopBar title={t('s13.title')} />
       <div class="page">
         <div class="row">
-          <button type="button" class="btn main" onClick={() => setEdit('new')}>{t('s13.add')}</button>
+          <button type="button" class="btn main" onClick={() => (a.repo.priceRows().length >= limits.priceRowsMax ? setNote(t('s13.cap')) : setEdit('new'))}>{t('s13.add')}</button>
           <button type="button" class="btn" disabled={shop.deviceOnly} onClick={() => setPaste(true)}>{t('s13.paste')}</button>
         </div>
         {shop.deviceOnly && <p class="soft">{t('s13.deviceOnly')}</p>}
@@ -132,7 +144,7 @@ export function S13Prices() {
         </Sheet>
       )}
       {found && (
-        <Sheet title={t('s13.read')} onClose={() => setFound(null)}>
+        <Sheet title={t('s13.read')} onClose={() => { setFound(null); setCapHit(false); }}>
           {found.rows.map((r) => (
             <label key={r.id} class="row ruled" data-testid="import-row">
               <input type="checkbox" checked={!!keep[r.id]} onChange={(e) => setKeep({ ...keep, [r.id]: (e.target as HTMLInputElement).checked })} />
@@ -147,6 +159,8 @@ export function S13Prices() {
           {found.dropped > 0 && <p class="help">{t('s13.dropped', { n: found.dropped })}</p>}
           {found.failedBlocks > 0 && <p class="err">{t('s13.partFailed')}</p>}
           {found.waiting && <p class="help">{t('s13.waiting')}</p>}
+          {capHit && <p class="err" role="alert">{t('s13.cap')}</p>}
+          {capHit && <button type="button" class="btn" onClick={keepFile}>{t('s13.keepFile')}</button>}
           <div class="row end">
             <button type="button" class="btn" onClick={() => setFound(null)}>{t('common.cancel')}</button>
             <button type="button" class="btn main" disabled={!found.rows.some((r) => keep[r.id])} onClick={() => void saveFound()}>{t('s13.saveRows')}</button>
