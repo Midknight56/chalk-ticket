@@ -31,6 +31,7 @@ export function S16About() {
           <h2>{t('s16.licences')}</h2>
           <p>{t('s16.noLicences')}</p>
         </section>
+        <a class="btn" href="https://github.com/Midknight56/chalk-ticket" target="_blank" rel="noopener noreferrer">{t('s16.codeLink')}</a>
       </div>
     </>
   );

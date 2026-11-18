@@ -134,7 +134,12 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                 <button type="button" class="btn" onClick={() => ai?.stop(fid)}>{t('s6.stop')}</button></div>
             )}
             {readNothing && <p class="notice">{t('s6.empty')}</p>}
-            {ai?.error?.(fid) && <p class="notice" role="alert" data-testid="read-error">{t(ai.error(fid)!)}</p>}
+            {ai?.error?.(fid) === 's6.signalLost' ? (
+              <div class="notice row" role="alert" data-testid="read-error">
+                <span class="grow">{t('s6.signalLost', { n: f.review.clauses.filter((c) => !c.lineIds.length).length })}</span>
+                {!locked && <button type="button" class="btn" onClick={() => ai.startRead(id, fid)}>{t('common.tryAgain')}</button>}
+              </div>
+            ) : ai?.error?.(fid) && <p class="notice" role="alert" data-testid="read-error">{t(ai.error(fid)!)}</p>}
             {!locked && f.review.clauses.filter((c) => boxed.has(c.id)).map((c) => (
               <div key={c.id} class="card boxed" data-testid="boxed">
                 <div class="row"><PinIcon colour="red" /><span class="grow">{f.noteText.slice(c.start, c.end)}</span></div>

@@ -72,7 +72,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       if (latest && latest.status === 'draft' && !ctl.signal.aborted) await app.work.saveFitting(tk, mergeRead(latest, r, now()));
       app.usage.count('note_read_end');
     } catch (e) {
-      if (!ctl.signal.aborted) { setE(fid, errorKey(e)); app.usage.count('note_read_fail'); count429(e); }
+      // A cloud read that had started and lost signal: S6 says how many sentences were not read (spec S6 No signal).
+      const lost = !deviceReady && e instanceof HybridError && e.kind === 'offline';
+      if (!ctl.signal.aborted) { setE(fid, lost ? 's6.signalLost' : errorKey(e)); app.usage.count('note_read_fail'); count429(e); }
     } finally {
       running.delete(fid);
       setP(fid, null);
