@@ -117,7 +117,7 @@ export interface SecondInput {
   consentGiven?: boolean;
 }
 
-const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'declined', 'cloud_off', 'app_check', 'unauthenticated']);
+const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'declined', 'cloud_off', 'unauthenticated']);
 
 /** C5 (spec 5e): a second cloud model reads the confirmed note; code compares the two readings (16.A3).
  *  A quota, signal or consent stop leaves it waiting. A broken answer twice is failed. */
@@ -141,6 +141,8 @@ export async function secondRead(router: Router, i: SecondInput): Promise<Second
     } catch (e) {
       const kind = e instanceof HybridError ? e.kind : 'other';
       if (WAIT.has(kind)) return { ...i.f.secondReader, status: 'waiting' };
+      // Spec 5c App Check refused: the saved reading stays waiting and the caller holds it until the next app start.
+      if (kind === 'app_check') throw e;
       if (kind !== 'bad_output') return { status: 'failed', at: i.now, diffs: [] };
     }
   }

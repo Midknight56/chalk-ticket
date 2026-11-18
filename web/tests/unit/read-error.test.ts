@@ -11,7 +11,7 @@ describe('errorKey', () => {
     expect(errorKey(new HybridError('offline', 'o'))).toBe('s6.waitingCloud');
   });
   it('a schema refusal, a 403, a timeout or any other error says the read failed', () => {
-    for (const k of ['bad_output', 'auth', 'timeout', 'other', 'app_check']) expect(errorKey(new HybridError(k as never, k))).toBe('s6.readFailed');
+    for (const k of ['bad_output', 'auth', 'timeout', 'other']) expect(errorKey(new HybridError(k as never, k))).toBe('s6.readFailed');
     expect(errorKey(new Error('x'))).toBe('s6.readFailed');
     expect((strings as Record<string, string>)['s6.readFailed']).toBe('This note could not be read. Try again, or add lines by hand.');
   });

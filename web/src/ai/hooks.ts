@@ -24,6 +24,7 @@ export function errorKey(e: unknown): string {
   const kind = e instanceof HybridError ? e.kind : '';
   if (kind === 'rate_limited' || kind === 'server_busy') return 'err.quota';
   if (kind === 'offline') return 's6.waitingCloud';
+  if (kind === 'app_check') return 'err.appCheck';
   return 's6.readFailed';
 }
 
@@ -108,7 +109,10 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   }
 
   const second = new Set<string>();
+  // Spec 5c: a second reader refused by App Check stays saved (waiting) and is not tried again in this run of the app.
+  const checkRefused = new Set<string>();
   async function runSecond(tid: string, fid: string) {
+    if (checkRefused.has(fid)) return;
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
     const shop = app.repo.shop();
@@ -126,7 +130,10 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       // 4h: end only for a finished reading; a reading left waiting (quota, signal, consent) is neither (as Android).
       if (sr.status === 'failed') app.usage.count('second_read_fail');
       else if (sr.status === 'agreed' || sr.status === 'differs') app.usage.count('second_read_end');
-    } catch (e) { app.usage.count('second_read_fail'); count429(e); } finally { second.delete(fid); }
+    } catch (e) {
+      if (e instanceof HybridError && e.kind === 'app_check') checkRefused.add(fid);
+      app.usage.count('second_read_fail'); count429(e);
+    } finally { second.delete(fid); }
   }
 
   // C6. Only the masked list is kept while it waits (spec 5f).
