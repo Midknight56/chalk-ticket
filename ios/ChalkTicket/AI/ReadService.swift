@@ -61,7 +61,7 @@ final class ReadService {
 
   init(app: AppModel) {
     self.app = app
-    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config)
+    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
     limits = ReadLimits(guards: (try? SchemaGuard.folder(app.sharedURL.appending(path: "schemas/ai"))) ?? [:])
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)) ?? ""
   }
@@ -217,6 +217,17 @@ final class ReadService {
 
   func queue(_ ticketId: String, _ fittingId: String) {
     queued = queued.filter { $0.last != fittingId } + [[ticketId, fittingId]]
+  }
+
+  /// S14 Remove: the read stops waiting and nothing is sent.
+  func removeQueued(_ fittingId: String) {
+    queued = queued.filter { $0.last != fittingId }
+  }
+
+  /// S14 Run now: this read starts now (with signal), with its What goes up sheet as any read.
+  func runNow(_ ticketId: String, _ fittingId: String) {
+    removeQueued(fittingId)
+    start(ticketId, fittingId)
   }
 
   /// Queued reads run when signal returns, while the app is open.

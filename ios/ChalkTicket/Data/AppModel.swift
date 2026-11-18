@@ -37,6 +37,8 @@ final class AppModel {
   /// Every What goes up question, one sheet at a time.
   let asks = AskQueue()
   var read: ReadService!
+  /// Every model run on this device, for S14 (kept in the defaults).
+  private(set) var ledger = Ledger()
   var copy: CopyService!
   /// Usage counts (PRIVACY.md): names only, no text, id, name or time.
   var usage: Usage!
@@ -92,6 +94,7 @@ final class AppModel {
     let real = made is FirebaseBackend
     config = Self.kitConfig(sharedURL, source: real ? RemoteConfigSource() : remote, defaults: defaults)
     self.defaults = defaults
+    ledger = Ledger(store: DefaultsLedgerStore(defaults))
     firstRunDone = defaults.bool(forKey: Self.firstRunKey)
     reload()
     usage = Usage(shared: sharedURL) { [weak self] in self?.shop?.shareUsage ?? true }
@@ -287,7 +290,7 @@ final class AppModel {
     }
     try? workspace.clear()
     try? customerStore.clear()
-    for key in [Self.firstRunKey, ReadService.queueKey] { defaults.removeObject(forKey: key) }
+    for key in [Self.firstRunKey, ReadService.queueKey, DefaultsLedgerStore.key] { defaults.removeObject(forKey: key) }
     read.lastPayload = nil
     firstRunDone = false
     signedIn = false

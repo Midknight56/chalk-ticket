@@ -1,4 +1,5 @@
 import ChalkLogic
+import HybridKit
 import SwiftUI
 
 /// Launch flags for screen tests. `-screen S4` opens a screen; `-seed` (debug builds only) fills an empty
@@ -100,6 +101,7 @@ extension AppModel {
   /// one approved then changed by a later fitting (S8, S9, S10 out of date), one ready (S10, S11), one picked up (S12).
   func seedForScreens() {
     if shop == nil { startShop(unit: .cm, currency: "CAD") }
+    if Launch.screen == "S14" { seedLedger() }
     guard tickets.isEmpty else { return }
     if var s = shop {
       s.taxPct = 15
@@ -185,3 +187,17 @@ extension AppModel {
   }
 }
 #endif
+
+extension AppModel {
+  /// S14 picture: three runs in the ledger, once per install.
+  func seedLedger() {
+    let l = ledger
+    Task {
+      guard await l.store.entries().isEmpty else { return }
+      let now = Date()
+      await l.record(LedgerEntry(feature: "c1_read", source: .onDevice, ok: true, milliseconds: 2140, at: now.addingTimeInterval(-600)))
+      await l.record(LedgerEntry(feature: "c5_second", source: .inCloud, ok: true, modelName: "gemini-3.5-flash-lite", milliseconds: 1830, bytesUp: 912, at: now.addingTimeInterval(-300)))
+      await l.record(LedgerEntry(feature: "c7_copy", source: .inCloud, ok: true, modelName: "gemini-3.5-flash-lite", milliseconds: 1410, bytesUp: 640, at: now))
+    }
+  }
+}

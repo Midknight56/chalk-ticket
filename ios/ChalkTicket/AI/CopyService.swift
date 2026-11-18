@@ -51,7 +51,7 @@ final class CopyService {
 
   init(app: AppModel) {
     self.app = app
-    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config)
+    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/copy.txt"), encoding: .utf8)) ?? ""
   }
 

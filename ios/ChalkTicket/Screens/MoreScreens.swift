@@ -7,7 +7,7 @@ struct MoreScreen: View {
   var showGate: () -> Void
   @State private var path = NavigationPath()
 
-  enum Page: Hashable { case history, settings, about, customers }
+  enum Page: Hashable { case history, ledger, settings, about, customers }
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -15,6 +15,7 @@ struct MoreScreen: View {
         TopBar(title: T("more.title"), showGate: showGate)
         List {
           NavigationLink(T("s12.title"), value: Page.history)
+          NavigationLink(T("s14.title"), value: Page.ledger)
           NavigationLink(T("s15.title"), value: Page.settings)
           NavigationLink(T("s16.title"), value: Page.about)
           // The policy page the web build makes from PRIVACY.md, opened in the browser (as Android).
@@ -28,6 +29,7 @@ struct MoreScreen: View {
       .navigationDestination(for: Page.self) { page in
         switch page {
         case .history: HistoryScreen()
+        case .ledger: LedgerScreen()
         case .settings: SettingsScreen(showGate: showGate)
         case .about: AboutScreen()
         case .customers: CustomersScreen()
@@ -39,6 +41,7 @@ struct MoreScreen: View {
       guard path.isEmpty else { return }
       switch Launch.screen {
       case "S12": path.append(Page.history)
+      case "S14": path.append(Page.ledger)
       case "S15": path.append(Page.settings)
       case "S16": path.append(Page.about)
       case "S19": path.append(Page.settings); path.append(Page.customers)
