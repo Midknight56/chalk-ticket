@@ -7,6 +7,7 @@ import { effect } from '@preact/signals';
 import { createSync, type Remote } from '../data/sync';
 import { createFirebaseBackend } from '@kit/index';
 import { startAi, DEFAULTS } from '../ai/setup';
+import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
 import type { App } from './app';
 
 export interface WebEnv {
@@ -38,6 +39,8 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   let sync: ReturnType<typeof createSync> | null = null;
   let starting = false;
   let again = false; // signal came back while a sign in was still running: try once more if that one fails
+  // One quiet sign in at a time: the sync start and the model calls share it, so two anonymous users never appear.
+  const quietSignIn = oneAtATime(() => kit.signInQuietly());
 
   async function begin() {
     if (sync) return;
@@ -46,7 +49,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     again = false;
     let signedIn = false;
     try {
-      if ((await kit.signInQuietly()) !== 'signed_in') return;
+      if ((await quietSignIn()) !== 'signed_in') return;
       signedIn = true;
       const uid = kit.currentUser()?.uid;
       if (!uid) return;
@@ -64,7 +67,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   }
   effect(() => { if (app.online.value) void begin(); });
   // Model calls: AI Logic needs the anonymous sign in first (signed in users mode); a read starts from a tap.
-  if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: createFirebaseBackend(kit.ai), source: kit.remoteSource(DEFAULTS) });
+  if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: signedInFirst(createFirebaseBackend(kit.ai), { currentUser: () => kit.currentUser(), online: () => app.online.value, signIn: quietSignIn }), source: kit.remoteSource(DEFAULTS) });
 
   function linkCounted() {
     app.usage.count('link_start');
