@@ -14,6 +14,20 @@ struct ModelReadTests {
     #expect(ModelRead.prompt(template, garment: "skirt", earlier: [], text: "x").contains("Do not repeat them:\nnone\nNote:"))
   }
 
+  /// shared/fixtures/earlier.json: the same cases web and Android run.
+  @Test func earlierRowsMatchTheSharedFixture() {
+    for c in cases("earlier.json", "cases") {
+      let unit = c["unit"] as! String
+      let lines = (c["lines"] as! [[String: Any]]).map { l in
+        StateLine(part: l["part"] as! String, side: Side(rawValue: l["side"] as! String)!, op: l["op"] as! String, kind: .change,
+                  nm: l["nm"] as? Int, unit: (l["unit"] as? String) ?? unit)
+      }
+      let rows = ModelRead.earlierRows(lines, chunk: c["chunk"] as! String, cap: c["cap"] as! Int, rules: rules)
+      let got = rows.isEmpty ? "none" : rows.joined(separator: "\n")
+      #expect(got == c["want"] as! String, "\(c["name"]!)")
+    }
+  }
+
   /// Spec line 1315 (CH-IOS-GAPS 18.11): one row per earlier line as `part op side amount unit`, at most 4 (small)
   /// or 12 (whole); first the lines whose part words are in the chunk, then the newest others.
   @Test func earlierLinesAreShortRowsCappedWithTheChunksPartsFirst() {
