@@ -44,3 +44,4 @@ xcuserdata/
 .build/
 .swiftpm/
 DerivedData/
+.firebase/
