@@ -18,7 +18,7 @@ export function S15Settings() {
   // 16.A5: a currency change starts a new price list; old rows and versions keep their own currency.
   const [newCurrency, setNewCurrency] = useState<string | null>(null);
   const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
-  const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | 'signOut' | null>(null);
+  const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | 'signOut' | 'backupCustomers' | null>(null);
   const email = a.account.value?.email ?? null;
   // Work written here and not yet acknowledged by the account (the sync chip's waiting count).
   const unsaved = a.sync.value.kind === 'waiting';
@@ -136,7 +136,9 @@ export function S15Settings() {
           <h2>{t('s15.data')}</h2>
           <button type="button" class="btn" onClick={() => a.go('/customers')}>{t('s15.customers')}</button>
           <Switch label={t('s15.backupCustomers')} checked={withCustomers} onChange={setWithCustomers} />
-          <button type="button" class="btn" onClick={saveBackup}>{t('s15.backup')}</button>
+          {/* 16.A7: a file with customers says so, and is saved only after a yes. */}
+          {withCustomers && <p class="err" data-testid="backup-customers-warn">{t('s15.backupCustomersWarn')}</p>}
+          <button type="button" class="btn" onClick={() => (withCustomers ? setAsk('backupCustomers') : saveBackup())}>{t('s15.backup')}</button>
           <button type="button" class="btn" onClick={() => file.current?.click()}>{t('s15.openBackup')}</button>
           <input ref={file} type="file" accept="application/json,.json" hidden aria-label={t('s15.openBackup')}
             onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openBackup(f); }} />
@@ -163,6 +165,7 @@ export function S15Settings() {
         </Sheet>
       )}
       {ask === 'signOut' && <Ask text={t('s15.signOutAsk')} yes={t('s15.keepAndSignOut')} no={t('s15.stay')} onNo={() => setAsk(null)} onYes={() => void signOutNow()} />}
+      {ask === 'backupCustomers' && <Ask text={t('s15.backupCustomersWarn')} onNo={() => setAsk(null)} onYes={() => { setAsk(null); saveBackup(); }} />}
       {ask === 'clear' && <Ask text={t('s15.clearAsk')} onNo={() => setAsk(null)} onYes={async () => { setAsk(null); await a.repo.clear(); a.go('/', true); }} />}
       {ask === 'delete1' && <Ask text={t('s15.deleteAsk1')} onNo={() => setAsk(null)} onYes={() => setAsk('delete2')} />}
       {ask === 'delete2' && (
