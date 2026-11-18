@@ -5,7 +5,7 @@ import { t } from '../strings';
 import { Ask, Empty, PinIcon, Switch, TopBar } from '../ui/parts';
 import { money } from '../ui/format';
 import { whereOf } from '@shared/logic/sentences';
-import { currencyDigits } from '@shared/logic/price';
+import { currencyDigits, linePrice } from '@shared/logic/price';
 import { parsePriceField } from '@shared/logic/units';
 import { MOTION } from '../ui/tokens';
 
@@ -49,7 +49,9 @@ export function S09Approve({ id }: { id: string }) {
   const shop = a.repo.shop()!;
   const lines = a.work.stateLines(id);
   const draft = a.work.approvalDraft(tk, prices);
-  const block = a.work.approvalBlock(tk);
+  // 16.A5: two equally specific rows match a line: the tailor picks one (or types a price) before approval.
+  const tie = Object.keys(draft.choose).find((k) => !(k in prices));
+  const block = a.work.approvalBlock(tk) ?? (tie ? t('s9.chooseRow') : null);
   const last = a.repo.fittings(id).filter((f) => f.status === 'confirmed').pop();
   const sr = last?.secondReader;
   const srText = !sr || sr.status === 'off' ? t('s9.sr.off') : sr.status === 'agreed' ? t('s9.sr.matches')
@@ -108,7 +110,15 @@ export function S09Approve({ id }: { id: string }) {
                       {vl.priceMinor ? money(vl.priceMinor, shop.currency) : t('s4.noPrice')}</button>
                   )}
                 </div>
-                {draft.choose[vl.key] && !(vl.key in prices) && <p class="help">{t('s9.chooseRow')}</p>}
+                {draft.choose[vl.key] && !(vl.key in prices) && (
+                  <div class="chips" role="group" aria-label={t('s9.chooseRow')}>
+                    {draft.choose[vl.key].map((r) => (
+                      <button key={r.id} type="button" class="chip" data-testid="price-choice"
+                        onClick={() => setPrices({ ...prices, [vl.key]: linePrice(l.side, r) })}>
+                        {money(linePrice(l.side, r), shop.currency)} · {r.label}</button>
+                    ))}
+                  </div>
+                )}
                 {needs && (
                   <div class="chips" role="group" aria-label={whereOf(l.part, l.side)}>
                     <button type="button" class="chip" aria-pressed={cut === 'cut'} onClick={() => a.work.setCut(tk, l, 'cut')}>{t('s9.cut')}</button>
