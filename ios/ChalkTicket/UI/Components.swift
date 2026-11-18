@@ -21,7 +21,14 @@ struct StitchButtonStyle: ButtonStyle {
           .stroke(Tokens.ink.opacity(filled ? 0.55 : 0.35), style: StrokeStyle(lineWidth: Tokens.Stroke.mid, dash: [6, 4]))
           .padding(Tokens.Space.xs)
       )
+      .modifier(Greyed())
   }
+}
+
+/// A disabled button reads as greyed, as on the web (`.btn:disabled`).
+private struct Greyed: ViewModifier {
+  @Environment(\.isEnabled) private var enabled
+  func body(content: Content) -> some View { content.opacity(enabled ? 1 : Tokens.Opacity.greyed) }
 }
 
 /// A small rounded chip. `chosen` fills it with tape yellow.
@@ -198,5 +205,44 @@ struct Notice: View {
       .font(.callout)
       .foregroundStyle(error ? Tokens.pinRed : Tokens.ink)
       .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// Why a main button is greyed. With `go`, the line is a button that opens or points to the place to act.
+struct WhyLine: View {
+  var text: String
+  var go: (() -> Void)?
+  var body: some View {
+    if let go {
+      Button(action: go) {
+        HStack(spacing: Tokens.Space.s) {
+          Text(text).fixedSize(horizontal: false, vertical: true)
+          Image(systemName: Tokens.Icon.chevron)
+        }
+        .font(Tokens.small).foregroundStyle(Tokens.pinRed)
+        .frame(maxWidth: .infinity, minHeight: Tokens.touch, alignment: .leading)
+        .contentShape(Rectangle())
+      }
+      .accessibilityIdentifier("why")
+    } else {
+      Text(text).font(Tokens.small).foregroundStyle(Tokens.pinRed).fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("why")
+    }
+  }
+}
+
+extension View {
+  /// A tap on the greyed button runs `go`: a disabled button takes no taps, so a clear layer on top takes them.
+  func tapWhenGreyed(_ go: (() -> Void)?) -> some View {
+    overlay {
+      if let go { Color.clear.contentShape(Rectangle()).onTapGesture(perform: go).accessibilityHidden(true) }
+    }
+  }
+
+  /// A red outline that shows for a moment on the place a greyed button points to.
+  func outlined(_ on: Bool) -> some View {
+    overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(on ? Tokens.pinRed : .clear, lineWidth: Tokens.Stroke.bold))
+      .animation(.easeOut, value: on)
   }
 }

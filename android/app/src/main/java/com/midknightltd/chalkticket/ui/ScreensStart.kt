@@ -1,0 +1,349 @@
+package com.midknightltd.chalkticket.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.Customer
+import com.midknightltd.chalkticket.data.outOfDate
+import com.midknightltd.chalkticket.logic.Dates
+import com.midknightltd.hybridkit.gate.GateState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Currency
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+// ---- S0. Model gate ----
+
+@Composable
+fun GateScreen(core: Core, nav: Nav) {
+    val gate by core.gate.state.collectAsState()
+    val w by core.workspace.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val scope = rememberCoroutineScope()
+    val deviceOnly = w.shop?.deviceOnly == true
+    Screen(S("s0.title"), barState(core, nav), onBack = { nav.back() }, tag = "S0",
+        footer = { TapeButton(S("common.done"), { nav.back() }, Modifier.fillMaxWidth()) }) {
+        val (line, missing) = when (val g = gate) {
+            is GateState.Ready -> S("s0.ready") to false
+            is GateState.CanDownload -> S("s0.canDownload") to false
+            is GateState.Downloading -> (g.percent?.let { S("s0.downloading", "pct" to it) } ?: S("s0.downloadingNoPct")) to false
+            is GateState.DownloadFailed -> S("s0.error") to false
+            GateState.Missing -> (if (online) S("s0.android.notListed") else S("s0.noSignalMissing")) to true
+            GateState.Checking -> S("s0.downloadingNoPct") to false
+        }
+        Text(line, style = Type.title, modifier = Modifier.testTag("s0:state"))
+        val g = gate
+        if (g is GateState.Downloading) {
+            val pct = g.percent
+            if (pct != null) {
+                LinearProgressIndicator(progress = { pct / 100f }, color = Tokens.ink, trackColor = Tokens.tape, modifier = Modifier.fillMaxWidth().height(Tokens.progress))
+            } else {
+                LinearProgressIndicator(color = Tokens.ink, trackColor = Tokens.tape, modifier = Modifier.fillMaxWidth().height(Tokens.progress))
+            }
+        }
+        if (g is GateState.Ready) g.modelName?.let { Text(it, style = Type.monoSmall) }
+        PaperCard {
+            Text(S("s0.whatThisMeans"), style = Type.label)
+            Text(S("s16.model"), style = Type.small)
+        }
+        if (g is GateState.CanDownload) TapeButton(S("s0.get"), { scope.launch { core.gate.download() } }, Modifier.fillMaxWidth())
+        if (g is GateState.DownloadFailed) TapeButton(S("common.tryAgain"), { scope.launch { core.gate.download() } }, Modifier.fillMaxWidth())
+        if (g !is GateState.Ready && !deviceOnly && !missing || g is GateState.Missing && online && !deviceOnly) {
+            PaperButton(S("s0.useCloud"), { nav.back() }, Modifier.fillMaxWidth())
+        }
+        SwitchRow(S("s0.deviceOnly"), deviceOnly, { on -> core.updateShop { it.copy(deviceOnly = on) } },
+            enabled = !core.cloudNotOffered, note = S("s0.deviceOnlyExplain"))
+    }
+}
+
+// ---- S1. First run ----
+
+@Composable
+fun TourScreen(core: Core, nav: Nav) {
+    var card by rememberSaveable { mutableIntStateOf(0) }
+    var unit by rememberSaveable { mutableStateOf<String?>(null) }
+    var currency by rememberSaveable { mutableStateOf(runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrDefault("USD")) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().background(Tokens.paper).statusBarsPadding().navigationBarsPadding().testTag("screen:S1")) {
+        RulerStrip()
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+        ) {
+            Text(S("app.name"), style = Type.number)
+            if (card < 3) {
+                TourCard(card)
+            } else {
+                SectionTitle(S("s1.unit"))
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    for (u in listOf("cm", "in")) {
+                        if (unit == u) TapeButton(u, { unit = u }, Modifier.weight(1f), tag = "unit:$u")
+                        else PaperButton(u, { unit = u }, Modifier.weight(1f), tag = "unit:$u")
+                    }
+                }
+                SectionTitle(S("s1.money"))
+                CurrencyPicker(currency) { currency = it }
+                Text(S("s1.customerNote"), style = Type.small)
+                Text(S("s1.age"), style = Type.small)
+                if (error != null) Text(error!!, style = Type.small.copy(color = Tokens.pinRed))
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            if (card < 3) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    PaperButton(S("common.skip"), { card = 3 }, Modifier.weight(1f))
+                    TapeButton(S("common.next"), { card++ }, Modifier.weight(1f))
+                }
+            } else {
+                TapeButton(S("s1.start"), {
+                    if (core.startShop(unit ?: "cm", currency)) {
+                        nav.reset(Route.Queue)
+                        nav.go(Route.Gate)
+                    } else {
+                        error = S("s1.error")
+                    }
+                }, Modifier.fillMaxWidth(), enabled = unit != null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TourCard(i: Int) {
+    PaperCard(tag = "tour:$i") {
+        Canvas(Modifier.fillMaxWidth().height(Tokens.tourArt)) {
+            val w = size.width
+            val h = size.height
+            when (i) {
+                0 -> {
+                    for (k in 0..2) drawLine(Tokens.ink.copy(alpha = 0.5f), Offset(w * 0.08f, h * (0.2f + k * 0.12f)), Offset(w * (0.7f - k * 0.1f), h * (0.2f + k * 0.12f)), Tokens.artStrokeBold.toPx())
+                    for (k in 0..1) {
+                        val y = h * (0.64f + k * 0.18f)
+                        drawRoundRect(Tokens.tape, Offset(w * 0.08f, y - Tokens.tapeStrip.toPx() / 2), androidx.compose.ui.geometry.Size(w * 0.84f, Tokens.tapeStrip.toPx()), androidx.compose.ui.geometry.CornerRadius(Tokens.small.toPx()))
+                    }
+                }
+                1 -> {
+                    drawRoundRect(Tokens.card, Offset(w * 0.08f, h * 0.3f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.4f), androidx.compose.ui.geometry.CornerRadius(Tokens.artCorner.toPx()))
+                    drawRoundRect(Tokens.ink, Offset(w * 0.08f, h * 0.3f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.4f), androidx.compose.ui.geometry.CornerRadius(Tokens.artCorner.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(Tokens.outline.toPx()))
+                    drawLine(Tokens.ink, Offset(w * 0.74f, h * 0.62f), Offset(w * 0.82f, h * 0.44f), Tokens.artStrokeBold.toPx())
+                    drawCircle(Tokens.pinRed, Tokens.pinHead.toPx(), Offset(w * 0.82f, h * 0.42f))
+                }
+                else -> {
+                    garmentPath("trousers", Tokens.ink, Tokens.outline.toPx())
+                    drawLine(Tokens.chalk, Offset(w * 0.1f, h * 0.8f), Offset(w * 0.9f, h * 0.76f), Tokens.chalkLine.toPx())
+                    drawLine(Tokens.ink.copy(alpha = 0.3f), Offset(w * 0.1f, h * 0.8f), Offset(w * 0.9f, h * 0.76f), Tokens.hair.toPx())
+                }
+            }
+        }
+        Text(S("s1.card${i + 1}"), style = Type.heading)
+    }
+}
+
+@Composable
+fun CurrencyPicker(code: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val all = remember { Currency.getAvailableCurrencies().map { it.currencyCode }.sorted() }
+    Box {
+        NavRow(S("s1.money"), { open = true }, value = code)
+        DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = Tokens.panelMax)) {
+            for (c in all) DropdownMenuItem(text = { Text(c, style = Type.body) }, onClick = { onPick(c); open = false })
+        }
+    }
+}
+
+// ---- S2. Queue ----
+
+@Composable
+fun QueueScreen(core: Core, nav: Nav) {
+    val w by core.workspace.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    var filter by rememberSaveable { mutableStateOf("all") }
+    var search by rememberSaveable { mutableStateOf("") }
+    val today = core.env.today()
+    val list = w.openTickets
+        .filter { t ->
+            when (filter) {
+                "toRead" -> t.state == "draft"
+                "toApprove" -> t.state == "fitted"
+                "toSew" -> t.state == "approved" || t.state == "in_work"
+                "ready" -> t.state == "ready"
+                else -> true
+            }
+        }
+        .filter { t -> search.isBlank() || t.number.contains(search.trim(), true) || t.label.contains(search.trim(), true) }
+        .sortedWith(compareBy({ it.dueDate }, { it.number }))
+    Screen(S("s2.title"), barState(core, nav), tab = Tab.QUEUE, onTab = { nav.tab(it) }, tag = "S2",
+        footer = { TapeButton(S("s2.new"), { nav.go(Route.NewTicket()) }, Modifier.fillMaxWidth()) }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            for (f in listOf("toRead", "toApprove", "toSew", "ready", "all")) ChoiceChip(S("s2.filter.$f"), filter == f, { filter = f }, tag = f)
+        }
+        InkField(search, { search = it }, S("s2.search"))
+        if (!online && w.openTickets.isNotEmpty()) Text(S("s2.searchOffline"), style = Type.small)
+        if (w.openTickets.isEmpty()) {
+            EmptyState(S("s2.empty"))
+        }
+        for (t in list) {
+            TicketCard(t, Dates.isOverdue(t.dueDate, today, t.state), core.outOfDate(t.id)) { nav.go(Route.Ticket(t.id)) }
+        }
+    }
+}
+
+
+@Composable
+fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean, onClick: () -> Unit) {
+    PaperCard(onClick = onClick, tag = "ticket:${t.number}") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            GarmentIcon(t.garment)
+            Column(Modifier.weight(1f)) {
+                Text(t.number, style = Type.amount)
+                Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body, maxLines = 1)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(dayText(t.dueDate), style = Type.label.copy(color = if (overdue) Tokens.pinRed else Tokens.ink))
+                Text(S("state.${t.state}"), style = Type.small)
+            }
+        }
+        if (t.openPins > 0 || outOfDate) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalAlignment = Alignment.CenterVertically) {
+                if (t.openPins > 0) {
+                    PinMark(true)
+                    Text(S("s4.pinCount", "n" to t.openPins), style = Type.small.copy(color = Tokens.pinRed))
+                }
+                if (outOfDate) Text(S("s2.outOfDate"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.border(Tokens.rule, Tokens.pinRed, RoundedCornerShape(Tokens.tight)).padding(Tokens.badgePad))
+            }
+        }
+    }
+}
+
+// ---- S3. New ticket ----
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewTicketScreen(core: Core, nav: Nav, editId: String?) {
+    val existing = editId?.let { core.workspace.value.tickets[it] }
+    var number by rememberSaveable { mutableStateOf(existing?.number ?: core.newNumber()) }
+    var garment by rememberSaveable { mutableStateOf(existing?.garment) }
+    var label by rememberSaveable { mutableStateOf(existing?.label ?: "") }
+    var cut by remember { mutableIntStateOf(0) }
+    var due by rememberSaveable { mutableStateOf(existing?.dueDate ?: Dates.defaultDue(core.env.today())) }
+    var rush by rememberSaveable { mutableStateOf(existing?.rush ?: false) }
+    var showCustomer by remember { mutableStateOf(false) }
+    var showDate by remember { mutableStateOf(false) }
+    val oldCustomer = existing?.let { core.customerOf(it) }
+    var name by rememberSaveable { mutableStateOf(oldCustomer?.name ?: "") }
+    var phone by rememberSaveable { mutableStateOf(oldCustomer?.phone ?: "") }
+    var email by rememberSaveable { mutableStateOf(oldCustomer?.email ?: "") }
+    fun customer(): Customer? = if (name.isBlank()) null else Customer(oldCustomer?.id ?: core.newId(), name.take(80), phone.ifBlank { null }?.take(40), email.ifBlank { null }?.take(120), oldCustomer?.createdAt ?: core.now(), core.now())
+    fun save(): String? {
+        val g = garment ?: return null
+        if (existing != null) {
+            customer()?.let { core.saveCustomer(it) }
+            return if (core.updateTicket(existing.id) { it.copy(garment = g, label = label, dueDate = due, rush = rush, customerRef = customer()?.id ?: it.customerRef) }) existing.id else null
+        }
+        return core.createTicket(com.midknightltd.chalkticket.data.Core.TicketDraft(number, g, label, due, rush, customer()))
+    }
+    Screen(if (existing != null) S("s4.menu.editGarment") else S("s3.title"), barState(core, nav), onBack = { nav.back() }, tag = "S3",
+        footer = {
+            if (existing == null) TapeButton(S("s3.saveAndWrite"), { save()?.let { nav.replace(Route.Ticket(it)); nav.go(Route.Note(it)) } }, Modifier.fillMaxWidth(), enabled = garment != null)
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("common.cancel"), { nav.back() }, Modifier.weight(1f))
+                (if (existing == null) PaperButton(S("common.save"), { save()?.let { nav.replace(Route.Ticket(it)) } }, Modifier.weight(1f), enabled = garment != null)
+                else TapeButton(S("common.save"), { if (save() != null) nav.back() }, Modifier.weight(1f), enabled = garment != null))
+            }
+        }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Text(S("s3.number", "number" to number), style = Type.number, modifier = Modifier.weight(1f).testTag("s3:number"))
+            if (existing == null) LinkButton(S("s3.newNumber"), { number = core.newNumber() })
+        }
+        if (garment == null) Text(S("s3.pickGarment"), style = Type.small)
+        val garments = listOf("trousers", "jeans", "skirt", "dress", "jacket", "coat", "shirt", "other")
+        for (rowItems in garments.chunked(4)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                for (g in rowItems) GarmentTile(g, garment == g, Modifier.weight(1f)) { garment = g }
+            }
+        }
+        InkField(label, { v -> cut = if (v.length > 60) v.length else 0; label = v.take(60) }, S("s3.label"), hint = S("s3.labelHint"),
+            helper = S("s3.labelHelper"), error = if (cut > 0) S("s3.labelCut", "n" to cut) else null)
+        NavRow(S("s3.due"), { showDate = true }, value = dayText(due))
+        SwitchRow(S("s3.rush"), rush, { rush = it })
+        NavRow(S("s3.customer"), { showCustomer = !showCustomer }, value = name.ifBlank { null })
+        if (showCustomer) {
+            PaperCard(tag = "customerSheet") {
+                InkField(name, { name = it.take(80) }, S("s3.customer.name"))
+                InkField(phone, { phone = it.take(40) }, S("s3.customer.phone"))
+                InkField(email, { email = it.take(120) }, S("s3.customer.email"))
+            }
+        }
+    }
+    if (showDate) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = runCatching { LocalDate.parse(due).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }.getOrNull())
+        DatePickerDialog(onDismissRequest = { showDate = false },
+            confirmButton = { TapeButton(S("common.ok"), { state.selectedDateMillis?.let { due = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }; showDate = false }) },
+            dismissButton = { PaperButton(S("common.cancel"), { showDate = false }) }) { DatePicker(state) }
+    }
+}
+
+@Composable
+private fun GarmentTile(g: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .heightIn(min = Tokens.garmentTile)
+            .background(if (selected) Tokens.tape else Tokens.card, RoundedCornerShape(Tokens.corner))
+            .border(if (selected) Tokens.outline else Tokens.hair, Tokens.ink, RoundedCornerShape(Tokens.corner))
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(Tokens.inner)
+            .testTag("garment:$g"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Tokens.tight),
+    ) {
+        GarmentIcon(g, size = Tokens.garmentIcon)
+        Text(S("garment.$g"), style = Type.small.copy(color = Tokens.ink), textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+

@@ -1,0 +1,643 @@
+package com.midknightltd.chalkticket.data
+
+import com.midknightltd.chalkticket.ai.ReadAnswer
+import com.midknightltd.chalkticket.ai.ReadLine
+import com.midknightltd.chalkticket.ai.ReadWholeAnswer
+import com.midknightltd.chalkticket.ai.firebaseAISchema
+import com.midknightltd.chalkticket.logic.Check
+import com.midknightltd.chalkticket.logic.CheckChunk
+import com.midknightltd.chalkticket.logic.CheckInput
+import com.midknightltd.chalkticket.logic.Chunk
+import com.midknightltd.chalkticket.logic.Clause
+import com.midknightltd.chalkticket.logic.ClauseDecision
+import com.midknightltd.chalkticket.logic.ClauseReview
+import com.midknightltd.chalkticket.logic.Dates
+import com.midknightltd.chalkticket.logic.Digest
+import com.midknightltd.chalkticket.logic.FittingReview
+import com.midknightltd.chalkticket.logic.Garment
+import com.midknightltd.chalkticket.logic.LengthUnit
+import com.midknightltd.chalkticket.logic.Line
+import com.midknightltd.chalkticket.logic.LineOrigin
+import com.midknightltd.chalkticket.logic.LineStatus
+import com.midknightltd.chalkticket.logic.Mask
+import com.midknightltd.chalkticket.logic.Shared
+import com.midknightltd.chalkticket.logic.State
+import com.midknightltd.chalkticket.logic.StateLogic
+import com.midknightltd.chalkticket.logic.StateOptions
+import com.midknightltd.chalkticket.logic.TicketNumber
+import com.midknightltd.chalkticket.logic.WireLine
+import com.midknightltd.hybridkit.ai.CloudSwitch
+import com.midknightltd.hybridkit.ai.Feature
+import com.midknightltd.hybridkit.ai.HybridRouter
+import com.midknightltd.hybridkit.ai.KitPrompt
+import com.midknightltd.hybridkit.ai.KitSchema
+import com.midknightltd.hybridkit.ai.ModelEngine
+import com.midknightltd.hybridkit.ai.RunResult
+import com.midknightltd.hybridkit.base.CloudState
+import com.midknightltd.hybridkit.base.ModelConfig
+import com.midknightltd.hybridkit.base.SignInState
+import com.midknightltd.hybridkit.core.Clock
+import com.midknightltd.hybridkit.core.FailureKind
+import com.midknightltd.hybridkit.core.Ids
+import com.midknightltd.hybridkit.core.KeyValueStore
+import com.midknightltd.hybridkit.core.Mode
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.core.SignalSource
+import com.midknightltd.hybridkit.gate.DeviceModelControl
+import com.midknightltd.hybridkit.gate.GateState
+import com.midknightltd.hybridkit.gate.ModelGate
+import com.midknightltd.hybridkit.ledger.HybridLedger
+import com.midknightltd.hybridkit.ledger.LedgerStore
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.DenyList
+import com.midknightltd.hybridkit.preview.DenyRule
+import com.midknightltd.hybridkit.preview.Payload
+import com.midknightltd.hybridkit.preview.PayloadLog
+import com.midknightltd.hybridkit.preview.PreviewPresenter
+import com.midknightltd.hybridkit.preview.WhatGoesUp
+import com.midknightltd.hybridkit.queue.CloudQueue
+import com.midknightltd.hybridkit.queue.ExponentialBackoff
+import com.midknightltd.hybridkit.queue.HandlerResult
+import com.midknightltd.hybridkit.queue.JobStore
+import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** Everything the core needs from outside. The app builds the real one; tests and captures build one from fakes. */
+class Env(
+    val store: DeviceStore,
+    val account: Account,
+    val engine: ModelEngine,
+    val deviceControl: DeviceModelControl,
+    val prefs: KeyValueStore,
+    val signal: SignalSource,
+    val configValue: (String) -> String?,
+    val refreshConfig: suspend () -> Boolean,
+    val ledgerStore: LedgerStore,
+    val jobStore: JobStore,
+    val clock: Clock,
+    val deviceId: String,
+    val scope: CoroutineScope,
+    val today: () -> String = { Dates.todayLocal() },
+)
+
+/** How a note read is going, for S5 and S6. */
+data class ReadProgress(
+    val fittingId: String,
+    val part: Int,
+    val of: Int,
+    val running: Boolean,
+    val signalLostParts: Int = 0,
+    val waitingCloud: Boolean = false,
+    val lastFailure: FailureKind? = null,
+)
+
+/** Who will read a note now, for the line under the S5 field. */
+enum class Reader { DEVICE, CLOUD, DEVICE_ONLY_WAIT, NONE, QUEUE }
+
+/** A request for the "What goes up" sheet, answered by the screen. */
+data class SheetRequest(val payload: Payload, val answer: CompletableDeferred<Decision>)
+
+object Features {
+    const val READ = "read_note"
+    const val SECOND = "second_read"
+    const val PRICES = "price_list"
+    const val COPY = "customer_copy"
+    val all = listOf(READ, SECOND, PRICES, COPY)
+}
+
+/**
+ * The shop's state and every act on it. Each act writes the device store first; only then does the screen say
+ * "Saved on this device". Records go up to the account in the background, by id, so a repeat makes no copies.
+ */
+class Core(val env: Env) {
+    private val ws = MutableStateFlow(env.store.loadWorkspace())
+    val workspace: StateFlow<Workspace> = ws.asStateFlow()
+
+    private val book = MutableStateFlow(env.store.loadCustomers())
+    val customers: StateFlow<CustomerBook> = book.asStateFlow()
+
+    private val writeError = MutableStateFlow<String?>(null)
+    val saveError: StateFlow<String?> = writeError.asStateFlow()
+
+    private val readsFlow = MutableStateFlow<Map<String, ReadProgress>>(emptyMap())
+    val reads: StateFlow<Map<String, ReadProgress>> = readsFlow.asStateFlow()
+
+    private val sheetFlow = MutableStateFlow<SheetRequest?>(null)
+    val sheet: StateFlow<SheetRequest?> = sheetFlow.asStateFlow()
+
+    private val lock = Mutex()
+    private val readJobs = mutableMapOf<String, Job>()
+
+    val allow: JsonObject = Shared.json("rules/models.allow.json")
+    private val defaults: Map<String, String> = buildMap {
+        allow["defaults"]?.jsonObject?.forEach { (k, v) -> put(k, v.jsonPrimitive.content) }
+        put("cloud_enabled", "false")
+        put("second_reader_enabled", "true")
+        put("android_model_option", "PREVIEW")
+        put("copy_languages", "es,fr")
+    }
+    val config = ModelConfig(env.configValue, defaults, allow.getValue("models").jsonArray.map { it.jsonPrimitive.content }.toSet())
+
+    val gate = ModelGate(env.deviceControl, env.prefs) { config.deviceOption() }
+
+    val ledger = HybridLedger(env.ledgerStore, env.clock)
+
+    val router = HybridRouter(
+        engine = env.engine,
+        gate = gate,
+        signal = env.signal,
+        cloud = CloudSwitch { cloudState() == CloudState.ON },
+        clock = env.clock,
+        listener = ledger,
+    )
+
+    val whatGoesUp = WhatGoesUp(
+        prefs = env.prefs,
+        deny = DenyList(
+            listOf(
+                DenyRule("email", Regex("[\\w.+-]+@[\\w-]+\\.[\\w.]+")),
+                DenyRule("phone", Regex("\\+?\\d[\\d ()-]{7,}\\d")),
+            ),
+        ),
+        log = PayloadLog(env.prefs),
+        clock = env.clock,
+        presenter = PreviewPresenter { payload ->
+            val req = SheetRequest(payload, CompletableDeferred())
+            sheetFlow.value = req
+            try { req.answer.await() } finally { sheetFlow.value = null }
+        },
+    )
+
+    val queue = CloudQueue(
+        store = env.jobStore,
+        policy = ExponentialBackoff(),
+        models = { kind -> stepDown() },
+        deviceId = env.deviceId,
+        clock = env.clock,
+    )
+
+    init {
+        router.register(Feature(Features.READ, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_read_cloud")) }))
+        // The second reader reads the whole note on a larger model in the background: more time, 2048 tokens out (spec C5).
+        router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_second_reader")) }, cloudTimeoutMs = 90_000, maxOutputTokens = 2048))
+        router.register(Feature(Features.PRICES, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_long")) }))
+        router.register(Feature(Features.COPY, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_copy")) }))
+        queue.register("second_read") { job, _ ->
+            val (t, f) = (job.target ?: return@register HandlerResult.Fail("no target")).split('/').let { it[0] to it[1] }
+            runSecondRead(t, f, ask = false)
+        }
+        queue.register("read_note") { job, _ -> runQueuedRead(job.target ?: return@register HandlerResult.Fail("no target"), job.payload.orEmpty()) }
+    }
+
+    /** The first model, then the step down list without repeats. */
+    private fun stepDown(first: List<String> = emptyList()): List<String> = (first + config.models("model_step_down")).distinct()
+
+    // ---- the shop ----
+
+    val shop: Shop? get() = ws.value.shop
+    val unit: LengthUnit get() = LengthUnit.parse(shop?.unit ?: "cm")
+    fun now(): String = Instant.ofEpochMilli(env.clock.nowMs()).toString()
+    fun newId(): String = Ids.ulid(env.clock)
+
+    /** The cloud as the router sees it: the user's switch, a fresh fetch, and the region rule. */
+    fun cloudState(): CloudState = config.cloudState(userSwitch = shop?.deviceOnly != true)
+
+    /** True when the region or a missing fetch keeps the cloud off (not the user's own switch). */
+    val cloudNotOffered: Boolean get() = config.cloudState(userSwitch = true) != CloudState.ON
+
+    val online: Boolean get() = env.signal.online.value
+
+    suspend fun start() {
+        gate.refresh()
+        if (online) {
+            if (env.refreshConfig()) config.markFresh()
+            val s = env.account.ensure(true)
+            if (s is SignInState.SignedIn) syncNow()
+        }
+    }
+
+    /** Called when signal returns. */
+    suspend fun onSignal() {
+        if (!online) return
+        if (!config.freshThisSession && env.refreshConfig()) config.markFresh()
+        if (env.account.ensure(true) is SignInState.SignedIn) syncNow()
+        queue.runDue(true)
+    }
+
+    private fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
+        val (counted, more) = withPinCounts(change(ws.value), dirty)
+        val next = counted.copy(unsynced = counted.unsynced + dirty + more)
+        return try {
+            env.store.saveWorkspace(next)
+            ws.value = next
+            writeError.value = null
+            if (dirty.isNotEmpty()) env.scope.launch { syncNow() }
+            true
+        } catch (e: Exception) {
+            writeError.value = e.message ?: "write failed"
+            false
+        }
+    }
+
+    private fun saveBook(change: (CustomerBook) -> CustomerBook): Boolean = try {
+        val next = change(book.value)
+        env.store.saveCustomers(next)
+        book.value = next
+        true
+    } catch (e: Exception) {
+        writeError.value = e.message ?: "write failed"
+        false
+    }
+
+    fun startShop(unitWord: String, currency: String): Boolean {
+        val t = now()
+        val s = Shop(shopId = newId(), unit = unitWord, currency = currency, createdAt = t, updatedAt = t)
+        return save({ it.copy(shop = s, tourDone = true) }, "shop")
+    }
+
+    fun updateShop(change: (Shop) -> Shop): Boolean {
+        val s = shop ?: return false
+        return save({ it.copy(shop = change(s).copy(updatedAt = now())) }, "shop")
+    }
+
+    // ---- account sync ----
+
+    /** Records that the account does not have yet, for the sync chip. */
+    val waitingCount: Int get() = ws.value.unsynced.size
+
+    private val syncLock = Mutex()
+
+    private val problemsFlow = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    /** Records the schema guard refused, by record key. They stay on the device and out of the account. */
+    val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
+
+    suspend fun syncNow() = syncLock.withLock {
+        val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
+        val w = ws.value
+        val done = mutableSetOf<String>()
+        val problems = mutableMapOf<String, List<String>>()
+        // Parents before children: shop, tickets, then fittings, versions and prices.
+        val order = listOf("shop", "ticket", "fitting", "version", "price")
+        for (key in w.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) }) {
+            when (val r = cloudRecord(signed.uid, key, w)) {
+                null -> done += key
+                is CloudRecord.Bad -> problems[key] = r.problems
+                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) done += key
+            }
+        }
+        problemsFlow.value = problems
+        if (done.isNotEmpty()) {
+            val next = ws.value.copy(unsynced = ws.value.unsynced - done)
+            runCatching { env.store.saveWorkspace(next) }
+            ws.value = next
+        }
+    }
+
+    sealed interface CloudRecord {
+        data class Ok(val path: String, val data: JsonObject) : CloudRecord
+        data class Bad(val problems: List<String>) : CloudRecord
+    }
+
+    /** The account path and form of one record key, or null when the record is gone. */
+    fun cloudRecord(uid: String, key: String, w: Workspace = ws.value): CloudRecord? {
+        val base = "shops/$uid"
+        val p = key.split('/')
+        fun <T> enc(s: kotlinx.serialization.KSerializer<T>, v: T) = StoreJson.encodeToJsonElement(s, v).jsonObject
+        val (path, raw) = when (p[0]) {
+            "shop" -> w.shop?.let { base to enc(Shop.serializer(), it) }
+            "ticket" -> w.tickets[p[1]]?.let { "$base/tickets/${it.id}" to enc(Ticket.serializer(), it) }
+            "fitting" -> w.fittings[p[1]]?.firstOrNull { it.id == p[2] }?.let { "$base/tickets/${p[1]}/fittings/${it.id}" to enc(StoredFitting.serializer(), it) }
+            "version" -> w.versions[p[1]]?.firstOrNull { it.id == p[2] }?.let { "$base/tickets/${p[1]}/versions/${it.id}" to enc(Version.serializer(), it) }
+            "price" -> w.priceRows.firstOrNull { it.id == p[1] }?.let { "$base/priceRows/${it.id}" to enc(PriceRowRec.serializer(), it) }
+            else -> null
+        } ?: return null
+        return when (val r = CloudShape.shape(p[0], raw)) {
+            is CloudShape.Result.Ok -> CloudRecord.Ok(path, r.data)
+            is CloudShape.Result.Bad -> CloudRecord.Bad(r.problems)
+        }
+    }
+
+    // ---- tickets ----
+
+    fun takenNumbers(): Set<String> = ws.value.tickets.values.map { it.number }.toSet()
+    fun newNumber(): String = TicketNumber.newNumber(takenNumbers())
+
+    data class TicketDraft(
+        val number: String,
+        val garment: String,
+        val label: String,
+        val dueDate: String,
+        val rush: Boolean,
+        val customer: Customer? = null,
+    )
+
+    /** Saves a new ticket and returns its id, or null when the device store refused the write. */
+    fun createTicket(d: TicketDraft): String? {
+        val t = now()
+        val id = newId()
+        var ref: String? = null
+        if (d.customer != null && d.customer.name.isNotBlank()) {
+            ref = d.customer.id
+            if (!saveBook { it.copy(customers = it.customers + (d.customer.id to d.customer)) }) return null
+        }
+        val ticket = Ticket(
+            id = id, number = d.number, garment = d.garment, label = d.label.take(60), dueDate = d.dueDate, rush = d.rush,
+            customerRef = ref, createdAt = t, updatedAt = t,
+        )
+        return if (save({ it.copy(tickets = it.tickets + (id to ticket)) }, "ticket/$id")) id else null
+    }
+
+    fun updateTicket(id: String, change: (Ticket) -> Ticket): Boolean {
+        val old = ws.value.tickets[id] ?: return false
+        val next = change(old).copy(updatedAt = now())
+        return save({ it.copy(tickets = it.tickets + (id to next)) }, "ticket/$id")
+    }
+
+    fun customerOf(t: Ticket): Customer? = t.customerRef?.let { book.value.customers[it] }
+
+    fun saveCustomer(c: Customer): Boolean = saveBook { it.copy(customers = it.customers + (c.id to c)) }
+
+    fun removeCustomer(id: String): Boolean {
+        val ok = saveBook { it.copy(customers = it.customers - id) }
+        if (ok) ws.value.tickets.values.filter { it.customerRef == id }.forEach { t -> updateTicket(t.id) { it.copy(customerRef = null) } }
+        return ok
+    }
+
+    fun removeAllCustomers(): Boolean {
+        val ids = book.value.customers.keys.toList()
+        return ids.all { removeCustomer(it) }
+    }
+
+    fun ticketsFor(customerId: String): Int = ws.value.tickets.values.count { it.customerRef == customerId }
+
+    // ---- fittings and the work state ----
+
+    fun state(ticketId: String, uptoSeq: Int? = null): State {
+        val fs = ws.value.fittingsOf(ticketId).filter { it.confirmed }.map { it.logic() }
+        return StateLogic.computeState(fs, StateOptions(unit, uptoSeq))
+    }
+
+    fun saveDraft(ticketId: String, text: String): Boolean =
+        save({ it.copy(drafts = it.drafts + (ticketId to Mask.mask(text, customerName(ticketId)))) })
+
+    fun discardDraft(ticketId: String): Boolean = save({ it.copy(drafts = it.drafts - ticketId) })
+
+    private fun customerName(ticketId: String): String? = ws.value.tickets[ticketId]?.let { customerOf(it)?.name }
+
+    /** The newest fitting that is still a draft, if any. */
+    fun openFitting(ticketId: String): StoredFitting? = ws.value.fittingsOf(ticketId).lastOrNull { !it.confirmed }
+
+    /** Makes the next fitting from a note (masked here), or reuses the open draft. */
+    fun newFitting(ticketId: String, rawNote: String, readBy: String): StoredFitting? {
+        val note = Chunk.normalizeNote(Mask.mask(rawNote, customerName(ticketId)))
+        val fs = ws.value.fittingsOf(ticketId)
+        val open = fs.lastOrNull { !it.confirmed }
+        val t = now()
+        val clauses = Chunk.splitClauses(note).map { c -> ClauseReview(newId(), c.start, c.end, ClauseDecision.pending, emptyList()) }
+        val f = (open ?: StoredFitting(
+            id = newId(), ticketId = ticketId, seq = (fs.maxOfOrNull { it.seq } ?: 0) + 1,
+            basedOn = fs.lastOrNull { it.confirmed }?.id, createdAt = t, updatedAt = t,
+        )).copy(
+            noteText = note, readBy = readBy, lines = emptyList(), dropped = emptyList(), updatedAt = t,
+            review = FittingReview(Digest.sha256Hex(note), clauses),
+        )
+        val ok = save({ w ->
+            val list = w.fittings[ticketId].orEmpty().filter { it.id != f.id } + f
+            w.copy(fittings = w.fittings + (ticketId to list), drafts = w.drafts - ticketId)
+        }, "fitting/$ticketId/${f.id}")
+        return if (ok) f else null
+    }
+
+    fun updateFitting(ticketId: String, fittingId: String, change: (StoredFitting) -> StoredFitting): Boolean {
+        val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return false
+        if (f.confirmed) return false
+        val next = change(f).copy(updatedAt = now())
+        return save({ w -> w.copy(fittings = w.fittings + (ticketId to (w.fittings[ticketId].orEmpty().map { if (it.id == fittingId) next else it }))) }, "fitting/$ticketId/$fittingId")
+    }
+
+    fun upsertLine(ticketId: String, fittingId: String, line: Line): Boolean = updateFitting(ticketId, fittingId) { f ->
+        val exists = f.lines.any { it.id == line.id }
+        f.copy(lines = if (exists) f.lines.map { if (it.id == line.id) line else it } else f.lines + line)
+    }
+
+    fun rejectLine(ticketId: String, fittingId: String, lineId: String): Boolean = updateFitting(ticketId, fittingId) { f ->
+        f.copy(lines = f.lines.map { if (it.id == lineId) it.copy(status = LineStatus.rejected) else it })
+    }
+
+    fun markRemark(ticketId: String, fittingId: String, clauseId: String): Boolean {
+        val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return false
+        val c = f.review?.clauses?.firstOrNull { it.id == clauseId } ?: return false
+        val text = f.noteText.substring(c.start, c.end).trim()
+        return updateFitting(ticketId, fittingId) { x ->
+            x.copy(
+                remarks = (x.remarks + text).take(20),
+                review = x.review?.copy(clauses = x.review.clauses.map { if (it.id == clauseId) it.copy(decision = ClauseDecision.remark) else it }),
+            )
+        }
+    }
+
+    /** Confirms every live line of the fitting and the ticket summary together (16.A9 step 5). */
+    fun confirmLines(ticketId: String, fittingId: String): Boolean {
+        val t = now()
+        val w = ws.value
+        val f = w.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return false
+        val confirmed = f.copy(
+            status = "confirmed", confirmedAt = t, updatedAt = t,
+            lines = f.lines.map { if (it.status == LineStatus.proposed) it.copy(status = LineStatus.confirmed) else it },
+        )
+        val ticket = w.tickets[ticketId] ?: return false
+        val fittings = w.fittings[ticketId].orEmpty().map { if (it.id == fittingId) confirmed else it }
+        val versions = w.versions[ticketId].orEmpty()
+        val newTicket = ticket.copy(
+            fittingCount = fittings.count { it.confirmed },
+            state = if (ticket.state == "draft" || ticket.state == "approved") "fitted" else ticket.state,
+            stale = versions.isNotEmpty(),
+            remarks = (ticket.remarks + confirmed.remarks).distinct().take(20),
+            updatedAt = t,
+        )
+        val ok = save({ it.copy(fittings = it.fittings + (ticketId to fittings), tickets = it.tickets + (ticketId to newTicket)) },
+            "fitting/$ticketId/$fittingId", "ticket/$ticketId")
+        if (ok) startSecondRead(ticketId, fittingId)
+        return ok
+    }
+
+    // ---- reading a note ----
+
+    /** Who will read the note right now (the S5 line). */
+    fun reader(): Reader {
+        val ready = gate.isReady
+        val cloud = cloudState() == CloudState.ON
+        return when {
+            ready -> Reader.DEVICE
+            shop?.deviceOnly == true && gate.state.value is GateState.Downloading -> Reader.DEVICE_ONLY_WAIT
+            cloud && online -> Reader.CLOUD
+            cloud && !online -> Reader.QUEUE
+            else -> Reader.NONE
+        }
+    }
+
+    private fun earlierLines(ticketId: String, cap: Int, uptoSeq: Int? = null): String {
+        val lines = state(ticketId, uptoSeq).lines.takeLast(cap)
+        if (lines.isEmpty()) return "none"
+        return lines.joinToString("\n") { l ->
+            val amount = l.nm?.let { com.midknightltd.chalkticket.logic.Units.amountText(it, unit) } ?: ""
+            listOf(l.part.name, l.op.name, l.side.name, amount, if (amount.isEmpty()) "" else unit.word).filter { it.isNotEmpty() }.joinToString(" ")
+        }
+    }
+
+    fun promptFor(ticketId: String, text: String, small: Boolean, uptoSeq: Int? = null): String {
+        val garment = ws.value.tickets[ticketId]?.garment ?: "other"
+        return Shared.text("prompts/read.txt")
+            .replace("{GARMENT}", garment)
+            .replace("{EARLIER}", earlierLines(ticketId, if (small) 4 else 12, uptoSeq))
+            .replace("{TEXT}", text)
+    }
+
+    /**
+     * "Read note": saves the fitting, plans the read (spec 5c) and runs it in the background. Lines appear in the
+     * fitting as each part comes back. Returns the fitting, or null when the device store refused the write.
+     */
+    fun readNote(ticketId: String, rawNote: String): StoredFitting? {
+        val f = newFitting(ticketId, rawNote, readBy = "none") ?: return null
+        readJobs[ticketId]?.cancel()
+        readJobs[ticketId] = env.scope.launch { runRead(ticketId, f.id) }
+        return f
+    }
+
+    fun stopReading(ticketId: String) {
+        readJobs.remove(ticketId)?.cancel()
+        readsFlow.update { m -> m[ticketId]?.let { m + (ticketId to it.copy(running = false)) } ?: m }
+    }
+
+    fun addByHand(ticketId: String, rawNote: String): StoredFitting? = newFitting(ticketId, rawNote, readBy = "manual")
+
+    private suspend fun runRead(ticketId: String, fittingId: String) {
+        val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
+        var cloud = cloudState() == CloudState.ON
+        val ready = gate.isReady
+        if (cloud) {
+            val payload = Payload(Features.READ, promptFor(ticketId, f.noteText, small = !ready))
+            if (env.prefs.getString("consent.read.${Digest.sha256Hex(payload.text)}") == null) {
+                when (whatGoesUp.ask(payload, alwaysAsk = true)) {
+                    Decision.SEND -> env.prefs.putString("consent.read.${Digest.sha256Hex(payload.text)}", now())
+                    Decision.PRIVATE -> { updateShop { it.copy(deviceOnly = true) }; cloud = false }
+                    else -> cloud = false
+                }
+                if (cloud) save({ it.copy(lastSent = SentRecord(Features.READ, payload.text, payload.totalBytes, now())) })
+            }
+        }
+        when {
+            ready -> readParts(ticketId, fittingId, Chunk.splitClauses(f.noteText), small = true, force = if (cloud) null else Side.DEVICE)
+            cloud && online -> readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD)
+            cloud && !online -> {
+                queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId")
+                readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = true)) }
+                updateFitting(ticketId, fittingId) { it.copy(readBy = "manual") }
+            }
+            else -> updateFitting(ticketId, fittingId) { it.copy(readBy = "manual") }
+        }
+    }
+
+    private suspend fun runQueuedRead(target: String, note: String): HandlerResult {
+        val (ticketId, fittingId) = target.split('/').let { it[0] to it[1] }
+        val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
+        if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
+        readParts(ticketId, fittingId, Chunk.wholeChunk(note), small = false, force = Side.CLOUD)
+        return HandlerResult.Done(null)
+    }
+
+    private suspend fun readParts(ticketId: String, fittingId: String, parts: List<com.midknightltd.chalkticket.logic.Span>, small: Boolean, force: Side?) {
+        val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
+        val note = fit.noteText
+        val garment = Garment.fromString(ws.value.tickets[ticketId]?.garment ?: "other")
+        // The fitting's own clause ids, so each line's sourceClauseIds point at stored clauses and fit the schema.
+        val clauses = fit.review?.clauses.orEmpty().map { Clause(it.id, it.start, it.end) }
+        var lost = 0
+        var sides = mutableSetOf<Side>()
+        var lastFailure: FailureKind? = null
+        for ((i, part) in parts.withIndex()) {
+            readsFlow.update { it + (ticketId to ReadProgress(fittingId, i + 1, parts.size, running = true, signalLostParts = lost)) }
+            val prompt = KitPrompt(promptFor(ticketId, part.text, small))
+            val result = if (small) {
+                router.obj(Features.READ, prompt, KitSchema(ReadAnswer.serializer(), "schemas/ai/read.wire.json") { ReadAnswer.firebaseAISchema() }, force)
+                    .map { it.lines }
+            } else {
+                router.obj(Features.READ, prompt, KitSchema(ReadWholeAnswer.serializer(), "schemas/ai/read-whole.wire.json") { ReadWholeAnswer.firebaseAISchema() }, force)
+                    .map { it.lines }.capped(com.midknightltd.chalkticket.ai.MAX_LINES)
+            }
+            when (result) {
+                is Mapped.Ok -> {
+                    val origin = if (result.side == Side.CLOUD) LineOrigin.cloud else LineOrigin.device
+                    sides += result.side
+                    val checked = Check.checkRead(
+                        CheckInput(result.value.map { it.wire() }, CheckChunk(part.text, part.start), note, clauses, garment, origin) { newId() },
+                    )
+                    updateFitting(ticketId, fittingId) { x ->
+                        x.copy(
+                            lines = x.lines + checked.lines,
+                            dropped = x.dropped + checked.dropped.map { DroppedAnswer(it.reason, it.quote) },
+                            readAt = now(),
+                            readBy = when {
+                                sides.size > 1 -> "mixed"
+                                Side.CLOUD in sides -> "cloud"
+                                else -> "device"
+                            },
+                        )
+                    }
+                }
+                is Mapped.Failed -> {
+                    lastFailure = result.kind
+                    if (result.kind == FailureKind.OFFLINE) lost++
+                }
+            }
+        }
+        readsFlow.update { it + (ticketId to ReadProgress(fittingId, parts.size, parts.size, running = false, signalLostParts = lost, lastFailure = lastFailure)) }
+    }
+
+    private fun ReadLine.wire() = WireLine(part, op, side, amount, unit, basis, quote)
+
+    // ---- prices, versions and the rest live in CoreActs.kt ----
+
+    internal fun saveRaw(change: (Workspace) -> Workspace, vararg dirty: String): Boolean = save(change, *dirty)
+    internal fun saveBookRaw(change: (CustomerBook) -> CustomerBook): Boolean = saveBook(change)
+    internal fun setRead(ticketId: String, p: ReadProgress?) = readsFlow.update { if (p == null) it - ticketId else it + (ticketId to p) }
+}
+
+/** Debug builds only: MainActivity sets a sink that logs why a model call failed. Release builds leave it null. */
+object RunTrace {
+    @Volatile var sink: ((String) -> Unit)? = null
+}
+
+/** A model result reduced to what the screens need. */
+sealed interface Mapped<out T> {
+    data class Ok<T>(val value: T, val side: Side, val model: String?) : Mapped<T>
+    data class Failed(val kind: FailureKind) : Mapped<Nothing>
+}
+
+/** A list over the shared cap is a bad answer, as the full schema says (the model schema leaves the cap out). */
+fun <T> Mapped<List<T>>.capped(max: Int): Mapped<List<T>> =
+    if (this is Mapped.Ok && value.size > max) Mapped.Failed(FailureKind.BAD_OUTPUT) else this
+
+fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
+    is RunResult.Ok -> Mapped.Ok(f(reply.value), reply.side, reply.cloudModel ?: reply.deviceModelName)
+    is RunResult.Failed -> {
+        RunTrace.sink?.invoke(
+            "${failure.kind.word} http=${failure.httpStatus} tried=$triedModels | " +
+                generateSequence(failure as Throwable) { it.cause }.take(6).joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message?.take(300)}" },
+        )
+        Mapped.Failed(failure.kind)
+    }
+}

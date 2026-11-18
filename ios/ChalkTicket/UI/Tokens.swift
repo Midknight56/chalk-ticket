@@ -47,6 +47,13 @@ enum Tokens {
   }
 
   /// Stroke widths.
+  enum Opacity {
+    /// The wash on the place a greyed button points to.
+    static let point: Double = 0.12
+    /// A disabled button, as the web's `.btn:disabled`.
+    static let greyed: Double = 0.55
+  }
+
   enum Stroke {
     static let thin: CGFloat = 1
     static let mid: CGFloat = 1.5

@@ -25,6 +25,26 @@ extension Launch {
       let t = find(.jacket)!
       path.append(t.id)
       path.append(Route.note(ticketId: t.id, fittingId: app.fittings(t.id).last?.id))
+    case "S5e":
+      // A new fitting with nothing typed: the read is greyed.
+      let t = find(.jacket)!
+      path.append(t.id)
+      path.append(Route.note(ticketId: t.id, fittingId: nil))
+    case "S6e":
+      // A fitting with no note and no lines: Confirm lines is greyed with nothing to confirm. (A typed note gets its
+      // clauses when made, and a clause with no line is a red pin.) Its own skirt ticket, so no other screen finds it.
+      let label = "Black wool skirt"
+      var t = app.tickets.first { $0.label == label }
+      if t == nil {
+        let made = app.makeTicket(number: app.newNumber(), garment: .skirt, label: label, due: Dates.today(), rush: false, customerRef: nil)
+        app.saveTicket(made)
+        app.saveFitting(made, app.newFitting(made, note: ""))
+        t = app.ticket(made.id)
+      }
+      if let t, let f = app.fittings(t.id).last {
+        path.append(t.id)
+        path.append(Route.review(ticketId: t.id, fittingId: f.id))
+      }
     case "S6", "S7":
       let t = find(.trousers)!
       path.append(t.id)

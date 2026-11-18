@@ -1,0 +1,295 @@
+package com.midknightltd.chalkticket.ui
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.answerPin
+import com.midknightltd.chalkticket.data.PinOutcome
+import com.midknightltd.chalkticket.data.pinsOf
+import com.midknightltd.chalkticket.logic.Basis
+import com.midknightltd.chalkticket.logic.LengthUnit
+import com.midknightltd.chalkticket.logic.Line
+import com.midknightltd.chalkticket.logic.LineOrigin
+import com.midknightltd.chalkticket.logic.LineStatus
+import com.midknightltd.chalkticket.logic.LineUnit
+import com.midknightltd.chalkticket.logic.Op
+import com.midknightltd.chalkticket.logic.Part
+import com.midknightltd.chalkticket.logic.Shared
+import com.midknightltd.chalkticket.logic.Side
+import com.midknightltd.chalkticket.logic.StateLogic
+import com.midknightltd.chalkticket.logic.Units
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+// ---- S6. Review lines ----
+
+@Composable
+fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
+    val w by core.workspace.collectAsState()
+    val reads by core.reads.collectAsState()
+    val view = LocalView.current
+    val f = w.fittings[id]?.firstOrNull { it.id == fittingId } ?: run { nav.back(); return }
+    val progress = reads[id]?.takeIf { it.fittingId == fittingId }
+    var showDropped by remember { mutableStateOf(false) }
+    val pins = core.pinsOf(id, fittingId)
+    val live = f.lines.filter { it.status != LineStatus.rejected }
+    val redLeft = pins.count { it.red }
+    val boxed = pins.filter { it.rule == "R6" }
+    val readOn = progress?.running == true
+    val canConfirm = !f.confirmed && !readOn && redLeft == 0 && (live.isNotEmpty() || f.remarks.isNotEmpty())
+    // One tap on a pin answer: stored by the shared answer rules, or the screen the answer needs.
+    val answer: (com.midknightltd.chalkticket.data.PinView, String) -> Unit = { pin, a ->
+        val lineId = pin.lineId.takeIf { pin.rule != "R6" }
+        when (val r = if (a == "type_amount" || a == "edit") PinOutcome.Open("edit_line") else core.answerPin(id, fittingId, pin, a)) {
+            PinOutcome.Stored -> view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            PinOutcome.Failed -> Unit
+            is PinOutcome.Open -> when (r.ui) {
+                "edit_line", "edit_cloth" -> nav.go(Route.LineEdit(id, fittingId, lineId))
+                "add_line" -> nav.go(Route.LineEdit(id, fittingId, clauseId = pin.lineId.takeIf { pin.rule == "R6" }))
+                "approve" -> nav.go(Route.Approve(id))
+                "new_fitting" -> nav.go(Route.Note(id))
+                else -> nav.go(Route.Ticket(id))
+            }
+        }
+    }
+    // The model chip on this screen names where these lines came from, not what the phone could use.
+    val bar = barState(core, nav).let { b -> readSourceWords(live.map { it.origin.name }.toSet())?.let { b.copy(model = it) } ?: b }
+    Screen(S("s6.title"), bar, onBack = { nav.back() }, tag = "S6",
+        footer = if (f.confirmed) null else ({
+            Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
+            if (f.dropped.isNotEmpty()) LinkButton(S("s6.droppedTitle") + " (${f.dropped.size})", { showDropped = !showDropped })
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f))
+                TapeButton(S("s6.confirm"), { if (core.confirmLines(id, fittingId)) nav.back() }, Modifier.weight(1f), enabled = canConfirm)
+            }
+        })) {
+        if (readOn) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                Text(S("s6.reading", "i" to progress!!.part, "n" to progress.of), style = Type.bodyStrong, modifier = Modifier.weight(1f).testTag("s6:reading"))
+                PaperButton(S("s6.stop"), { core.stopReading(id) })
+            }
+        }
+        if (progress?.waitingCloud == true) Band(S("s6.waitingCloud"), red = false)
+        if (progress != null && !readOn && progress.signalLostParts > 0) {
+            Band(S("s6.signalLost", "n" to progress.signalLostParts)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
+        }
+        if (progress?.lastFailure != null && !readOn && progress.signalLostParts == 0 && live.isEmpty()) {
+            Band(failureText(progress.lastFailure)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
+        }
+        if (f.confirmed) Text(S("s6.locked"), style = Type.label.copy(color = Tokens.leaf))
+        NoteWithQuotes(f.noteText, live.map { it.quoteStart until it.quoteEnd }, boxed.mapNotNull { p -> f.review?.clauses?.firstOrNull { it.id == p.lineId }?.let { it.start until it.end } })
+        if (!readOn && live.isEmpty() && f.readBy != "manual" && f.readBy != "none" && progress?.lastFailure == null) Text(S("s6.empty"), style = Type.body)
+        for (p in boxed) {
+            val c = f.review?.clauses?.firstOrNull { it.id == p.lineId } ?: continue
+            PaperCard(tag = "box:${c.id}") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    PinMark(true)
+                    Text(S("pin.R6"), style = Type.label.copy(color = Tokens.pinRed))
+                }
+                Text("“${f.noteText.substring(c.start, c.end).trim()}”", style = Type.small)
+                if (!f.confirmed) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f))
+                    PaperButton(S("s6.remark"), { answer(p, "remark") }, Modifier.weight(1f))
+                }
+            }
+        }
+        if (showDropped) PaperCard(tag = "dropped") {
+            Text(S("s6.droppedTitle"), style = Type.label)
+            for (d in f.dropped) Text("“${d.quote}” · ${S("s6.dropped.${d.reason}")}", style = Type.small)
+        }
+        for (l in f.lines) {
+            LineCard(core, l, pins.filter { it.lineId == l.id && it.rule != "R6" }, locked = f.confirmed,
+                onEdit = { nav.go(Route.LineEdit(id, fittingId, l.id)) },
+                onRemove = { core.rejectLine(id, fittingId, l.id) },
+                onAnswer = { pin, answer -> answer(pin, answer) })
+        }
+        for (p in pins.filter { it.lineId == null && it.rule != "R6" }) PinBox(p, f.confirmed) { a -> answer(p, a) }
+    }
+}
+
+fun failureText(kind: com.midknightltd.hybridkit.core.FailureKind?): String = when (kind) {
+    com.midknightltd.hybridkit.core.FailureKind.RATE_LIMITED -> S("err.quota")
+    com.midknightltd.hybridkit.core.FailureKind.SERVER_BUSY -> S("err.quota")
+    com.midknightltd.hybridkit.core.FailureKind.OFFLINE -> S("s6.waitingCloud")
+    // An error is never shown as "nothing was read": s6.empty is only for a read that worked and found no lines.
+    else -> S("s6.readFailed")
+}
+
+@Composable
+private fun LineCard(
+    core: Core,
+    l: Line,
+    pins: List<com.midknightltd.chalkticket.data.PinView>,
+    locked: Boolean,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    onAnswer: (com.midknightltd.chalkticket.data.PinView, String) -> Unit,
+) {
+    val rejected = l.status == LineStatus.rejected
+    val ink = if (rejected) Tokens.ink.copy(alpha = 0.5f) else Tokens.ink
+    val strike = if (rejected) TextDecoration.LineThrough else TextDecoration.None
+    PaperCard(tag = "line:${l.id}") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            Column(Modifier.weight(1f)) {
+                Text(listOf(partWord(l.part.name), opWord(l.op.name), if (l.side != Side.none) S("side.${l.side.name}") else null).filterNotNull().joinToString(" · "),
+                    style = Type.bodyStrong.copy(color = ink, textDecoration = strike))
+                val amount = l.amount?.let { a -> l.inputText ?: trimNumber(a) }
+                if (amount != null) Text("$amount ${if (l.unit != LineUnit.none) l.unit.name else ""}".trim(), style = Type.amount.copy(color = ink, textDecoration = strike))
+                if (l.basis != Basis.unstated && l.basis != Basis.total) Text(S("s6.basis.${l.basis.name}"), style = Type.small)
+            }
+            when (l.origin) {
+                LineOrigin.device -> SourceChip(AnswerSide.DEVICE)
+                LineOrigin.cloud -> SourceChip(AnswerSide.CLOUD)
+                LineOrigin.manual -> SourceChip(AnswerSide.MANUAL)
+            }
+        }
+        if (l.quote.isNotBlank()) Text("“${l.quote}”", style = Type.small.copy(textDecoration = strike))
+        for (p in pins) PinBox(p, locked) { onAnswer(p, it) }
+        if (!locked && !rejected) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            PaperButton(S("common.edit"), onEdit, Modifier.weight(1f), tag = "edit:${l.id}")
+            PaperButton(S("common.remove"), onRemove, Modifier.weight(1f), danger = true, tag = "remove:${l.id}")
+        }
+    }
+}
+
+@Composable
+private fun PinBox(p: com.midknightltd.chalkticket.data.PinView, locked: Boolean, onAnswer: (String) -> Unit) {
+    // The bottom pad keeps the answer chips 12 or more from the buttons under the box.
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner), modifier = Modifier.testTag("pin:${p.rule}").padding(bottom = if (locked) Tokens.none else Tokens.inner)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            PinMark(p.red)
+            Text(p.text, style = Type.label.copy(color = if (p.red) Tokens.pinRed else Tokens.thread), modifier = Modifier.weight(1f))
+        }
+        if (!locked) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            for (a in p.answers) ChoiceChip(a.label, false, { onAnswer(a.id) }, tag = "${p.rule}:${a.id}")
+        }
+    }
+}
+
+fun partWord(p: String): String = runCatching { Shared.json("rules/parts.json").getValue("parts").jsonObject.getValue(p).jsonObject.getValue("shown").jsonPrimitive.content }.getOrDefault(p)
+    .replaceFirstChar { it.uppercase() }
+fun opWord(o: String): String = S("sentence.$o").substringBefore(" the").substringBefore(":").trim().ifEmpty { o }
+fun trimNumber(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else d.toString()
+
+// ---- S7. Line editor ----
+
+@Composable
+fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: String?, clauseId: String?) {
+    val w = core.workspace.value
+    val t = w.tickets[id] ?: run { nav.back(); return }
+    val f = w.fittings[id]?.firstOrNull { it.id == fittingId } ?: run { nav.back(); return }
+    val old = lineId?.let { lid -> f.lines.firstOrNull { it.id == lid } }
+    val clause = clauseId?.let { c -> f.review?.clauses?.firstOrNull { it.id == c } }
+    val garmentParts = remember(t.garment) {
+        runCatching { Shared.json("rules/garments.json").getValue("garments").jsonObject.getValue(t.garment).jsonObject.getValue("parts").jsonArray.map { it.jsonPrimitive.content } }
+            .getOrDefault(Part.entries.map { it.name })
+            .let { if ("other" in it) it else it + "other" }
+    }
+    var part by rememberSaveable { mutableStateOf(old?.part?.name) }
+    var op by rememberSaveable { mutableStateOf(old?.op?.name) }
+    var side by rememberSaveable { mutableStateOf(old?.side?.name ?: "none") }
+    var amount by rememberSaveable { mutableStateOf(old?.inputText ?: old?.amount?.let { trimNumber(it) } ?: "") }
+    var unit by rememberSaveable { mutableStateOf(old?.unit?.takeIf { it != LineUnit.none }?.name) }
+    var basis by rememberSaveable { mutableStateOf(old?.basis?.takeIf { it != Basis.unstated }?.name ?: "total") }
+    var cloth by rememberSaveable { mutableStateOf("") }
+    var clothUnit by rememberSaveable { mutableStateOf(core.unit.word) }
+    var remark by rememberSaveable { mutableStateOf(old?.remark ?: "") }
+    var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val sided = part?.let { StateLogic.sidedOf(Part.fromString(it)) } ?: "may"
+    val quote = old?.quote ?: clause?.let { f.noteText.substring(it.start, it.end).trim() } ?: ""
+    fun save() {
+        val e = mutableMapOf<String, String>()
+        val parsed = if (amount.isBlank()) null else (Units.parseAmountField(amount) as? com.midknightltd.chalkticket.logic.FieldResult.Ok)?.value
+        if (part == null) e["part"] = S("s7.part")
+        if (op == null) e["op"] = S("s7.do")
+        val needsAmount = op != null && StateLogic.isMeasured(StateLogic.familyOf(Op.fromString(op!!))) && basis != "same_as_before"
+        if (needsAmount && amount.isBlank()) e["amount"] = S("s7.err.amount")
+        if (amount.isNotBlank() && parsed == null) e["amount"] = S("s7.err.number")
+        if (amount.isNotBlank() && unit == null) e["unit"] = S("s7.err.unit")
+        if (sided == "must" && side == "none") e["side"] = S("s7.err.side")
+        errors = e
+        if (e.isNotEmpty()) return
+        val value = parsed
+        val u = unit?.let { LengthUnit.parse(it) }
+        val nm = if (value != null && u != null) Units.nmOf(value, u).nm else null
+        val line = Line(
+            id = old?.id ?: core.newId(), part = Part.fromString(part!!), op = Op.fromString(op!!), side = Side.fromString(side),
+            amount = value?.let { it.num.toDouble() / it.den }, inputText = amount.ifBlank { null }, valueConfirmed = true, nm = nm,
+            unit = unit?.let { LineUnit.fromString(it) } ?: LineUnit.none, basis = Basis.fromString(basis),
+            quote = quote, quoteStart = old?.quoteStart ?: clause?.start ?: 0, quoteEnd = old?.quoteEnd ?: clause?.end ?: 0,
+            remark = remark.ifBlank { null }?.take(120), sourceClauseIds = old?.sourceClauseIds ?: clause?.let { listOf(it.id) },
+            unitConfirmed = true, status = if (old == null) LineStatus.confirmed else LineStatus.edited,
+            origin = old?.origin ?: LineOrigin.manual,
+        )
+        if (cloth.isNotBlank()) (Units.parseAmountField(cloth) as? com.midknightltd.chalkticket.logic.FieldResult.Ok)?.value?.let { v ->
+            core.updateTicket(id) { tk -> tk.copy(allowances = (tk.allowances.filter { a -> !(a.part == part && a.side == side) } +
+                com.midknightltd.chalkticket.data.TicketAllowance(part!!, if (side == "both") "none" else side, v.num.toDouble() / v.den, clothUnit)).take(20)) }
+        }
+        if (core.upsertLine(id, fittingId, line)) nav.back()
+    }
+    Screen(S("s7.title"), barState(core, nav), onBack = { nav.back() }, tag = "S7",
+        footer = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("common.cancel"), { nav.back() }, Modifier.weight(1f))
+                TapeButton(S("common.save"), { save() }, Modifier.weight(1f))
+            }
+        }) {
+        if (quote.isNotBlank()) PaperCard { Text(S("s7.quote"), style = Type.small); Text("“$quote”", style = Type.body) }
+        SectionTitle(S("s7.part"))
+        ChipGroup(garmentParts, part, { partWord(it) }, "part") { part = it }
+        errors["part"]?.let { ErrorLine(S("s7.part")) }
+        SectionTitle(S("s7.do"))
+        ChipGroup(Op.entries.map { it.name }.filter { it != "cancel" }, op, { opWord(it) }, "op") { op = it }
+        errors["op"]?.let { ErrorLine(S("s7.do")) }
+        if (sided != "never") {
+            SectionTitle(S("s7.side"))
+            ChipGroup(listOf("left", "right", "both", "none"), side, { S("side.$it") }, "side") { side = it }
+            errors["side"]?.let { ErrorLine(it) }
+        }
+        InkField(amount, { amount = it.take(12) }, S("s7.amount"), error = errors["amount"], keyboard = KeyboardOptions(keyboardType = KeyboardType.Text), style = Type.amount, tag = "amount")
+        SectionTitle(S("s7.unit"))
+        val units = if (core.unit == LengthUnit.IN) listOf("in", "cm") else listOf("cm", "in")
+        ChipGroup(units, unit, { it }, "unit") { unit = it }
+        errors["unit"]?.let { ErrorLine(it) }
+        SectionTitle(S("s7.basis"))
+        ChipGroup(listOf("total", "additional", "finished", "same_as_before"), basis, { S("s7.basis.$it") }, "basis") { basis = it }
+        if (op == "let_out" || op == "lengthen") {
+            InkField(cloth, { cloth = it.take(12) }, S("s7.cloth"), style = Type.amount, tag = "cloth")
+            ChipGroup(listOf("cm", "in"), clothUnit, { it }, "clothUnit") { clothUnit = it }
+        }
+        InkField(remark, { remark = it.take(120) }, S("s7.remark"), helper = "${remark.length} / 120")
+    }
+}
+
+@Composable
+private fun ChipGroup(items: List<String>, selected: String?, label: (String) -> String, tag: String, onPick: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), modifier = Modifier.fillMaxWidth()) {
+        for (i in items) ChoiceChip(label(i), selected == i, { onPick(i) }, tag = "$tag:$i")
+    }
+}
+
+@Composable
+private fun ErrorLine(text: String) = Text(text, style = Type.small.copy(color = Tokens.pinRed))
+

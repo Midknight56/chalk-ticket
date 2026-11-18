@@ -13,6 +13,7 @@ struct NoteScreen: View {
   @State private var saved = true
   @State private var askKeep = false
   @State private var loaded = false
+  @State private var point = false
   @FocusState private var focused: Bool
 
   private var limit: Int { app.rules.limits.noteMaxChars }
@@ -35,11 +36,13 @@ struct NoteScreen: View {
             .onChange(of: text) { _, new in
               clip(new)
               saved = false
+              point = false
             }
         }
         .padding(Tokens.Space.m)
         .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
         .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+        .outlined(point)
         HStack {
           Text(saved ? (fitting == nil ? "" : T("s5.saved")) : T("s5.saving")).font(.footnote).foregroundStyle(Tokens.leaf)
           Spacer()
@@ -50,6 +53,8 @@ struct NoteScreen: View {
         Text(whoLine).font(.subheadline).foregroundStyle(Tokens.ink)
         let who = app.read.who
         let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // An empty note greys the read: a tap on it or on the line under it opens the note box.
+        let toNote: (() -> Void)? = ticket != nil && empty ? { focused = true; point = true } : nil
         Button(T("s5.byHand")) { open(ticket, read: false) }
           .buttonStyle(StitchButtonStyle(filled: false))
           .disabled(ticket == nil)
@@ -57,14 +62,19 @@ struct NoteScreen: View {
           Button(T("s5.read")) { open(ticket, read: true) }
             .buttonStyle(StitchButtonStyle())
             .disabled(ticket == nil || empty)
+            .tapWhenGreyed(toNote)
             .accessibilityIdentifier("read-note")
         } else if app.read.canQueue {
           Button(T("s5.readLater")) { readLater(ticket) }
             .buttonStyle(StitchButtonStyle())
             .disabled(ticket == nil || empty)
+            .tapWhenGreyed(toNote)
             .accessibilityIdentifier("read-later")
         } else {
           Button(T("s5.read")) {}.buttonStyle(StitchButtonStyle()).disabled(true)
+        }
+        if who != "none" || app.read.canQueue, toNote != nil {
+          WhyLine(text: "Type the note first.", go: toNote) // words-ok: no key
         }
       }
       .padding(Tokens.edge)

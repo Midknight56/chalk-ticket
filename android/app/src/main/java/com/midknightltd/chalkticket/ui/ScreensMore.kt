@@ -1,0 +1,562 @@
+package com.midknightltd.chalkticket.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.midknightltd.chalkticket.BuildConfig
+import com.midknightltd.chalkticket.data.CopyResult
+import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.Customer
+import com.midknightltd.chalkticket.data.Features
+import com.midknightltd.chalkticket.data.FoundPrice
+import com.midknightltd.chalkticket.data.ImportResult
+import com.midknightltd.chalkticket.data.PriceRowRec
+import com.midknightltd.chalkticket.data.SheetRequest
+import com.midknightltd.chalkticket.data.backupJson
+import com.midknightltd.chalkticket.data.clearDevice
+import com.midknightltd.chalkticket.data.copyIn
+import com.midknightltd.chalkticket.data.deleteMyData
+import com.midknightltd.chalkticket.data.importPrices
+import com.midknightltd.chalkticket.data.mergeBackup
+import com.midknightltd.chalkticket.data.previewBackup
+import com.midknightltd.chalkticket.data.removePrice
+import com.midknightltd.chalkticket.data.saveImported
+import com.midknightltd.chalkticket.data.savePrice
+import com.midknightltd.chalkticket.data.sheetLines
+import com.midknightltd.chalkticket.logic.Op
+import com.midknightltd.chalkticket.logic.Part
+import com.midknightltd.chalkticket.logic.Price
+import com.midknightltd.chalkticket.logic.Units
+import com.midknightltd.hybridkit.base.CloudState
+import com.midknightltd.hybridkit.base.SignInState
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.ledger.FeatureCounts
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.queue.CloudJob
+import com.midknightltd.hybridkit.queue.JobStatus
+import kotlinx.coroutines.launch
+
+// ---- More ----
+
+@Composable
+fun MoreScreen(core: Core, nav: Nav) {
+    Screen(S("nav.more"), barState(core, nav), tab = Tab.MORE, onTab = { nav.tab(it) }, tag = "More") {
+        NavRow(S("s12.title"), { nav.go(Route.History) })
+        NavRow(S("s14.title"), { nav.go(Route.Ledger) })
+        NavRow(S("s0.title"), { nav.go(Route.Gate) })
+        NavRow(S("s15.title"), { nav.go(Route.Settings) })
+        NavRow(S("s16.title"), { nav.go(Route.About) })
+    }
+}
+
+// ---- S12. History ----
+
+@Composable
+fun HistoryScreen(core: Core, nav: Nav) {
+    val w by core.workspace.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    var search by rememberSaveable { mutableStateOf("") }
+    var shown by rememberSaveable { mutableIntStateOf(50) }
+    val all = w.closedTickets.filter { t ->
+        val q = search.trim()
+        q.isEmpty() || t.number.contains(q, true) || t.label.contains(q, true) || S("garment.${t.garment}").contains(q, true)
+    }.sortedByDescending { it.updatedAt }
+    Screen(S("s12.title"), barState(core, nav), onBack = { nav.back() }, tag = "S12") {
+        InkField(search, { search = it }, S("s12.search"))
+        if (!online) Text(S("s12.offline"), style = Type.small)
+        if (all.isEmpty()) EmptyState(S("s12.empty"))
+        for (t in all.take(shown)) TicketCard(t, false, false) { nav.go(Route.Ticket(t.id)) }
+        if (all.size > shown) PaperButton(S("s2.loadMore"), { shown += 50 }, Modifier.fillMaxWidth())
+    }
+}
+
+// ---- S13. Prices ----
+
+@Composable
+fun PricesScreen(core: Core, nav: Nav) {
+    val w by core.workspace.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val scope = rememberCoroutineScope()
+    var edit by remember { mutableStateOf<PriceRowRec?>(null) }
+    var paste by rememberSaveable { mutableStateOf<String?>(null) }
+    var found by remember { mutableStateOf<List<FoundPrice>?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var askRemove by remember { mutableStateOf<String?>(null) }
+    val deviceOnly = w.shop?.deviceOnly == true || core.cloudState() != CloudState.ON
+    fun blank() = PriceRowRec(id = core.newId(), label = "", op = "shorten", priceMinor = 0, currency = core.shop?.currency ?: "USD", createdAt = "", updatedAt = "")
+    Screen(S("s13.title"), barState(core, nav), tab = Tab.PRICES, onTab = { nav.tab(it) }, tag = "S13",
+        footer = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("s13.paste"), { paste = "" }, Modifier.weight(1f), enabled = !deviceOnly)
+                TapeButton(S("s13.add"), { edit = blank() }, Modifier.weight(1f))
+            }
+            if (deviceOnly) Text(S("s13.deviceOnly"), style = Type.small)
+        }) {
+        if (note != null) Band(note!!, red = false)
+        if (loading) Text(S("s13.loading"), style = Type.bodyStrong, modifier = Modifier.testTag("s13:loading"))
+        val f = found
+        if (f != null) {
+            for ((i, p) in f.withIndex()) {
+                PaperCard(tag = "found:$i") {
+                    Text("“${p.row.quote}”", style = Type.small)
+                    Text("${p.row.label} · ${money(core, p.row.priceMinor)}", style = Type.bodyStrong)
+                    if (p.twoPrices) Row { PinMark(false); Text(S("s13.pin.twoPrices"), style = Type.small.copy(color = Tokens.thread)) }
+                    if (p.check) Row { PinMark(false); Text(S("s13.pin.check"), style = Type.small.copy(color = Tokens.thread)) }
+                    SwitchRow(S("s13.keep"), p.keep, { k -> found = f.toMutableList().also { it[i] = p.copy(keep = k) } })
+                }
+            }
+            TapeButton(S("s13.saveRows"), { val n = core.saveImported(f); note = S("s13.done", "added" to n, "dropped" to f.size - n); found = null }, Modifier.fillMaxWidth())
+        } else if (paste != null) {
+            InkField(paste!!, { paste = it.take(20000) }, S("s13.paste"), singleLine = false, minLines = 6, tag = "paste")
+            TapeButton(if (online) S("s13.read") else S("s5.readLater"), {
+                val text = paste!!
+                loading = true
+                scope.launch {
+                    when (val r = core.importPrices(text)) {
+                        is ImportResult.Rows -> { found = r.rows; note = if (r.dropped > 0) S("s13.done", "added" to 0, "dropped" to r.dropped) else null; paste = null }
+                        ImportResult.Queued -> { note = S("s6.waitingCloud"); paste = null }
+                        ImportResult.NotSent -> {}
+                        is ImportResult.Failed -> note = failureText(r.kind)
+                    }
+                    loading = false
+                }
+            }, Modifier.fillMaxWidth(), enabled = !paste.isNullOrBlank() && !loading)
+        }
+        if (w.priceRows.isEmpty() && found == null && paste == null) EmptyState(S("s13.empty"))
+        for (r in w.priceRows.sortedBy { it.label.lowercase() }) {
+            PaperCard(onClick = { edit = r }, tag = "row:${r.id}") {
+                Row {
+                    Text(r.label, style = Type.bodyStrong, modifier = Modifier.weight(1f))
+                    Text(money(core, r.priceMinor), style = Type.amountBody)
+                }
+                Text(listOf(if (r.garment == "any") S("s13.any") else S("garment.${r.garment}"), if (r.part == "any") S("s13.any") else partWord(r.part), opWord(r.op), S("chargeScope.${r.chargeScope}")).joinToString(" · "), style = Type.small)
+            }
+        }
+    }
+    edit?.let { r -> PriceSheet(core, r, onDone = { edit = null }, onRemove = { askRemove = r.id; edit = null }) }
+    askRemove?.let { id -> AskDialog(S("s13.removeAsk"), { core.removePrice(id); askRemove = null }, { askRemove = null }) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PriceSheet(core: Core, r: PriceRowRec, onDone: () -> Unit, onRemove: () -> Unit) {
+    var label by remember { mutableStateOf(r.label) }
+    var garment by remember { mutableStateOf(r.garment) }
+    var part by remember { mutableStateOf(r.part) }
+    var op by remember { mutableStateOf(r.op) }
+    var scopeWord by remember { mutableStateOf(r.chargeScope) }
+    val digits = Price.currencyDigits(r.currency)
+    var price by remember { mutableStateOf(if (r.priceMinor > 0) java.math.BigDecimal.valueOf(r.priceMinor, digits).toPlainString() else "") }
+    var err by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            InkField(label, { label = it.take(60) }, S("s13.col.job"))
+            SectionTitle(S("s13.col.garment"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                for (g in listOf("any", "trousers", "jeans", "skirt", "dress", "jacket", "coat", "shirt", "other")) ChoiceChip(if (g == "any") S("s13.any") else S("garment.$g"), garment == g, { garment = g }, tag = "pg:$g")
+            }
+            SectionTitle(S("s13.col.part"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                for (p in listOf("any") + Part.entries.map { it.name }) ChoiceChip(if (p == "any") S("s13.any") else partWord(p), part == p, { part = p }, tag = "pp:$p")
+            }
+            SectionTitle(S("s13.col.do"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                for (o in Op.entries.map { it.name }.filter { it != "cancel" }) ChoiceChip(opWord(o), op == o, { op = o }, tag = "po:$o")
+            }
+            SectionTitle(S("s13.col.scope"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                for (s in listOf("each_side", "both", "whole_garment")) ChoiceChip(S("chargeScope.$s"), scopeWord == s, { scopeWord = s }, tag = "ps:$s")
+            }
+            InkField(price, { price = it.take(12) }, S("s13.col.price"), keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), error = if (err) S("s11.err") else null, style = Type.amount, tag = "price")
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                if (r.createdAt.isNotEmpty()) PaperButton(S("common.remove"), onRemove, Modifier.weight(1f), danger = true)
+                TapeButton(S("common.save"), {
+                    val minor = (Units.parsePriceField(price, digits) as? com.midknightltd.chalkticket.logic.PriceResult.Ok)?.minor
+                    if (minor == null || minor <= 0 || label.isBlank()) err = true
+                    else { core.savePrice(r.copy(label = label, garment = garment, part = part, op = op, chargeScope = scopeWord, priceMinor = minor)); onDone() }
+                }, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+// ---- S14. Ledger ----
+
+@Composable
+fun LedgerScreen(core: Core, nav: Nav) {
+    val online by core.env.signal.online.collectAsState()
+    val scope = rememberCoroutineScope()
+    var counts by remember { mutableStateOf<List<FeatureCounts>>(emptyList()) }
+    var bytes by remember { mutableStateOf(0L) }
+    var last by remember { mutableStateOf<List<com.midknightltd.hybridkit.ledger.LedgerEntry>>(emptyList()) }
+    var jobs by remember { mutableStateOf<List<CloudJob>>(emptyList()) }
+    var showJobs by remember { mutableStateOf(false) }
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tick) {
+        jobs = core.env.jobStore.all().filter { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA }
+        val waiting = jobs.groupingBy { kindToFeature(it.kind) }.eachCount()
+        counts = core.ledger.counts(Features.all, waiting)
+        bytes = core.ledger.sentBytes()
+        last = core.env.ledgerStore.all().takeLast(20).reversed()
+    }
+    Screen(S("s14.title"), barState(core, nav), onBack = { nav.back() }, tag = "S14") {
+        PaperCard { Text(S("s14.card"), style = Type.body) }
+        if (counts.all { it.onDevice + it.inCloud + it.byApp + it.waiting == 0 }) Text(S("s14.empty"), style = Type.small)
+        for (c in counts) {
+            PaperCard(tag = "count:${c.feature}") {
+                Text(S(featureKey(c.feature)), style = Type.label)
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    Count(S("s14.device"), c.onDevice, Tokens.leaf, Modifier.weight(1f))
+                    Count(S("s14.cloud"), c.inCloud, Tokens.thread, Modifier.weight(1f))
+                    Count(S("s14.waiting"), c.waiting, Tokens.ink, Modifier.weight(1f))
+                }
+                if (c.waiting > 0) LinkButton(S("s14.waiting"), { showJobs = !showJobs })
+            }
+        }
+        if (showJobs) for (j in jobs) PaperCard(tag = "job:${j.id}") {
+            Text(S(featureKey(kindToFeature(j.kind))), style = Type.label)
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("s14.runNow"), { scope.launch { core.queue.runNow(j.id); tick++ } }, Modifier.weight(1f), enabled = online)
+                PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true)
+            }
+        }
+        MoneyRow(S("s14.bytes"), "$bytes")
+        SectionTitle(S("s14.last"))
+        for (e in last) {
+            Row(Modifier.fillMaxWidth().testTag("call")) {
+                Text(timeText(java.time.Instant.ofEpochMilli(e.at).toString()), style = Type.small, modifier = Modifier.weight(1f))
+                Text(S(featureKey(e.feature)), style = Type.small, modifier = Modifier.weight(1f))
+                Text(when (e.side) { Side.DEVICE -> S("s14.device"); Side.CLOUD -> S("s14.cloud"); else -> S("s14.app") } + " · ${e.ms} ms", style = Type.small, modifier = Modifier.weight(1.2f))
+            }
+            e.cloudModel?.let { Text(it, style = Type.monoSmall) }
+        }
+    }
+}
+
+private fun kindToFeature(kind: String) = when (kind) {
+    "read_note" -> Features.READ
+    "second_read" -> Features.SECOND
+    "price_list" -> Features.PRICES
+    else -> Features.COPY
+}
+
+private fun featureKey(f: String) = when (f) {
+    Features.READ -> "s14.f.read"
+    Features.SECOND -> "s14.f.second"
+    Features.PRICES -> "s14.f.prices"
+    else -> "s14.f.copy"
+}
+
+@Composable
+private fun Count(label: String, n: Int, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    Column(modifier) {
+        Text("$n", style = Type.amount.copy(color = color))
+        Text(label, style = Type.small)
+    }
+}
+
+// ---- S15. Settings ----
+
+@Composable
+fun SettingsScreen(core: Core, nav: Nav) {
+    val w by core.workspace.collectAsState()
+    val sign by core.env.account.state.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val shop = w.shop ?: return
+    var includeCustomers by rememberSaveable { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<String?>(null) }
+    var deleteText by remember { mutableStateOf("") }
+    var backupText by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) message = runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(core.backupJson(includeCustomers).toByteArray()) }; S("common.done") }.getOrElse { S("err.storage") }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) backupText = runCatching { context.contentResolver.openInputStream(uri)!!.use { s -> if (s.available() > 50_000_000) null else s.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+            .also { if (it == null) message = S("s15.backupTooBig") }
+    }
+    val cloud = core.cloudState()
+    Screen(S("s15.title"), barState(core, nav), onBack = { nav.back() }, tag = "S15") {
+        if (message != null) Band(message!!, red = false)
+        SectionTitle(S("s15.shop"))
+        InkField(shop.shopName, { v -> core.updateShop { it.copy(shopName = v.take(60)) } }, S("s15.shopName"))
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            for (u in listOf("cm", "in")) ChoiceChip(u, shop.unit == u, { core.updateShop { it.copy(unit = u) } }, tag = "unit:$u")
+        }
+        CurrencyPicker(shop.currency) { c -> core.updateShop { it.copy(currency = c) } }
+        PercentField(S("s15.tax"), shop.taxPct, 30.0) { p -> core.updateShop { it.copy(taxPct = p) } }
+        PercentField(S("s15.rushPct"), shop.rushPct, 100.0) { p -> core.updateShop { it.copy(rushPct = p) } }
+        SwitchRow(S("s15.printName"), shop.printName, { on -> core.updateShop { it.copy(printName = on) } })
+        HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
+        SectionTitle(S("s15.models"))
+        NavRow(barState(core, nav).model, { nav.go(Route.Gate) }, value = S("s15.open"))
+        SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || core.cloudNotOffered, { on -> core.updateShop { it.copy(deviceOnly = on) } }, enabled = !core.cloudNotOffered,
+            note = if (core.cloudNotOffered) S("s15.cloudOffRegion") else null)
+        SwitchRow(S("s15.secondReader"), shop.secondReader, { on -> core.updateShop { it.copy(secondReader = on) } }, enabled = cloud == CloudState.ON)
+        MoneyRow(S("s15.cloudModels"), core.config.models("model_step_down").joinToString(", "))
+        MoneyRow(S("s15.cloudSteps"), if (cloud == CloudState.ON) S("s15.cloudOn") else if (core.cloudNotOffered) S("s15.cloudOffRegion") else S("chip.model.deviceOnly"))
+        if (core.cloudNotOffered) Text(S("s15.cloudNotOffered"), style = Type.small, modifier = Modifier.testTag("s15:notOffered"))
+        HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
+        SectionTitle(S("s15.whatGoesUp"))
+        Text(S("s15.whatGoesUp.text"), style = Type.small)
+        NavRow(S("s15.showLast"), { nav.go(Route.Sent) })
+        HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
+        SectionTitle(S("s15.account"))
+        when (val s = sign) {
+            is SignInState.SignedIn -> {
+                s.linkedEmail?.let { e -> Text("${e.first()}…@${e.substringAfter('@')}", style = Type.body) }
+                if (s.linkedEmail == null) Text(S("s15.link") + " · " + S("common.needsSignal").takeIf { !online }.orEmpty(), style = Type.small)
+                PaperButton(S("s15.signOut"), { if (w.unsynced.isNotEmpty()) ask = "signOut" else scope.launch { core.env.account.signOut() } }, Modifier.fillMaxWidth())
+            }
+            else -> Text(S("s15.syncNotReady"), style = Type.small)
+        }
+        HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
+        SectionTitle(S("s15.data"))
+        NavRow(S("s15.customers"), { nav.go(Route.Customers) })
+        SwitchRow(S("s15.backupCustomers"), includeCustomers, { includeCustomers = it })
+        NavRow(S("s15.backup"), { save.launch("chalk-ticket-backup.json") })
+        NavRow(S("s15.openBackup"), { open.launch(arrayOf("application/json")) })
+        backupText?.let { text ->
+            val p = core.previewBackup(text)
+            if (p == null || p.mismatch) Band(S("s15.backupMismatch"))
+            else PaperCard {
+                Text(S("s15.backupSummary", "n" to p.tickets, "newer" to p.newerHere), style = Type.body)
+                TapeButton(S("s15.merge"), { if (core.mergeBackup(text)) message = S("common.done"); backupText = null }, Modifier.fillMaxWidth())
+            }
+        }
+        NavRow(S("s15.clear"), { ask = "clear" })
+        SwitchRow(S("s15.shareUsage"), shop.shareUsage, { on -> core.updateShop { it.copy(shareUsage = on) } })
+        NavRow(S("s15.delete"), { ask = "delete1" }, enabled = online, value = if (!online) S("common.needsSignal") else null)
+        NavRow(S("s15.about"), { nav.go(Route.About) })
+    }
+    when (ask) {
+        "signOut" -> AskDialog(S("s15.signOutAsk"), { ask = null; scope.launch { core.env.account.signOut() } }, { ask = null }, yes = S("s15.keepAndSignOut"), no = S("s15.stay"))
+        "clear" -> AskDialog(if (w.unsynced.isNotEmpty()) S("s15.clearAsk") else S("s15.clear") + "?", { ask = null; core.clearDevice(); nav.reset(Route.Tour) }, { ask = null })
+        "delete1" -> AskDialog(S("s15.deleteAsk1"), { ask = "delete2" }, { ask = null })
+        "delete2" -> androidx.compose.material3.AlertDialog(
+            onDismissRequest = { ask = null }, containerColor = Tokens.paper,
+            text = { InkField(deleteText, { deleteText = it }, S("s15.deleteAsk2"), tag = "deleteText") },
+            confirmButton = { TapeButton(S("s15.delete"), { ask = null; scope.launch { if (core.deleteMyData()) nav.reset(Route.Tour) else message = S("s15.deleteNotDone") } }, enabled = deleteText == "DELETE") },
+            dismissButton = { PaperButton(S("common.cancel"), { ask = null }) },
+        )
+    }
+}
+
+@Composable
+private fun PercentField(label: String, value: Double, max: Double, onSet: (Double) -> Unit) {
+    var text by remember(value) { mutableStateOf(if (value == 0.0) "" else value.toBigDecimal().stripTrailingZeros().toPlainString()) }
+    var bad by remember { mutableStateOf(false) }
+    InkField(text, { v ->
+        text = v.take(7)
+        val d = v.replace(',', '.').toDoubleOrNull() ?: if (v.isBlank()) 0.0 else null
+        bad = d == null || d < 0 || d > max || v.substringAfter('.', "").length > 3
+        if (!bad && d != null) onSet(d)
+    }, label, keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), error = if (bad) "0 to ${max.toInt()}" else null, tag = label)
+}
+
+// ---- S16. About ----
+
+@Composable
+fun AboutScreen(core: Core, nav: Nav) {
+    val context = LocalContext.current
+    var licences by remember { mutableStateOf(false) }
+    Screen(S("s16.title"), barState(core, nav), onBack = { nav.back() }, tag = "S16") {
+        Text(S("s16.version", "v" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.bodyStrong)
+        Text(S("app.maker"), style = Type.body)
+        for (k in listOf("s16.model", "s16.code", "s16.you", "s16.appCheck", "s16.data", "s16.terms")) Text(S(k), style = Type.body)
+        SectionTitle(S("s16.usage"))
+        for (e in com.midknightltd.chalkticket.logic.Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }.take(40)) Text(e, style = Type.monoSmall)
+        NavRow(S("s16.licences"), { licences = !licences })
+        if (licences) Text(LICENCES, style = Type.small)
+        NavRow(S("s16.codeLink"), { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CODE_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+    }
+}
+
+const val CODE_URL = "https://github.com/Midknight56/chalk-ticket"
+private const val LICENCES = "Firebase Android SDK, AndroidX, Jetpack Compose, Kotlin and kotlinx: Apache License 2.0. Zilla Slab, Inter and IBM Plex Mono: SIL Open Font License 1.1."
+
+// ---- S17. What goes up ----
+
+@Composable
+fun SentScreen(core: Core, nav: Nav) {
+    val w by core.workspace.collectAsState()
+    Screen(S("s17.title"), barState(core, nav), onBack = { nav.back() }, tag = "S17",
+        footer = { TapeButton(S("common.close"), { nav.back() }, Modifier.fillMaxWidth()) }) {
+        val last = w.lastSent
+        if (last == null) {
+            EmptyState(S("s14.empty"))
+        } else {
+            Text(S("s17.lastAt", "time" to timeText(last.at)), style = Type.small)
+            PayloadBox(last.text)
+            Text(S("s17.size", "n" to last.bytes), style = Type.body)
+            Text(S("s17.notSent"), style = Type.small)
+        }
+    }
+}
+
+@Composable
+private fun PayloadBox(text: String) {
+    Text(text, style = Type.monoSmall, modifier = Modifier.fillMaxWidth().heightIn(max = Tokens.panelMax).verticalScroll(rememberScrollState())
+        .background(Tokens.card, RoundedCornerShape(Tokens.corner)).border(Tokens.hair, Tokens.ink, RoundedCornerShape(Tokens.corner)).padding(Tokens.gap).testTag("payload"))
+}
+
+/** The sheet shown before anything leaves the phone. The answer is bound to the exact text shown. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
+    var dontShow by remember { mutableStateOf(false) }
+    val allowSkip = req.payload.feature == Features.COPY
+    fun answer(d: Decision) {
+        if (dontShow && allowSkip && d == Decision.SEND) core.whatGoesUp.setSkip(req.payload.feature, true)
+        req.answer.complete(d)
+    }
+    ModalBottomSheet(onDismissRequest = { answer(Decision.NOT_NOW) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding().testTag("screen:S17sheet"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Text(S("s17.title"), style = Type.title)
+            Text(S("s17.intro"), style = Type.body)
+            PayloadBox(req.payload.text)
+            Text(S("s17.size", "n" to req.payload.totalBytes), style = Type.body)
+            Text(S("s17.notSent"), style = Type.small)
+            Text(S("s17.check"), style = Type.small.copy(color = Tokens.pinRed))
+            Text(S("s17.appText", "n" to req.payload.textBytes), style = Type.small)
+            if (allowSkip) SwitchRow(S("s17.dontShow"), dontShow, { dontShow = it })
+            TapeButton(S("s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("s17.notThisTime"), { answer(Decision.NOT_NOW) }, Modifier.weight(1f))
+                PaperButton(S("s0.deviceOnly"), { answer(Decision.PRIVATE) }, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+// ---- S18. Customer copy ----
+
+@Composable
+fun CopyScreen(core: Core, nav: Nav, id: String) {
+    val w by core.workspace.collectAsState()
+    val t = w.tickets[id] ?: run { nav.back(); return }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val langs = listOf("en") + com.midknightltd.hybridkit.base.ModelConfig.splitList(core.env.configValue("copy_languages") ?: "es,fr").filter { it == "es" || it == "fr" }
+    var lang by rememberSaveable { mutableStateOf("en") }
+    var result by remember { mutableStateOf<CopyResult?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    val english = core.sheetLines(id)
+    val approved = w.versionsOf(id).isNotEmpty() && t.state != "fitted"
+    LaunchedEffect(lang) {
+        result = null
+        if (lang != "en") {
+            loading = true
+            result = core.copyIn(id, lang)
+            loading = false
+        }
+    }
+    fun pageText(): String = buildString {
+        appendLine("${S("fixed.number")} ${t.number}")
+        appendLine("${S("fixed.ready")} ${dayText(t.dueDate)}")
+        if (!approved) appendLine(S("fixed.notApproved"))
+        val r = result
+        val lines = if (lang != "en" && r is CopyResult.Ready) r.sentences else english.map { it.sentence }
+        lines.forEach { appendLine(it) }
+    }
+    Screen(S("s18.title"), barState(core, nav), onBack = { nav.back() }, tag = "S18",
+        footer = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                PaperButton(S("common.share"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.weight(1f))
+                PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.weight(1f))
+            }
+        }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            for (l in langs) ChoiceChip(S("lang.$l"), lang == l, { lang = l }, tag = "lang:$l")
+        }
+        Column(Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.rule, Tokens.ink).padding(Tokens.edge).testTag("copy"), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            Text(S("fixed.title"), style = Type.heading)
+            Text("${S("fixed.number")} ${t.number} · ${S("fixed.ready")} ${dayText(t.dueDate)}", style = Type.bodyStrong)
+            if (!approved) Text(S("fixed.notApproved"), style = Type.label.copy(color = Tokens.pinRed))
+            val r = result
+            val name = S("lang.$lang")
+            when {
+                lang == "en" -> english.forEach { l -> Text(l.sentence, style = Type.body); if (l.isShorten) Text(S("fixed.cut"), style = Type.small.copy(color = Tokens.pinRed)) }
+                loading -> Text(S("s18.writing", "language" to name), style = Type.body, modifier = Modifier.testTag("s18:writing"))
+                r is CopyResult.Ready -> {
+                    SourceChip(if (r.side == Side.DEVICE) AnswerSide.DEVICE else AnswerSide.CLOUD)
+                    if (r.side == Side.DEVICE) Text(S("s18.deviceNote"), style = Type.small)
+                    r.sentences.forEachIndexed { i, s -> Text(s, style = Type.body); english.getOrNull(i)?.let { Text(it.sentence, style = Type.small) } }
+                }
+                r == CopyResult.NeedsSignal -> { Text(S("s18.needsSignal"), style = Type.small); english.forEach { Text(it.sentence, style = Type.body) } }
+                r == CopyResult.Failed -> { Text(S("s18.failed", "language" to name), style = Type.small.copy(color = Tokens.pinRed)); english.forEach { Text(it.sentence, style = Type.body) } }
+            }
+        }
+        scope.hashCode()
+    }
+}
+
+// ---- S19. Customers on this device ----
+
+@Composable
+fun CustomersScreen(core: Core, nav: Nav) {
+    val book by core.customers.collectAsState()
+    var edit by remember { mutableStateOf<Customer?>(null) }
+    var ask by remember { mutableStateOf<String?>(null) }
+    Screen(S("s19.title"), barState(core, nav), onBack = { nav.back() }, tag = "S19",
+        footer = if (book.customers.isEmpty()) null else ({ PaperButton(S("s19.removeAll"), { ask = "*" }, Modifier.fillMaxWidth(), danger = true) })) {
+        Text(S("s19.intro"), style = Type.body)
+        if (book.customers.isEmpty()) EmptyState(S("s19.empty"))
+        for (c in book.customers.values.sortedBy { it.name.lowercase() }) {
+            if (edit?.id == c.id) {
+                PaperCard(tag = "editCustomer") {
+                    var name by remember { mutableStateOf(c.name) }
+                    var phone by remember { mutableStateOf(c.phone.orEmpty()) }
+                    InkField(name, { name = it.take(80) }, S("s3.customer.name"))
+                    InkField(phone, { phone = it.take(40) }, S("s3.customer.phone"))
+                    TapeButton(S("common.save"), { core.saveCustomer(c.copy(name = name, phone = phone.ifBlank { null }, updatedAt = core.now())); edit = null }, Modifier.fillMaxWidth())
+                }
+            } else {
+                PaperCard(onClick = { edit = c }, tag = "customer:${c.id}") {
+                    Text(c.name, style = Type.bodyStrong)
+                    Text(listOfNotNull(c.phone, S("s19.tickets", "n" to core.ticketsFor(c.id))).joinToString(" · "), style = Type.small)
+                    PaperButton(S("common.remove"), { ask = c.id }, Modifier.fillMaxWidth(), danger = true)
+                }
+            }
+        }
+    }
+    ask?.let { id -> AskDialog(if (id == "*") S("s19.removeAll") + "?" else S("common.remove") + "?", { if (id == "*") core.removeAllCustomers() else core.removeCustomer(id); ask = null }, { ask = null }) }
+}
