@@ -48,6 +48,8 @@ final class ReadService {
   @ObservationIgnored let router: HybridRouter
   @ObservationIgnored let limits: ReadLimits
   @ObservationIgnored let template: String
+  /// Spec 5d: repair.txt, trimmed. The read's What goes up sheet shows it (spec line 3439).
+  @ObservationIgnored let repairText: String
   @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
   /// Debug runs script the fake model here, just before each call.
   @ObservationIgnored var beforeCall: ((_ prompt: String, _ whole: Bool) -> Void)?
@@ -83,6 +85,8 @@ final class ReadService {
     router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
     limits = ReadLimits(guards: (try? SchemaGuard.folder(app.sharedURL.appending(path: "schemas/ai"))) ?? [:])
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)) ?? ""
+    repairText = ((try? String(contentsOf: app.sharedURL.appending(path: "prompts/repair.txt"), encoding: .utf8)) ?? "")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
     lastSent = app.defaults.data(forKey: Self.lastSentKey).flatMap { try? JSONDecoder().decode(LastSent.self, from: $0) }
     rest = app.defaults.dictionary(forKey: Self.restKey) as? [String: Int] ?? [:]
   }
@@ -175,6 +179,8 @@ final class ReadService {
       guard !Task.isCancelled, let latest = app.fittings(ticket.id).first(where: { $0.id == fid }), latest.status == "draft" else { return }
       if again { proposals[fid] = r } else { app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp())) }
       setRest(fid, r.next)
+      // A refused chunk is manual work: its sentences are boxed, and S6 says the read did not finish.
+      if r.refused { errors[fid] = ModelRead.errorKey(FailureKind.guardrail.rawValue) }
       app.usage.count("note_read_end")
     } catch {
       lastFailure = String(describing: error)
@@ -213,56 +219,102 @@ final class ReadService {
     var models: [String] = []
     // One What goes up yes covers the cloud fallback of every later chunk of this read.
     var cloudYes = false
+    var refused = false
     for (n, chunk) in chunks.enumerated() {
       try Task.checkCancellation()
       progress(n + 1, chunks.count)
       // Spec line 1315: the earlier state as short rows, 4 on the device, 12 in the cloud.
-      let rows = ModelRead.earlierRows(earlier, chunk: chunk.text, cap: whole ? 12 : 4, rules: app.rules)
-      let prompt = ModelRead.prompt(template, garment: garment, earlier: rows, text: chunk.text)
+      let earlierRows = ModelRead.earlierRows(earlier, chunk: chunk.text, cap: whole ? 12 : 4, rules: app.rules)
+      let prompt = ModelRead.prompt(template, garment: garment, earlier: earlierRows, text: chunk.text)
       if whole { try await confirm(prompt) }
       let file = whole ? "read-whole.wire.json" : "read.wire.json"
-      let limits = self.limits
       beforeCall?(prompt, whole)
-      let a: (lines: [ReadRow], source: AnswerSource, modelName: String?)
-      if whole {
-        a = try Self.rows(await router.run(spec("c4_read_whole"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, file) }))
-      } else {
-        let device = await router.run(spec("c1_read"), prompt: prompt, generating: DeviceReadAnswer.self, check: { limits.check($0, file) })
-        if case let .failed(kind, _) = device, Self.cloudFallback.contains(kind), canFallBack {
-          if !cloudYes { try await confirm(prompt) }
-          cloudYes = true
-          beforeCall?(prompt, true)
-          a = try Self.rows(await router.run(spec("c1_read_cloud"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, file) }))
-        } else {
-          a = try Self.rows(device)
-        }
+      var cloud = whole
+      var a = await askChunk(prompt, cloud: cloud, whole: whole, file: file)
+      if !whole, case let .failed(kind, _) = a, Self.cloudFallback.contains(kind), canFallBack {
+        if !cloudYes { try await confirm(prompt) }
+        cloudYes = true
+        cloud = true
+        beforeCall?(prompt, true)
+        a = await askChunk(prompt, cloud: true, whole: false, file: file)
       }
       try Task.checkCancellation()
-      let origin = a.source == .onDevice ? "device" : "cloud"
-      if origin == "cloud" { lastPayload = prompt }
-      sources.insert(origin)
-      if let m = a.modelName, !models.contains(m) { models.append(m) }
-      let c = checker.checkRead(answer: a.lines.map(\.wire), chunk: (chunk.text, chunk.start), note: note, clauses: clauses,
-                                garment: garment, origin: origin, newId: { ULID.make() })
+      guard case .rows(var rows, var source, let modelName) = a else {
+        guard case let .failed(kind, detail) = a else { continue }
+        // Spec 5c: two broken answers, or a refusal (spec line 3815): the chunk gets no line and the read goes on. The
+        // side still counts, so R6 boxes the chunk's sentences.
+        guard kind == .badOutput || kind == .guardrail else { throw HybridError(kind, detail) }
+        sources.insert(cloud ? "cloud" : "device")
+        if kind == .guardrail { refused = true }
+        continue
+      }
+      if source == .inCloud { lastPayload = prompt }
+      if let m = modelName, !models.contains(m) { models.append(m) }
+      func check(_ rows: [ReadRow], _ source: AnswerSource) -> ChalkLogic.CheckResult {
+        checker.checkRead(answer: rows.map(\.wire), chunk: (chunk.text, chunk.start), note: note, clauses: clauses,
+                          garment: garment, origin: source == .onDevice ? "device" : "cloud", newId: { ULID.make() })
+      }
+      var c = check(rows, source)
+      // Spec 5d, once per chunk: quotes not in the note get one repair turn on the same side. The repaired answer
+      // replaces the first; a repair call that fails keeps the first.
+      let failed = c.dropped.filter { $0.reason == "quote_not_in_note" }
+      if !failed.isEmpty {
+        let repair = prompt + "\n\n" + repairText.replacingOccurrences(of: "{N}", with: "\(failed.count)")
+          .replacingOccurrences(of: "{LIST}", with: failed.map { "- \"\($0.quote)\"" }.joined(separator: "\n"))
+        let onCloud = source == .inCloud
+        beforeCall?(repair, onCloud)
+        if case let .rows(again, s2, m2) = await callChunk(repair, cloud: onCloud, whole: whole, file: file) {
+          try Task.checkCancellation()
+          if s2 == .inCloud { lastPayload = repair }
+          if let m2, !models.contains(m2) { models.append(m2) }
+          rows = again
+          source = s2
+          c = check(rows, source)
+        }
+      }
+      sources.insert(source == .onDevice ? "device" : "cloud")
       lines += c.lines
       dropped += c.dropped
     }
-    return ReadResult(lines: lines, dropped: dropped, readBy: ModelRead.readBy(sources), models: models, next: next)
+    var r = ReadResult(lines: lines, dropped: dropped, readBy: ModelRead.readBy(sources), models: models, next: next)
+    r.refused = refused
+    return r
   }
 
-  private static func rows<T: ReadShape>(_ outcome: RunOutcome<T>) throws -> (lines: [ReadRow], source: AnswerSource, modelName: String?) {
-    guard let a = outcome.answer else {
-      if case let .failed(kind, detail) = outcome { throw HybridError(kind, detail) }
-      throw HybridError(.other)
+  /// One chunk's answer, or why there is none.
+  enum ChunkAnswer {
+    case rows([ReadRow], AnswerSource, String?)
+    case failed(FailureKind, String)
+  }
+
+  /// Spec 5c: an answer that breaks on decode is asked once more. A refusal never is (spec line 3815).
+  private func askChunk(_ prompt: String, cloud: Bool, whole: Bool, file: String) async -> ChunkAnswer {
+    let first = await callChunk(prompt, cloud: cloud, whole: whole, file: file)
+    if case .failed(.badOutput, _) = first { return await callChunk(prompt, cloud: cloud, whole: whole, file: file) }
+    return first
+  }
+
+  /// One call: the whole note in the cloud, a small part in the cloud (the fallback), or a small part on the device.
+  private func callChunk(_ prompt: String, cloud: Bool, whole: Bool, file: String) async -> ChunkAnswer {
+    let limits = self.limits
+    if whole || cloud {
+      return Self.map(await router.run(spec(whole ? "c4_read_whole" : "c1_read_cloud"), prompt: prompt, generating: ReadAnswer.self,
+                                       check: { limits.check($0, file) }))
     }
-    return (a.value.lines, a.source, a.modelName)
+    return Self.map(await router.run(spec("c1_read"), prompt: prompt, generating: DeviceReadAnswer.self, check: { limits.check($0, file) }))
+  }
+
+  private static func map<T: ReadShape>(_ outcome: RunOutcome<T>) -> ChunkAnswer {
+    if let a = outcome.answer { return .rows(a.value.lines, a.source, a.modelName) }
+    if case let .failed(kind, detail) = outcome { return .failed(kind, detail) }
+    return .failed(.other, "")
   }
 
   /// The What goes up sheet: Send goes on, Not this time stops, Device model only stops and keeps every later note on
   /// this device.
   private func confirm(_ text: String) async throws {
     app.usage.count("preview_shown")
-    let decision = await app.asks.ask(text, from: "read")
+    let decision = await app.asks.ask(text, from: "read", repair: repairText)
     switch decision {
     case .send: return
     case .notNow:

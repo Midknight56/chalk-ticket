@@ -12,6 +12,8 @@ public struct ReadResult: Equatable, Sendable {
   public var models: [String]
   /// The next chunk when more than `chunksPerRead` remain unread (S6 then offers "Read the rest"), else nil.
   public var next: Int?
+  /// A chunk was refused (spec line 3815): it has no line and is manual work.
+  public var refused = false
 
   public init(lines: [Line], dropped: [Dropped], readBy: String, models: [String], next: Int? = nil) {
     self.lines = lines
