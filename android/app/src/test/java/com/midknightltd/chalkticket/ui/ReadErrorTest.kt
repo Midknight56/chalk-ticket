@@ -17,8 +17,12 @@ class ReadErrorTest {
     }
 
     @Test fun anyOtherErrorSaysTheReadFailed() {
-        for (k in listOf(FailureKind.BAD_OUTPUT, FailureKind.FORBIDDEN, FailureKind.TIMEOUT, FailureKind.OTHER, FailureKind.APP_CHECK, null)) {
+        for (k in listOf(FailureKind.BAD_OUTPUT, FailureKind.FORBIDDEN, FailureKind.TIMEOUT, FailureKind.OTHER, null)) {
             assertEquals("This note could not be read. Try again, or add lines by hand.", failureText(k), "$k")
         }
+    }
+
+    @Test fun appCheckSaysToUpdateTheApp() {
+        assertEquals("This copy of the app could not be checked. Update the app.", failureText(FailureKind.APP_CHECK))
     }
 }

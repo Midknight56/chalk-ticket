@@ -74,6 +74,24 @@ class AndroidPathBadTest : AndroidPathKit() {
         assertTrue(w.core.workspace.value.tourDone, "the tour is done")
     }
 
+    /**
+     * Spec C 8e: cloud_enabled is false in the app until a fresh fetch this session says true. So on a first start with
+     * no model and no signal, "Read note" is off, the screen says so, and lines go in by hand.
+     */
+    @Test fun aFirstStartWithNoModelAndNoSignalOffersHandLinesOnly() {
+        val w = world(device = DeviceStatus.UNAVAILABLE, online = false)
+        val id = onNote(w)
+        tag("field:note").performTextInput(note)
+        tag("btn:${S("s5.read")}").assertIsNotEnabled()
+        assertTrue(hasText(S("s5.who.none")), "the screen says no model and no signal")
+        btn("s5.byHand")
+        waitFor("the review screen for hand lines") { has("screen:S6") }
+        assertEquals("manual", w.core.workspace.value.fittings[id]!!.single().readBy)
+        var jobs = 0
+        kotlinx.coroutines.runBlocking { jobs = w.env.jobStore.all().size }
+        assertEquals(0, jobs, "no cloud job is saved while the cloud is not checked")
+    }
+
     @Test fun aNoteOf2001CharactersStopsAt2000() {
         val w = world()
         onNote(w)
@@ -155,14 +173,16 @@ class AndroidPathBadTest : AndroidPathKit() {
         assertTrue(w.core.workspace.value.fittings[id]!!.single().lines.isEmpty(), "no line is made up")
     }
 
-    @Test fun appCheckRefusedSaysTheReadFailedAndOffersHandLines() {
+    /** Spec C 5c: App Check refused shows "This copy of the app could not be checked. Update the app." */
+    @Test fun appCheckRefusedSaysToUpdateTheAppAndOffersHandLines() {
         val w = world(device = DeviceStatus.UNAVAILABLE, answers = listOf(FakeAnswer("read_note", error = "app_check", http = 403)))
         val id = onNote(w)
         tag("field:note").performTextInput(note)
         btn("s5.read")
         sendSheets()
         waitFor("the read ends") { has("screen:S6") && w.core.reads.value[id]?.running == false }
-        assertTrue(hasText(S("s6.readFailed")), "the read failed words show: ${state()}")
+        assertEquals("This copy of the app could not be checked. Update the app.", S("err.appCheck"))
+        assertTrue(hasText(S("err.appCheck")), "the App Check words show: ${state()}")
         assertTrue(has("btn:${S("s6.addLine")}"), "lines can be added by hand")
     }
 

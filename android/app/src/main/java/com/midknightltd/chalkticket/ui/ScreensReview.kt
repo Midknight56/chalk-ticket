@@ -148,6 +148,7 @@ fun failureText(kind: com.midknightltd.hybridkit.core.FailureKind?): String = wh
     com.midknightltd.hybridkit.core.FailureKind.RATE_LIMITED -> S("err.quota")
     com.midknightltd.hybridkit.core.FailureKind.SERVER_BUSY -> S("err.quota")
     com.midknightltd.hybridkit.core.FailureKind.OFFLINE -> S("s6.waitingCloud")
+    com.midknightltd.hybridkit.core.FailureKind.APP_CHECK -> S("err.appCheck") // spec C 5c
     // An error is never shown as "nothing was read": s6.empty is only for a read that worked and found no lines.
     else -> S("s6.readFailed")
 }

@@ -162,13 +162,7 @@ class AndroidPathHappyTest : AndroidPathKit() {
         assertTrue(chipText.contains(S("chip.sync.allSaved")), "the sync chip reads All saved, not '$chipText'")
     }
 
-    /**
-     * Spec C 9e E-A1 last step: the backup file passes shared/schemas/backup.schema.json. RED on main 2d07832: Android
-     * writes {app, schemaVersion, savedAt, workspace} (CoreActs.kt backupJson), while web (web/src/data/backup.ts) and iOS
-     * (ios/ChalkTicket/Data/Backup.swift) write the schema's shape, so a web or iOS backup cannot open on Android.
-     * Remove @Ignore when Android writes and reads the schema shape.
-     */
-    @org.junit.Ignore("Open gap: Android backup does not match backup.schema.json (see the comment above)")
+    /** Spec C 9e E-A1 last step: the backup file passes shared/schemas/backup.schema.json, and the app reads it back. */
     @Test fun theBackupFilePassesTheSharedSchema() {
         val w = world()
         Seed.shop(w.core)
@@ -181,6 +175,7 @@ class AndroidPathHappyTest : AndroidPathKit() {
         val required = schema.getValue("required").jsonArray.map { it.toString().trim('"') }
         assertTrue(backup.keys.containsAll(required), "backup has every required key: missing ${required - backup.keys}")
         assertTrue(allowed.containsAll(backup.keys), "backup has no key the schema forbids: extra ${backup.keys - allowed}")
+        assertEquals(emptyList(), com.midknightltd.chalkticket.logic.SchemaGuard.problems("backup.schema.json", backup), "every record fits its schema")
         assertTrue(w.core.previewBackup(backup.toString()) != null, "the app reads its own backup")
     }
 
