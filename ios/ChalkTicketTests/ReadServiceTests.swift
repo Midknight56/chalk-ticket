@@ -173,6 +173,34 @@ struct ReadServiceTests {
     #expect(saved(app, t, f).lines.isEmpty)
   }
 
+  /// 18.12 (spec 5c): every model answers 429, so the read waits as one job for the time the answer asked for. It
+  /// does not run before then, and a queued read that meets 429 again stays one job.
+  @Test func aReadEveryModelRefusedWaitsAsOneJobForTheAskedTime() async {
+    let (app, fake, t, f) = rig(device: false)
+    for _ in 0..<6 { fake.push(.http(429, "Resource exhausted. Please retry in 1m30s.")) }
+    app.read.start(t.id, f.id)
+    await answerSheet(app, .send)
+    await app.read.wait(f.id)
+    #expect(app.read.queued.count == 1 && app.read.queued.first?[1] == f.id)
+    let due = app.read.dueAt(f.id) ?? .distantPast
+    #expect(due > Date().addingTimeInterval(80) && due < Date().addingTimeInterval(100))
+    #expect(await app.ledgerPage().waiting.map(\.fittingId) == [f.id])
+    // Signal comes back before the wait is over: nothing is sent.
+    let calls = fake.requests.count
+    app.read.signalChanged(true)
+    await app.read.wait(f.id)
+    #expect(fake.requests.count == calls && app.read.queued.count == 1)
+    // Run now, and 429 again: still one job.
+    for _ in 0..<6 { fake.push(.http(429, "Resource exhausted. Please retry in 1m30s.")) }
+    app.read.runNow(t.id, f.id)
+    // The same text already has its Send (the kit's receipt), so no second sheet.
+    await app.read.wait(f.id)
+    #expect(app.read.ask == nil && fake.requests.count > calls)
+    #expect(app.read.queued.count == 1)
+    app.read.removeQueued(f.id)
+    #expect(app.read.queued.isEmpty)
+  }
+
   @Test func anAnswerOverItsLimitIsRefusedWholeThenAskedOnceMore() async {
     let (app, fake, t, f) = rig(device: true)
     // A small part takes at most 4 lines (read.wire.json): 5 refuse the whole answer, and the second answer is used.

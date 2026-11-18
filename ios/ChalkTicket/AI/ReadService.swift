@@ -59,6 +59,8 @@ final class ReadService {
   /// The last failure's kind and detail, for the log and tests.
   @ObservationIgnored var lastFailure: String?
   static let lastSentKey = "chalk-ticket.lastSent"
+  /// The wait after a 429 that names none.
+  static let quotaWait: TimeInterval = 60
   /// The last text that went to the cloud and when, for the read only What goes up page (S17, kept in the defaults).
   var lastSent: LastSent?
   /// The last text sent; setting it keeps the time of the Send.
@@ -157,7 +159,14 @@ final class ReadService {
         let kind = (error as? HybridError)?.kind
         errors[fid] = ModelRead.errorKey(kind?.rawValue ?? "")
         app.usage.count("note_read_fail")
-        if kind == .rateLimited { app.usage.count("cloud_429") }
+        if kind == .rateLimited {
+          app.usage.count("cloud_429")
+          // Every cloud model refused (18.12): the read waits as one job for the time the answer asked for.
+          if !deviceReady {
+            let asked = FailureClassifier.retryAfter(error) ?? Self.quotaWait
+            queue(ticket.id, fid, until: Date().addingTimeInterval(asked))
+          }
+        }
       }
     }
   }
@@ -239,13 +248,27 @@ final class ReadService {
     set { app.defaults.set(newValue, forKey: Self.queueKey) }
   }
 
-  func queue(_ ticketId: String, _ fittingId: String) {
-    queued = queued.filter { $0.last != fittingId } + [[ticketId, fittingId]]
+  /// One job per fitting. `until`: a 429 asked for this wait (spec 5c), and the read does not run before it.
+  func queue(_ ticketId: String, _ fittingId: String, until: Date? = nil) {
+    queued = queued.filter { !Self.isFor($0, fittingId) } + [[ticketId, fittingId] + (until.map { [String($0.timeIntervalSince1970)] } ?? [])]
+    guard let until else { return }
+    Task { [weak self] in
+      try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow) + 1))
+      guard let self, self.app.signal.isOnline else { return }
+      self.signalChanged(true)
+    }
+  }
+
+  private static func isFor(_ entry: [String], _ fittingId: String) -> Bool { entry.count >= 2 && entry[1] == fittingId }
+
+  /// When a read that met 429 may run again; nil when it waits only for signal.
+  func dueAt(_ fittingId: String) -> Date? {
+    queued.first { Self.isFor($0, fittingId) }.flatMap { $0.count > 2 ? Double($0[2]) : nil }.map(Date.init(timeIntervalSince1970:))
   }
 
   /// S14 Remove: the read stops waiting and nothing is sent.
   func removeQueued(_ fittingId: String) {
-    queued = queued.filter { $0.last != fittingId }
+    queued = queued.filter { !Self.isFor($0, fittingId) }
   }
 
   /// S14 Run now: this read starts now (with signal), with its What goes up sheet as any read.
@@ -257,8 +280,9 @@ final class ReadService {
   /// Queued reads run when signal returns, while the app is open.
   func signalChanged(_ online: Bool) {
     guard online else { return }
-    let q = queued
-    queued = []
-    for pair in q where pair.count == 2 { start(pair[0], pair[1]) }
+    let now = Date()
+    let due = queued.filter { $0.count >= 2 && (dueAt($0[1]) ?? .distantPast) <= now }
+    queued = queued.filter { $0.count >= 2 && (dueAt($0[1]) ?? .distantPast) > now }
+    for job in due { start(job[0], job[1]) }
   }
 }

@@ -56,7 +56,7 @@ struct LedgerPage {
 extension AppModel {
   func ledgerPage() async -> LedgerPage {
     let entries = await ledger.store.entries()
-    let waiting = read.queued.filter { $0.count == 2 }.map { LedgerPage.Wait(ticketId: $0[0], fittingId: $0[1]) }
+    let waiting = read.queued.filter { $0.count >= 2 }.map { LedgerPage.Wait(ticketId: $0[0], fittingId: $0[1]) }
     let rows = LedgerPage.features.map { f in
       let mine = entries.filter { LedgerPage.feature($0.feature) == f }
       return LedgerPage.Row(feature: f, device: mine.filter { $0.source == .onDevice }.count, cloud: mine.filter { $0.source == .inCloud }.count,
