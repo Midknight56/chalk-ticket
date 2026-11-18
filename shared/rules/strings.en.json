@@ -397,7 +397,7 @@
   "s18.writing": "Writing the {language} copy.",
   "s18.deviceNote": "Translated on this device. Read it before you hand it over.",
   "s18.needsSignal": "The explanation needs signal. The instructions are ready.",
-  "s18.failed": "Could not make the {language} copy. The English copy is ready.",
+  "s18.failed": "The explanation is not ready. The instructions are ready.",
   "lang.en": "English",
   "lang.es": "Español",
   "lang.fr": "Français",

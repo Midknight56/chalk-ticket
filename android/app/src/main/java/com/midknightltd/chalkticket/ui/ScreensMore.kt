@@ -647,7 +647,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                     r.sentences.forEachIndexed { i, s -> Text(s, style = Type.body); english.getOrNull(i)?.let { Text(it.sentence, style = Type.small) } }
                 }
                 r == CopyResult.NeedsSignal -> Text(S("s18.needsSignal"), style = Type.small)
-                r == CopyResult.Failed -> Text(S("s18.failed", "language" to name), style = Type.small.copy(color = Tokens.pinRed))
+                r == CopyResult.Failed -> Text(S("s18.failed"), style = Type.small.copy(color = Tokens.pinRed))
             }
         }
         PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.fillMaxWidth())

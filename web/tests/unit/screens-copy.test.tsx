@@ -28,9 +28,13 @@ describe('S18 customer copy', { timeout: 20_000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: 'Français' }));
     await waitFor(() => expect(screen.getByText('Translated on this device. Read it before you hand it over.')).toBeTruthy());
   });
-  it('a failed copy keeps the English copy and says so', async () => {
+  it('a failed explanation keeps the translated instructions at full size and says so (spec 16.A6, line 3418)', async () => {
     await open({ status: 'failed' });
     fireEvent.click(screen.getByRole('button', { name: 'Español' }));
-    await waitFor(() => expect(screen.getByText('Could not make the Spanish copy. The English copy is ready.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('The explanation is not ready. The instructions are ready.')).toBeTruthy());
+    expect(screen.queryByText(/Could not make/)).toBeNull();
+    const table = screen.getByTestId('copy').querySelector('table')!;
+    expect(table.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
+    expect(table.closest('[class*="soft"]')).toBeNull(); // the fixed instructions are not shrunk or greyed
   });
 });

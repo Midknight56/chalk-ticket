@@ -66,7 +66,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
           ) : lang !== 'en' && <div class="stack soft" lang="en">{lines.map((l, i) => <p key={i} class="help">{l.sentence}</p>)}</div>}
           {cur === 'writing' && <p class="help no-print" role="status" lang="en">{t('s18.writing', { language: langName })}</p>}
           {cur && cur !== 'writing' && cur.status === 'ok' && cur.device && <p class="err" lang="en">{t('s18.deviceNote')}</p>}
-          {cur && cur !== 'writing' && cur.status === 'failed' && <p class="err no-print" lang="en">{t('s18.failed', { language: langName })}</p>}
+          {cur && cur !== 'writing' && cur.status === 'failed' && <p class="err no-print" lang="en">{t('s18.failed')}</p>}
           {cur && cur !== 'writing' && cur.status === 'needsSignal' && <p class="soft no-print" lang="en">{t('s18.needsSignal')}</p>}
         </article>
         {/* Spec S18 controls "Print", "Share". The one main action is Share where the browser can share. */}
