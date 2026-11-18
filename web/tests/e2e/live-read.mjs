@@ -1,12 +1,12 @@
 // One time live check (not in the e2e run): the dev build on the live project reads one note in the cloud.
 // Headless, muted, port 4174. Prints the model's answer source and the lines, never a token.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 
 const PORT = 4174;
 const NOTE = 'Take in waist 2 cm. Shorten left leg 3 cm.';
 const vite = spawn(`npx --no-install vite --port ${PORT} --strictPort --host 127.0.0.1`, { shell: true, stdio: 'ignore' });
-const stop = () => { try { spawn(`taskkill /pid ${vite.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } };
+const stop = () => { try { spawnSync(`taskkill /pid ${vite.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } };
 const mask = (s) => s.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<masked>').slice(0, 400);
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}`)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); }

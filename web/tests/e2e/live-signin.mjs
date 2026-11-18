@@ -1,11 +1,11 @@
 // One time live check (not part of the e2e run): the dev build with .env.local signs in anonymously on the live
 // project and the server accepts the shop write under the deployed rules. Headless and muted. Port 4173.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 
 const PORT = 4173;
 const vite = spawn(`npx --no-install vite --port ${PORT} --strictPort --host 127.0.0.1`, { shell: true, stdio: 'ignore' });
-const stop = () => { try { spawn(`taskkill /pid ${vite.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } };
+const stop = () => { try { spawnSync(`taskkill /pid ${vite.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } };
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}`)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); }
   const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });

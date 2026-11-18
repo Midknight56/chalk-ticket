@@ -302,11 +302,11 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
     },
 
-    async savePrice(p: Omit<PriceRow, 'schemaVersion' | 'id' | 'currency' | 'origin' | 'createdAt' | 'updatedAt'> & { id?: string }): Promise<PriceRow> {
+    async savePrice(p: Omit<PriceRow, 'schemaVersion' | 'id' | 'currency' | 'origin' | 'createdAt' | 'updatedAt'> & { id?: string; origin?: PriceRow['origin'] }): Promise<PriceRow> {
       const old = p.id ? repo.priceRows().find((r) => r.id === p.id) : undefined;
       const row: PriceRow = {
         schemaVersion: 1, id: old?.id ?? id(), label: p.label.slice(0, 60), garment: p.garment, part: p.part, op: p.op,
-        priceMinor: p.priceMinor, currency: shop().currency, chargeScope: p.chargeScope, origin: old?.origin ?? 'manual',
+        priceMinor: p.priceMinor, currency: shop().currency, chargeScope: p.chargeScope, origin: old?.origin ?? p.origin ?? 'manual',
         ...(p.quote ? { quote: p.quote } : {}), createdAt: old?.createdAt ?? stamp(), updatedAt: stamp(),
       };
       await repo.savePriceRow(row);

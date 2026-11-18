@@ -3,9 +3,13 @@ import { signal } from '@preact/signals';
 import { HybridError, type KitConfig, type ModelGate, type Router } from '@kit/index';
 import { sentenceFor } from '@shared/logic/sentences';
 import { readNote, mergeRead, secondRead } from './read';
+import { importPriceList, type PriceImport } from './prices';
+import { mask } from '@shared/logic/mask';
+import { currencyDigits } from '@shared/logic/price';
 import type { AiHooks, App } from '../app/app';
 
 const QUEUE_KEY = 'chalk-ticket.readQueue';
+const PRICE_KEY = 'chalk-ticket.priceQueue';
 
 export interface Hooks extends AiHooks {
   /** A string key for the last read failure of this fitting, or null. */
@@ -82,7 +86,15 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     } finally { second.delete(fid); }
   }
 
+  // C6. Only the masked list is kept while it waits (spec 5f).
+  const found = signal<PriceImport | null>(null);
+  const digits = () => currencyDigits(app.repo.shop()?.currency ?? 'USD');
+  const readPrices = (text: string) => importPriceList(router, text, { digits: digits(), newId: o.newId });
+  const queuePrices = (text: string) => { try { localStorage.setItem(PRICE_KEY, mask(text.slice(0, 20000))); } catch { /* storage off */ } };
+
   const hooks: Hooks = {
+    readPrices, queuePrices,
+    takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
     startRead(tid, fid) { void run(tid, fid); },
     async queueRead(tid, fid) {
@@ -101,6 +113,13 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     const q = readQueue();
     writeQueue([]);
     for (const [tid, fid] of q) void run(tid, fid);
+    // A price list that waited for signal.
+    let waiting: string | null = null;
+    try { waiting = localStorage.getItem(PRICE_KEY); } catch { /* storage off */ }
+    if (waiting && app.cloudAllowed.value && !app.repo.shop()?.deviceOnly) {
+      try { localStorage.removeItem(PRICE_KEY); } catch { /* storage off */ }
+      void readPrices(waiting).then((r) => { if (r.waiting) queuePrices(waiting!); if (r.rows.length) found.value = r; }).catch(() => queuePrices(waiting!));
+    }
     // Second readers that waited for signal.
     for (const tk of app.repo.tickets()) for (const f of app.repo.fittings(tk.id)) if (f.status === 'confirmed' && f.secondReader.status === 'waiting') void runSecond(tk.id, f.id);
   });

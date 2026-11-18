@@ -1,7 +1,7 @@
 // Captures every route of layout.routes.json at phone and desktop size, from the test build (fixed records, a fake
 // model). Headless, muted, port 4177, a fresh browser profile per picture. Writes captures/web/<size>/<nn>-<route>.png.
 // Run from web/: npm run build:test && node tests/e2e/capture.mjs [--only <route name>]
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +30,7 @@ async function step(page, s) {
 }
 
 const server = spawn(`npx --no-install vite preview --mode testbuild --host 127.0.0.1 --port ${PORT} --strictPort`, { cwd: join(ROOT, 'web'), shell: true, windowsHide: true, stdio: 'ignore' });
-const stop = () => { try { spawn(`taskkill /pid ${server.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } };
+const stop = () => { try { spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } };
 let shots = 0, failed = 0;
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); }

@@ -520,5 +520,9 @@
   "s9.sr.kind.meaning": "Reads a different meaning",
   "s9.sr.kind.incomplete": "Amount or unit is missing",
   "s9.sr.kind.amount": "Reads a different amount",
-  "s9.sr.kind.unit": "Reads a different unit"
+  "s9.sr.kind.unit": "Reads a different unit",
+  "s13.partFailed": "Part of the list could not be read.",
+  "s13.dropped": "{n} dropped.",
+  "s13.waiting": "The cloud is busy. The rest of the list waits for later.",
+  "s13.queued": "Saved. The list is read when signal returns."
 }

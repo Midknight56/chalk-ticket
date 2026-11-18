@@ -7,6 +7,7 @@ import {
 } from '@kit/index';
 import { modelGuard as guard } from '../data/schemas';
 import { FEATURES } from './read';
+import { PRICE_FEATURES } from './prices';
 import { createAiHooks, type Hooks } from './hooks';
 import type { App, GateView } from '../app/app';
 
@@ -28,6 +29,7 @@ export function withChains(c: KitConfig): KitConfig {
     modelList(key) {
       const down = c.modelList('model_step_down');
       if (key === 'read_chain') return uniq([...c.modelList('model_read_cloud'), ...down]);
+      if (key === 'long_chain') return uniq([...c.modelList('model_long'), ...down]);
       if (key === 'second_chain') {
         const first = c.modelList('model_read_cloud')[0];
         const rest = uniq([...c.modelList('model_second_reader'), ...down]).filter((m) => m !== first);
@@ -56,7 +58,8 @@ export interface AiSetup { hooks: Hooks; gate: ModelGate; config: KitConfig }
 export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource; languageModel?: unknown; testing?: boolean }): AiSetup {
   const base = createKitConfig({ defaults: DEFAULTS, allowList: ALLOWED, modelListKeys: LIST_KEYS, ...(o.source ? { source: o.source } : {}) });
   const config = withChains(base);
-  const features = FEATURES.map((f) => ({ ...f, modelListKey: f.id === 'c5_second' ? 'second_chain' : 'read_chain' }));
+  const chainOf: Record<string, string> = { c5_second: 'second_chain', c6_prices: 'long_chain' };
+  const features = [...FEATURES, ...PRICE_FEATURES].map((f) => ({ ...f, modelListKey: chainOf[f.id] ?? 'read_chain' }));
   let router: ReturnType<typeof createRouter> | null = null;
   const gate = createWebGate({
     init: (p) => router!.initializeDeviceModel(p),

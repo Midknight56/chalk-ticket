@@ -23,6 +23,12 @@ export interface AiHooks {
   error?(fittingId: string): string | null;
   /** After Confirm lines: the second reader (C5) when it is on. */
   afterConfirm?(ticketId: string, fittingId: string): void;
+  /** C6: reads a pasted price list in the cloud (S13). */
+  readPrices?(text: string): Promise<import('../ai/prices').PriceImport>;
+  /** C6 with no signal: keeps the masked list and reads it when signal returns. */
+  queuePrices?(text: string): void;
+  /** Rows a queued list found after signal returned, taken once by S13. */
+  takeFoundPrices?(): import('../ai/prices').PriceImport | null;
   /** "Get the model": starts the download on this tap (S0). */
   download(): void;
 }
