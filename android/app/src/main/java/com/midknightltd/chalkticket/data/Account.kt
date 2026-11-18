@@ -41,38 +41,48 @@ interface Account {
 class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var acceptWrites: Boolean = false) : Account {
     private val s = MutableStateFlow(initial)
     override val state: StateFlow<SignInState> get() = s
-    val written = mutableMapOf<String, JsonObject>()
+    // A background sync writes while a test reads: every change holds [lock], and every read is a copy taken under it.
+    private val lock = Any()
+    private val store = LinkedHashMap<String, JsonObject>()
+    private val logged = ArrayList<Logged>()
+    /** What the account holds now: a copy, safe to walk while the sync writes. */
+    val written: Map<String, JsonObject> get() = synchronized(lock) { LinkedHashMap(store) }
     /** Every write, in order, as FirestoreAccount would send it (tests save it for the rules replay). */
     data class Logged(val op: String, val path: String, val data: Map<String, Any?>?)
-    val log = mutableListOf<Logged>()
+    /** A copy of the writes so far. */
+    val log: List<Logged> get() = synchronized(lock) { ArrayList(logged) }
     override suspend fun ensure(online: Boolean): SignInState = s.value
     /** Test hook: a write over one of these paths, once it exists, is refused (one rule saying no to the change). */
-    val refuseChange = mutableSetOf<String>()
+    val refuseChange: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Test hook: these paths are left out of the next listing of their collection (a copy that did not see them yet). */
-    val hideOnce = mutableSetOf<String>()
+    val hideOnce: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     override suspend fun write(path: String, data: JsonObject): Boolean {
-        if (!acceptWrites || (path in refuseChange && path in written)) return false
-        written[path] = data
-        log += Logged("set", path, cloudFields(data))
+        synchronized(lock) {
+            if (!acceptWrites || (path in refuseChange && path in store)) return false
+            store[path] = data
+            logged += Logged("set", path, cloudFields(data))
+        }
         return true
     }
     override suspend fun delete(path: String): Boolean {
-        written.remove(path)
-        if (acceptWrites) log += Logged("delete", path, null)
+        synchronized(lock) {
+            store.remove(path)
+            if (acceptWrites) logged += Logged("delete", path, null)
+        }
         return acceptWrites
     }
     /** Read from the test thread while a background sync writes: safe across threads. */
     val counts: MutableMap<String, MutableMap<String, Int>> = java.util.concurrent.ConcurrentHashMap()
     override suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean {
         if (!acceptWrites) return false
-        log += Logged("merge", path, countFields(month, incs))
+        synchronized(lock) { logged += Logged("merge", path, countFields(month, incs)) }
         val m = counts.getOrPut(path) { java.util.concurrent.ConcurrentHashMap() }
         for ((k, n) in incs) m.merge(k, n, Int::plus)
         return true
     }
     override suspend fun listIds(collection: String): List<String>? {
         if (!acceptWrites) return null
-        val keys = written.keys.filter { it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' } }
+        val keys = synchronized(lock) { store.keys.toList() }.filter { it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' } }
         val hidden = keys.filter { it in hideOnce }.toSet()
         hideOnce -= hidden
         return keys.filter { it !in hidden }.map { it.substringAfterLast('/') }
