@@ -3,7 +3,9 @@ package com.midknightltd.chalkticket.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -25,8 +27,10 @@ fun ChalkApp(core: Core, start: Route? = null) {
     LaunchedEffect(online) { if (online) core.onSignal() }
     MaterialTheme(colorScheme = lightColorScheme(primary = Tokens.ink, background = Tokens.paper, surface = Tokens.paper, error = Tokens.pinRed)) {
         Box(Modifier.fillMaxSize().background(Tokens.paper)) {
-            BackHandler(nav.stack.size > 1) { nav.back() }
-            RouteScreen(core, nav, nav.top)
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                BackHandler(nav.stack.size > 1) { nav.back() }
+                RouteScreen(core, nav, nav.top)
+            }
             sheet?.let { WhatGoesUpSheet(core, it) }
         }
     }

@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                     clock = Clock { System.currentTimeMillis() },
                     deviceId = deviceId,
                     scope = app.scope,
+                    strictEvents = BuildConfig.DEBUG,
                 ),
             ).also { app.core = it }
         }

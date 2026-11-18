@@ -35,12 +35,14 @@ import kotlin.test.fail
 class SecondReaderTest {
     @BeforeTest fun setUp() = TestShared.install()
 
-    private val note = "Shorten left leg 2 cm."
-    private val quote = "Shorten left leg 2 cm"
+    // One test instance per test: a test may set its own note before confirmed().
+    private var note = "Shorten left leg 2 cm."
+    private var quote = "Shorten left leg 2 cm"
+    private var tailorConfirmedMeaning: Boolean? = null
 
-    private fun second(op: String = "shorten", cm: Int = 2) = FakeAnswer(
+    private fun second(op: String = "shorten", cm: Int = 2, part: String = "leg_hem") = FakeAnswer(
         "second_read",
-        obj = Json.parseToJsonElement("""{"lines":[{"part":"leg_hem","op":"$op","side":"left","amount":$cm,"unit":"cm","basis":"unstated","quote":"$quote"}]}"""),
+        obj = Json.parseToJsonElement("""{"lines":[{"part":"$part","op":"$op","side":"left","amount":$cm,"unit":"cm","basis":"unstated","quote":"$quote"}]}"""),
     )
 
     /** The second reader found nothing: the tailor's line is "missing" from its reading. */
@@ -65,6 +67,7 @@ class SecondReaderTest {
             id = core.newId(), part = Part.leg_hem, op = Op.shorten, side = Side.left, amount = 2.0, inputText = "2",
             nm = Units.nmOf(Rational(2, 1), LengthUnit.CM).nm, unit = LineUnit.cm, quote = quote, quoteStart = 0, quoteEnd = quote.length,
             status = LineStatus.proposed, origin = LineOrigin.device, sourceClauseIds = listOf(f.review!!.clauses.first().id),
+            meaningConfirmed = tailorConfirmedMeaning,
         ))
         assertTrue(core.confirmLines(id, f.id))
         advanceUntilIdle()
@@ -106,7 +109,16 @@ class SecondReaderTest {
         r.scope.cancel()
     }
 
+    /** Decision D9: "Shorten" in the note settles the op, so a second reading of lengthen is corrected and agrees. */
+    @Test fun anOppositeOperationTheWordsSettleAgrees() = runTest {
+        val r = confirmed(listOf(second(op = "lengthen")))
+        assertEquals("agreed", r.sr().status())
+        r.scope.cancel()
+    }
+
+    /** The words name no op, so D9 cannot settle it: the opposite reading blocks approval (16.A3). */
     @Test fun anOppositeOperationBlocksApprovalUntilKept() = runTest {
+        note = "Left leg 2 cm."; quote = "Left leg 2 cm"; tailorConfirmedMeaning = true
         val r = confirmed(listOf(second(op = "lengthen")))
         assertEquals("differs", r.sr().status())
         assertTrue(r.w.core.secondReaderBlocks(r.id))

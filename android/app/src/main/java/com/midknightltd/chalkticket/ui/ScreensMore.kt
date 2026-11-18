@@ -52,11 +52,13 @@ import com.midknightltd.chalkticket.data.clearDevice
 import com.midknightltd.chalkticket.data.copyIn
 import com.midknightltd.chalkticket.data.deleteMyData
 import com.midknightltd.chalkticket.data.importPrices
+import com.midknightltd.chalkticket.data.linkGoogle
 import com.midknightltd.chalkticket.data.mergeBackup
 import com.midknightltd.chalkticket.data.previewBackup
 import com.midknightltd.chalkticket.data.removePrice
 import com.midknightltd.chalkticket.data.saveImported
 import com.midknightltd.chalkticket.data.savePrice
+import com.midknightltd.chalkticket.data.saveBackup
 import com.midknightltd.chalkticket.data.sheetLines
 import com.midknightltd.chalkticket.logic.Op
 import com.midknightltd.chalkticket.logic.Part
@@ -307,11 +309,15 @@ fun SettingsScreen(core: Core, nav: Nav) {
     var backupText by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        if (uri != null) message = runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(core.backupJson(includeCustomers).toByteArray()) }; S("common.done") }.getOrElse { S("s15.backupFailed") }
+        if (uri != null) message = if (core.saveBackup({ json -> context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }, includeCustomers)) S("common.done") else S("s15.backupFailed")
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) backupText = runCatching { context.contentResolver.openInputStream(uri)!!.use { s -> if (s.available() > 50_000_000) null else s.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
-            .also { if (it == null) message = S("s15.backupTooBig") }
+            .also {
+                core.usage.count("backup_open_start")
+                if (it == null) message = S("s15.backupTooBig")
+                if (it == null || core.previewBackup(it)?.mismatch != false) core.usage.count("backup_open_fail")
+            }
     }
     val cloud = core.cloudState()
     Screen(S("s15.title"), barState(core, nav), onBack = { nav.back() }, tag = "S15") {
@@ -328,7 +334,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
         SectionTitle(S("s15.models"))
         NavRow(barState(core, nav).model, { nav.go(Route.Gate) }, value = S("s15.open"))
-        SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || core.cloudNotOffered, { on -> core.updateShop { it.copy(deviceOnly = on) } }, enabled = !core.cloudNotOffered,
+        SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || core.cloudNotOffered, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } }, enabled = !core.cloudNotOffered,
             note = if (core.cloudNotOffered) S("s15.cloudOffRegion") else null)
         SwitchRow(S("s15.secondReader"), shop.secondReader, { on -> core.updateShop { it.copy(secondReader = on) } }, enabled = cloud == CloudState.ON)
         MoneyRow(S("s15.cloudModels"), core.config.models("model_step_down").joinToString(", "))
@@ -343,7 +349,16 @@ fun SettingsScreen(core: Core, nav: Nav) {
         when (val s = sign) {
             is SignInState.SignedIn -> {
                 s.linkedEmail?.let { e -> Text("${e.first()}…@${e.substringAfter('@')}", style = Type.body) }
-                if (s.linkedEmail == null) Text(S("s15.link") + " · " + S("common.needsSignal").takeIf { !online }.orEmpty(), style = Type.small)
+                // Link Google: debug builds only, since only the debug signing key is registered with the sign in client.
+                val webClient = remember { context.resources.getIdentifier("default_web_client_id", "string", context.packageName) }
+                if (s.linkedEmail == null && com.midknightltd.chalkticket.BuildConfig.DEBUG && webClient != 0) {
+                    PaperButton(if (online) S("s15.link") else S("common.needsSignal"), {
+                        scope.launch {
+                            val r = core.linkGoogle { com.midknightltd.hybridkit.base.GoogleSignIn.idToken(context, context.getString(webClient)) }
+                            if (r is com.midknightltd.hybridkit.base.LinkResult.Linked) message = S("common.done")
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = online, tag = "link")
+                } else if (s.linkedEmail == null) Text(S("s15.link") + " · " + S("common.needsSignal").takeIf { !online }.orEmpty(), style = Type.small)
                 PaperButton(S("s15.signOut"), { if (w.unsynced.isNotEmpty()) ask = "signOut" else scope.launch { core.env.account.signOut() } }, Modifier.fillMaxWidth())
             }
             else -> Text(S("s15.syncNotReady"), style = Type.small)
@@ -359,7 +374,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
             if (p == null || p.mismatch) Band(S("s15.backupMismatch"))
             else PaperCard {
                 Text(S("s15.backupSummary", "n" to p.tickets, "newer" to p.newerHere), style = Type.body)
-                TapeButton(S("s15.merge"), { if (core.mergeBackup(text)) message = S("common.done"); backupText = null }, Modifier.fillMaxWidth())
+                TapeButton(S("s15.merge"), { if (core.mergeBackup(text)) { core.usage.count("backup_open_end"); message = S("common.done") } else core.usage.count("backup_open_fail"); backupText = null }, Modifier.fillMaxWidth())
             }
         }
         NavRow(S("s15.clear"), { ask = "clear" })

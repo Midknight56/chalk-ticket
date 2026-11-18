@@ -87,6 +87,40 @@ object Check {
         return if (found.size == 1) found[0] else Basis.unstated
     }
 
+    private val ops get() = Shared.json("rules/ops.json")
+    private fun strs(o: kotlinx.serialization.json.JsonElement?): List<String> = o?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+    private fun opWords(op: String): List<String> = strs(ops.getValue("ops").jsonObject[op]?.jsonObject?.get("words"))
+    private fun opFamily(op: String): String? = ops.getValue("ops").jsonObject[op]?.jsonObject?.get("family")?.jsonPrimitive?.content
+    private fun opNamed(lower: String, op: String): Boolean {
+        val shorthand = strs(ops["shorthandWords"])
+        return opWords(op).any { it !in shorthand && Units.hasWord(lower, it) }
+    }
+
+    /** Decision D9: the quote's words settle a wrong op. Never for cancel or other, never through a negation word. */
+    fun settleOp(op: String, quote: String): String {
+        val lower = quote.lowercase()
+        val keep = listOf("cancel") + strs(ops["groundExempt"])
+        if (op in keep || opNamed(lower, op)) return op
+        if (strs(words["negationWords"]).any { Units.hasWord(lower, it) }) return op
+        val named = ops.getValue("ops").jsonObject.keys.filter { opNamed(lower, it) }
+        return if (named.size == 1) named[0] else op
+    }
+
+    /** Decision D9: for a named length, width or taper op, the part follows the op's family (parts.json lengthParts). */
+    fun settlePart(part: String, op: String, quote: String): String {
+        val fam = opFamily(op)
+        if (fam != "LENGTH" && fam != "WIDTH" && fam != "TAPER") return part
+        val lower = quote.lowercase()
+        if (!opNamed(lower, op)) return part
+        val all = parts.getValue("parts").jsonObject
+        val said = strs(all[part]?.jsonObject?.get("words")).filter { Units.hasWord(lower, it) }
+        if (said.isEmpty()) return part
+        val lengthParts = strs(parts["lengthParts"])
+        val group = all.keys.filter { k -> k == part || strs(all[k]?.jsonObject?.get("words")).any { it in said } }
+        val want = group.filter { (it in lengthParts) == (fam == "LENGTH") }
+        return if (want.size == 1) want[0] else part
+    }
+
     fun checkRead(input: CheckInput): CheckResult {
         val chunk = input.chunk
         val note = input.note
@@ -125,9 +159,11 @@ object Check {
                 quote
             }
 
-            val part = Part.fromString(w.part)
+            val opName = settleOp(w.op, quote)
+            val partName = settlePart(w.part, opName, quote)
+            val part = Part.fromString(partName)
             val partsObj = parts.getValue("parts").jsonObject
-            val sided = partsObj[w.part]?.jsonObject?.get("sided")?.jsonPrimitive?.content ?: "may"
+            val sided = partsObj[partName]?.jsonObject?.get("sided")?.jsonPrimitive?.content ?: "may"
             var side = Side.none
             if (sided != "never") {
                 val e = Units.sideIn(quote)
@@ -170,7 +206,7 @@ object Check {
             val line = Line(
                 id = input.newId(),
                 part = part,
-                op = Op.fromString(w.op),
+                op = Op.fromString(opName),
                 side = side,
                 amount = amount,
                 inputText = inputText,
