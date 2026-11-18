@@ -55,6 +55,7 @@ import com.midknightltd.chalkticket.data.deleteMyData
 import com.midknightltd.chalkticket.data.importPrices
 import com.midknightltd.chalkticket.data.LinkView
 import com.midknightltd.chalkticket.data.mergeBackup
+import com.midknightltd.chalkticket.data.MergeCounts
 import com.midknightltd.chalkticket.data.previewBackup
 import com.midknightltd.chalkticket.data.removePrice
 import com.midknightltd.chalkticket.data.saveImported
@@ -332,7 +333,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         scope.launch { if (core.deleteMyData()) { deleteState = "idle"; nav.reset(Route.Tour) } else deleteState = "failed" }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        if (uri != null) message = if (core.saveBackup({ json -> context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }, includeCustomers)) S("common.done") else S("s15.backupFailed")
+        if (uri != null) message = if (core.saveBackup({ json -> context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }, includeCustomers)) S("s15.backupSaved") else S("s15.backupFailed")
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) backupText = runCatching { context.contentResolver.openInputStream(uri)!!.use { s -> if (s.available() > 50_000_000) null else s.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
@@ -347,6 +348,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         if (message != null) Band(message!!, red = false)
         SectionTitle(S("s15.shop"))
         InkField(shop.shopName, { v -> core.updateShop { it.copy(shopName = v.take(60)) } }, S("s15.shopName"))
+        Text(S("s15.unit"), style = Type.label)
         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (u in listOf("cm", "in")) ChoiceChip(u, shop.unit == u, { core.updateShop { it.copy(unit = u) } }, tag = "unit:$u")
         }
@@ -381,15 +383,15 @@ fun SettingsScreen(core: Core, nav: Nav) {
                 val lv by flow.view.collectAsState()
                 val busy = lv is LinkView.Busy
                 if (s.linkedEmail == null && (tokenHook != null || webClient != 0)) {
+                    val token: suspend () -> String? = {
+                        val activity = activityOf(context)
+                        if (tokenHook != null) tokenHook(activity)
+                        else com.midknightltd.hybridkit.base.GoogleSignIn.idToken(activity, context.getString(webClient))
+                    }
                     PaperButton(if (online) S("s15.link") else S("common.needsSignal"), {
-                        scope.launch {
-                            val activity = activityOf(context)
-                            flow.link {
-                                if (tokenHook != null) tokenHook(activity)
-                                else com.midknightltd.hybridkit.base.GoogleSignIn.idToken(activity, context.getString(webClient))
-                            }
-                        }
+                        scope.launch { flow.link(token) }
                     }, Modifier.fillMaxWidth(), enabled = online && !busy, tag = "link")
+                    PaperButton(S("s15.useExisting"), { scope.launch { flow.useExisting(token) } }, Modifier.fillMaxWidth(), enabled = online && !busy)
                 } else if (s.linkedEmail == null) Text(S("s15.link") + " · " + S("common.needsSignal").takeIf { !online }.orEmpty(), style = Type.small)
                 LaunchedEffect(lv) { if (lv is LinkView.Done) message = S("common.done") }
                 when (val v = lv) {
@@ -422,7 +424,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
             if (p == null || p.mismatch) Band(S("s15.backupMismatch"))
             else PaperCard {
                 Text(S("s15.backupSummary", "n" to p.tickets, "newer" to p.newerHere), style = Type.body)
-                TapeButton(S("s15.merge"), { if (core.mergeBackup(text)) { core.usage.count("backup_open_end"); message = S("common.done") } else core.usage.count("backup_open_fail"); backupText = null }, Modifier.fillMaxWidth())
+                TapeButton(S("s15.merge"), { val c = core.mergeBackup(text); if (c != null) { core.usage.count("backup_open_end"); message = c.words() } else core.usage.count("backup_open_fail"); backupText = null }, Modifier.fillMaxWidth())
             }
         }
         NavRow(S("s15.clear"), { ask = "clear" })
@@ -469,7 +471,7 @@ fun AboutScreen(core: Core, nav: Nav) {
         Text(S("app.maker"), style = Type.body)
         for (k in listOf("s16.model", "s16.code", "s16.you", "s16.appCheck", "s16.data", "s16.terms")) Text(S(k), style = Type.body)
         SectionTitle(S("s16.usage"))
-        for (e in com.midknightltd.chalkticket.logic.Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }.take(40)) Text(e, style = Type.monoSmall)
+        for (e in com.midknightltd.chalkticket.logic.Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }) Text(e, style = Type.monoSmall)
         NavRow(S("s16.licences"), { licences = !licences })
         if (licences) Text(LICENCES, style = Type.small)
         NavRow(S("s16.codeLink"), { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CODE_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
@@ -488,7 +490,7 @@ fun SentScreen(core: Core, nav: Nav) {
         footer = { TapeButton(S("common.close"), { nav.back() }, Modifier.fillMaxWidth()) }) {
         val last = w.lastSent
         if (last == null) {
-            EmptyState(S("s14.empty"))
+            EmptyState(S("s17.nothing"))
         } else {
             Text(S("s17.lastAt", "time" to timeText(last.at)), style = Type.small)
             PayloadBox(last.text)
@@ -626,3 +628,6 @@ fun CustomersScreen(core: Core, nav: Nav) {
     }
     ask?.let { id -> AskDialog(if (id == "*") S("s19.removeAll") + "?" else S("common.remove") + "?", { if (id == "*") core.removeAllCustomers() else core.removeCustomer(id); ask = null }, { ask = null }) }
 }
+
+/** The merge line of S15, in the shared words. */
+fun MergeCounts.words(): String = S("s15.backupCounts", "added" to added, "same" to same, "conflict" to conflict, "invalid" to invalid)

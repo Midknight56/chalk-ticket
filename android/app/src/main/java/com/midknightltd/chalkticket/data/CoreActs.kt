@@ -375,28 +375,62 @@ fun Core.previewBackup(text: String): BackupPreview? = runCatching {
 }.getOrNull()
 
 /** Adds records by id; a record that is already here stays as it is (section 4g). */
-fun Core.mergeBackup(text: String): Boolean {
-    val o = runCatching { StoreJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return false
-    val w = runCatching { StoreJson.decodeFromJsonElement(Workspace.serializer(), o.getValue("workspace")) }.getOrNull() ?: return false
+/** What a merge did, for "{added} added, {same} the same, {conflict} conflicting, {invalid} not valid." (spec 16 S15 backup). */
+data class MergeCounts(val added: Int, val same: Int, val conflict: Int, val invalid: Int)
+
+/**
+ * "Merge" on S15 (spec section 4g merge rule, as web's mergeBackup): match by id; a record only in the file is added;
+ * a ticket on both sides keeps the later updatedAt, and an earlier copy in the file counts as conflicting; a draft
+ * fitting or a price row is replaced only by a later one; a version is never replaced; nothing is deleted.
+ * Null when the file is not a backup at all, so nothing is merged.
+ */
+fun Core.mergeBackup(text: String): MergeCounts? {
+    val o = runCatching { StoreJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+    val w = runCatching { StoreJson.decodeFromJsonElement(Workspace.serializer(), o.getValue("workspace")) }.getOrNull() ?: return null
+    var added = 0; var same = 0; var conflict = 0
     val dirty = mutableListOf<String>()
     val ok = saveRaw({ cur ->
-        val tickets = cur.tickets + w.tickets.filterKeys { it !in cur.tickets }.also { m -> m.keys.forEach { dirty += "ticket/$it" } }
+        added = 0; same = 0; conflict = 0; dirty.clear()
+        val tickets = cur.tickets.toMutableMap()
+        for ((id, theirs) in w.tickets) {
+            val mine = cur.tickets[id]
+            when {
+                mine == null -> { tickets[id] = theirs; added++; dirty += "ticket/$id" }
+                mine == theirs -> same++
+                theirs.updatedAt > mine.updatedAt -> { tickets[id] = theirs; added++; dirty += "ticket/$id" }
+                else -> conflict++
+            }
+        }
         val fittings = (cur.fittings.keys + w.fittings.keys).associateWith { tid ->
-            val mine = cur.fittings[tid].orEmpty()
-            mine + w.fittings[tid].orEmpty().filter { f -> mine.none { it.id == f.id } }.onEach { dirty += "fitting/$tid/${it.id}" }
+            val mine = cur.fittings[tid].orEmpty().associateBy { it.id }.toMutableMap()
+            for (f in w.fittings[tid].orEmpty()) {
+                val old = mine[f.id]
+                if (old == null || (old.status == "draft" && f.updatedAt > old.updatedAt)) { mine[f.id] = f; dirty += "fitting/$tid/${f.id}" }
+            }
+            mine.values.toList()
         }
         val versions = (cur.versions.keys + w.versions.keys).associateWith { tid ->
             val mine = cur.versions[tid].orEmpty()
             mine + w.versions[tid].orEmpty().filter { v -> mine.none { it.id == v.id } }.onEach { dirty += "version/$tid/${it.id}" }
         }
-        val prices = cur.priceRows + w.priceRows.filter { r -> cur.priceRows.none { it.id == r.id } }.onEach { dirty += "price/${it.id}" }
-        cur.copy(tickets = tickets, fittings = fittings, versions = versions, priceRows = prices, unsynced = cur.unsynced + dirty)
+        val prices = cur.priceRows.associateBy { it.id }.toMutableMap()
+        for (r in w.priceRows) {
+            val old = prices[r.id]
+            if (old == null || r.updatedAt > old.updatedAt) { prices[r.id] = r; dirty += "price/${r.id}" }
+        }
+        cur.copy(shop = cur.shop ?: w.shop, tickets = tickets, fittings = fittings, versions = versions, priceRows = prices.values.toList(), unsynced = cur.unsynced + dirty)
     })
+    if (!ok) return null
     (o["customers"] as? JsonObject)?.let { c ->
-        val book = StoreJson.decodeFromJsonElement(CustomerBook.serializer(), c)
-        saveBookRaw { cur -> cur.copy(customers = book.customers + cur.customers) }
+        val book = runCatching { StoreJson.decodeFromJsonElement(CustomerBook.serializer(), c) }.getOrNull() ?: return@let
+        saveBookRaw { cur ->
+            val all = cur.customers.toMutableMap()
+            for ((id, cu) in book.customers) { val old = all[id]; if (old == null || cu.updatedAt > old.updatedAt) all[id] = cu }
+            cur.copy(customers = all)
+        }
     }
-    return ok
+    // The file is read whole by one schema, so a record that does not fit fails the whole file above (no partial merge).
+    return MergeCounts(added, same, conflict, invalid = 0)
 }
 
 /** "Clear this device": removes the device copy only. The account keeps its records. */

@@ -84,6 +84,8 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
         footer = if (f.confirmed) null else ({
             Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
             if (f.dropped.isNotEmpty()) LinkButton(S("s6.droppedTitle") + " (${f.dropped.size})", { showDropped = !showDropped })
+            // "Read again" (spec S6): runs the read again on the same note, as web does. Its own row, so no word wraps at font 2.0.
+            if (f.noteText.isNotBlank() && !readOn) PaperButton(S("s6.readAgain"), { core.readNote(id, f.noteText)?.let { nav.replace(Route.Review(id, it.id)) } }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f))
                 TapeButton(S("s6.confirm"), { if (core.confirmLines(id, fittingId)) nav.back() }, Modifier.weight(1f), enabled = canConfirm)

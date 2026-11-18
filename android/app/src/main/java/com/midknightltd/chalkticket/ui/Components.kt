@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -220,13 +221,16 @@ fun BarChip(text: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier,
 
 /** A white card with an ink edge. */
 @Composable
-fun PaperCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun PaperCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, tag: String? = null, onLongClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     var m = modifier
     if (tag != null) m = m.testTag(tag)
     m = m.fillMaxWidth()
         .background(Tokens.card, shape)
         .border(1.dp, Tokens.ink.copy(alpha = 0.35f), shape)
-    if (onClick != null) m = m.heightIn(min = Tokens.touch).clickable(role = Role.Button, onClick = onClick)
+    if (onClick != null) m = m.heightIn(min = Tokens.touch).let {
+        if (onLongClick == null) it.clickable(role = Role.Button, onClick = onClick)
+        else it.combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
+    }
     Column(m.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
 }
 
