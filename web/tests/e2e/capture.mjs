@@ -6,6 +6,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
+
+holdIfGameUp('capture'); // opens a browser: not while a game is up (exit 3)
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');

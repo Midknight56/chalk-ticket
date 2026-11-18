@@ -2,6 +2,9 @@
 // Headless, muted, port 4174. Prints the model's answer source and the lines, never a token.
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
+import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
+
+holdIfGameUp('live-read'); // opens a browser: not while a game is up (exit 3)
 
 const PORT = 4174;
 const NOTE = 'Take in waist 2 cm. Shorten left leg 3 cm.';
