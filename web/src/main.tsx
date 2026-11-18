@@ -8,6 +8,7 @@ import { Root } from './app/Root';
 import { applyPalette } from './ui/tokens';
 import { openOrShowError } from './app/openStore';
 import { startFirebase } from './app/firebase';
+import { startServiceWorker } from './app/sw';
 import './ui/theme.css';
 
 async function start() {
@@ -33,6 +34,8 @@ async function start() {
     installSeed(app);
   }
   render(<Root />, document.getElementById('app')!);
+  // Not in the dev server: its files change on every edit. Both built kinds (release and test) save the shell.
+  if (!import.meta.env.DEV) void startServiceWorker(navigator, app.online);
 }
 
 void start();

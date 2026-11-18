@@ -24,6 +24,7 @@ import { S19Customers } from '../screens/S19Customers';
 import { S20Choose } from '../screens/S20Choose';
 import { More } from '../screens/More';
 import { WhatGoesUp } from '../screens/S17WhatGoesUp';
+import { swState } from './sw';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Screen = (p: any) => preact.JSX.Element;
@@ -65,6 +66,12 @@ export function Root() {
       <Nav path={path} />
       <main class="main">
         {a.repo.saveFailed() && <div class="band err no-print" role="alert"><p>{t('err.notSaved')}</p></div>}
+        {swState.noShell.value && <div class="band no-print" role="status"><p>{t('err.offlineFirstVisit')}</p></div>}
+        {swState.updateReady.value && (
+          <div class="band no-print" role="status">
+            <button type="button" class="btn" onClick={() => swState.apply()}>{t('update.afterSave')}</button>
+          </div>
+        )}
         {a.sync.value.kind === 'busy' && (
           <div class="band err no-print" role="alert" data-testid="sync-busy">
             <p>{t('err.serviceQuota')}</p>
