@@ -66,8 +66,10 @@ struct ModelReadTests {
     #expect(ModelRead.errorKey("rate_limited") == "err.quota")
     #expect(ModelRead.errorKey("server_busy") == "err.quota")
     #expect(ModelRead.errorKey("offline") == "s6.waitingCloud")
-    // A failed read never shows as "Nothing was read": every kind but quota and offline says the read failed.
-    for kind in ["bad_output", "unauthenticated", "timeout", "other", "app_check", "declined", ""] {
+    // Spec 5c: App Check refused asks for an update.
+    #expect(ModelRead.errorKey("app_check") == "err.appCheck")
+    // A failed read never shows as "Nothing was read": every other kind but quota and offline says the read failed.
+    for kind in ["bad_output", "unauthenticated", "timeout", "other", "declined", ""] {
       #expect(ModelRead.errorKey(kind) == "s6.readFailed", "\(kind)")
     }
   }

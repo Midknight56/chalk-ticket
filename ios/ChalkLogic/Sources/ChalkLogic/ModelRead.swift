@@ -93,12 +93,13 @@ public enum ModelRead {
     return xs.filter { seen.insert($0).inserted }
   }
 
-  /// The words key for a failed read: a quota or a busy server waits for the cloud, no signal waits too, else nothing
-  /// was read.
+  /// The words key for a failed read: a quota or a busy server waits for the cloud, no signal waits too, App Check
+  /// refused asks for an update (spec 5c), else nothing was read.
   public static func errorKey(_ kind: String) -> String {
     switch kind {
     case "rate_limited", "server_busy": "err.quota"
     case "offline": "s6.waitingCloud"
+    case "app_check": "err.appCheck"
     default: "s6.readFailed"
     }
   }

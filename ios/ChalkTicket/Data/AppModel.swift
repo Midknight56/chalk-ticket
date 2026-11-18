@@ -119,14 +119,23 @@ final class AppModel {
     if real {
       usage.writer = FirestoreUsageWriter(online: { [signal] in signal.isOnline }, shop: { [weak self] in await self?.shop })
       usage.start()
+      localCache = FirebaseLocalCache()
       connect()
     }
+  }
+
+  /// 10.2b: the install id delete that waited for signal. A failure stays pending for the next start.
+  static func retryInstallDelete(pending: Bool, delete: () async throws -> Void) async {
+    guard pending else { return }
+    try? await delete()
   }
 
   /// Signs in and fetches Remote Config; the cloud follows the live config from then on.
   private func connect() {
     Task {
       let fetched = await HybridStart.connect()
+      // A Delete my data with no signal could not delete the install id then: try again at each start.
+      await Self.retryInstallDelete(pending: FirebaseBase.installationsDeletePending) { try await FirebaseBase.deleteInstallation() }
       if fetched { config.markFetched() }
       signedIn = FirebaseBase.uid != nil
       refreshGate()
@@ -137,6 +146,8 @@ final class AppModel {
   }
 
   let defaults: UserDefaults
+  /// The Firestore offline cache and the install id, cleared by Delete my data. Nil in tests and screen runs.
+  var localCache: (any LocalCache)?
 
   /// Remote Config defaults, from the shared model file. The cloud stays off until a fetch says so.
   static func configDefaults(_ shared: URL) -> [String: String] {
@@ -300,6 +311,16 @@ final class AppModel {
       return false
     }
     wipeDevice()
+    // The kit's part (10.2): every app key in the defaults, the ledger and the Firestore offline cache. Every step
+    // runs even when one fails.
+    do {
+      try await deleteDeviceData(stores: [UserDefaultsStore(defaults, prefix: "chalk"), UserDefaultsStore(defaults)],
+                                 ledger: DefaultsLedgerStore(defaults), cache: localCache)
+    } catch {
+      usage.count("delete_fail")
+      lastError = "\(error)"
+      return false
+    }
     signedIn = false
     usage.count("delete_end")
     return true
