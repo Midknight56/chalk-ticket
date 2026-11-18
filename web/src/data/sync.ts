@@ -36,8 +36,11 @@ export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: 
   let pending = 0;
   let unsub: (() => void) | null = null;
   let running: Promise<void> = Promise.resolve();
+  // Spec 16.A15 "Service quota": Firestore's resource-exhausted. Shown until a write goes through; the record stays
+  // waiting (a refused write is forgotten, so the next push sends it again).
+  let busy = false;
 
-  const chip = () => onChip(pending > 0 ? { kind: 'waiting', n: pending } : { kind: 'allSaved' });
+  const chip = () => onChip(busy ? { kind: 'busy' } : pending > 0 ? { kind: 'waiting', n: pending } : { kind: 'allSaved' });
   async function track(p: Promise<void>) {
     pending++; chip();
     try { await p; } finally { pending--; chip(); }
@@ -66,7 +69,11 @@ export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: 
       if (sent.get(path) === json) return null;
       sent.set(path, json);
       // A refused write is forgotten, so the next push sends it again.
-      return track(remote.set(path, toCloud(kind, rec, stamp)).catch((e) => { if (sent.get(path) === json) sent.delete(path); throw e; }));
+      return track(remote.set(path, toCloud(kind, rec, stamp)).then(() => { busy = false; }, (e) => {
+        if (sent.get(path) === json) sent.delete(path);
+        if ((e as { code?: string } | null)?.code === 'resource-exhausted') busy = true;
+        throw e;
+      }));
     };
     // The shop goes first: every other write needs it to exist.
     const shop = now.get(shopPath);

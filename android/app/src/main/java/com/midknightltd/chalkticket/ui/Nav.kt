@@ -92,7 +92,9 @@ fun barState(core: Core, nav: Nav): BarState {
     val sign by core.env.account.state.collectAsState()
     val online by core.env.signal.online.collectAsState()
     val waiting = w.unsynced.size
+    val busy by core.syncBusy.collectAsState()
     val sync = when {
+        busy && waiting > 0 -> S("chip.sync.notYet") // the band above the screen says why (spec line 4053)
         sign !is SignInState.SignedIn && waiting > 0 -> S("chip.sync.notYet")
         waiting > 0 -> S("chip.sync.waiting", "n" to waiting)
         else -> S("chip.sync.allSaved")
