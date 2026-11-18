@@ -27,7 +27,15 @@ struct RootView: View {
 
   var body: some View {
     Group {
-      if app.firstRunDone {
+      if app.storeUnreadable {
+        // A damaged or locked file: say so and save nothing until it reads (never start empty over it).
+        VStack(alignment: .leading, spacing: Tokens.gap) {
+          Notice(text: T("err.load"), error: true)
+          Button(T("common.tryAgain")) { app.retryLoad() }.buttonStyle(StitchButtonStyle()).accessibilityIdentifier("store-retry")
+        }
+        .padding(Tokens.edge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      } else if app.firstRunDone {
         TabView(selection: $tab) {
           QueueScreen(showGate: { showGate = true })
             .tabItem { Label("Queue", systemImage: Tokens.Icon.queueTab) }.tag(Tab.queue)

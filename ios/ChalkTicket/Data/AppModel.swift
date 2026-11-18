@@ -45,6 +45,7 @@ final class AppModel {
   var gateState: ModelGate.State
   var firstRunDone: Bool
   var signedIn = false
+  var storeUnreadable = false
   var lastError: String?
   /// Bumped on every store write, so screens that read fittings, versions or prices redraw.
   var revision = 0
@@ -149,7 +150,15 @@ final class AppModel {
     }
   }
 
+  /// A local file could not be read (damaged or locked): the screen says so, and nothing is saved over it until
+  /// Try again reads it.
+  func retryLoad() {
+    for s in [workspace, customerStore] { s.load() }
+    reload()
+  }
+
   func reload() {
+    storeUnreadable = [workspace, customerStore].contains { $0.loadError != nil }
     shop = workspace.all("shop", as: Shop.self).first
     tickets = workspace.all("ticket", as: Ticket.self).sorted { ($0.dueDate, $0.id) < ($1.dueDate, $1.id) }
     customers = customerStore.all("customer", as: Customer.self).sorted { $0.name.lowercased() < $1.name.lowercased() }
