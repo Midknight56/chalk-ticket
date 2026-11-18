@@ -785,22 +785,38 @@ class Core(env0: Env) {
         for ((i, part) in parts.withIndex()) {
             readsFlow.update { it + (ticketId to ReadProgress(fittingId, i + 1, parts.size, running = true, signalLostParts = lost)) }
             val prompt = KitPrompt(promptFor(ticketId, part.text, small))
-            val result = if (small) {
-                router.obj(Features.READ, prompt, KitSchema(ReadAnswer.serializer(), "schemas/ai/read.wire.json") { ReadAnswer.firebaseAISchema() }, force)
-                    .map { it.lines }
+            suspend fun ask(p: KitPrompt, side: Side?) = if (small) {
+                router.obj(Features.READ, p, KitSchema(ReadAnswer.serializer(), "schemas/ai/read.wire.json") { ReadAnswer.firebaseAISchema() }, side)
+                    .map { a -> a.lines.map { it.wire() } }
             } else {
-                router.obj(Features.READ, prompt, KitSchema(ReadWholeAnswer.serializer(), "schemas/ai/read-whole.wire.json") { ReadWholeAnswer.firebaseAISchema() }, force)
-                    .map { it.lines }.capped(com.midknightltd.chalkticket.ai.MAX_LINES)
+                router.obj(Features.READ, p, KitSchema(ReadWholeAnswer.serializer(), "schemas/ai/read-whole.wire.json") { ReadWholeAnswer.firebaseAISchema() }, side)
+                    .map { a -> a.lines.map { it.wire() } }.capped(com.midknightltd.chalkticket.ai.MAX_LINES)
             }
+            // Spec 5c: an answer that throws on decode is asked once more. A second bad answer leaves the chunk with
+            // no line, so rule R6 boxes its sentences.
+            var result = ask(prompt, force)
+            if (result is Mapped.Failed && result.kind == FailureKind.BAD_OUTPUT) result = ask(prompt, force)
             when (result) {
                 is Mapped.Ok -> {
-                    val origin = if (result.side == Side.CLOUD) LineOrigin.cloud else LineOrigin.device
-                    sides += result.side
-                    val checked = Check.checkRead(
-                        CheckInput(result.value.map { it.wire() }, CheckChunk(part.text, part.start), note, clauses, garment, origin) { newId() },
+                    fun check(wire: List<com.midknightltd.chalkticket.logic.WireLine>, side: Side) = Check.checkRead(
+                        CheckInput(wire, CheckChunk(part.text, part.start), note, clauses, garment, if (side == Side.CLOUD) LineOrigin.cloud else LineOrigin.device) { newId() },
                     )
+                    var side = result.side
+                    var checked = check(result.value, side)
+                    // Spec 5d (call C4), once per chunk: quotes not in the note get one repair turn on the same side,
+                    // the C1 prompt, a blank line, then repair.txt. The repaired answer replaces the first; a line that
+                    // still fails is dropped and its sentence boxed (R6). A repair call that fails keeps the first answer.
+                    val failed = checked.dropped.filter { it.reason == "quote_not_in_note" }
+                    if (failed.isNotEmpty()) {
+                        val repair = Shared.text("prompts/repair.txt").trimEnd()
+                            .replace("{N}", failed.size.toString())
+                            .replace("{LIST}", failed.joinToString("\n") { "- \"${it.quote}\"" })
+                        val fixed = ask(KitPrompt(prompt.text + "\n\n" + repair), side)
+                        if (fixed is Mapped.Ok) { side = fixed.side; checked = check(fixed.value, side) }
+                    }
+                    sides += side
                     if (again) {
-                        val add = ReadProposal(checked.lines, checked.dropped.map { DroppedAnswer(it.reason, it.quote) }, setOf(result.side))
+                        val add = ReadProposal(checked.lines, checked.dropped.map { DroppedAnswer(it.reason, it.quote) }, setOf(side))
                         proposalsFlow.update { m -> val o = m[fittingId] ?: ReadProposal(); m + (fittingId to ReadProposal(o.lines + add.lines, o.dropped + add.dropped, o.sides + add.sides)) }
                     } else updateFitting(ticketId, fittingId) { x ->
                         x.copy(
@@ -817,6 +833,14 @@ class Core(env0: Env) {
                 }
                 is Mapped.Failed -> {
                     lastFailure = result.kind
+                    // Spec 5c: a model answered twice with something that is not a reading. The fitting counts as read,
+                    // so R6 boxes the chunk's sentences. The shape says the side: small on the device, whole in the cloud.
+                    if (result.kind == FailureKind.BAD_OUTPUT && !again) {
+                        sides += force ?: if (small) Side.DEVICE else Side.CLOUD
+                        updateFitting(ticketId, fittingId) { x ->
+                            x.copy(readAt = now(), readBy = when { sides.size > 1 -> "mixed"; Side.CLOUD in sides -> "cloud"; else -> "device" })
+                        }
+                    }
                     if (result.kind == FailureKind.OFFLINE) lost++
                     if (result.kind == FailureKind.RATE_LIMITED) retryAfterMs = result.retryAfterMs ?: retryAfterMs
                 }
