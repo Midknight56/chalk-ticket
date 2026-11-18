@@ -131,8 +131,10 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
 
 fun failureText(kind: com.midknightltd.hybridkit.core.FailureKind?): String = when (kind) {
     com.midknightltd.hybridkit.core.FailureKind.RATE_LIMITED -> S("err.quota")
-    com.midknightltd.hybridkit.core.FailureKind.OFFLINE -> S("common.needsSignal")
-    else -> S("s6.empty")
+    com.midknightltd.hybridkit.core.FailureKind.SERVER_BUSY -> S("err.quota")
+    com.midknightltd.hybridkit.core.FailureKind.OFFLINE -> S("s6.waitingCloud")
+    // An error is never shown as "nothing was read": s6.empty is only for a read that worked and found no lines.
+    else -> S("s6.readFailed")
 }
 
 @Composable

@@ -1,0 +1,24 @@
+package com.midknightltd.chalkticket.ui
+
+import com.midknightltd.chalkticket.logic.TestShared
+import com.midknightltd.hybridkit.core.FailureKind
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** A failed read never shows as "Nothing was read": every kind but quota and offline shows s6.readFailed (as web). */
+class ReadErrorTest {
+    @BeforeTest fun setUp() = TestShared.install()
+
+    @Test fun quotaAndOfflineKeepTheirOwnWords() {
+        assertEquals(S("err.quota"), failureText(FailureKind.RATE_LIMITED))
+        assertEquals(S("err.quota"), failureText(FailureKind.SERVER_BUSY))
+        assertEquals(S("s6.waitingCloud"), failureText(FailureKind.OFFLINE))
+    }
+
+    @Test fun anyOtherErrorSaysTheReadFailed() {
+        for (k in listOf(FailureKind.BAD_OUTPUT, FailureKind.FORBIDDEN, FailureKind.TIMEOUT, FailureKind.OTHER, FailureKind.APP_CHECK, null)) {
+            assertEquals("The cloud could not read this note. Try again, or add lines by hand.", failureText(k), "$k")
+        }
+    }
+}

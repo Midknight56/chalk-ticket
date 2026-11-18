@@ -55,6 +55,9 @@ data class PinResult(
 object Pins {
     private val limitsJson get() = Shared.json("rules/limits.json")
     private val opsJson get() = Shared.json("rules/ops.json")
+
+    /** Shorthand (ti, lo) names the op but never grounds it: the tailor confirms (16.A1 step 9, decision D4). */
+    private val shorthand get() = opsJson["shorthandWords"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
     private val partsJson get() = Shared.json("rules/parts.json")
     private val garmentsJson get() = Shared.json("rules/garments.json")
     private val pinsJson get() = Shared.json("rules/pins.json")
@@ -157,7 +160,7 @@ object Pins {
                 )
                 val grounded = groundExempt.contains(l.op.name) ||
                     basis == Basis.same_as_before ||
-                    opWords.any { Units.hasWord(ctext, it) }
+                    opWords.any { it !in shorthand && Units.hasWord(ctext, it) }
                 if (negation || !grounded) {
                     val familyOps = opsTable.entries
                         .filter { (_, o) -> o.jsonObject.getValue("family").jsonPrimitive.content == fam.name && fam != Family.NONE }
