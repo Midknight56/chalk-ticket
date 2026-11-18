@@ -106,11 +106,8 @@ private fun Core.answerLabel(id: String, p: Pin, lineId: String?, f: StoredFitti
         "target" -> arg.split('|').let { k -> listOfNotNull(partWord(k.getOrElse(0) { arg }), k.getOrNull(1)?.takeIf { it != "none" }?.let { S("side.$it") }).joinToString(" ") }
         "num" -> line?.let { Units.parseNumbers(it.quote).getOrNull(arg.toIntOrNull() ?: 0)?.text } ?: arg
         "place" -> S("ans.place", "n" to ((arg.toIntOrNull() ?: 0) + 1)).takeIf { S.has("ans.place") } ?: "${(arg.toIntOrNull() ?: 0) + 1}"
-        "extent" -> when (arg) {
-            "whole" -> extentWord(0)
-            "knee" -> extentWord(1)
-            else -> S("ans.edit")
-        }
+        // R27 chips (spec line 3274): "Whole part", "From knee", "Other".
+        "extent" -> S(if (arg == "whole") "extent.whole" else if (arg == "knee") "extent.knee" else "extent.other")
         "scope" -> Shared.json("rules/pins.json")["scopeWords"]?.jsonObject?.get(if (arg == "total") "total_reduction" else arg)?.jsonPrimitive?.content ?: arg
         "use_finished" -> S("ans.finished", "amount" to (p.vars["finished"] ?: ""))
         "use_change" -> S("ans.change", "amount" to (p.vars["change"] ?: ""))
@@ -118,8 +115,6 @@ private fun Core.answerLabel(id: String, p: Pin, lineId: String?, f: StoredFitti
     }
 }
 
-private fun extentWord(i: Int): String =
-    (Shared.json("rules/pins.json")["extentChoices"] as? JsonArray)?.getOrNull(i)?.jsonPrimitive?.content ?: ""
 
 /**
  * Stores one pin answer with the shared answer logic. Answers that need a screen (edit a line, add a line) are
