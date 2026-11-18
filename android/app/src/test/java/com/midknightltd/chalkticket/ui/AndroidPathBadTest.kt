@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
 
 /**
  * Spec C 9e E-A2, the bad path on Android: each failure the spec names, through the real screens with real taps
- * (Robolectric). Written by fb-kit for lane C (18 Nov).
+ * (Robolectric).
  */
 @RunWith(RobolectricTestRunner::class)
 class AndroidPathBadTest : AndroidPathKit() {
@@ -105,7 +105,7 @@ class AndroidPathBadTest : AndroidPathKit() {
     }
 
     /** Spec C 5c "On a failed check": an answer that throws on decode is retried once, then the chunk is boxed. RED on main 2d07832: Core.kt readParts (about lines 755 to 785) only records lastFailure for a failed part. */
-    @org.junit.Ignore("lane C: Android does not retry a bad answer or box its sentences (spec C 5c)")
+    @org.junit.Ignore("Open gap: Android does not retry a bad answer or box its sentences (spec C 5c)")
     @Test fun anAnswerThatIsNotJsonIsTriedAgainThenTheSentenceIsBoxed() {
         val w = world(cloud = false, answers = listOf(FakeAnswer("read_note", text = "this is not json")))
         val id = onNote(w)
@@ -120,7 +120,7 @@ class AndroidPathBadTest : AndroidPathKit() {
     }
 
     /** Spec C 5d (call C4, test T-31): a quote not in the note gets one repair call before it is dropped. RED on main 2d07832: Core.kt readParts (about lines 755 to 785) only records lastFailure for a failed part. */
-    @org.junit.Ignore("lane C: Android has no repair turn (spec C 5d, T-31)")
+    @org.junit.Ignore("Open gap: Android has no repair turn (spec C 5d, T-31)")
     @Test fun aQuoteThatIsNotInTheNoteIsRepairedThenDroppedAndBoxed() {
         val bad = Json.parseToJsonElement("""{"lines":[{"part":"sleeve","op":"shorten","side":"both","amount":3,"unit":"cm","basis":"unstated","quote":"Shorten both sleeves 3 cm"}]}""")
         val w = world(cloud = false, answers = listOf(FakeAnswer("read_note", obj = bad)))
@@ -137,7 +137,7 @@ class AndroidPathBadTest : AndroidPathKit() {
     }
 
     /** Spec C 5c "On a 429": after all three models answer 429, a read_note job is saved with nextAt. The step down and the words already work. RED on main 2d07832: Core.kt readParts (about lines 755 to 785) only records lastFailure for a failed part. */
-    @org.junit.Ignore("lane C: Android saves no read_note job after 429 from all three models (spec C 5c)")
+    @org.junit.Ignore("Open gap: Android saves no read_note job after 429 from all three models (spec C 5c)")
     @Test fun rateLimitsFromEveryModelSayWaitingForTheCloud() {
         val w = world(device = DeviceStatus.UNAVAILABLE, answers = listOf(FakeAnswer("read_note", error = "rate_limited", http = 429)))
         val id = onNote(w)

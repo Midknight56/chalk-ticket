@@ -37,7 +37,7 @@ import kotlin.test.assertTrue
 
 /**
  * Spec C 9e E-A1, the happy path on Android, through the real screens with real taps from a fresh install (Robolectric;
- * the fake model answers from shared/fixtures/model-answers). Written by fb-kit for lane C (18 Nov).
+ * the fake model answers from shared/fixtures/model-answers).
  */
 @RunWith(RobolectricTestRunner::class)
 class AndroidPathHappyTest : AndroidPathKit() {
@@ -166,9 +166,9 @@ class AndroidPathHappyTest : AndroidPathKit() {
      * Spec C 9e E-A1 last step: the backup file passes shared/schemas/backup.schema.json. RED on main 2d07832: Android
      * writes {app, schemaVersion, savedAt, workspace} (CoreActs.kt backupJson), while web (web/src/data/backup.ts) and iOS
      * (ios/ChalkTicket/Data/Backup.swift) write the schema's shape, so a web or iOS backup cannot open on Android.
-     * Not one small change, so it went to lane C (18 Nov). Remove @Ignore when Android writes and reads the schema shape.
+     * Remove @Ignore when Android writes and reads the schema shape.
      */
-    @org.junit.Ignore("lane C: Android backup does not match backup.schema.json (see the comment above)")
+    @org.junit.Ignore("Open gap: Android backup does not match backup.schema.json (see the comment above)")
     @Test fun theBackupFilePassesTheSharedSchema() {
         val w = world()
         Seed.shop(w.core)
