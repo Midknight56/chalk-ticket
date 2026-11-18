@@ -17,11 +17,11 @@ struct ModelGateScreen: View {
               .accessibilityHidden(true)
             Text(app.gateSentence).font(Tokens.Fonts.screenTitle).foregroundStyle(Tokens.ink)
           }
-          Text("What this means").font(.headline).foregroundStyle(Tokens.ink)
+          Text(T("s0.whatThisMeans")).font(.headline).foregroundStyle(Tokens.ink)
           Text(meaning).foregroundStyle(Tokens.ink)
 
           if app.gateState == .missing(.appleIntelligenceOff) {
-            Button("Open Settings") {
+            Button(T("s0.ios.openSettings")) {
               if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
             .buttonStyle(StitchButtonStyle())
@@ -34,8 +34,8 @@ struct ModelGateScreen: View {
               app.saveShop(next)
             })) {
               VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                Text("Device model only").foregroundStyle(Tokens.ink)
-                Text("Models run only on this device. Your tickets still sync to your account.")
+                Text(T("s0.deviceOnly")).foregroundStyle(Tokens.ink)
+                Text(T("s0.deviceOnlyExplain"))
                   .font(.footnote).foregroundStyle(Tokens.inkSoft)
               }
             }
@@ -44,22 +44,19 @@ struct ModelGateScreen: View {
           }
 
           if app.gateState != .ready {
-            Button("Use the cloud for now") { dismiss() }.buttonStyle(StitchButtonStyle(filled: false))
+            Button(T("s0.useCloud")) { dismiss() }.buttonStyle(StitchButtonStyle(filled: false))
           }
-          Button("Done") { dismiss() }.buttonStyle(StitchButtonStyle())
+          Button(T("common.done")) { dismiss() }.buttonStyle(StitchButtonStyle())
         }
         .padding(Tokens.edge)
       }
       .background(Tokens.paper)
-      .navigationTitle("Model")
+      .navigationTitle(T("s0.title"))
       .navigationBarTitleDisplayMode(.inline)
       .onAppear { app.refreshGate() }
     }
   }
 
-  private var meaning: String {
-    app.gateState == .ready
-      ? "Notes are read on this iPhone, with no signal needed. You confirm every line."
-      : "Notes can be read in the cloud when there is signal, or you type the lines by hand. The note is kept."
-  }
+  /// The same line web and Android show under "What this means".
+  private var meaning: String { T("s16.model") }
 }

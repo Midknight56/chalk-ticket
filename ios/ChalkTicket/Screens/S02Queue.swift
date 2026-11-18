@@ -5,14 +5,16 @@ import SwiftUI
 struct QueueScreen: View {
   @Environment(AppModel.self) private var app
   var showGate: () -> Void
-  @State private var filter = Filter.allOpen
+  @State private var filter = Filter.all
   @State private var search = ""
   @State private var newTicket = false
   @State private var path = NavigationPath()
   @State private var cancelling: Ticket?
 
   enum Filter: String, CaseIterable {
-    case toRead = "To read", toApprove = "To approve", toSew = "To sew", ready = "Ready", allOpen = "All open"
+    case toRead, toApprove, toSew, ready, all
+
+    var title: String { T("s2.filter.\(rawValue)") }
 
     func holds(_ s: TicketState) -> Bool {
       switch self {
@@ -20,7 +22,7 @@ struct QueueScreen: View {
       case .toApprove: s == .fitted
       case .toSew: s == .approved || s == .inWork
       case .ready: s == .ready
-      case .allOpen: TicketState.open.contains(s)
+      case .all: TicketState.open.contains(s)
       }
     }
   }
@@ -34,12 +36,12 @@ struct QueueScreen: View {
   var body: some View {
     NavigationStack(path: $path) {
       VStack(spacing: Tokens.Space.none) {
-        TopBar(title: "Queue", showGate: showGate)
+        TopBar(title: T("s2.title"), showGate: showGate)
         ScrollView {
           VStack(alignment: .leading, spacing: Tokens.gap) {
             ScrollView(.horizontal, showsIndicators: false) {
               HStack(spacing: Tokens.gap) {
-                ForEach(Filter.allCases, id: \.self) { f in Chip(title: f.rawValue, chosen: filter == f) { filter = f } }
+                ForEach(Filter.allCases, id: \.self) { f in Chip(title: f.title, chosen: filter == f) { filter = f } }
               }
               .padding(.trailing, Tokens.Space.section)
             }
@@ -48,24 +50,25 @@ struct QueueScreen: View {
               LinearGradient(colors: [Tokens.paper.opacity(0), Tokens.paper], startPoint: .leading, endPoint: .trailing)
                 .frame(width: Tokens.Size.edgeFade).allowsHitTesting(false)
             }
-            TextField("Number or label", text: $search, prompt: Text("Number or label").foregroundStyle(Tokens.inkSoft))
+            TextField(T("s2.search"), text: $search, prompt: Text(T("s2.search")).foregroundStyle(Tokens.inkSoft))
               .textInputAutocapitalization(.characters)
               .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
               .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
               .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
-              .accessibilityLabel("Search")
-            Button("New ticket") { newTicket = true }.buttonStyle(StitchButtonStyle())
+              .accessibilityLabel(T("s2.search"))
+            Button(T("s2.new")) { newTicket = true }.buttonStyle(StitchButtonStyle())
             if app.tickets.isEmpty {
               emptyState
-            } else if shown.isEmpty {
-              Notice(text: search.isEmpty ? "No tickets here." : "Searching tickets saved on this device. None match.")
+            } else if shown.isEmpty, !search.isEmpty {
+              // Search reads only the tickets saved on this device, as Android says with no signal.
+              Notice(text: T("s2.searchOffline"))
             }
             ForEach(shown) { ticket in
               NavigationLink(value: ticket.id) { TicketCard(ticket: ticket) }
                 .buttonStyle(.plain)
                 .contextMenu {
-                  if ticket.state == .inWork { Button("Mark ready") { var t = ticket; t.state = .ready; app.saveTicket(t) } }
-                  Button("Cancel ticket", role: .destructive) { cancelling = ticket }
+                  if ticket.state == .inWork { Button(T("s2.markReady")) { var t = ticket; t.state = .ready; app.saveTicket(t) } }
+                  Button(T("s2.cancelTicket"), role: .destructive) { cancelling = ticket }
                 }
             }
           }
@@ -85,10 +88,10 @@ struct QueueScreen: View {
           }
         }
       }
-      .confirmationDialog(cancelling.map { "Cancel ticket \($0.number)?" } ?? "", isPresented: Binding(
+      .confirmationDialog(cancelling.map { T("s4.cancelAsk", ["number": $0.number]) } ?? "", isPresented: Binding(
         get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), titleVisibility: .visible) {
-        Button("Yes", role: .destructive) { if let t = cancelling { app.cancelTicket(t) }; cancelling = nil }
-        Button("No", role: .cancel) { cancelling = nil }
+        Button(T("common.yes"), role: .destructive) { if let t = cancelling { app.cancelTicket(t) }; cancelling = nil }
+        Button(T("common.no"), role: .cancel) { cancelling = nil }
       }
     }
     .onAppear {
@@ -102,7 +105,7 @@ struct QueueScreen: View {
   private var emptyState: some View {
     VStack(spacing: Tokens.gap) {
       Image(systemName: Tokens.Icon.ticket).font(Tokens.Fonts.emptyIcon).foregroundStyle(Tokens.ink).accessibilityHidden(true)
-      Text("No tickets yet. Start with the garment on your table.")
+      Text(T("s2.empty"))
         .font(Tokens.Fonts.section).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
     }
     .frame(maxWidth: .infinity)
@@ -131,7 +134,7 @@ struct TicketCard: View {
           .foregroundStyle(Dates.isOverdue(due: ticket.dueDate, state: ticket.state.rawValue) ? Tokens.pinRed : Tokens.ink)
         Text(ticket.state.word).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.ink)
         if ticket.stale {
-          Text("Out of date").font(.caption.weight(.bold)).foregroundStyle(Tokens.pinRed)
+          Text(T("s2.outOfDate")).font(.caption.weight(.bold)).foregroundStyle(Tokens.pinRed)
             .padding(Tokens.Space.xs).overlay(RoundedRectangle(cornerRadius: Tokens.Radius.small).stroke(Tokens.pinRed, lineWidth: Tokens.Stroke.mid))
         }
       }

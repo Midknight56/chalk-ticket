@@ -10,9 +10,9 @@ struct FirstRunScreen: View {
   @State private var currency = Locale.current.currency?.identifier ?? "CAD"
 
   private let cards: [(String, String)] = [
-    ("square.and.pencil", "Type the fitting note. The phone reads it."),
-    ("mappin.and.ellipse", "A wrong unit or a missing side gets a pin."),
-    ("scribble.variable", "Hold to approve the cut. Print the ticket."),
+    ("square.and.pencil", T("s1.card1")),
+    ("mappin.and.ellipse", T("s1.card2")),
+    ("scribble.variable", T("s1.card3")),
   ]
 
   var body: some View {
@@ -38,8 +38,8 @@ struct FirstRunScreen: View {
         .tabViewStyle(.page(indexDisplayMode: .always))
         .indexViewStyle(.page(backgroundDisplayMode: .always))
         HStack(spacing: Tokens.gap) {
-          Button("Skip") { page = cards.count }.buttonStyle(StitchButtonStyle(filled: false))
-          Button("Next") { withAnimation { page += 1 } }.buttonStyle(StitchButtonStyle())
+          Button(T("common.skip")) { page = cards.count }.buttonStyle(StitchButtonStyle(filled: false))
+          Button(T("common.next")) { withAnimation { page += 1 } }.buttonStyle(StitchButtonStyle())
         }
         .padding(Tokens.edge)
       } else {
@@ -52,25 +52,25 @@ struct FirstRunScreen: View {
   private var choices: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: Tokens.Space.xxl) {
-        Text("Chalk Ticket").font(Tokens.Fonts.firstRunTitle).foregroundStyle(Tokens.ink)
-        SectionTitle(text: "Your unit")
+        Text(T("app.name")).font(Tokens.Fonts.firstRunTitle).foregroundStyle(Tokens.ink)
+        SectionTitle(text: T("s1.unit"))
         HStack(spacing: Tokens.gap) {
           ForEach(ChalkLogic.Unit.allCases, id: \.self) { u in
             Button(u.rawValue) { unit = u }.buttonStyle(StitchButtonStyle(filled: unit == u))
               .accessibilityAddTraits(unit == u ? .isSelected : [])
           }
         }
-        SectionTitle(text: "Your money")
-        Picker("Currency", selection: $currency) {
+        SectionTitle(text: T("s1.money"))
+        Picker(T("s15.currency"), selection: $currency) {
           ForEach(Self.currencies, id: \.self) { Text($0).tag($0) }
         }
         .pickerStyle(.menu)
         .frame(minHeight: Tokens.touch)
-        Text("Customer fields stay on this device. You can choose to include them in a backup or a printed copy.")
+        Text(T("s1.customerNote"))
           .foregroundStyle(Tokens.ink)
-        Text("For shop owners aged 18 or over.").font(.footnote).foregroundStyle(Tokens.inkSoft)
-        if let error = app.lastError { Notice(text: "Could not start your account. Your work is kept on this device.", error: true).accessibilityHint(error) }
-        Button("Start") {
+        Text(T("s1.age")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+        if let error = app.lastError { Notice(text: T("s1.error"), error: true).accessibilityHint(error) }
+        Button(T("s1.start")) {
           guard let unit else { return }
           app.startShop(unit: unit, currency: currency)
           app.usage.count("tour_end")
@@ -79,7 +79,7 @@ struct FirstRunScreen: View {
         .buttonStyle(StitchButtonStyle())
         .disabled(unit == nil)
         .opacity(unit == nil ? 0.6 : 1)
-        if unit == nil { Text("Pick cm or in.").font(.footnote).foregroundStyle(Tokens.inkSoft) }
+        if unit == nil { Text(T("s7.err.unit")).font(.footnote).foregroundStyle(Tokens.inkSoft) }
       }
       .padding(Tokens.edge)
     }

@@ -161,26 +161,26 @@ final class AppModel {
   // MARK: Words for the top bar
 
   var syncWords: String {
-    if !signedIn { return "Not saved to your account yet" }
-    return "All saved"
+    if !signedIn { return T("chip.sync.notYet") }
+    return T("chip.sync.allSaved")
   }
 
   var modelChipWords: String {
     switch gateState {
-    case .ready: return "On this device ready"
-    case .missing(.modelDownloading): return "Getting the model"
-    case .missing: return shop?.deviceOnly == true ? "Device model only" : "Cloud only"
+    case .ready: return T("chip.model.ready")
+    case .missing(.modelDownloading): return T("chip.model.downloadingNoPct")
+    case .missing: return T(shop?.deviceOnly == true ? "chip.model.deviceOnly" : "chip.model.cloudOnly")
     }
   }
 
   /// S0 words for iPhone.
   var gateSentence: String {
     switch gateState {
-    case .ready: "This device reads your notes by itself."
-    case .missing(.deviceNotEligible): "This iPhone does not have Apple Intelligence."
-    case .missing(.appleIntelligenceOff): "Apple Intelligence is off. Turn it on in Settings, then come back."
-    case .missing(.modelDownloading): "Apple is still getting the model ready. Try again soon."
-    case .missing(.unknown): "The model is not ready on this iPhone."
+    case .ready: T("s0.ready")
+    case .missing(.deviceNotEligible): T("s0.ios.notEligible")
+    case .missing(.appleIntelligenceOff): T("s0.ios.off")
+    case .missing(.modelDownloading): T("s0.ios.notReady")
+    case .missing(.unknown): T("s0.ios.other")
     }
   }
 
@@ -195,7 +195,7 @@ final class AppModel {
       firstRunDone = true
       defaults.set(true, forKey: Self.firstRunKey)
     } catch {
-      lastError = "Could not save. \(error)"
+      lastError = String(describing: error)
     }
   }
 
@@ -208,7 +208,7 @@ final class AppModel {
       if let was, was != next.deviceOnly { usage.count(next.deviceOnly ? "private_on" : "private_off") }
       shop = next
     } catch {
-      lastError = "Not saved. \(error)"
+      lastError = String(describing: error)
     }
   }
 
@@ -225,7 +225,7 @@ final class AppModel {
       reload()
       return true
     } catch {
-      lastError = "Not saved. \(error)"
+      lastError = String(describing: error)
       return false
     }
   }
@@ -253,7 +253,7 @@ final class AppModel {
       reload()
       return true
     } catch {
-      lastError = "Not saved. \(error)"
+      lastError = String(describing: error)
       return false
     }
   }

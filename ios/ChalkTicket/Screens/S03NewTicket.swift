@@ -27,12 +27,12 @@ struct NewTicketScreen: View {
       ScrollView {
         VStack(alignment: .leading, spacing: Tokens.Space.xl) {
           HStack(alignment: .firstTextBaseline) {
-            Text("No. \(number)").font(Tokens.Fonts.numberEntry).monospaced().foregroundStyle(Tokens.ink)
-              .accessibilityLabel("Ticket number \(number.map(String.init).joined(separator: " "))")
+            Text(T("s3.number", ["number": number])).font(Tokens.Fonts.numberEntry).monospaced().foregroundStyle(Tokens.ink)
+              .accessibilityLabel(T("s3.number", ["number": number.map(String.init).joined(separator: " ")]))
             Spacer()
-            if editing == nil { Button("New number") { number = app.newNumber() }.frame(minHeight: Tokens.touch) }
+            if editing == nil { Button(T("s3.newNumber")) { number = app.newNumber() }.frame(minHeight: Tokens.touch) }
           }
-          SectionTitle(text: "Garment")
+          SectionTitle(text: T("s3.pickGarment"))
           LazyVGrid(columns: columns, spacing: Tokens.gap) {
             ForEach(Garment.allCases) { g in
               Button { garment = g } label: {
@@ -50,21 +50,21 @@ struct NewTicketScreen: View {
             }
           }
           VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("Label").font(.headline).foregroundStyle(Tokens.ink)
-            TextField("grey suit trousers", text: $label, prompt: Text("grey suit trousers").foregroundStyle(Tokens.inkSoft))
+            Text(T("s3.label")).font(.headline).foregroundStyle(Tokens.ink)
+            TextField(T("s3.labelHint"), text: $label, prompt: Text(T("s3.labelHint")).foregroundStyle(Tokens.inkSoft))
               .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
               .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
               .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
               .onChange(of: label) { _, new in if new.count > 60 { label = String(new.prefix(60)) } }
             HStack {
-              Text("No names here").font(.footnote).foregroundStyle(Tokens.inkSoft)
+              Text(T("s3.labelHelper")).font(.footnote).foregroundStyle(Tokens.inkSoft)
               Spacer()
               Text("\(label.count) / 60").font(.footnote.monospacedDigit()).foregroundStyle(Tokens.inkSoft)
             }
           }
           Button { pickDue.toggle() } label: {
             HStack {
-              Text("Due").foregroundStyle(Tokens.ink)
+              Text(T("s3.due")).foregroundStyle(Tokens.ink)
               Spacer()
               Text(DueText.short(Dates.today(now: due))).foregroundStyle(Tokens.ink)
                 .padding(.horizontal, Tokens.Space.l).padding(.vertical, Tokens.Space.s)
@@ -73,18 +73,17 @@ struct NewTicketScreen: View {
             }
             .frame(minHeight: Tokens.touch)
           }
-          .accessibilityLabel("Due \(DueText.short(Dates.today(now: due)))")
-          .accessibilityHint("Opens the calendar")
+          .accessibilityElement(children: .combine)
           if pickDue {
-            DatePicker("Due", selection: $due, displayedComponents: .date)
+            DatePicker(T("s3.due"), selection: $due, displayedComponents: .date)
               .datePickerStyle(.graphical).tint(Tokens.leaf)
               .onChange(of: due) { pickDue = false }
           }
-          Toggle("Rush", isOn: $rush).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
+          Toggle(T("s3.rush"), isOn: $rush).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
           Button { showCustomer = true } label: {
             HStack {
               VStack(alignment: .leading) {
-                Text("Customer (stays on this device)").foregroundStyle(Tokens.ink)
+                Text(T("s3.customer")).foregroundStyle(Tokens.ink)
                 if !customerName.isEmpty { Text(customerName).font(.footnote).foregroundStyle(Tokens.inkSoft) }
               }
               Spacer()
@@ -94,17 +93,16 @@ struct NewTicketScreen: View {
           }
           .buttonStyle(.plain)
           if editing == nil {
-            Button("Save and write the note") { save(goOn: true) }.buttonStyle(StitchButtonStyle()).disabled(garment == nil)
+            Button(T("s3.saveAndWrite")) { save(goOn: true) }.buttonStyle(StitchButtonStyle()).disabled(garment == nil)
           }
-          Button("Save") { save(goOn: false) }.buttonStyle(StitchButtonStyle(filled: editing != nil)).disabled(garment == nil)
-          if garment == nil { Text("Pick a garment to save.").font(.footnote).foregroundStyle(Tokens.inkSoft) }
+          Button(T("common.save")) { save(goOn: false) }.buttonStyle(StitchButtonStyle(filled: editing != nil)).disabled(garment == nil)
         }
         .padding(Tokens.edge)
       }
       .background(Tokens.paper)
-      .navigationTitle(editing == nil ? "New ticket" : "Edit ticket")
+      .navigationTitle(editing == nil ? T("s3.title") : T("s4.menu.editGarment"))
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { done(nil, false) } } }
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(T("common.cancel")) { done(nil, false) } } }
       .sheet(isPresented: $showCustomer) { customerSheet }
       .onAppear {
         load()
@@ -116,16 +114,16 @@ struct NewTicketScreen: View {
   private var customerSheet: some View {
     NavigationStack {
       Form {
-        Section(footer: Text("These stay on this device. They are never sent to any model.")) {
-          TextField("Name", text: $customerName, prompt: Text("Name").foregroundStyle(Tokens.inkSoft)).textContentType(.name)
-          TextField("Phone", text: $customerPhone, prompt: Text("Phone").foregroundStyle(Tokens.inkSoft)).textContentType(.telephoneNumber).keyboardType(.phonePad)
-          TextField("Email", text: $customerEmail, prompt: Text("Email").foregroundStyle(Tokens.inkSoft)).textContentType(.emailAddress).keyboardType(.emailAddress)
+        Section(footer: Text(T("s3.customer"))) {
+          TextField(T("s3.customer.name"), text: $customerName, prompt: Text(T("s3.customer.name")).foregroundStyle(Tokens.inkSoft)).textContentType(.name)
+          TextField(T("s3.customer.phone"), text: $customerPhone, prompt: Text(T("s3.customer.phone")).foregroundStyle(Tokens.inkSoft)).textContentType(.telephoneNumber).keyboardType(.phonePad)
+          TextField(T("s3.customer.email"), text: $customerEmail, prompt: Text(T("s3.customer.email")).foregroundStyle(Tokens.inkSoft)).textContentType(.emailAddress).keyboardType(.emailAddress)
             .textInputAutocapitalization(.never)
         }
       }
-      .navigationTitle("Customer")
+      .navigationTitle(T("s4.menu.customer"))
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCustomer = false } } }
+      .toolbar { ToolbarItem(placement: .confirmationAction) { Button(T("common.done")) { showCustomer = false } } }
     }
     .presentationDetents([.medium])
   }

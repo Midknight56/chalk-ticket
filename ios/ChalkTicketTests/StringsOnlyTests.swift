@@ -13,7 +13,7 @@ struct StringsOnlyTests {
   /// A string right after one of these calls is a key, an id or an icon name.
   nonisolated(unsafe) static let idCall = /(?:\bT|accessibilityIdentifier|systemName|named|forKey|key)\(\s*$/
   /// One word in a view's label place ("Open", "About") is shown text too, not a code word.
-  nonisolated(unsafe) static let labelCall = /\b(?:(?:Text|Button|Toggle|Picker|Stepper|NavigationLink|TextField|Label|header|navigationTitle|confirmationDialog|alert)\(|TopBar\(title:)\s*$/
+  nonisolated(unsafe) static let labelCall = /\b(?:(?:Text|Button|Toggle|Picker|Stepper|NavigationLink|TextField|Label|header|navigationTitle|confirmationDialog|alert)\(|TopBar\(title:|SectionTitle\(text:)\s*$/
   nonisolated(unsafe) static let word = /^[A-Z][a-z]+$/
 
   static func shown(_ text: String, _ before: String) -> Bool {
@@ -78,7 +78,7 @@ struct StringsOnlyTests {
   }
 
   static func faults(_ file: String) throws -> [String] {
-    let lines = try String(contentsOf: screens.appending(path: file), encoding: .utf8).components(separatedBy: "\n")
+    let lines = try String(contentsOf: screens.appending(path: file).standardized, encoding: .utf8).components(separatedBy: "\n")
     var out: [String] = []
     for (n, raw) in lines.enumerated() {
       let trimmed = raw.trimmingCharacters(in: .whitespaces)
@@ -90,6 +90,13 @@ struct StringsOnlyTests {
 
   @Test func theSettingsScreenReadsEveryWordFromAKey() throws {
     let found = try Self.faults("MoreScreens.swift")
+    #expect(found.isEmpty, "\(found.count) lines written straight into Swift:\n\(found.joined(separator: "\n"))")
+  }
+
+  /// The start screens and the top bar chips read keys too (CH-IOS-GAPS rows 5.1 to 5.5).
+  @Test func theStartScreensAndTheChipsReadEveryWordFromAKey() throws {
+    let files = ["S00ModelGate.swift", "S01FirstRun.swift", "S02Queue.swift", "S03NewTicket.swift", "../Data/AppModel.swift"]
+    let found = try files.flatMap { try Self.faults($0) }
     #expect(found.isEmpty, "\(found.count) lines written straight into Swift:\n\(found.joined(separator: "\n"))")
   }
 
