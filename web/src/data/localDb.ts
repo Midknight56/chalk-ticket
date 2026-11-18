@@ -31,12 +31,21 @@ async function readOld(idb: IDBFactory): Promise<Map<string, unknown> | null> {
   }
 }
 
-export async function openLocalStore(idb: IDBFactory = globalThis.indexedDB): Promise<KeyValueStore> {
-  const store = createIdbStore(LOCAL_DB, LOCAL_STORE, idb);
+export async function openLocalStore(
+  idb: IDBFactory = globalThis.indexedDB,
+  makeStore: (idb: IDBFactory) => KeyValueStore = (x) => createIdbStore(LOCAL_DB, LOCAL_STORE, x),
+): Promise<KeyValueStore> {
+  const store = makeStore(idb);
   const old = await readOld(idb);
   if (old) {
     const have = new Set(await store.keys());
     for (const [k, v] of old) if (!have.has(k)) await store.set(k, v);
+    // The old database goes only when every moved record reads back the same. A tab closed before this point leaves
+    // it whole, and the next load moves what is left (a record already here is never written over).
+    for (const [k, v] of old) {
+      if (have.has(k)) continue;
+      if (JSON.stringify(await store.get(k)) !== JSON.stringify(v)) throw new Error(`the moved record ${k} did not read back the same`);
+    }
     // An old tab may still hold the old database open: the delete then finishes when it closes. The records are
     // already here, and a second move never writes over them, so the start does not wait for it.
     await new Promise<void>((resolve) => {
