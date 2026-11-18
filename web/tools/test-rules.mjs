@@ -9,7 +9,7 @@ if (env.JAVA21_HOME) {
   env.PATH = join(env.JAVA21_HOME, 'bin') + delimiter + (env.PATH ?? env.Path ?? '');
   delete env.Path;
 }
-const cmd = 'npx --no-install firebase --config ../firebase/firebase.json emulators:exec --only firestore '
+const cmd = 'npx --no-install firebase --config ../firebase.json emulators:exec --only firestore '
   + '--project demo-chalk-ticket "npx vitest run --project rules"';
 const r = spawnSync(cmd, { stdio: 'inherit', env, shell: true });
 process.exit(r.status ?? 1);

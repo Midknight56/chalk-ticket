@@ -26,7 +26,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'npx --no-install firebase --config ../firebase/firebase.json emulators:start --only auth,firestore --project demo-chalk-ticket',
+      command: 'npx --no-install firebase --config ../firebase.json emulators:start --only auth,firestore --project demo-chalk-ticket',
       url: 'http://127.0.0.1:8083',
       reuseExistingServer: true,
       timeout: 120_000,
