@@ -102,6 +102,9 @@ final class ReadService {
       return FeatureSpec(id: id, mode: .preferOnDevice, cloudModels: [], deviceAnswerTokens: Self.deviceAnswerTokens)
     case "c4_read_whole":
       return FeatureSpec(id: id, mode: .onlyInCloud, cloudModels: ModelRead.readChain(read: read, stepDown: down))
+    case "c1_read_cloud":
+      // Spec C 1201 and 1260: the small read's cloud side is the whole read's chain, S17 first. Counted as c1_read.
+      return FeatureSpec(id: "c1_read", mode: .onlyInCloud, cloudModels: ModelRead.readChain(read: read, stepDown: down))
     default:
       let second = app.config.modelList("model_second_reader")
       return FeatureSpec(id: id, mode: .onlyInCloud, cloudModels: ModelRead.secondChain(read: read, second: second, stepDown: down))
@@ -109,6 +112,12 @@ final class ReadService {
   }
 
   var cloudAllowed: Bool { app.config.isCloudOn }
+
+  /// Device failures whose chunk may go to the cloud. A device refusal (guardrail) is not one: it never goes to the cloud.
+  static let cloudFallback: Set<FailureKind> = [.contextTooLong, .deviceMissing, .deviceBusy, .deviceQuota]
+
+  /// The cloud is on, signal is here and the shop is not Device model only.
+  var canFallBack: Bool { cloudAllowed && app.signal.isOnline && app.shop?.deviceOnly != true }
 
   /// Who reads the note now: device, cloud, deviceOnly or none (the S5 line).
   var who: String {
@@ -202,6 +211,8 @@ final class ReadService {
     var dropped: [Dropped] = []
     var sources = Set<String>()
     var models: [String] = []
+    // One What goes up yes covers the cloud fallback of every later chunk of this read.
+    var cloudYes = false
     for (n, chunk) in chunks.enumerated() {
       try Task.checkCancellation()
       progress(n + 1, chunks.count)
@@ -212,9 +223,20 @@ final class ReadService {
       let file = whole ? "read-whole.wire.json" : "read.wire.json"
       let limits = self.limits
       beforeCall?(prompt, whole)
-      let a = whole
-        ? try Self.rows(await router.run(spec("c4_read_whole"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, file) }))
-        : try Self.rows(await router.run(spec("c1_read"), prompt: prompt, generating: DeviceReadAnswer.self, check: { limits.check($0, file) }))
+      let a: (lines: [ReadRow], source: AnswerSource, modelName: String?)
+      if whole {
+        a = try Self.rows(await router.run(spec("c4_read_whole"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, file) }))
+      } else {
+        let device = await router.run(spec("c1_read"), prompt: prompt, generating: DeviceReadAnswer.self, check: { limits.check($0, file) })
+        if case let .failed(kind, _) = device, Self.cloudFallback.contains(kind), canFallBack {
+          if !cloudYes { try await confirm(prompt) }
+          cloudYes = true
+          beforeCall?(prompt, true)
+          a = try Self.rows(await router.run(spec("c1_read_cloud"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, file) }))
+        } else {
+          a = try Self.rows(device)
+        }
+      }
       try Task.checkCancellation()
       let origin = a.source == .onDevice ? "device" : "cloud"
       if origin == "cloud" { lastPayload = prompt }
