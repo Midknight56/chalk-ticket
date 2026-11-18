@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import { HybridError, type KitConfig, type ModelGate, type Router } from '@kit/index';
 import { sentenceFor } from '@shared/logic/sentences';
-import { readNote, mergeRead, secondRead } from './read';
+import { readNote, mergeRead, secondRead, useNewLines, type ReadResult } from './read';
 import { importPriceList, type PriceImport } from './prices';
 import { makeCopy } from './copy';
 import { mask } from '@shared/logic/mask';
@@ -28,6 +28,13 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const now = o.now ?? (() => new Date().toISOString());
   const progress = signal<Record<string, { part: number; of: number }>>({});
   const errors = signal<Record<string, string>>({});
+  // A second reading of a fitting that already had model lines, kept off the draft until "Use new lines".
+  const proposals = signal<Record<string, ReadResult>>({});
+  const setProposal = (fid: string, r: ReadResult | null) => {
+    const next = { ...proposals.value };
+    if (r) next[fid] = r; else delete next[fid];
+    proposals.value = next;
+  };
   const running = new Map<string, AbortController>();
   const count429 = (e: unknown) => { if (e instanceof HybridError && e.kind === 'rate_limited') app.usage.count('cloud_429'); };
 
@@ -57,6 +64,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       setE(fid, 's6.waitingCloud');
       return;
     }
+    const again = f.lines.some((l) => l.origin !== 'manual');
     const ctl = new AbortController();
     running.set(fid, ctl);
     setE(fid, null);
@@ -69,7 +77,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       });
       // Merge onto the newest copy: the person may have added a line while the model read.
       const latest = app.repo.fittings(tid).find((x) => x.id === fid);
-      if (latest && latest.status === 'draft' && !ctl.signal.aborted) await app.work.saveFitting(tk, mergeRead(latest, r, now()));
+      if (latest && latest.status === 'draft' && !ctl.signal.aborted) {
+        if (again) setProposal(fid, r); else await app.work.saveFitting(tk, mergeRead(latest, r, now()));
+      }
       app.usage.count('note_read_end');
     } catch (e) {
       // A cloud read that had started and lost signal: S6 says how many sentences were not read (spec S6 No signal).
@@ -138,6 +148,14 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     },
     progress: (fid) => progress.value[fid] ?? null,
     error: (fid) => errors.value[fid] ?? null,
+    proposal: (fid) => (proposals.value[fid] ? { lines: proposals.value[fid].lines.length } : null),
+    async useNew(tid, fid) {
+      const tk = app.repo.ticket(tid);
+      const latest = app.repo.fittings(tid).find((x) => x.id === fid);
+      const r = proposals.value[fid];
+      setProposal(fid, null);
+      if (tk && latest && latest.status === 'draft' && r) await app.work.saveFitting(tk, useNewLines(latest, r, now()));
+    },
     stop(fid) { running.get(fid)?.abort(); },
     download() {
       app.usage.count('model_get_start');
