@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import {
   assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { Timestamp, deleteDoc, doc, getDoc, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
+import { Timestamp, deleteDoc, doc, getDoc, increment, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
 
 const RULES = resolve(import.meta.dirname, process.env.RULES_FILE ?? '../../../firebase/firestore.rules');
 const A = 'alice', B = 'bob';
@@ -195,5 +195,14 @@ describe('kit records', () => {
   it('usage is per month and only the 7 character month id', async () => {
     await assertSucceeds(setDoc(doc(db(A), `shops/${A}/usage/2026-11`), { schemaVersion: 1, month: '2026-11', platform: 'web', counts: {} }));
     await assertFails(setDoc(doc(db(A), `shops/${A}/usage/2026-1x`), { schemaVersion: 1, month: '2026-1x', platform: 'web', counts: {} }));
+  });
+  it('usage counts hold only the 48 names, each a whole number; the app merge with increment passes', async () => {
+    const u = doc(db(A), `shops/${A}/usage/2026-11`);
+    const base = { schemaVersion: 1, month: '2026-11', platform: 'web' };
+    await assertSucceeds(setDoc(u, { ...base, counts: { tour_start: increment(1), pin_shown: increment(3) } }, { merge: true }));
+    await assertSucceeds(setDoc(u, { ...base, counts: { pin_shown: increment(2) } }, { merge: true }));
+    await assertFails(setDoc(u, { ...base, counts: { 'Avery Stone': increment(1) } }, { merge: true }));
+    await assertFails(setDoc(u, { ...base, counts: { tour_start: 'Avery Stone' } }, { merge: true }));
+    await assertFails(setDoc(u, { ...base, counts: { tour_start: 1.5 } }, { merge: true }));
   });
 });
