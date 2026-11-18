@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.ui
 
+import com.midknightltd.chalkticket.data.searchAccount
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -203,14 +204,19 @@ fun CurrencyPicker(code: String, onPick: (String) -> Unit) {
 
 // ---- S2. Queue ----
 
+private const val QUEUE_PAGE = 50
+
 @Composable
 fun QueueScreen(core: Core, nav: Nav) {
     val w by core.workspace.collectAsState()
     val online by core.env.signal.online.collectAsState()
     var filter by rememberSaveable { mutableStateOf("all") }
     var search by rememberSaveable { mutableStateOf("") }
+    // 16.A15: 50 at a time in due date order; a search looks in the loaded tickets until "Search all tickets".
+    var shown by rememberSaveable { mutableStateOf(QUEUE_PAGE) }
+    var all by rememberSaveable { mutableStateOf(false) }
     val today = core.env.today()
-    val list = w.openTickets
+    val every = w.openTickets
         .filter { t ->
             when (filter) {
                 "toRead" -> t.state == "draft"
@@ -220,21 +226,26 @@ fun QueueScreen(core: Core, nav: Nav) {
                 else -> true
             }
         }
-        .filter { t -> search.isBlank() || t.number.contains(search.trim(), true) || t.label.contains(search.trim(), true) }
-        .sortedWith(compareBy({ it.dueDate }, { it.number }))
+        .sortedWith(compareBy({ it.dueDate }, { it.id }))
+    val loaded = every.take(shown).map { it.id }.toSet()
+    val list = every.filter { t -> search.isBlank() || t.number.contains(search.trim(), true) || t.label.contains(search.trim(), true) }
+        .filter { all || it.id in loaded }
+    val more = search.isBlank() && every.size > shown
     Screen(S("s2.title"), barState(core, nav), tab = Tab.QUEUE, onTab = { nav.tab(it) }, tag = "S2",
         footer = { TapeButton(S("s2.new"), { nav.go(Route.NewTicket()) }, Modifier.fillMaxWidth()) }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (f in listOf("toRead", "toApprove", "toSew", "ready", "all")) ChoiceChip(S("s2.filter.$f"), filter == f, { filter = f }, tag = f)
         }
-        InkField(search, { search = it }, S("s2.search"))
-        if (!online && w.openTickets.isNotEmpty()) Text(S("s2.searchOffline"), style = Type.small)
+        InkField(search, { search = it; all = false }, S("s2.search"))
+        if (search.isNotBlank() && all && !online) Text(S("s2.searchOffline"), style = Type.small)
         if (w.openTickets.isEmpty()) {
             EmptyState(S("s2.empty"))
         }
         for (t in list) {
             QueueCard(core, nav, t, Dates.isOverdue(t.dueDate, today, t.state))
         }
+        if (more) PaperButton(S("s2.loadMore"), { shown += QUEUE_PAGE }, Modifier.fillMaxWidth(), tag = "s2:loadMore")
+        if (search.isNotBlank() && !all) PaperButton(S("s2.searchAll"), { all = true; core.searchAccount(search) }, Modifier.fillMaxWidth(), tag = "s2:searchAll")
     }
 }
 
