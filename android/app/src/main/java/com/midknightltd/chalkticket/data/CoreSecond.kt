@@ -56,21 +56,26 @@ fun Core.secondReaderPrompt(ticketId: String, f: StoredFitting): String = prompt
  * One run. [ask] shows the sheet (the first try); a queued retry already has the tailor's yes.
  * Offline or out of quota: the job waits in the queue and the status stays "waiting".
  */
-suspend fun Core.runSecondRead(ticketId: String, fittingId: String, ask: Boolean): HandlerResult {
+suspend fun Core.runSecondRead(ticketId: String, fittingId: String, ask: Boolean, jobId: String? = null): HandlerResult {
     usage.count("second_read_start")
-    val r = runSecondReadRaw(ticketId, fittingId, ask)
+    val r = runSecondReadRaw(ticketId, fittingId, ask, jobId)
     val st = workspace.value.fittings[ticketId]?.firstOrNull { it.id == fittingId }?.secondReader?.get("status")?.let { (it as? JsonPrimitive)?.content }
     if (st == "agreed" || st == "differs") usage.count("second_read_end") else if (st == "failed") usage.count("second_read_fail")
     return r
 }
 
-private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, ask: Boolean): HandlerResult {
+private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, ask: Boolean, jobId: String?): HandlerResult {
     val f = workspace.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
     if (!f.confirmed) return HandlerResult.Done(null)
     // A queued retry whose yes was taken back (Keep on this device, or the cloud turned off): nothing goes up.
     if (!ask && cloudState() != CloudState.ON) { setSecondReader(ticketId, fittingId, status = "off"); return HandlerResult.Done(null) }
     val prompt = secondReaderPrompt(ticketId, f)
     val target = "$ticketId/$fittingId"
+    // 16.A7: a queued run sends only the text approved at Send; changed text asks again.
+    if (!ask && jobId != null && !jobStillApproved(jobId, Payload(Features.SECOND, prompt))) {
+        setSecondReader(ticketId, fittingId, status = "off")
+        return HandlerResult.Done(null)
+    }
     if (ask) {
         val payload = Payload(Features.SECOND, prompt)
         if (whatGoesUp.ask(payload, alwaysAsk = true) != Decision.SEND) {
@@ -79,7 +84,7 @@ private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, a
         }
         saveRaw({ it.copy(lastSent = SentRecord(Features.SECOND, payload.text, payload.totalBytes, now())) })
         if (!online) {
-            queue.enqueue("second_read", payload = null, target = target, approved = true)
+            queue.enqueue("second_read", payload = null, target = target, approved = true).also { keepJobReceipt(it.id, payload) }
             return HandlerResult.Done(null)
         }
     }
@@ -93,7 +98,7 @@ private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, a
             FailureKind.OFFLINE, FailureKind.RATE_LIMITED, FailureKind.SERVER_BUSY, FailureKind.TIMEOUT -> {
                 setSecondReader(ticketId, fittingId, status = "waiting")
                 if (ask) {
-                    queue.enqueue("second_read", payload = null, target = target, approved = true)
+                    queue.enqueue("second_read", payload = null, target = target, approved = true).also { keepJobReceipt(it.id, Payload(Features.SECOND, prompt)) }
                     HandlerResult.Done(null)
                 } else {
                     HandlerResult.Retry(KitFailure(r.kind, "second reader"))
