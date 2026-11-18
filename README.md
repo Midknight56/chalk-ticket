@@ -2,43 +2,47 @@
 
 Check the instruction before the cut.
 
-> Status: the shared checking code, the database rules and the cloud settings are built and tested. The web, Android
-> and iPhone screens are being built. Lines marked **To be filled** are written once the build proves them.
-
 ## Judging criteria at a glance
 
-**Technological Implementation:** “How well is the project built, and how effectively does it use Firebase AI Logic hybrid inference as part of the solution?”
+Chalk Ticket is a hybrid AI app for alteration tailors, built with Firebase AI Logic. Gemini Nano reads the fitting
+note on the device in Chrome and on Android, Apple Foundation Models read it on iPhone, and Gemini models in the cloud
+read it when the device has no model and check it a second time before the cut.
 
-Built now: one shared set of rules and checks that every platform runs on the same test files. Code checks every
-line a model returns: a number, a unit or a side that is not in the tailor's own words is left blank and asked for
-(`shared/logic/check.ts`). App Check is enforced for Firebase AI Logic on this project: a call with no token gets
-HTTP 401, and one real call per cloud model with a token was made on 17 Nov 2026 (`docs/receipts/free-tier.md`).
-Remote Config picks the cloud models by their free daily limit and turns the cloud on only in the countries where
-the free tier may be used (`firebase/remoteconfig.template.json`). Cloud Firestore rules keep each shop's records to
-its owner (`firebase/firestore.rules`). 317 logic tests and 31 rules tests pass.
-**To be filled:** the hybrid inference call sites on web, Android and iPhone, the device runs, and the measured
-results on the labelled notes.
+**Technological Implementation:** "How well is the project built, and how effectively does it use Firebase AI Logic hybrid inference as part of the solution?"
+Chalk Ticket turns an alteration tailor's fitting note into a checked job ticket. Every model call goes through
+Firebase AI Logic, and each feature has its own mode. The note is read in
+small parts with PREFER_ON_DEVICE. When the device has no model, the whole note is read ONLY_IN_CLOUD after the tailor
+sees what goes up. A second reader, a different cloud model, runs ONLY_IN_CLOUD before approval. The price list import
+runs ONLY_IN_CLOUD. The customer copy in Spanish or French runs PREFER_IN_CLOUD, or ONLY_ON_DEVICE when the shop turns
+on "Device model only". Each line shows which side read it, from the SDK's own `inferenceSource` on the web and Android
+and `modelVersion` on iPhone. Plain code checks every line: its quote must be in the note, a line twice is dropped, and
+each dropped line is listed with why. App Check guards every cloud call: on 18 Nov a call with no token got HTTP 401
+and a call with a token got HTTP 200. Sign in is quiet and anonymous, Cloud Firestore keeps tickets with no signal,
+and Remote Config holds the model names. Proof: 33 of 33 Firestore rules tests pass, and 29 of them fail against a
+rules file that allows everything; 471 web, 12 browser and 247 Android tests pass.
 
-**Design:** “Does the project deliver a complete, coherent product experience, not just a technical proof of concept?”
+**Design:** "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?"
+It is a full shop tool. A work queue, a ticket for each garment, a note for each fitting, a review screen with each
+line beside the words it came from, a compare view between fittings, an approval sheet, a printed ticket, prices,
+pickup, history, customers and settings. Each problem shows as a pin with one tap answers. Approving a cut is a held
+press. 100 web screen pictures, at phone and desktop sizes, are in the repo under `captures/web/`. An outside judge
+walk followed the testing steps word for word and passed all 9, on a computer and on a phone, with the first lines
+back in 5.5 to 12.7 seconds and no errors.
 
-Built now: the logic behind every screen of the shop flow: reading a note, pins with one tap answers, the state of a
-ticket across fittings, prices, the approval checks, the job ticket's words and its short code.
-**To be filled:** the screens on each platform, the gallery pictures and the film times.
+**Potential Impact:** "Does the project make a credible, specific case for solving a real problem for a real audience, and does the solution address it based on what's demonstrated?"
+A wrong cut cannot be undone. In a New Zealand Disputes Tribunal case, a shop cut 6 cm off a new kilt while hemming
+it. The tribunal found "it was the shop's responsibility to make it clear that the hem would be cut", and ordered the
+shop to pay NZ$182.50 ([[2018] NZDT 1481](https://www.justice.govt.nz/assets/ZC-v-NU-Ltd-2018-NZDT-1481-2-August-2018.pdf), 2 August 2018). Fewer hands do the work: the Associated Press reported "fewer
+than 17,000 tailors, custom sewers and dressmakers working in business establishments nationwide" in the United
+States, "a 30% decline from a decade earlier" ([Associated Press via WTOP](https://wtop.com/fashion/2026/04/tailors-and-dressmakers-retire-their-pincushions-as-us-demand-for-skilled-sewers-grows/), 6 April 2026). Chalk Ticket makes every shortening order say cut or
+turn up before approval, and pins a unit that changed since the last fitting.
 
-**Potential Impact:** “Does the project make a credible, specific case for solving a real problem for a real audience, and does the solution address it based on what's demonstrated?”
-
-Chalk Ticket is for alteration tailors who work from short fitting notes. Built now: every shortening order needs a
-fresh choice to cut or to turn up and keep the cloth before it can be approved (`shared/logic/approve.ts`), and a
-change from centimetres to inches on a part measured before stops the fitting until the tailor answers
-(`shared/logic/pins.ts`, rule R5).
-**To be filled:** the film time of the unit catch, and whether a working tailor has tried it.
-
-**Quality of the Idea:** “Is this a creative, non-obvious use of Firebase AI Logic, and does the team show genuine understanding of the problem space?”
-
-The model never decides a measurement. It only finds the tailor's own words and sorts them. Built now: each line keeps
-the place in the note it came from; code tells a new total from an additional change and asks when the note does not
-say (rule R9); the wearer's left and right are kept apart, and a left and right that differ are asked about once
-(rule R10). Code owns the units, the sides, the order of fittings and the sums. The tailor owns the cut.
+**Quality of the Idea:** "Is this a creative, non-obvious use of Firebase AI Logic, and does the team show genuine understanding of the problem space?"
+Most hybrid apps put the device first for privacy alone. Here the device is first because the note is written at the
+fitting, where signal is weak and a mistake costs the most. The cloud is the second pair of eyes before the cut. The
+model never decides a measurement. It only finds the tailor's own words and sorts them. Code owns the units, the
+wearer's left and right, the order of fittings and the sums. A new total and an added change are kept apart. The
+tailor owns the cut.
 
 ## What it does
 
