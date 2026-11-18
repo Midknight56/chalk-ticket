@@ -1,8 +1,55 @@
 # Privacy
 
-Chalk Ticket counts how many times each act below happened. That is all it counts. It uses no analytics library.
+Chalk Ticket keeps your shop's work on your device and in your own account. This page lists every record it keeps,
+every field in it, where it is kept, and where the cloud parts run. It also lists the only counts the app makes.
 
-## What is kept
+## Your account
+
+The app signs you in with a guest account through Firebase Authentication the first time it opens. If you link a
+Google account, Firebase keeps that account's email address and name so you can sign in again. Only you can read or
+change your records: the database rules allow each account to reach only its own records.
+
+## Every record and field
+
+| Record | Where | Fields |
+| --- | --- | --- |
+| Your shop settings: name, unit, money, tax and rush, and the switches. (`shop`) | This device and your account, at `shops/{your account}` | `schemaVersion`, `shopId`, `shopName`, `unit`, `currency`, `taxPct`, `rushPct`, `deviceOnly`, `secondReader`, `shareUsage`, `printName`, `deleting`, `createdAt`, `updatedAt` |
+| One garment's ticket. `customerRef` points to a customer on this device; it holds no name. (`ticket`) | This device and your account, at `shops/{your account}/tickets/{ticket}` | `schemaVersion`, `id`, `number`, `garment`, `label`, `dueDate`, `rush`, `state`, `fittingCount`, `currentVersion`, `approvedFittingSeq`, `stale`, `openPins`, `remarks`, `allowances`, `cutChoices`, `paidMinor`, `pickedUpAt`, `customerRef`, `previousTicketId`, `workVersionId`, `currentVersionId`, `createdAt`, `updatedAt`, `createdOn` |
+| One fitting. `noteText` is the note you typed. `lines` holds line records. (`fitting`) | This device and your account, at `.../tickets/{ticket}/fittings/{fitting}` | `schemaVersion`, `id`, `seq`, `basedOn`, `mergedFrom`, `noteText`, `readBy`, `readAt`, `status`, `lines`, `remarks`, `dropped`, `removedKeys`, `asymOk`, `secondReader`, `review`, `createdOn`, `confirmedAt`, `createdAt`, `updatedAt` |
+| One alteration line, with the words it came from (`inputText`, `quote`). (`line`) | Inside a fitting or a version (`lines`) | `id`, `part`, `op`, `side`, `amount`, `inputText`, `valueConfirmed`, `nm`, `unit`, `basis`, `basisResolved`, `quote`, `quoteStart`, `quoteEnd`, `remark`, `unitConfirmed`, `rangeConfirmed`, `partConfirmed`, `meaningConfirmed`, `allowanceNoticeOk`, `cancelTargets`, `extent`, `measurementScope`, `sourceClauseIds`, `status`, `origin` |
+| Which words of the note each line came from. `noteDigest` is a hash, not the note. (`source-review`) | Inside a fitting (`review`) | `noteDigest`, `clauses` |
+| An approved price. It never changes after approval. (`version`) | This device and your account, at `.../tickets/{ticket}/versions/{version}` | `schemaVersion`, `id`, `n`, `fittingId`, `basedOnVersion`, `fittingSeq`, `lines`, `remarks`, `currency`, `taxPct`, `rushPct`, `subtotalMinor`, `rushMinor`, `taxMinor`, `totalMinor`, `customerAgreedAt`, `secondReader`, `code`, `ticketSnapshot`, `approvalDigest`, `approvedAt`, `approvedOn` |
+| What the printed ticket shows at approval. (`ticket-print-snapshot`) | Inside a version (`ticketSnapshot`) | `number`, `garment`, `label`, `dueDate`, `rush`, `shopName` |
+| One price in your price list. (`price-row`) | This device and your account, at `shops/{your account}/priceRows/{row}` | `schemaVersion`, `id`, `label`, `garment`, `part`, `op`, `priceMinor`, `currency`, `chargeScope`, `quote`, `importId`, `origin`, `createdAt`, `updatedAt` |
+| A customer's name, phone and email. (`customer`) | This device only. Never sent to your account or to the cloud. In a backup file only when you tick the box | `id`, `name`, `phone`, `email`, `createdAt`, `updatedAt` |
+| A cloud request that waits for signal or for its turn. `deviceId` is a random id for this install, so two devices do not run the same request. (`job`) | Your account, at `shops/{your account}/jobs/{job}` | `id`, `kind`, `feature`, `status`, `attempts`, `modelIndex`, `quotaHits`, `nextTryAt`, `claimedBy`, `claimUntil`, `deviceId`, `payload`, `payloadRef`, `bytes`, `lastError`, `result`, `createdAt`, `updatedAt` |
+| One row for each model call: which side answered, how long it took, how many bytes went up. No prompt and no answer text. (`ledger-entry`) | Your account, at `shops/{your account}/aiRuns/{run}` | `id`, `feature`, `source`, `ok`, `rejectReason`, `failure`, `modelName`, `ms`, `bytesUp`, `at` |
+| The usage counts (below). (`usage`) | Your account, at `shops/{your account}/usage/{year and month}` | `schemaVersion`, `month`, `platform`, `counts` |
+| Made by Delete my data. It stops an old device from putting deleted data back. (`account-deletion`) | Your account, at `accountDeletions/{your account}` | `schemaVersion`, `state`, `startedAt`, `finishedAt` |
+| This install's settings. `consents` holds payload-consent records. `lastPayload` is the last words sent to the cloud, shown in See what goes up. (`device`) | This device only | `schemaVersion`, `deviceId`, `workspaceId`, `tourDone`, `skipPreview`, `consents`, `lastPayload` |
+| Your yes to one What goes up sheet. The digests are hashes, not the words. (`payload-consent`) | This device only, inside the device record (`consents`) | `id`, `uid`, `feature`, `inputDigest`, `payloadDigest`, `approvedAt`, `revoked` |
+| A backup of your shop. Customers only when you tick the box. (`backup`) | A file you save, where you put it | `schemaVersion`, `app`, `exportedAt`, `includesCustomers`, `shop`, `tickets`, `priceRows`, `customers` |
+
+Customer names, phones and emails never leave the device, except in a backup file you save with the box ticked.
+
+## Where the cloud parts run
+
+- Your records in your account are kept in Cloud Firestore in Google's `nam5` location (several data centers in the
+  United States).
+- A note, a price list or a customer copy is read in the cloud only when this device has no model of its own, you have
+  signal, and you said yes on the **What goes up** sheet, which shows the exact words first. Settings, Device model
+  only turns the cloud off.
+- The cloud model is Google's Gemini through Firebase AI Logic and the Gemini Developer API. The app may call only
+  these models: `gemini-3.5-flash-lite`, `gemini-4-hydrogen`, `gemini-3.8-flash`.
+  The Gemini Developer API has no location setting: Google sends each request to an available model anywhere in its
+  global pool (https://firebase.google.com/docs/ai-logic/locations, read 18 Nov 2026).
+- The app uses the free tier. It shows this warning before you use the cloud: "Cloud model terms: text sent to the
+  free cloud tier may be used by Google to improve its products. Check every request before you send it."
+- The cloud steps are on only in the United States, Canada, Australia, New Zealand and Jamaica, for shop owners aged
+  18 or over. Elsewhere the app reads on the device or by hand.
+- Firebase App Check checks that each cloud call comes from this app. On the web it uses reCAPTCHA Enterprise.
+
+## What the usage counts keep
 
 One document a month in your own account, at `shops/{your account}/usage/{year and month}`, for example
 `2026-11`. It holds:
@@ -14,7 +61,7 @@ One document a month in your own account, at `shops/{your account}/usage/{year a
 The app adds to the counts at most once a minute, and when you leave the page. At most 999 are added to one name at
 a time.
 
-## What is never kept
+## What the usage counts never hold
 
 No names. No phone numbers or emails. No notes, lines, prices or ticket numbers. No free text. No device id. No time
 of day. No parameter of any kind goes with a count.
