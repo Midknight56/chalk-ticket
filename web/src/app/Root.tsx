@@ -20,6 +20,7 @@ import { S16About } from '../screens/S16About';
 import { S17WhatGoesUp } from '../screens/S17WhatGoesUp';
 import { S18CustomerCopy } from '../screens/S18CustomerCopy';
 import { S19Customers } from '../screens/S19Customers';
+import { S20Choose } from '../screens/S20Choose';
 import { More } from '../screens/More';
 import { WhatGoesUp } from '../screens/S17WhatGoesUp';
 
@@ -29,6 +30,7 @@ const ROUTES: [string, Screen][] = [
   ['/queue', S02Queue],
   ['/new', S03NewTicket],
   ['/t/:id/edit', S03NewTicket],
+  ['/t/:id/choose', S20Choose],
   ['/t/:id', S04Ticket],
   ['/t/:id/note/:fid', S05Note],
   ['/t/:id/review/:fid', S06Review],
