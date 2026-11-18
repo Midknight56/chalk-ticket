@@ -1,0 +1,30 @@
+{
+  "id": "g44",
+  "garment": "jacket",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten sleeves 2 cm, do not touch the cuffs.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "both",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

@@ -94,11 +94,21 @@ G['g40'] = ('dress', None, [F('Wants it Friday. Bring the belt.', [], ['R6'], bo
 SLEEVES = 'sleeves up 1.5 both, keep buttons'
 SLEEVE_LINE = L('sleeve_hem', 'shorten', 'both', 1.5, 'none', U, 'sleeves up 1.5 both')
 W = lambda part, op: {'part': part, 'op': op, 'side': 'both', 'amount': 1.5, 'unit': 'none', 'basis': U, 'quote': 'sleeves up 1.5 both'}
-# "keep" is a negation word in the same clause (the comma does not split it), so R21 still asks: the safer reading.
-G['g41'] = ('jacket', None, [F(SLEEVES, [SLEEVE_LINE], ['R3', 'R21'], wire=[W('sleeve_width', 'shorten')])])
-G['g42'] = ('jacket', None, [F(SLEEVES, [SLEEVE_LINE], ['R3', 'R21'], wire=[W('sleeve_hem', 'lengthen')])])
+# Decision D10: "keep buttons" names the buttons, so it does not negate the sleeve line: no R21.
+G['g41'] = ('jacket', None, [F(SLEEVES, [SLEEVE_LINE], ['R3'], wire=[W('sleeve_width', 'shorten')])])
+G['g42'] = ('jacket', None, [F(SLEEVES, [SLEEVE_LINE], ['R3'], wire=[W('sleeve_hem', 'lengthen')])])
 # Without "keep buttons" the words settle the op, so no R21: the pin fires only when the words do not settle it.
 G['g43'] = ('jacket', None, [F('sleeves up 1.5 both', [SLEEVE_LINE], ['R3'], wire=[W('sleeve_hem', 'lengthen')])])
+# Decision D10: a negation word counts only in its own piece of the clause (cut at a comma, a semicolon, "and", "but"),
+# and only for the part that piece names; a piece that names no part still counts for every line (the safer reading).
+G['g44'] = ('jacket', None, [F('Shorten sleeves 2 cm, do not touch the cuffs.', [
+    L('sleeve_hem', 'shorten', 'both', 2, 'cm', U, 'Shorten sleeves 2 cm')])])
+G['g45'] = ('trousers', None, [F('Leave the waist, take in seat 1 cm.', [
+    L('seat', 'take_in', 'none', 1, 'cm', U, 'take in seat 1 cm')], ['R6'], boxed=1)])
+G['g46'] = ('jacket', None, [F('Shorten sleeves 2 cm, keep the sleeves as they are.', [
+    L('sleeve_hem', 'shorten', 'both', 2, 'cm', U, 'Shorten sleeves 2 cm')], ['R21'], answers={'R21': 'Shorten'})])
+G['g47'] = ('skirt', None, [F('Shorten hem 2 cm, but not yet.', [
+    L('hem', 'shorten', 'none', 2, 'cm', U, 'Shorten hem 2 cm')], ['R21'], answers={'R21': 'Shorten'})])
 
 os.makedirs(f'{ROOT}/golden', exist_ok=True); os.makedirs(f'{ROOT}/model-answers', exist_ok=True)
 for gid, (garment, customer, fits) in G.items():

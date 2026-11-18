@@ -1,7 +1,7 @@
 // T-08 to T-12 and R-01 to R-12 (spec 6f, 16.A1b, 16.A1 step 10). Fixture: shared/fixtures/pins.json.
 import { describe, expect, it } from 'vitest';
 import fx from '../fixtures/pins.json';
-import { pinsFor, asymDigest, type PinInput } from './pins';
+import { pinsFor, asymDigest, negatedFor, type PinInput } from './pins';
 import { splitClauses } from './chunk';
 import { sha256Hex } from './digest';
 import type { Fitting, Line } from './types';
@@ -57,5 +57,20 @@ describe('pinsFor', () => {
   });
   it('the asym digest is SHA-256 of part|family|left|right', () => {
     expect(asymDigest('leg_hem', 'LENGTH', -15000000, -20000000)).toBe(sha256Hex('leg_hem|LENGTH|-15000000|-20000000'));
+  });
+});
+
+describe('D10: a negation word counts only in its own piece and for the part it names', () => {
+  const seat = { quote: 'take in seat 1 cm', part: 'seat' as const };
+  const sleeve = { quote: 'sleeves up 1.5 both', part: 'sleeve_hem' as const };
+  it('a piece that names another part does not negate the line', () => {
+    expect(negatedFor(sleeve, 'sleeves up 1.5 both, keep buttons')).toBe(false);
+    expect(negatedFor(sleeve, 'shorten sleeves 2 cm, do not touch the cuffs')).toBe(false);
+    expect(negatedFor(seat, 'take in seat 1 cm and keep the waistband')).toBe(false);
+  });
+  it('a piece that names this part, or no part, or the quote itself, still negates', () => {
+    expect(negatedFor(sleeve, 'sleeves up 1.5 both, keep the sleeves as they are')).toBe(true);
+    expect(negatedFor(seat, 'take in seat 1 cm, but not yet')).toBe(true);
+    expect(negatedFor({ quote: 'do not shorten the right sleeve', part: 'sleeve_hem' }, 'do not shorten the right sleeve')).toBe(true);
   });
 });

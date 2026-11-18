@@ -1,0 +1,34 @@
+{
+  "id": "g46",
+  "garment": "jacket",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten sleeves 2 cm, keep the sleeves as they are.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "both",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R21"
+        ],
+        "boxed": 0
+      },
+      "answers": {
+        "R21": "Shorten"
+      }
+    }
+  ]
+}
