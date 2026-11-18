@@ -607,21 +607,18 @@ class Core(env0: Env) {
         }
     }
 
-    private fun earlierLines(ticketId: String, cap: Int, uptoSeq: Int? = null): String {
-        val lines = state(ticketId, uptoSeq).lines.takeLast(cap)
-        if (lines.isEmpty()) return "none"
-        return lines.joinToString("\n") { l ->
-            // Spec line 1315: `part op side amount unit`, the unit once (showNm gives the number only).
-            val amount = l.nm?.let { com.midknightltd.chalkticket.logic.Units.showNm(it, unit).text } ?: ""
-            listOf(l.part.name, l.op.name, l.side.name, amount, if (amount.isEmpty()) "" else unit.word).filter { it.isNotEmpty() }.joinToString(" ")
-        }
-    }
+    /** Spec line 1315: the chunk's own parts first, then the newest others (logic/Earlier.kt, shared fixture). */
+    private fun earlierLines(ticketId: String, chunk: String, cap: Int, uptoSeq: Int? = null): String =
+        com.midknightltd.chalkticket.logic.Earlier.text(
+            state(ticketId, uptoSeq).lines.map { com.midknightltd.chalkticket.logic.Earlier.Row(it.part.name, it.op.name, it.side.name, it.nm) },
+            chunk, cap, unit,
+        )
 
     fun promptFor(ticketId: String, text: String, small: Boolean, uptoSeq: Int? = null): String {
         val garment = ws.value.tickets[ticketId]?.garment ?: "other"
         return Shared.text("prompts/read.txt")
             .replace("{GARMENT}", garment)
-            .replace("{EARLIER}", earlierLines(ticketId, if (small) 4 else 12, uptoSeq))
+            .replace("{EARLIER}", earlierLines(ticketId, text, if (small) com.midknightltd.chalkticket.logic.Earlier.SMALL else com.midknightltd.chalkticket.logic.Earlier.WHOLE, uptoSeq))
             .replace("{TEXT}", text)
     }
 
