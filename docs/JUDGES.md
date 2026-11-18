@@ -9,7 +9,7 @@ with a held press and print the ticket.
 ## Open it
 
 - Web: `https://chalk-ticket-mk.web.app` in Chrome on a computer. **OWED: the site is not live yet.**
-- Android: **OWED: the test build link.**
+- Android: `chalk-ticket.apk` on an Android phone (Android 8 or newer). See **Install on Android** below. **OWED: the download link.**
 - iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
   this app.
 
@@ -17,6 +17,19 @@ with a held press and print the ticket.
 
 None. The app signs you in by itself with a guest account the first time it opens. It needs no password, payment or
 key.
+
+## Install on Android
+
+1. Download `chalk-ticket.apk` on the phone. Open it from the download notice, or from **Files**, **Downloads**.
+2. Android says "For your security, your phone currently isn't allowed to install unknown apps from this source."
+   Press **Settings**, turn on **Allow from this source**, then go back. Some phone makers word this a little
+   differently.
+3. "Do you want to install this app?" Press **Install**.
+4. "App installed." Press **Open**.
+5. The first card reads "Type the fitting note. The phone reads it." The test steps below are the same on Android.
+
+The cloud steps check that the app runs on a real phone with Google Play services (Firebase App Check with Play
+Integrity). They do not run on an Android emulator. Everything on the phone itself still works there.
 
 ## Test steps (web)
 
@@ -64,7 +77,7 @@ The cloud steps are on in the United States, Canada, Australia, New Zealand and 
 
 ## Android and iPhone
 
-- Android: **OWED.** The Android code is not on GitHub yet. On a phone on Google's Gemini Nano list the model screen
+- Android: On a phone on Google's Gemini Nano list the model screen
   says the phone can read notes by itself; on any other phone it says "This phone is not on the list for Gemini
   Nano." and notes are read in the cloud.
 - iPhone: **OWED: the TestFlight link.** On an iPhone with Apple Intelligence the note is read on the phone. If it is
