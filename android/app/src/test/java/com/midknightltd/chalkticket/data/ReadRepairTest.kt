@@ -52,20 +52,27 @@ class ReadRepairTest {
         for (f in listOf(Features.SECOND, Features.PRICES, Features.COPY)) assertEquals(null, w.core.repairShown(f), f)
     }
 
-    private fun failed(message: String, cause: Throwable? = null) =
-        RunResult.Failed(KitFailure(FailureKind.BAD_OUTPUT, message, cause), emptyList()).map { it } as Mapped.Failed
+    /** The answer Firebase AI throws when it stops generating; the kit reads the class name and the reason. */
+    private class ResponseStoppedException(m: String) : RuntimeException(m)
+
+    /** A thrown error as the router hands it on: classified by the kit (Failures.classify), then mapped by the app. */
+    private fun failed(error: Throwable) =
+        RunResult.Failed(com.midknightltd.hybridkit.core.Failures.classify(error), emptyList()).map { it } as Mapped.Failed
 
     /** Spec line 3815: a safety refusal or unsupported input opens manual work. It is not asked again or repaired. */
     @Test fun aRefusalIsNotAskedAgainButABrokenAnswerIs() {
         for (reason in listOf("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "LANGUAGE")) {
-            val stop = failed("Content generation stopped. Reason: $reason")
-            assertTrue(stop.refused, reason)
+            val stop = failed(ResponseStoppedException("Content generation stopped. Reason: $reason"))
+            assertEquals(FailureKind.GUARDRAIL, stop.kind, reason)
             assertFalse(stop.askAgain, reason)
         }
-        assertTrue(failed("wrapped", RuntimeException("Content generation stopped. Reason: SAFETY")).refused, "found in the cause")
-        for (m in listOf("the answer is not JSON", "the answer does not fit the type", "Content generation stopped. Reason: MAX_TOKENS")) {
-            val bad = failed(m)
-            assertFalse(bad.refused, m)
+        val wrapped = failed(RuntimeException("wrapped", ResponseStoppedException("Content generation stopped. Reason: SAFETY")))
+        assertEquals(FailureKind.GUARDRAIL, wrapped.kind, "found in the cause")
+        val cut = failed(ResponseStoppedException("Content generation stopped. Reason: MAX_TOKENS"))
+        assertEquals(FailureKind.BAD_OUTPUT, cut.kind, "a cut off answer is broken, not refused")
+        assertTrue(cut.askAgain)
+        for (m in listOf("the answer is not JSON", "the answer does not fit the type")) {
+            val bad = RunResult.Failed(KitFailure(FailureKind.BAD_OUTPUT, m, null), emptyList()).map { it } as Mapped.Failed
             assertTrue(bad.askAgain, m)
         }
     }

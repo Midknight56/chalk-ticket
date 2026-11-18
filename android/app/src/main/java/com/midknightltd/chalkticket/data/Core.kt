@@ -914,17 +914,14 @@ sealed interface Mapped<out T> {
     data class Ok<T>(val value: T, val side: Side, val model: String?) : Mapped<T>
     /**
      * [retryAfterMs]: the wait a 429 asked for ("Please retry in 11h24m"), or null.
-     * [refused]: the model stopped for safety, blocked words, personal data, recitation or an unsupported language
-     * (spec line 3815). Such a stop opens manual work: it is never asked again or repaired.
+     * A refusal (safety, blocked words, personal data, recitation, an unsupported language; spec line 3815) comes from
+     * the kit as [FailureKind.GUARDRAIL]. It opens manual work: it is never asked again or repaired.
      */
-    data class Failed(val kind: FailureKind, val retryAfterMs: Long? = null, val refused: Boolean = false) : Mapped<Nothing> {
-        /** Spec 5c: a broken answer (not a refusal) is asked once more. */
-        val askAgain: Boolean get() = kind == FailureKind.BAD_OUTPUT && !refused
+    data class Failed(val kind: FailureKind, val retryAfterMs: Long? = null) : Mapped<Nothing> {
+        /** Spec 5c: a broken answer is asked once more. A refusal is GUARDRAIL, never BAD_OUTPUT, so it is not. */
+        val askAgain: Boolean get() = kind == FailureKind.BAD_OUTPUT
     }
 }
-
-/** Firebase AI's ResponseStoppedException says "Content generation stopped. Reason: <FinishReason>". */
-private val REFUSAL = Regex("""Reason: (SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|LANGUAGE)\b""")
 
 /** A list over the shared cap is a bad answer, as the full schema says (the model schema leaves the cap out). */
 fun <T> Mapped<List<T>>.capped(max: Int): Mapped<List<T>> =
@@ -937,7 +934,6 @@ fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
             "${failure.kind.word} http=${failure.httpStatus} tried=$triedModels | " +
                 generateSequence(failure as Throwable) { it.cause }.take(6).joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message?.take(300)}" },
         )
-        val refused = generateSequence(failure as Throwable) { it.cause }.take(6).any { REFUSAL.containsMatchIn(it.message.orEmpty()) }
-        Mapped.Failed(failure.kind, failure.retryAfterMs, refused)
+        Mapped.Failed(failure.kind, failure.retryAfterMs)
     }
 }
