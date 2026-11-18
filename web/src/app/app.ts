@@ -58,6 +58,8 @@ export interface App {
   /** Cloud steps offered here (Remote Config cloud_enabled for this region). */
   cloudAllowed: Signal<boolean>;
   ai: Signal<AiHooks | null>;
+  /** "Search all tickets" with signal: adds the account's matching tickets this device lacks. Set once Firebase starts. */
+  searchAccount?: (search: string) => Promise<void>;
   /** Versions approved with no signal, not yet checked against other devices (16.A9 step 7). This browser only. */
   offlineApprovals: Signal<string[]>;
   /** After an approval: remembers it when there is no signal now. */

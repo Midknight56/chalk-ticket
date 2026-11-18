@@ -9,7 +9,7 @@ import { createSync, type Remote } from '../data/sync';
 import { createFirebaseBackend } from '@kit/index';
 import { startAi, DEFAULTS } from '../ai/setup';
 import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
-import { createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
+import { addMissing, createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
 import { eraseAccount, usageFields } from '../data/cloudDocs';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from '../data/types';
 import { countedDelete, wipeThisDevice, type App } from './app';
@@ -92,6 +92,18 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     }
     return { shop: shopDoc.exists() ? fromCloud<Shop>(shopDoc.data()) : null, tickets, fittings, versions, priceRows: await all<PriceRow>(`${base}/priceRows`) };
   }
+  // "Search all tickets" with signal (16.A15 S2): the account's matching tickets this device lacks come down.
+  app.searchAccount = async (search) => {
+    const uid = kit.currentUser()?.uid;
+    if (!uid) return;
+    const base = `shops/${uid}/tickets`;
+    const all = async <T,>(path: string) => (await getDocs(collection(kit.db, path))).docs.map((d) => fromCloud<T>(d.data()));
+    await addMissing(app.repo, search, {
+      tickets: () => all<Ticket>(base),
+      fittings: (id) => all<FittingRec>(`${base}/${id}/fittings`),
+      versions: (id) => all<VersionRec>(`${base}/${id}/versions`),
+    });
+  };
   // S15 Account: the Google address once linked, and "Sign out" (spec line 3501: jobs pause, listeners stop).
   const accountOf = (u: User | null) => (u ? { email: u.providerData.find((p) => p.providerId === 'google.com')?.email ?? null } : null);
   onAuthStateChanged(kit.auth, (u) => { app.account.value = accountOf(u); });
