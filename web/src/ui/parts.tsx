@@ -81,17 +81,19 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const ref = useRef<HTMLDivElement>(null);
   const [layer] = useState(() => { const d = document.createElement('div'); d.className = 'layer'; return d; });
   useLayoutEffect(() => {
+    // Keep the opener before the layers below go inert (inert takes focus off it); focus goes back to it on close,
+    // after the layer below is live again.
+    const prev = document.activeElement as HTMLElement | null;
     document.body.appendChild(layer);
     layers.push(layer);
     setInert();
-    return () => { layers.splice(layers.indexOf(layer), 1); layer.remove(); setInert(); };
+    return () => { layers.splice(layers.indexOf(layer), 1); layer.remove(); setInert(); if (prev?.isConnected) prev.focus(); };
   }, []);
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus();
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && layers[layers.length - 1] === layer) onClose(); };
     window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('keydown', key); prev?.focus?.(); };
+    return () => { window.removeEventListener('keydown', key); };
   }, []);
   return createPortal(
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>

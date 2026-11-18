@@ -104,7 +104,7 @@ export function S13Prices() {
         {rows.length === 0 ? <Empty><p>{t('s13.empty')}</p></Empty> : (
           <div class="table-wrap">
             <table class="price-table">
-              <thead><tr>{cols.map(([k, s], i) => <th key={k} class={i > 0 && i < cols.length - 1 ? 'wide-col' : undefined}><button type="button" class="btn link" aria-sort={sort === k ? 'ascending' : 'none'} onClick={() => setSort(k)}>{t(s)}</button></th>)}</tr></thead>
+              <thead><tr>{cols.map(([k, s], i) => <th key={k} class={i > 0 && i < cols.length - 1 ? 'wide-col' : undefined} aria-sort={sort === k ? 'ascending' : 'none'}><button type="button" class="btn link" onClick={() => setSort(k)}>{t(s)}</button></th>)}</tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.id} data-testid="price-row" class="clickable" onClick={() => setEdit(r)}>
                   <td><button type="button" class="btn link cell-link" onClick={(e) => { e.stopPropagation(); setEdit(r); }}>{r.label}</button>
