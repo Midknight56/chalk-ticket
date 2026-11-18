@@ -49,4 +49,27 @@ describe('the local workspace database', () => {
     const store = await openLocalStore(idb);
     expect(await store.get('shop')).toEqual({ name: 'New' });
   });
+
+  it('keeps the old database whole when a moved record does not read back the same', async () => {
+    const idb = new IDBFactory();
+    await plantOld(idb, { shop: { name: 'Stone' }, 'ticket/t1': { id: 't1' } });
+    // A store that loses one write without saying so.
+    const lossy = (x: IDBFactory) => { const s = createIdbStore('chalk-local', 'workspace', x); return { ...s, set: async (k: string, v: unknown) => { if (k !== 'ticket/t1') await s.set(k, v); } }; };
+    await expect(openLocalStore(idb, lossy)).rejects.toThrow();
+    expect(await names(idb)).toEqual(['chalk-local', 'chalk-ticket']);
+    expect(await openLocalStore(idb).then((s) => s.get('ticket/t1'))).toEqual({ id: 't1' });
+    expect(await names(idb)).toEqual(['chalk-local']);
+  });
+
+  it('a tab closed halfway leaves the old database whole, and the next load finishes the move', async () => {
+    const idb = new IDBFactory();
+    await plantOld(idb, { a: 1, b: 2, c: 3 });
+    let n = 0;
+    const closes = (x: IDBFactory) => { const s = createIdbStore('chalk-local', 'workspace', x); return { ...s, set: async (k: string, v: unknown) => { if (++n === 2) throw new Error('tab closed'); await s.set(k, v); } }; };
+    await expect(openLocalStore(idb, closes)).rejects.toThrow('tab closed');
+    expect(await names(idb)).toEqual(['chalk-local', 'chalk-ticket']);
+    const store = await openLocalStore(idb);
+    expect((await store.keys()).sort()).toEqual(['a', 'b', 'c']);
+    expect(await names(idb)).toEqual(['chalk-local']);
+  });
 });
