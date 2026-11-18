@@ -325,6 +325,12 @@ fun SettingsScreen(core: Core, nav: Nav) {
     var deleteText by remember { mutableStateOf("") }
     var backupText by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    // Delete my data: "working" while it runs, "failed" when it stopped part way (shown under its row, as web does).
+    var deleteState by remember { mutableStateOf("idle") }
+    fun runDelete() {
+        deleteState = "working"
+        scope.launch { if (core.deleteMyData()) { deleteState = "idle"; nav.reset(Route.Tour) } else deleteState = "failed" }
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) message = if (core.saveBackup({ json -> context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }, includeCustomers)) S("common.done") else S("s15.backupFailed")
     }
@@ -421,7 +427,10 @@ fun SettingsScreen(core: Core, nav: Nav) {
         }
         NavRow(S("s15.clear"), { ask = "clear" })
         SwitchRow(S("s15.shareUsage"), shop.shareUsage, { on -> core.updateShop { it.copy(shareUsage = on) } })
-        NavRow(S("s15.delete"), { ask = "delete1" }, enabled = online, value = if (!online) S("common.needsSignal") else null)
+        NavRow(S("s15.delete"), { ask = "delete1" }, enabled = online && deleteState != "working", value = if (!online) S("common.needsSignal") else null)
+        if (deleteState == "failed") Band(S("s15.deleteNotDone"), Modifier.testTag("delete-not-done")) {
+            PaperButton(S("common.tryAgain"), { runDelete() }, enabled = online, danger = true)
+        }
         NavRow(S("s15.about"), { nav.go(Route.About) })
     }
     when (ask) {
@@ -431,7 +440,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         "delete2" -> androidx.compose.material3.AlertDialog(
             onDismissRequest = { ask = null }, containerColor = Tokens.paper,
             text = { InkField(deleteText, { deleteText = it }, S("s15.deleteAsk2"), tag = "deleteText") },
-            confirmButton = { TapeButton(S("s15.delete"), { ask = null; scope.launch { if (core.deleteMyData()) nav.reset(Route.Tour) else message = S("s15.deleteNotDone") } }, enabled = deleteText == "DELETE") },
+            confirmButton = { TapeButton(S("s15.delete"), { ask = null; runDelete() }, enabled = deleteText == "DELETE") },
             dismissButton = { PaperButton(S("common.cancel"), { ask = null }) },
         )
     }
