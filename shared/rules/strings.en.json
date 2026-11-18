@@ -410,6 +410,7 @@
   "s21.move": "Move tickets",
   "s21.movePreview": "{n} {n|ticket|tickets} will move.",
   "err.storage": "This device cannot save more data. Export a backup or free space.",
+  "err.load": "Your saved work on this device could not be read. Nothing was changed.",
   "err.serviceQuota": "Account sync is busy. Work is saved on this device.",
   "err.quota": "Waiting for the cloud",
   "err.offlineFirstVisit": "Open this page once with signal to use it offline.",
