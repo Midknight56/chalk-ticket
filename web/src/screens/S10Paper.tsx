@@ -1,6 +1,6 @@
 // S10. Job ticket: the paper that goes on the garment. Everything comes from the version, never the live ticket.
 import { useState } from 'preact/hooks';
-import { useApp } from '../app/app';
+import { printPage, useApp } from '../app/app';
 import { t } from '../strings';
 import { Empty, TopBar } from '../ui/parts';
 import { dueText, money, timeText } from '../ui/format';
@@ -71,8 +71,8 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
           {!a.online.value && <p class="err">{t('s10.offline')}</p>}
         </article>
         <div class="row no-print">
-          <button type="button" class="btn main" disabled={out} onClick={() => window.print()}>{t('common.print')}</button>
-          <button type="button" class="btn" disabled={out} onClick={() => window.print()}>{t('s10.pdf')}</button>
+          <button type="button" class="btn main" disabled={out} onClick={() => printPage(a)}>{t('common.print')}</button>
+          <button type="button" class="btn" disabled={out} onClick={() => printPage(a)}>{t('s10.pdf')}</button>
           {canShare && <button type="button" class="btn" onClick={() => navigator.share({ title: `${t('app.name')} ${s.number}`, text: v.lines.map((l) => l.sentence).join('\n') }).catch(() => {})}>{t('common.share')}</button>}
           {next && !out && (
             <button type="button" class="btn" onClick={() => (next[0] === 'pickup' ? a.go(`/t/${id}/pickup`) : a.work.setState(tk, next[0] as 'in_work' | 'ready'))}>{t(next[1])}</button>

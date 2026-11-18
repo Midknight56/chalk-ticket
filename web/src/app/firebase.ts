@@ -2,7 +2,7 @@
 // and Delete my data (16.A8). With no config in the build the app runs on the device only.
 import { initKit, type Kit } from '@kit/index';
 import { connectAuthEmulator, signOut } from 'firebase/auth';
-import { connectFirestoreEmulator, deleteDoc, doc, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocs, increment, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { effect } from '@preact/signals';
 import { createSync, type Remote } from '../data/sync';
 import { createFirebaseBackend } from '@kit/index';
@@ -47,6 +47,9 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
       if (!uid) return;
       (globalThis as { __chalkUid?: string }).__chalkUid = uid; // read by the e2e sign in check
       sync = createSync(app.repo, remote, uid, (c) => { app.sync.value = c; }, stamp);
+      // Usage counts (4h): names and whole counts only, merged into this month's document with increment.
+      app.usage.setWriter((month, incs) => setDoc(doc(kit.db, `shops/${uid}/usage/${month}`),
+        { schemaVersion: 1, month, platform: 'web', counts: Object.fromEntries(Object.entries(incs).map(([k, n]) => [k, increment(n)])) }, { merge: true }));
       if (app.repo.shop()) sync.start();
       else { const un = app.repo.subscribe(() => { if (app.repo.shop() && sync) { un(); sync.start(); } }); }
     } finally { starting = false; }
@@ -55,13 +58,23 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   // Model calls: AI Logic needs the anonymous sign in first (signed in users mode); a read starts from a tap.
   if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: createFirebaseBackend(kit.ai), source: kit.remoteSource(DEFAULTS) });
 
+  function linkCounted() {
+    app.usage.count('link_start');
+    void kit.linkGoogle().then((r) => { if (r.linked) app.usage.count('link_end'); else app.usage.count('link_fail'); })
+      .catch(() => { app.usage.count('link_fail'); });
+  }
   app.account.value = {
-    link: () => { void kit.linkGoogle(); },
-    useExisting: () => { void kit.linkGoogle(); },
+    link: () => linkCounted(),
+    useExisting: () => linkCounted(),
   };
 
   app.deleteAll = async () => {
+    app.usage.count('delete_start');
+    try { await deleteEverything(); } catch (e) { app.usage.count('delete_fail'); throw e; }
+  };
+  async function deleteEverything() {
     const uid = kit.currentUser()?.uid;
+    app.usage.setWriter(null);
     sync?.stop();
     sync = null;
     if (uid && app.online.value) {
@@ -74,12 +87,14 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
         await deleteDoc(doc(kit.db, `${base}/tickets/${tk.id}`));
       }
       for (const p of app.repo.priceRows()) await deleteDoc(doc(kit.db, `${base}/priceRows/${p.id}`));
+      for (const m of (await getDocs(collection(kit.db, `${base}/usage`))).docs) await deleteDoc(m.ref);
       await deleteDoc(doc(kit.db, base));
       await updateDoc(doc(kit.db, `accountDeletions/${uid}`), { state: 'deleted', finishedAt: Timestamp.now() });
     }
     await app.repo.clear();
     await signOut(kit.auth).catch(() => undefined);
     app.sync.value = { kind: 'notYet' };
-  };
+    app.usage.count('delete_end');
+  }
   return kit;
 }

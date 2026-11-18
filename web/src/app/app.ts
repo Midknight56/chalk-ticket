@@ -2,6 +2,7 @@
 import { signal, type Signal } from '@preact/signals';
 import type { Repo } from '../data/repo';
 import type { Work } from '../data/work';
+import { createUsage, type Usage } from '../data/usage';
 
 export type ModelChip = { kind: 'ready' } | { kind: 'downloading'; pct?: number } | { kind: 'cloudOnly' } | { kind: 'deviceOnly' } | { kind: 'none' };
 /** What S0 shows: the device model's state on this browser. */
@@ -54,6 +55,8 @@ export interface App {
   lastPayload: Signal<{ text: string; at: string } | null>;
   /** The What goes up sheet waiting for an answer (16.A7): consent is bound to this exact text. */
   consent: Signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>;
+  /** Usage counts (4h): names only, held here, written by Firebase once signed in. */
+  usage: Usage;
   /** "Delete my data": every record here, and the account's copy once sync runs (16.A8). */
   deleteAll(): Promise<void>;
   go(path: string, replace?: boolean): void;
@@ -81,6 +84,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     account: signal<{ link(): void; useExisting(): void } | null>(null),
     lastPayload: signal<{ text: string; at: string } | null>(null),
     consent: signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
+    usage: createUsage({ enabled: () => repo.shop()?.shareUsage !== false, strict: import.meta.env.MODE !== 'production' }),
     async deleteAll() { await repo.clear(); },
     go(path, replace = false) {
       if (!replace && route.value !== path) stack.push(route.value);
@@ -95,8 +99,15 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
   };
   win.addEventListener('online', () => { a.online.value = true; });
   win.addEventListener('offline', () => { a.online.value = false; });
+  app?.usage.stop();
   app = a;
   return a;
+}
+
+/** Print or PDF: the browser's print, counted (4h). */
+export function printPage(a: App) {
+  a.usage.count('print_start');
+  try { window.print(); a.usage.count('print_end'); } catch { a.usage.count('print_fail'); }
 }
 
 export function useApp(): App {

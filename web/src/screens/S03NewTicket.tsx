@@ -1,5 +1,5 @@
 // S3. New ticket (and "Edit garment and due date" from S4).
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { GarmentIcon, Sheet, Switch, TopBar } from '../ui/parts';
@@ -19,6 +19,7 @@ export function S03NewTicket({ id }: { id?: string }) {
   const [cust, setCust] = useState({ name: '', phone: '', email: '' });
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!old) a.usage.count('ticket_new_start'); }, []);
 
   function onLabel(v: string) {
     setCut(v.length > 60 ? v.length : 0);
@@ -35,6 +36,7 @@ export function S03NewTicket({ id }: { id?: string }) {
         return;
       }
       const tk = await a.work.newTicket({ garment, label, dueDate: due, rush, number, ...(cust.name.trim() ? { customer: cust } : {}) });
+      a.usage.count('ticket_new_end');
       if (write) {
         const f = a.work.newFitting(tk, '');
         await a.work.saveFitting(tk, f);

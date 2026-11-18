@@ -1,5 +1,5 @@
 // S1. First run: three cards, then the unit and the money, then Start.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Ruler } from '../ui/parts';
@@ -15,12 +15,14 @@ export function S01FirstRun() {
   const [currency, setCurrency] = useState(deviceCurrency());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => { a.usage.count('tour_start'); }, []);
 
   async function start() {
     if (!unit) return;
     setBusy(true);
     try {
       await a.work.startShop({ unit, currency });
+      a.usage.count('tour_end');
       a.go('/model?first=1', true);
     } catch {
       setError(t('s1.error'));

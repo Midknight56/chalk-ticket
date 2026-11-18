@@ -69,10 +69,12 @@ export function S09Approve({ id }: { id: string }) {
 
   async function approve() {
     setError('');
+    a.usage.count('approve_start');
     try {
       const v = await a.work.approve(a.repo.ticket(id)!, a.work.approvalDraft(a.repo.ticket(id)!, prices), { agreed });
+      a.usage.count('approve_end');
       a.go(`/t/${id}/v/${v.id}`, true);
-    } catch { setError(t('s9.error')); }
+    } catch { a.usage.count('approve_fail'); setError(t('s9.error')); }
   }
 
   function savePrice(key: string) {

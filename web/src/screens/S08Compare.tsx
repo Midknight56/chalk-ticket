@@ -1,6 +1,6 @@
 // S8. Compare fittings: what changed between two fittings, with every unit change worked out.
 import { useState } from 'preact/hooks';
-import { useApp } from '../app/app';
+import { printPage, useApp } from '../app/app';
 import { t } from '../strings';
 import { Empty, TopBar } from '../ui/parts';
 import { compareRows, type CompareRow } from '../data/compare';
@@ -20,7 +20,7 @@ export function S08Compare({ id }: { id: string }) {
   return (
     <>
       <TopBar title={t('s8.title')} back={`/t/${id}`}>
-        <button type="button" class="btn no-print" onClick={() => window.print()}>{t('common.print')}</button>
+        <button type="button" class="btn no-print" onClick={() => printPage(a)}>{t('common.print')}</button>
       </TopBar>
       <div class="page">
         {confirmed.length < 2 ? <Empty><p>{t('s8.empty')}</p></Empty> : (
