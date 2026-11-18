@@ -58,7 +58,7 @@ step in plain words.
 | Read the fitting note | On the device first; the cloud only when the device has no model and the tailor allows it | `gemini-3.5-flash-lite` |
 | Second reader | Cloud, a different model from the first reader | `gemini-4-hydrogen` |
 | Price list import | Cloud (a long list is too large for the device model) | `gemini-3.5-flash-lite` |
-| Customer explanation in Spanish or French | On the device when it has the language, else the cloud | `gemini-3.5-flash-lite` |
+| Customer explanation in Spanish or French | The cloud first (PREFER_IN_CLOUD); on the device only when Settings, Device model only is on | `gemini-3.5-flash-lite` |
 | Units, sides, sums, prices, approval | Code only, on every platform | none |
 
 When a cloud model reaches its free daily limit, the next one in `model_step_down` is tried. The cloud is off by
@@ -74,7 +74,9 @@ default and turns on only after a fresh Remote Config fetch says so for the devi
 | Database rules and their tests | `firebase/firestore.rules`, `web/tests/rules/firestore.test.ts` |
 | Remote Config template | `firebase/remoteconfig.template.json` |
 | Allowed cloud models and free limits | `shared/rules/models.allow.json`, `docs/receipts/free-tier.md` |
-| Firebase AI Logic calls per platform | **To be filled** |
+| Firebase AI Logic calls, web | `web/kit/firebaseBackend.ts` (imports `firebase/ai`, reads `inferenceSource`); features in `web/src/ai/read.ts`, `copy.ts`, `prices.ts` |
+| Firebase AI Logic calls, Android | `android/kit/src/main/kotlin/com/midknightltd/hybridkit/ai/FirebaseEngine.kt`; features in `android/app/src/main/java/com/midknightltd/chalkticket/data/Core.kt` |
+| Firebase AI Logic calls, iPhone | `ios/Kit/Sources/HybridKitFirebase/FirebaseBackend.swift`; features in `ios/ChalkTicket/AI/ReadService.swift`, `CopyService.swift` |
 
 ## Run the tests
 
@@ -94,13 +96,38 @@ npm --prefix web run test:rules
 
 ## Run the app
 
-**To be filled** for web, Android and iPhone, each from a fresh clone with your own Firebase project.
+To test the finished app, follow `docs/JUDGES.md`. It needs no build and no login.
+
+To build it yourself you need your own Firebase project with Firebase AI Logic (Gemini Developer API), anonymous
+sign in, Cloud Firestore with `firebase/firestore.rules`, Remote Config from `firebase/remoteconfig.template.json`,
+and App Check (reCAPTCHA Enterprise on the web, Play Integrity on Android, App Attest on iPhone). The config files are
+never committed.
+
+- Web: put your web app config in `web/.env.local` as `VITE_FB_API_KEY`, `VITE_FB_AUTH_DOMAIN`, `VITE_FB_PROJECT_ID`,
+  `VITE_FB_STORAGE_BUCKET`, `VITE_FB_MESSAGING_SENDER_ID`, `VITE_FB_APP_ID` and `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`,
+  then run `npm --prefix web ci` and `npm --prefix web run dev`.
+- Android: put your `google-services.json` in `android/app/`, then run `./gradlew :app:installDebug` in `android/`
+  (JDK 17). A debug build uses the App Check debug provider: register its debug token in the Firebase console.
+- iPhone: on a Mac with Xcode, put your `GoogleService-Info.plist` in `ios/ChalkTicket/`, run `xcodegen` in `ios/`,
+  and open `ChalkTicket.xcodeproj`. It needs iOS 26 for Apple Foundation Models.
 
 ## Privacy
 
-Built now: the database refuses any top level field for a name, a phone or an email, and only the signed in owner can
-read or write a shop's records (rules tests `T-21` and the owner tests). **To be filled:** what stays on the device,
-what may go to the cloud, and the tests that prove it.
+The full policy is `PRIVACY.md`, also at /privacy on the site and behind Privacy on More. It lists every record,
+every field and where it is kept.
+
+- Stays on the device: customer names, phones and emails, and this install's settings. They go into a backup file
+  only when you tick the box.
+- May go to the cloud: a note, a price list or a customer copy, only when the device has no model of its own, there
+  is signal, and you said yes on the **What goes up** sheet, which shows the exact words first. Settings, Device model
+  only turns the cloud off.
+- Your account: tickets, fittings, prices and waiting cloud jobs, in Cloud Firestore. Only the signed in owner can
+  read or write them, and the database refuses any top level field for a name, a phone or an email (rules tests
+  `T-21` and the owner tests).
+
+Tests that prove it: `web/tests/unit/sync.test.ts` ("never the customer record", "sends only keys the rules allow"),
+`web/tests/unit/privacy-records.test.ts` (the policy names every stored record and field), `web/tests/unit/privacy.test.ts`
+(the usage counts hold no text, no id and no time), and the rules tests in `web/tests/rules/firestore.test.ts`.
 
 ## Cost
 
@@ -111,4 +138,4 @@ for the next day and the tailor goes on by hand.
 
 ## Licence
 
-Apache 2.0, see `LICENSE`. Notices for the libraries used: **To be filled** in `NOTICE`.
+Apache 2.0, see `LICENSE`. Notices for the libraries used, with their licences, are in `NOTICE`.
