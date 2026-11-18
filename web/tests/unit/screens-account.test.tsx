@@ -12,7 +12,7 @@ async function settingsWith(answer: LinkAnswer) {
     await w.newTicket({ garment: 'jacket', label: 'B', dueDate: '2026-11-21', rush: false });
   });
   const flow = createLinkFlow({
-    repo: b.repo, linkGoogle: async () => answer, signInWith: async () => null, readTree: async () => null,
+    repo: b.repo, linkGoogle: async () => answer, signInWith: async () => null, peekTree: async () => null,
     archive: async () => undefined, stopSync: () => undefined, startSync: () => undefined, count: () => undefined,
   });
   await act(async () => { b.app.link.value = flow; });

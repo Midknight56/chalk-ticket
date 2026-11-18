@@ -22,9 +22,10 @@ export interface ShopTree {
 export interface LinkDeps {
   repo: Repo;
   linkGoogle(): Promise<LinkAnswer>;
+  /** Reads the other account's shop without leaving this sign in. Null when the sign in or the read fails. */
+  peekTree(credential: unknown): Promise<ShopTree | null>;
   /** Signs in as the other account. Its user id, or null when that failed. */
   signInWith(credential: unknown): Promise<string | null>;
-  readTree(uid: string): Promise<ShopTree | null>;
   /** Keeps this device's tickets as a file before they leave the screen. */
   archive(json: string): Promise<void>;
   stopSync(): void;
@@ -76,10 +77,10 @@ export function createLinkFlow(d: LinkDeps) {
   const view = signal<LinkView>({ kind: 'idle' });
   let credential: unknown = null;
 
-  /** Signs in to the other account and reads its shop; null (and nothing changed here) when either fails. */
+  /** Reads the other shop first, then signs in to it; null (and nothing changed here) when either fails. */
   async function switchTo(): Promise<{ uid: string; tree: ShopTree } | null> {
-    const uid = await d.signInWith(credential).catch(() => null);
-    const tree = uid ? await d.readTree(uid).catch(() => null) : null;
+    const tree = await d.peekTree(credential).catch(() => null);
+    const uid = tree ? await d.signInWith(credential).catch(() => null) : null;
     if (!uid || !tree) { view.value = { kind: 'openFailed' }; d.count('link_fail'); return null; }
     return { uid, tree };
   }

@@ -42,7 +42,7 @@ function rig(answer: LinkAnswer, tree: ShopTree | null, o: { signInFails?: boole
       repo,
       linkGoogle: async () => answer,
       signInWith: async () => (o.signInFails ? null : 'uid-account'),
-      readTree: async (uid: string) => { log.push(`read ${uid}`); return tree; },
+      peekTree: async () => { log.push('peek'); return tree; },
       archive: async (json: string) => { archived.push(json); },
       stopSync: () => { log.push('stop sync'); },
       startSync: (uid: string) => { log.push(`start sync ${uid}`); },
@@ -121,7 +121,7 @@ describe('Link Google: the answers the person sees', () => {
     c.move();
     c.keep();
     expect(c.view.value).toEqual({ kind: 'inUse' });
-    const r = rig({ kind: 'inUse', credential: 'cred' }, null, { signInFails: true });
+    const r = rig({ kind: 'inUse', credential: 'cred' }, await accountTree(g.a), { signInFails: true });
     const f = createLinkFlow(r.deps(g.repo));
     await f.link();
     await f.openIt();
@@ -129,6 +129,12 @@ describe('Link Google: the answers the person sees', () => {
     expect(g.repo.tickets()).toHaveLength(2);
     expect(r.log).not.toContain('stop sync');
     expect(r.log).toContain('link_fail');
+    const n = rig({ kind: 'inUse', credential: 'cred' }, null);
+    const unread = createLinkFlow(n.deps(g.repo));
+    await unread.link();
+    await unread.confirmMove();
+    expect(unread.view.value).toEqual({ kind: 'openFailed' });
+    expect(g.repo.tickets()).toHaveLength(2);
   });
 
   it('cloud times come back as the ISO text the device store keeps', () => {

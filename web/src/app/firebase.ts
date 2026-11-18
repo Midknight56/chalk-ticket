@@ -1,8 +1,9 @@
 // Firebase for the web app: quiet anonymous sign in, App Check, Firestore sync of the device store, Link Google,
 // and Delete my data (16.A8). With no config in the build the app runs on the device only.
 import { initKit, type Kit } from '@kit/index';
-import { connectAuthEmulator, signInWithCredential, signOut, type AuthCredential } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, increment, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { deleteApp, initializeApp } from 'firebase/app';
+import { connectAuthEmulator, getAuth, signInWithCredential, signOut, type AuthCredential } from 'firebase/auth';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, increment, setDoc, Timestamp, updateDoc, type Firestore } from 'firebase/firestore';
 import { effect } from '@preact/signals';
 import { createSync, type Remote } from '../data/sync';
 import { createFirebaseBackend } from '@kit/index';
@@ -78,10 +79,10 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   if (env.VITE_TEST_MODEL !== '1') startAi(app, { backend: signedInFirst(createFirebaseBackend(kit.ai), { currentUser: () => kit.currentUser(), online: () => app.online.value, signIn: quietSignIn }), source: kit.remoteSource(DEFAULTS) });
 
   // Link Google and the "This account has a shop" choice (S15, spec line 3497).
-  async function readTree(uid: string): Promise<ShopTree> {
+  async function readTree(db: Firestore, uid: string): Promise<ShopTree> {
     const base = `shops/${uid}`;
-    const all = async <T,>(path: string) => (await getDocs(collection(kit.db, path))).docs.map((d) => fromCloud<T>(d.data()));
-    const shopDoc = await getDoc(doc(kit.db, base));
+    const all = async <T,>(path: string) => (await getDocs(collection(db, path))).docs.map((d) => fromCloud<T>(d.data()));
+    const shopDoc = await getDoc(doc(db, base));
     const tickets = await all<Ticket>(`${base}/tickets`);
     const fittings: ShopTree['fittings'] = {};
     const versions: ShopTree['versions'] = {};
@@ -100,7 +101,19 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
       return r.reason === 'cancelled' ? { kind: 'cancelled' } : { kind: 'failed' };
     },
     signInWith: async (credential) => (await signInWithCredential(kit.auth, credential as AuthCredential)).user.uid,
-    readTree,
+    // A second app instance reads the other shop, so this sign in stays until the person's choice can go through.
+    async peekTree(credential) {
+      const side = initializeApp(kit.db.app.options, `inspect-${Date.now()}`);
+      try {
+        const sideAuth = getAuth(side);
+        const sideDb = getFirestore(side);
+        if (env.VITE_USE_EMULATORS === '1') { connectAuthEmulator(sideAuth, 'http://127.0.0.1:9103', { disableWarnings: true }); connectFirestoreEmulator(sideDb, '127.0.0.1', 8083); }
+        const user = (await signInWithCredential(sideAuth, credential as AuthCredential)).user;
+        return await readTree(sideDb, user.uid);
+      } finally {
+        void deleteApp(side).catch(() => undefined);
+      }
+    },
     async archive(json) { localStorage.setItem(`chalk-ticket.archive.${Date.now()}`, json); },
     stopSync() { sync?.stop(); sync = null; },
     startSync: (uid) => startSyncFor(uid),
