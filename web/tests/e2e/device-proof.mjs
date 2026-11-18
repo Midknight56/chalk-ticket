@@ -104,7 +104,7 @@ try {
   await tap('Trousers');
   await tap('Save and write the note');
   await page.waitForTimeout(1000);
-  await page.getByRole('textbox').first().fill('Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.');
+  await page.getByRole('textbox', { name: 'Fitting 1' }).fill('Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.');
   await shot('note-offline');
   await tap('Read note');
   const t0 = Date.now();

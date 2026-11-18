@@ -44,7 +44,7 @@ try {
   await page.getByRole('button', { name: 'New ticket' }).click();
   await page.getByRole('button', { name: 'Trousers' }).click();
   await page.getByRole('button', { name: 'Save and write the note' }).click();
-  await page.getByRole('textbox').first().fill('Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.');
+  await page.getByRole('textbox', { name: 'Fitting 1' }).fill('Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.');
   await page.getByRole('button', { name: 'Read note' }).click();
   await send();
   console.log('fitting 1 read:', await readDone());
@@ -73,7 +73,7 @@ try {
   const tid = /#\/t\/([^/]+)/.exec(page.url())?.[1];
   await page.goto(`http://127.0.0.1:${PORT}/#/t/${tid}`);
   await page.getByRole('button', { name: 'New fitting' }).click();
-  await page.getByRole('textbox').first().fill('Waist now 1 in total.');
+  await page.getByRole('textbox', { name: 'Fitting 2' }).fill('Waist now 1 in total.');
   await page.getByRole('button', { name: 'Read note' }).click();
   await send();
   console.log('fitting 2 read:', await readDone());
