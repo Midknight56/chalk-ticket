@@ -1,0 +1,54 @@
+{
+  "id": "g26",
+  "garment": "jacket",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten left sleeve 1 in.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "in",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    },
+    {
+      "note": "Shorten left sleeve 2 cm total.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "cm",
+            "basis": [
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R5"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

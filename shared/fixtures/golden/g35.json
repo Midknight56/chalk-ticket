@@ -1,0 +1,55 @@
+{
+  "id": "g35",
+  "garment": "jacket",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten right sleeve 1 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "right",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    },
+    {
+      "note": "Do not shorten the right sleeve.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "cancel",
+            "side": "right",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ]
+          }
+        ],
+        "pins": [
+          "R19",
+          "R21"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

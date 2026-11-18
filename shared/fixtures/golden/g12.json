@@ -1,0 +1,32 @@
+{
+  "id": "g12",
+  "garment": "skirt",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten hem 15 in",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "in",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 15
+          }
+        ],
+        "pins": [
+          "R11"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

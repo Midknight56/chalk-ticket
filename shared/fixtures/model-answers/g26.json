@@ -1,0 +1,31 @@
+{
+  "id": "g26",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "in",
+          "basis": "unstated",
+          "quote": "Shorten left sleeve 1 in",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten left sleeve 2 cm total",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

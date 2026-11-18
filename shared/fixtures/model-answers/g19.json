@@ -1,0 +1,35 @@
+{
+  "id": "g19",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "both",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten both sleeves 2 cm",
+          "amount": 2
+        },
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Take in waist 1 cm",
+          "amount": 1
+        },
+        {
+          "part": "collar",
+          "op": "replace",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Replace collar"
+        }
+      ]
+    }
+  ]
+}

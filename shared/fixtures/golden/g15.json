@@ -1,0 +1,30 @@
+{
+  "id": "g15",
+  "garment": "trousers",
+  "customer": "Avery Stone",
+  "fittings": [
+    {
+      "note": "Mrs Stone 902 555 0147 take in waist 2 cm",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "waist"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

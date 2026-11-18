@@ -1,0 +1,27 @@
+{
+  "id": "g39",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "L hem 1.5",
+          "amount": 1.5
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "R hem 2",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

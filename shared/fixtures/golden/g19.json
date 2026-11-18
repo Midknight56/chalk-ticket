@@ -1,0 +1,55 @@
+{
+  "id": "g19",
+  "garment": "shirt",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten both sleeves 2 cm. Take in waist 1 cm. Replace collar.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "both",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          },
+          {
+            "part": [
+              "waist"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          },
+          {
+            "part": [
+              "collar"
+            ],
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ]
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

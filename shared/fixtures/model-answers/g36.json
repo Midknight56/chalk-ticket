@@ -1,0 +1,17 @@
+{
+  "id": "g36",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "zipper",
+          "op": "replace",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Replace zipper"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "g32",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten left leg 2 cm",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "none",
+          "basis": "same_as_before",
+          "quote": "Left leg hem as before"
+        }
+      ]
+    }
+  ]
+}

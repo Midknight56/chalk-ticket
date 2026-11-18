@@ -1,0 +1,35 @@
+{
+  "id": "g20",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten left sleeve 1 cm",
+          "amount": 1
+        },
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "right",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten right sleeve 1.5 cm",
+          "amount": 1.5
+        },
+        {
+          "part": "lining",
+          "op": "repair",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Repair lining"
+        }
+      ]
+    }
+  ]
+}

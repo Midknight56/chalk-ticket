@@ -1,0 +1,46 @@
+{
+  "id": "g39",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "L hem 1.5 R hem 2.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1.5
+          },
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "right",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R3",
+          "R21"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "g13",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "bust",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Take in bust 1 cm",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

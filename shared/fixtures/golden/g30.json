@@ -1,0 +1,33 @@
+{
+  "id": "g30",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten leg 2.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R3",
+          "R4"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

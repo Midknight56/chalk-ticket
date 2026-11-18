@@ -1,0 +1,27 @@
+{
+  "id": "g08",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten left leg 2 cm",
+          "amount": 2
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Left leg hem up 2.5 cm",
+          "amount": 2.5
+        }
+      ]
+    }
+  ]
+}

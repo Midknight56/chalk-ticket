@@ -1,0 +1,51 @@
+{
+  "id": "g32",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten left leg 2 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    },
+    {
+      "note": "Left leg hem as before.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "none",
+            "basis": [
+              "same_as_before"
+            ]
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

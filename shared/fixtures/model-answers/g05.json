@@ -1,0 +1,18 @@
+{
+  "id": "g05",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten sleeve 2 cm",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

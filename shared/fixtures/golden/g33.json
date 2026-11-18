@@ -1,0 +1,55 @@
+{
+  "id": "g33",
+  "garment": "skirt",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten hem 2 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    },
+    {
+      "note": "Finished hem length 60 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "finished"
+            ],
+            "amount": 60
+          }
+        ],
+        "pins": [
+          "R21",
+          "R25"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

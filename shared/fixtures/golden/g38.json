@@ -1,0 +1,32 @@
+{
+  "id": "g38",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "TI waist 2.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "waist"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R3"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

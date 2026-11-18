@@ -1,0 +1,35 @@
+{
+  "id": "g17",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "hem",
+          "op": "shorten",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten hem 3 cm",
+          "amount": 3
+        },
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Take in waist 1 cm",
+          "amount": 1
+        },
+        {
+          "part": "lining",
+          "op": "repair",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Repair lining"
+        }
+      ]
+    }
+  ]
+}

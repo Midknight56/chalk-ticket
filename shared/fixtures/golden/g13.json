@@ -1,0 +1,32 @@
+{
+  "id": "g13",
+  "garment": "dress",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Take in bust 1 cm. Customer wants it for a wedding on Friday.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "bust"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [
+          "R6"
+        ],
+        "boxed": 1
+      },
+      "answers": {}
+    }
+  ]
+}

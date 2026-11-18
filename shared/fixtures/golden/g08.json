@@ -1,0 +1,45 @@
+{
+  "id": "g08",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten left leg 2 cm. Left leg hem up 2.5 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          },
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2.5
+          }
+        ],
+        "pins": [
+          "R7"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

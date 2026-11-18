@@ -1,0 +1,54 @@
+{
+  "id": "g27",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten right leg 2 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "right",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    },
+    {
+      "note": "Shorten right leg 2 in total.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "right",
+            "unit": "in",
+            "basis": [
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R5"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

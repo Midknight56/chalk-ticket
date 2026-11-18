@@ -1,0 +1,18 @@
+{
+  "id": "g15",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist 2 cm",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

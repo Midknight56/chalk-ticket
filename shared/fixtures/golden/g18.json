@@ -1,0 +1,56 @@
+{
+  "id": "g18",
+  "garment": "dress",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten left strap 1 cm. Shorten right strap 1 cm. Take in bust 2 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "strap"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          },
+          {
+            "part": [
+              "strap"
+            ],
+            "op": "shorten",
+            "side": "right",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          },
+          {
+            "part": [
+              "bust"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

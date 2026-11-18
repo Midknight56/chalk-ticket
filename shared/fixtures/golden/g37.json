@@ -1,0 +1,29 @@
+{
+  "id": "g37",
+  "garment": "dress",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Repair lining.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "lining"
+            ],
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ]
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

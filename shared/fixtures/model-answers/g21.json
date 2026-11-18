@@ -1,0 +1,18 @@
+{
+  "id": "g21",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "in",
+          "basis": "unstated",
+          "quote": "Shorten left leg 3/4 in",
+          "amount": 0.75
+        }
+      ]
+    }
+  ]
+}

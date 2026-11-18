@@ -1,0 +1,58 @@
+{
+  "id": "g34",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Taper left leg 1 cm total reduction from knee.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "taper",
+            "side": "left",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [
+          "R27"
+        ],
+        "boxed": 0
+      },
+      "answers": {
+        "R27": "From knee, total"
+      }
+    },
+    {
+      "note": "Skip the taper on the left leg.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "cancel",
+            "side": "left",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ]
+          }
+        ],
+        "pins": [
+          "R19"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

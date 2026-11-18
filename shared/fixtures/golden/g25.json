@@ -1,0 +1,54 @@
+{
+  "id": "g25",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Take in waist 2 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "waist"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    },
+    {
+      "note": "Take in waist 1 in total.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "waist"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "in",
+            "basis": [
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [
+          "R5"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

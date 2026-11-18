@@ -1,0 +1,30 @@
+{
+  "id": "g34",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "taper",
+          "side": "left",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Taper left leg 1 cm total reduction from knee",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "cancel",
+          "side": "left",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Skip the taper on the left leg"
+        }
+      ]
+    }
+  ]
+}

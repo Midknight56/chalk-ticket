@@ -1,0 +1,18 @@
+{
+  "id": "g23",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "hem",
+          "op": "shorten",
+          "side": "none",
+          "unit": "in",
+          "basis": "unstated",
+          "quote": "Shorten hem 2 1/2 in",
+          "amount": 2.5
+        }
+      ]
+    }
+  ]
+}

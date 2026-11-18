@@ -1,0 +1,31 @@
+{
+  "id": "g10",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Take in waist 2 cm",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "additional",
+          "quote": "Take in waist another 1 cm",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "g36",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Replace zipper.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "zipper"
+            ],
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ]
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

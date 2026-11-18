@@ -1,0 +1,27 @@
+{
+  "id": "g09",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Take in waist 2 cm",
+          "amount": 2
+        },
+        {
+          "part": "waist",
+          "op": "let_out",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Let out waist 1 cm",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

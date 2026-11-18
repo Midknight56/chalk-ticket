@@ -1,0 +1,31 @@
+{
+  "id": "g33",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "hem",
+          "op": "shorten",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten hem 2 cm",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "part": "hem",
+          "op": "shorten",
+          "side": "none",
+          "unit": "cm",
+          "basis": "finished",
+          "quote": "Finished hem length 60 cm",
+          "amount": 60
+        }
+      ]
+    }
+  ]
+}
