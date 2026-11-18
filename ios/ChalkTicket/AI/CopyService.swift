@@ -44,7 +44,8 @@ final class CopyService {
   @ObservationIgnored let router: HybridRouter
   @ObservationIgnored let template: String
 
-  var ask: ReadService.Ask?
+  /// This service's question on the What goes up sheet, when one waits.
+  var ask: Ask? { app.asks.pending.first { $0.owner == "copy" } }
   /// Debug runs script the fake model here, just before each call.
   @ObservationIgnored var beforeCall: ((_ prompt: String, _ device: Bool) -> Void)?
 
@@ -138,12 +139,7 @@ final class CopyService {
   private func askBeforeCloud(_ text: String) async -> FailureKind? {
     guard router.willUseCloud(copySpec("c7_copy", device: false)) else { return nil }
     app.usage.count("preview_shown")
-    let decision = await withCheckedContinuation { (c: CheckedContinuation<WhatGoesUp.Decision, Never>) in
-      ask = ReadService.Ask(text: text) { [weak self] d in
-        self?.ask = nil
-        c.resume(returning: d)
-      }
-    }
+    let decision = await app.asks.ask(text, from: "copy")
     switch decision {
     case .send:
       app.read.lastPayload = text

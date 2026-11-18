@@ -41,11 +41,6 @@ final class ReadService {
   }
 
   /// The What goes up sheet waiting for an answer, bound to this exact text.
-  struct Ask: Identifiable {
-    let id = UUID()
-    let text: String
-    let answer: (WhatGoesUp.Decision) -> Void
-  }
 
   @ObservationIgnored unowned let app: AppModel
   @ObservationIgnored let router: HybridRouter
@@ -57,7 +52,8 @@ final class ReadService {
 
   var progress: [String: Progress] = [:]
   var errors: [String: String] = [:]
-  var ask: Ask?
+  /// This service's question on the What goes up sheet, when one waits.
+  var ask: Ask? { app.asks.pending.first { $0.owner == "read" } }
   /// The last failure's kind and detail, for the log and tests.
   @ObservationIgnored var lastFailure: String?
   /// The last text that went to the cloud, for the read only What goes up page.
@@ -197,12 +193,7 @@ final class ReadService {
   /// this device.
   private func confirm(_ text: String) async throws {
     app.usage.count("preview_shown")
-    let decision = await withCheckedContinuation { (c: CheckedContinuation<WhatGoesUp.Decision, Never>) in
-      ask = Ask(text: text) { [weak self] d in
-        self?.ask = nil
-        c.resume(returning: d)
-      }
-    }
+    let decision = await app.asks.ask(text, from: "read")
     switch decision {
     case .send: return
     case .notNow:

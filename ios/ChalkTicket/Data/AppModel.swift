@@ -34,6 +34,8 @@ final class AppModel {
   #if DEBUG
   let fake: FakeBackend?
   #endif
+  /// Every What goes up question, one sheet at a time.
+  let asks = AskQueue()
   var read: ReadService!
   var copy: CopyService!
   /// Usage counts (PRIVACY.md): names only, no text, id, name or time.

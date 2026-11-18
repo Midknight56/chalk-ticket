@@ -3,7 +3,7 @@ import SwiftUI
 /// S17. What goes up: the exact text that will leave the device, and its size, before it leaves. Send, Not this time,
 /// Device model only. Consent is bound to this exact text.
 struct WhatGoesUpSheet: View {
-  var ask: ReadService.Ask
+  var ask: Ask
 
   var body: some View {
     let n = ask.text.utf8.count

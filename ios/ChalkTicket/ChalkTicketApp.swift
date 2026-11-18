@@ -50,7 +50,7 @@ struct RootView: View {
     }
     .background(Tokens.paper)
     .sheet(isPresented: $showGate) { ModelGateScreen() }
-    .sheet(item: Binding(get: { app.read.ask ?? app.copy.ask }, set: { if $0 == nil { (app.read.ask ?? app.copy.ask)?.answer(.notNow) } })) { ask in
+    .sheet(item: Binding(get: { app.asks.current }, set: { if $0 == nil { app.asks.current?.answer(.notNow) } })) { ask in
       WhatGoesUpSheet(ask: ask).interactiveDismissDisabled()
     }
     .onAppear(perform: applyLaunchArguments)
