@@ -18,6 +18,8 @@ final class LocalStore {
   /// Set when the file is there but could not be read or is damaged. Saves are refused until `load()` reads it, so a
   /// damaged file is never written over with an empty store (lane B, 18 Nov). Delete my data may still clear it.
   private(set) var loadError: String?
+  /// Told the keys of every save, after the file write (the account sync marks them unsynced).
+  var onSaved: (([String]) -> Void)?
 
   init(file: String, folder: URL? = nil, guards: [String: SchemaGuard]) {
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -67,6 +69,7 @@ final class LocalStore {
     }
     try write(next)
     records = next
+    onSaved?(items.map { "\($0.kind)/\($0.id)" })
   }
 
   func remove(_ kind: String, _ id: String) throws {
