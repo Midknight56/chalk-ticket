@@ -75,6 +75,7 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
           <p class="amount">{t('s4.total')}: {money(v.totalMinor, v.currency)}</p>
           <p class="soft">{t('s10.lastChecked', { time: timeText(checked) })}</p>
           {!a.online.value && <p class="err">{t('s10.offline')}</p>}
+          {a.offlineApprovals.value.includes(v.id) && <p class="err">{t('s10.offlineApproval')}</p>}
         </article>
         <div class="row no-print">
           <button type="button" class="btn main" disabled={held} onClick={() => printPage(a)}>{t('common.print')}</button>
