@@ -71,4 +71,26 @@ struct ModelReadTests {
       #expect(ModelRead.errorKey(kind) == "s6.readFailed", "\(kind)")
     }
   }
+
+  /// 16.A1 step 12, web `useNewLines`: a new read replaces only the model's untouched proposals. Lines the tailor
+  /// added, edited, confirmed or removed stay, and so do their clause marks; old dropped quotes give way to the new.
+  @Test func useNewLinesReplacesOnlyUntouchedProposals() {
+    var f = draft()
+    var manual = line("manual", clause: "c1")
+    manual.origin = "manual"
+    var edited = line("edited", clause: "c1")
+    edited.status = "edited"
+    var removed = line("removed", clause: "c2")
+    removed.status = "rejected"
+    let untouched = line("untouched", clause: "c2")
+    f.lines = [manual, edited, removed, untouched]
+    f.review?.clauses[0].lineIds = ["manual", "edited"]
+    f.review?.clauses[1].lineIds = ["removed", "untouched"]
+    f.dropped = [Dropped(reason: "duplicate", quote: "old")]
+    let r = ReadResult(lines: [line("new", clause: "c2")], dropped: [Dropped(reason: "bad_shape", quote: "new")], readBy: "cloud", models: [])
+    let out = ModelRead.useNewLines(f, r, now: "t")
+    #expect(out.lines.map(\.id) == ["manual", "edited", "removed", "new"])
+    #expect(out.review?.clauses.map(\.lineIds) == [["manual", "edited"], ["removed", "new"]])
+    #expect(out.dropped?.map(\.quote) == ["new"])
+  }
 }

@@ -101,6 +101,11 @@ struct ReviewScreen: View {
           .tapWhenGreyed(why?.go)
           .accessibilityIdentifier("confirm-lines")
           if let why { WhyLine(text: why.text, go: why.go) }
+          if app.read.proposals[fittingId] != nil && progress == nil {
+            Button(T("s6.useNew")) { app.read.useNew(ticketId, fittingId) }
+              .buttonStyle(StitchButtonStyle())
+              .accessibilityIdentifier("use-new")
+          }
           if !(fitting.noteText ?? "").isEmpty && progress == nil {
             Button(T("s6.readAgain")) { app.read.start(ticketId, fittingId) }
               .buttonStyle(StitchButtonStyle(filled: false))
