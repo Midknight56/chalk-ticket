@@ -24,6 +24,17 @@ struct TicketScreen: View {
     }
   }
 
+  /// Approved and current lines in ink, and draft lines that still hold a red pin in red.
+  private func mapLines(_ ticket: Ticket, state: ComputedState, fittings: [Fitting], draft: Fitting?) -> [MapLine] {
+    var out = state.lines.map { MapLine(id: $0.sourceLineIds.first ?? $0.keys.first ?? "", part: $0.part, side: $0.side, red: false) }
+    if let draft {
+      let pins = app.pins(ticket, draft)
+      out += draft.lines.filter { $0.status != "rejected" && (pins.lines[$0.id] ?? []).contains { $0.colour == "red" } }
+        .map { MapLine(id: $0.id, part: $0.part, side: $0.side, red: true) }
+    }
+    return out
+  }
+
   private func content(_ ticket: Ticket) -> some View {
     let fittings = app.fittings(ticket.id)
     let versions = app.versions(ticket.id)
@@ -36,7 +47,11 @@ struct TicketScreen: View {
         if ticket.stale {
           CardBox { Notice(text: T("pin.R13"), error: true) }
         }
-        GarmentMap(garment: ticket.garment, marked: Set(state.lines.map(\.part)))
+        GarmentMap(garment: ticket.garment, lines: mapLines(ticket, state: state, fittings: fittings, draft: draft)) { lineId in
+          fittings.first { $0.lines.contains { $0.id == lineId } }.map {
+            $0.status == "draft" ? Route.note(ticketId: ticket.id, fittingId: $0.id) : Route.review(ticketId: ticket.id, fittingId: $0.id)
+          }
+        }
         SectionTitle(text: T("s4.now"))
         nowSection(ticket, fittings: fittings, draft: draft, closed: closed)
         SectionTitle(text: T("s4.fittings"))
@@ -205,43 +220,74 @@ struct RowBox<Content: View>: View {
   }
 }
 
-/// The garment map: a line drawing with a marker for each part that has a line. 200 pt tall on phones.
+/// The garment map: the drawing with a marker at each part that has a line. Tap a marker to open its fitting.
+/// A part the drawing has no place for shows as a chip under it.
 struct GarmentMap: View {
+  @Environment(AppModel.self) private var app
   var garment: Garment
-  var marked: Set<String> = []
+  var lines: [MapLine] = []
+  var route: (String) -> Route? = { _ in nil }
 
   var body: some View {
-    ZStack {
-      RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card)
-      RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin)
-      GarmentIcon(garment: garment, size: Tokens.Size.garmentMapIcon).accessibilityHidden(true)
-      HStack {
-        Text("R").font(.caption.weight(.bold))
-        Spacer()
-        Text("L").font(.caption.weight(.bold))
-      }
-      .foregroundStyle(Tokens.ink)
-      .padding(Tokens.gap)
-      .accessibilityHidden(true)
-      if !marked.isEmpty {
-        VStack {
-          Spacer()
-          HStack(spacing: Tokens.Space.s) {
-            ForEach(marked.sorted(), id: \.self) { part in
-              Text(Words.shared?.parts[part]?.shown ?? part)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, Tokens.Space.m).padding(.vertical, Tokens.Space.tight)
-                .background(Capsule().fill(Tokens.tape))
-                .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+    let m = app.maps.markers(garment: garment.rawValue, lines: lines)
+    VStack(spacing: Tokens.Space.m) {
+      GeometryReader { geo in
+        let rect = CGRect(origin: .zero, size: geo.size)
+        let f = GarmentDrawing.fit(rect)
+        ZStack {
+          GarmentDrawing(steps: app.maps.drawings[m.drawing] ?? [])
+            .stroke(Tokens.ink, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, lineCap: .round, lineJoin: .round))
+          ForEach(["L", "R"], id: \.self) { side in
+            if let at = app.maps.labels[side] {
+              Text(side).font(.caption.weight(.bold)).foregroundStyle(Tokens.ink)
+                .position(x: f.x + at.x * f.scale, y: f.y + at.y * f.scale)
             }
           }
-          .foregroundStyle(Tokens.ink)
-          .padding(Tokens.Space.m)
+          ForEach(Array(m.points.enumerated()), id: \.offset) { _, p in
+            marker(p).position(x: f.x + p.x * f.scale, y: f.y + p.y * f.scale)
+          }
+        }
+      }
+      .frame(height: Tokens.Size.garmentMap)
+      if !m.rows.isEmpty {
+        HStack(spacing: Tokens.Space.s) {
+          ForEach(Array(m.rows.enumerated()), id: \.offset) { _, r in
+            Text((Words.shared?.parts[r.part]?.shown ?? r.part).capitalizedFirst)
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(r.kind == .red ? Tokens.card : Tokens.ink)
+              .padding(.horizontal, Tokens.Space.m).padding(.vertical, Tokens.Space.tight)
+              .background(Capsule().fill(r.kind == .red ? Tokens.pinRed : r.kind == .yellow ? Tokens.tape : Tokens.card))
+              .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+          }
         }
       }
     }
-    .frame(height: Tokens.Size.garmentMap)
-    .accessibilityElement()
-    .accessibilityLabel(garment.title + " map. " + (marked.isEmpty ? "No lines yet." : "Lines at " + marked.sorted().joined(separator: ", ") + "."))
+    .padding(Tokens.gap)
+    .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(garment.title + " map")
+    .accessibilityIdentifier("garment-map")
+  }
+
+  @ViewBuilder
+  private func marker(_ p: MapPoint) -> some View {
+    let dot = Group {
+      if p.kind == .red {
+        PinShape().fill(Tokens.pinRed).frame(width: Tokens.Size.pinWidth, height: Tokens.Size.pinHeight)
+      } else {
+        Circle().fill(p.kind == .yellow ? Tokens.tape : Tokens.ink)
+          .overlay(Circle().stroke(Tokens.card, lineWidth: Tokens.Stroke.mid))
+          .frame(width: Tokens.Size.mapMarker, height: Tokens.Size.mapMarker)
+      }
+    }
+    .frame(width: Tokens.touch, height: Tokens.touch)
+    .contentShape(Rectangle())
+    let name = (Words.shared?.parts[p.part]?.shown ?? p.part).capitalizedFirst
+    if let r = route(p.lineId) {
+      NavigationLink(value: r) { dot }.buttonStyle(.plain).accessibilityLabel(name)
+    } else {
+      dot.accessibilityElement().accessibilityLabel(name)
+    }
   }
 }

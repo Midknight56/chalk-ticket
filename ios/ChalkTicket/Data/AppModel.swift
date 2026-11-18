@@ -11,6 +11,7 @@ final class AppModel {
   static let firstRunKey = "chalk.firstRunDone"
 
   let rules: Rules
+  let maps: GarmentMaps
   let units: Units
   let guards: [String: SchemaGuard]
   let workspace: LocalStore
@@ -32,6 +33,8 @@ final class AppModel {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     rules = try! Rules(shared: sharedURL)
     Words.shared = rules
+    maps = try! GarmentMaps(shared: sharedURL, rules: rules)
+    Drawings.maps = maps
     units = Units(rules)
     guards = (try? SchemaGuard.folder(sharedURL.appending(path: "schemas"))) ?? [:]
     workspace = LocalStore(file: "workspace.json", folder: folder, guards: guards)
