@@ -230,7 +230,7 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val sided = part?.let { StateLogic.sidedOf(Part.fromString(it)) } ?: "may"
     val quote = old?.quote ?: clause?.let { f.noteText.substring(it.start, it.end).trim() } ?: ""
-    fun save() {
+    fun save(addToNote: Boolean = false) {
         val e = mutableMapOf<String, String>()
         val parsed = if (amount.isBlank()) null else (Units.parseAmountField(amount) as? com.midknightltd.chalkticket.logic.FieldResult.Ok)?.value
         if (part == null) e["part"] = S("s7.part")
@@ -258,7 +258,7 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
             core.updateTicket(id) { tk -> tk.copy(allowances = (tk.allowances.filter { a -> !(a.part == part && a.side == side) } +
                 com.midknightltd.chalkticket.data.TicketAllowance(part!!, if (side == "both") "none" else side, v.num.toDouble() / v.den, clothUnit)).take(20)) }
         }
-        if (core.upsertLine(id, fittingId, line)) nav.back()
+        if (core.upsertLine(id, fittingId, line) && (!addToNote || core.addToNote(id, fittingId, line.id))) nav.back()
     }
     Screen(S("s7.title"), barState(core, nav), onBack = { nav.back() }, tag = "S7",
         footer = {
@@ -266,6 +266,8 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
                 PaperButton(S("common.cancel"), { nav.back() }, Modifier.weight(1f))
                 TapeButton(S("common.save"), { save() }, Modifier.weight(1f))
             }
+            // 16.A15 S7: a line with no note source can put its instruction in the note, linked.
+            if (quote.isBlank()) PaperButton(S("s7.addToNote"), { save(addToNote = true) }, Modifier.fillMaxWidth())
         }) {
         if (quote.isNotBlank()) PaperCard { Text(S("s7.quote"), style = Type.small); Text("“$quote”", style = Type.body) }
         SectionTitle(S("s7.part"))

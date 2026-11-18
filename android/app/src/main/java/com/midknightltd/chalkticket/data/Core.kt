@@ -481,6 +481,33 @@ class Core(val env: Env) {
         f.copy(lines = if (exists) f.lines.map { if (it.id == line.id) line else it } else f.lines + line)
     }
 
+    /**
+     * "Add the instruction to the note" (16.A15 S7): a line with no note source gets its code built sentence at the
+     * end of the note, as a new clause linked to the line. The earlier clauses and their marks stay (web: work.addToNote).
+     */
+    fun addToNote(ticketId: String, fittingId: String, lineId: String): Boolean {
+        val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return false
+        val l = f.lines.firstOrNull { it.id == lineId } ?: return false
+        if (l.quote.isNotBlank()) return false
+        val sentence = com.midknightltd.chalkticket.logic.Sentences.sentenceFor(
+            com.midknightltd.chalkticket.logic.StateLine(part = l.part, side = l.side, op = l.op, kind = com.midknightltd.chalkticket.logic.EntryKind.change, nm = l.nm, unit = l.unit),
+        )
+        val sep = if (f.noteText.isNotEmpty() && !f.noteText.last().isWhitespace()) " " else ""
+        val start = f.noteText.length + sep.length
+        val end = start + sentence.length
+        val max = Shared.json("rules/limits.json").getValue("noteMaxChars").jsonPrimitive.content.toInt()
+        if (end > max) return false
+        val note = f.noteText + sep + sentence
+        val clause = ClauseReview(newId(), start, end, ClauseDecision.pending, listOf(l.id))
+        return updateFitting(ticketId, fittingId) { x ->
+            x.copy(
+                noteText = note,
+                lines = x.lines.map { if (it.id == l.id) it.copy(quote = sentence, quoteStart = start, quoteEnd = end, sourceClauseIds = listOf(clause.id)) else it },
+                review = FittingReview(Digest.sha256Hex(note), x.review?.clauses.orEmpty() + clause),
+            )
+        }
+    }
+
     fun rejectLine(ticketId: String, fittingId: String, lineId: String): Boolean = updateFitting(ticketId, fittingId) { f ->
         f.copy(lines = f.lines.map { if (it.id == lineId) it.copy(status = LineStatus.rejected) else it })
     }
