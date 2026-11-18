@@ -103,8 +103,16 @@ fun Core.approve(ticketId: String, versionId: String, cuts: Map<String, String>,
     usage.count("approve_start")
     val v = approveRaw(ticketId, versionId, cuts, overrides, customerAgreed, secondReader)
     if (v != null) usage.count("approve_end") else usage.count("approve_fail")
+    if (v != null && !online) env.prefs.putString("offline.approval.${v.id}", now())
     return v
 }
+
+/**
+ * 16.A9 step 7: a version approved with no signal is valid only for the branch this device knows. Its paper says so
+ * until the version has reached the account (its path is no longer waiting to sync).
+ */
+fun Core.approvedOffline(ticketId: String, versionId: String): Boolean =
+    env.prefs.getString("offline.approval.$versionId") != null && "version/$ticketId/$versionId" in workspace.value.unsynced
 
 private fun Core.approveRaw(ticketId: String, versionId: String, cuts: Map<String, String>, overrides: Map<String, Long>, customerAgreed: Boolean, secondReader: String): Version? {
     val w = workspace.value
