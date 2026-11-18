@@ -71,3 +71,21 @@ describe('screens', { timeout: 20_000 }, () => {
     delete (navigator as { share?: unknown }).share;
   });
 });
+
+describe('a button that is off (no grey, with its reason)', { timeout: 20_000 }, () => {
+  it('Approve on an approved ticket says why, tied to the button', async () => {
+    await seeded((x) => `/t/${x.approved.id}`);
+    await waitFor(() => expect(screen.getByTestId('garment-map')).toBeTruthy());
+    const btn = screen.getByRole('button', { name: t('s4.approve') }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    const why = document.getElementById(btn.getAttribute('aria-describedby') ?? '-');
+    expect(why?.textContent).toBe(t('s4.why.approved'));
+  });
+  it('the off style keeps full strength ink words on paper, not a faded copy', async () => {
+    const css = (await import('node:fs')).readFileSync('src/ui/theme.css', 'utf8');
+    const rule = css.match(/\.btn:disabled \{([^}]*)\}/)![1]!;
+    expect(rule).not.toMatch(/opacity: 0\./);
+    expect(rule).toContain('color: var(--inkSoft)');
+    expect(rule).toContain('background: var(--paper)');
+  });
+});

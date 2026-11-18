@@ -28,6 +28,10 @@ export function S04Ticket({ id }: { id: string }) {
   const forked = !!tk && a.work.forkOf(tk).forked;
   const full = !!tk && !draft && a.work.fittingsFull(tk);
   const canApprove = !!tk && !closed && !draft && confirmed.length > 0 && tk.state === 'fitted' && !notCached && !forked;
+  // Why Approve is off, in one line under the buttons. The bands above already explain "not saved" and "two devices".
+  const approveWhy = !tk || canApprove || notCached || forked || tk.state === 'cancelled' ? null
+    : ['approved', 'in_work', 'ready', 'picked_up'].includes(tk.state) ? 's4.why.approved'
+    : draft ? 's4.why.draft' : confirmed.length === 0 ? 's4.why.noFitting' : null;
   const lines = tk ? a.work.stateLines(id) : [];
 
   async function linked(target: Ticket) {
@@ -115,8 +119,10 @@ export function S04Ticket({ id }: { id: string }) {
                 <button type="button" class="btn main" onClick={() => newFitting(tk)}>{draft ? t('s4.resume') : full ? t('s4.linkedFull') : t('s4.newFitting')}</button>
               )}
               <button type="button" class="btn" disabled={confirmed.length < 2} onClick={() => a.go(`/t/${id}/compare`)}>{t('s4.compare')}</button>
-              <button type="button" class="btn" disabled={!canApprove} onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button>
+              <button type="button" class="btn" disabled={!canApprove} aria-describedby={approveWhy ? 'approve-why' : undefined}
+                onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button>
             </div>
+            {approveWhy && <p id="approve-why" class="help">{t(approveWhy)}</p>}
           </div>
           <div class="stack">
             <section class="card">
