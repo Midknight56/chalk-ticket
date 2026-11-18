@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.data
 
+import kotlinx.serialization.json.jsonPrimitive
 import com.midknightltd.chalkticket.ai.CopyAnswer
 import com.midknightltd.chalkticket.ai.PricesAnswer
 import com.midknightltd.chalkticket.ai.firebaseAISchema
@@ -38,7 +39,9 @@ data class SheetLine(val line: StateLine, val key: String, val sentence: String,
 
 fun Core.sheetLines(ticketId: String, overrides: Map<String, Long> = emptyMap()): List<SheetLine> {
     val t = workspace.value.tickets[ticketId] ?: return emptyList()
-    val rows = workspace.value.priceRows.map { PriceRow(it.id, it.label, it.garment, it.part, Op.fromString(it.op), it.priceMinor, it.currency, it.chargeScope, it.updatedAt) }
+    // 16.A5: a row keeps its own currency; only rows in the shop's currency price a new version.
+    val cur = shop?.currency
+    val rows = workspace.value.priceRows.filter { cur == null || it.currency == cur }.map { PriceRow(it.id, it.label, it.garment, it.part, Op.fromString(it.op), it.priceMinor, it.currency, it.chargeScope, it.updatedAt) }
     return state(ticketId).lines.map { l ->
         val key = l.keys.firstOrNull() ?: "${l.part}:${l.side}:${l.op}"
         val match = Price.matchRow(rows, Garment.fromString(t.garment), l.part, l.op)
@@ -268,9 +271,17 @@ private suspend fun Core.readPriceList(text: String): ImportResult {
     }
 }
 
+/** 16.A15 S13: a price list holds at most this many rows. */
+val priceRowsMax: Int by lazy { Shared.json("rules/limits.json").getValue("priceRowsMax").jsonPrimitive.content.toInt() }
+
+/** True when [n] more rows still fit under the cap. */
+fun Core.priceRoomFor(n: Int): Boolean = workspace.value.priceRows.size + n <= priceRowsMax
+
+/** Saves the kept rows. 0 when none were kept; -1 when they would pass the cap (nothing saved, the draft stays). */
 fun Core.saveImported(rows: List<FoundPrice>): Int {
     val keep = rows.filter { it.keep }.map { it.row }
     if (keep.isEmpty()) return 0
+    if (!priceRoomFor(keep.size)) return -1
     val ok = saveRaw({ w -> w.copy(priceRows = w.priceRows + keep) }, *keep.map { "price/${it.id}" }.toTypedArray())
     return if (ok) keep.size else 0
 }

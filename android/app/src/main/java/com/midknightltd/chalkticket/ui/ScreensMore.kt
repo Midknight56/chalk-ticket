@@ -47,6 +47,8 @@ import com.midknightltd.chalkticket.data.Features
 import com.midknightltd.chalkticket.data.FoundPrice
 import com.midknightltd.chalkticket.data.ImportResult
 import com.midknightltd.chalkticket.data.PriceRowRec
+import com.midknightltd.chalkticket.data.StoreJson
+import com.midknightltd.chalkticket.data.priceRoomFor
 import com.midknightltd.chalkticket.data.SheetRequest
 import com.midknightltd.chalkticket.data.backupJson
 import com.midknightltd.chalkticket.data.clearDevice
@@ -132,13 +134,22 @@ fun PricesScreen(core: Core, nav: Nav) {
     var loading by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var askRemove by remember { mutableStateOf<String?>(null) }
+    var capHit by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val keepFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        val f = found
+        if (uri != null && f != null) runCatching {
+            val json = StoreJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(PriceRowRec.serializer()), f.filter { it.keep }.map { it.row })
+            context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) }
+        }
+    }
     val deviceOnly = w.shop?.deviceOnly == true || core.cloudState() != CloudState.ON
     fun blank() = PriceRowRec(id = core.newId(), label = "", op = "shorten", priceMinor = 0, currency = core.shop?.currency ?: "USD", createdAt = "", updatedAt = "")
     Screen(S("s13.title"), barState(core, nav), tab = Tab.PRICES, onTab = { nav.tab(it) }, tag = "S13",
         footer = {
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 PaperButton(S("s13.paste"), { paste = "" }, Modifier.weight(1f), enabled = !deviceOnly)
-                TapeButton(S("s13.add"), { edit = blank() }, Modifier.weight(1f))
+                TapeButton(S("s13.add"), { if (core.priceRoomFor(1)) edit = blank() else note = S("s13.cap") }, Modifier.weight(1f))
             }
             if (deviceOnly) Text(S("s13.deviceOnly"), style = Type.small)
         }) {
@@ -155,7 +166,12 @@ fun PricesScreen(core: Core, nav: Nav) {
                     SwitchRow(S("s13.keep"), p.keep, { k -> found = f.toMutableList().also { it[i] = p.copy(keep = k) } })
                 }
             }
-            TapeButton(S("s13.saveRows"), { val n = core.saveImported(f); note = S("s13.done", "added" to n, "dropped" to f.size - n); found = null }, Modifier.fillMaxWidth())
+            if (capHit) Band(S("s13.cap"))
+            if (capHit) PaperButton(S("s13.keepFile"), { keepFile.launch("chalk-ticket-price-import.json") }, Modifier.fillMaxWidth(), tag = "s13:keepFile")
+            TapeButton(S("s13.saveRows"), {
+                val n = core.saveImported(f)
+                if (n < 0) capHit = true else { capHit = false; note = S("s13.done", "added" to n, "dropped" to f.size - n); found = null }
+            }, Modifier.fillMaxWidth())
         } else if (paste != null) {
             InkField(paste!!, { paste = it.take(20000) }, S("s13.paste"), singleLine = false, minLines = 6, tag = "paste")
             TapeButton(if (online) S("s13.read") else S("s5.readLater"), {
@@ -320,6 +336,7 @@ fun activityOf(ctx: android.content.Context): android.content.Context {
 @Composable
 fun SettingsScreen(core: Core, nav: Nav) {
     val w by core.workspace.collectAsState()
+    var newCurrency by remember { mutableStateOf<String?>(null) }
     val sign by core.env.account.state.collectAsState()
     val online by core.env.signal.online.collectAsState()
     val context = LocalContext.current
@@ -355,7 +372,9 @@ fun SettingsScreen(core: Core, nav: Nav) {
         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (u in listOf("cm", "in")) ChoiceChip(u, shop.unit == u, { core.updateShop { it.copy(unit = u) } }, tag = "unit:$u")
         }
-        CurrencyPicker(shop.currency) { c -> core.updateShop { it.copy(currency = c) } }
+        // 16.A5: a currency change starts a new price list; old rows and versions keep their own currency.
+        CurrencyPicker(shop.currency) { c -> if (c != shop.currency) newCurrency = c }
+        newCurrency?.let { c -> AskDialog(S("s13.newCurrency", "currency" to c), { newCurrency = null; core.updateShop { it.copy(currency = c) } }, { newCurrency = null }) }
         PercentField(S("s15.tax"), shop.taxPct, 30.0) { p -> core.updateShop { it.copy(taxPct = p) } }
         PercentField(S("s15.rushPct"), shop.rushPct, 100.0) { p -> core.updateShop { it.copy(rushPct = p) } }
         SwitchRow(S("s15.printName"), shop.printName, { on -> core.updateShop { it.copy(printName = on) } })

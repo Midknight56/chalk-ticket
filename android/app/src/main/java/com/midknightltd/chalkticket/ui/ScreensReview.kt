@@ -35,6 +35,7 @@ import com.midknightltd.chalkticket.logic.LineStatus
 import com.midknightltd.chalkticket.logic.LineUnit
 import com.midknightltd.chalkticket.logic.Op
 import com.midknightltd.chalkticket.logic.Part
+import com.midknightltd.chalkticket.logic.Scope
 import com.midknightltd.chalkticket.logic.Shared
 import com.midknightltd.chalkticket.logic.Side
 import com.midknightltd.chalkticket.logic.StateLogic
@@ -205,6 +206,8 @@ private fun PinBox(p: com.midknightltd.chalkticket.data.PinView, locked: Boolean
 fun partWord(p: String): String = runCatching { Shared.json("rules/parts.json").getValue("parts").jsonObject.getValue(p).jsonObject.getValue("shown").jsonPrimitive.content }.getOrDefault(p)
     .replaceFirstChar { it.uppercase() }
 fun opWord(o: String): String = S("sentence.$o").substringBefore(" the").substringBefore(":").trim().ifEmpty { o }
+fun scopeWord(s: String): String =
+    Shared.json("rules/pins.json")["scopeWords"]?.jsonObject?.get(s)?.jsonPrimitive?.content ?: s
 fun trimNumber(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else d.toString()
 
 // ---- S7. Line editor ----
@@ -230,6 +233,10 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
     var cloth by rememberSaveable { mutableStateOf("") }
     var clothUnit by rememberSaveable { mutableStateOf(core.unit.word) }
     var remark by rememberSaveable { mutableStateOf(old?.remark ?: "") }
+    // 16.A2 Taper: "Taper from" (whole part, from knee, or other text) and "Measured as".
+    var extent by rememberSaveable { mutableStateOf(old?.extent ?: "") }
+    var extentOther by rememberSaveable { mutableStateOf(!old?.extent.isNullOrEmpty() && old?.extent != "whole" && old?.extent != "knee") }
+    var scope by rememberSaveable { mutableStateOf(old?.measurementScope?.name) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val sided = part?.let { StateLogic.sidedOf(Part.fromString(it)) } ?: "may"
     val quote = old?.quote ?: clause?.let { f.noteText.substring(it.start, it.end).trim() } ?: ""
@@ -266,6 +273,9 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
             remark = remark.ifBlank { null }?.take(120), sourceClauseIds = old?.sourceClauseIds ?: clause?.let { listOf(it.id) },
             unitConfirmed = true, status = if (old == null) LineStatus.confirmed else LineStatus.edited,
             origin = old?.origin ?: LineOrigin.manual,
+            // 16.A2: only a taper has an extent and scope; an edit keeps them.
+            extent = if (op == "taper") extent.trim().ifEmpty { null }?.take(120) else null,
+            measurementScope = if (op == "taper") scope?.let { Scope.valueOf(it) } else null,
         )
         if (cloth.isNotBlank()) (Units.parseAmountField(cloth) as? com.midknightltd.chalkticket.logic.FieldResult.Ok)?.value?.let { v ->
             core.updateTicket(id) { tk -> tk.copy(allowances = (tk.allowances.filter { a -> !(a.part == part && a.side == side) } +
@@ -295,6 +305,15 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
             errors["side"]?.let { ErrorLine(it) }
         }
         InkField(amount, { amount = it.take(12) }, S("s7.amount"), error = errors["amount"], keyboard = KeyboardOptions(keyboardType = KeyboardType.Text), style = Type.amount, tag = "amount")
+        if (op == "taper") {
+            SectionTitle(S("s7.extent"))
+            ChipGroup(listOf("whole", "knee", "other"), if (extentOther) "other" else extent.ifEmpty { null }, { S("extent.$it") }, "extent") {
+                if (it == "other") { extentOther = true; if (extent == "whole" || extent == "knee") extent = "" } else { extentOther = false; extent = it }
+            }
+            if (extentOther) InkField(extent, { extent = it.take(120) }, S("s7.extent"), tag = "extent")
+            SectionTitle(S("s7.scope"))
+            ChipGroup(Scope.entries.map { it.name }, scope, { scopeWord(it) }, "scope") { scope = it }
+        }
         SectionTitle(S("s7.unit"))
         val units = if (core.unit == LengthUnit.IN) listOf("in", "cm") else listOf("cm", "in")
         ChipGroup(units, unit, { it }, "unit") { unit = it }
