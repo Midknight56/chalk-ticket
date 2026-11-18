@@ -25,11 +25,26 @@ struct ReviewScreen: View {
     let pins = app.pins(ticket, fitting)
     let live = fitting.lines.filter { $0.status != "rejected" }
     let pinsLeft = pins.lines.values.flatMap { $0 }.filter { $0.colour == "red" }.count
+    let progress = app.read.progress[fittingId]
+    let readNothing = !["none", "manual"].contains(fitting.readBy ?? "none") && fitting.lines.isEmpty && progress == nil
     return ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         noteCard(ticket, fitting, pins: pins, locked: locked)
-        if live.isEmpty && !locked {
-          Text(T("s6.empty")).foregroundStyle(Tokens.ink)
+        if let p = progress {
+          HStack {
+            Label(T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), systemImage: Tokens.Icon.reading)
+              .foregroundStyle(Tokens.ink)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            Button(T("s6.stop")) { app.read.stop(fittingId) }
+              .buttonStyle(StitchButtonStyle(filled: false))
+              .fixedSize()
+          }
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("read-progress")
+        }
+        if readNothing { Notice(text: T("s6.empty")) }
+        if let key = app.read.errors[fittingId] {
+          Notice(text: T(key), error: true).accessibilityIdentifier("read-error")
         }
         ForEach(fitting.lines, id: \.id) { line in
           LineCard(line: line, pins: pins.lines[line.id] ?? [], locked: locked,
@@ -56,7 +71,12 @@ struct ReviewScreen: View {
             if app.confirmFitting(ticket, fitting) { dismiss() }
           }
           .buttonStyle(StitchButtonStyle())
-          .disabled(!pins.canConfirm || live.isEmpty)
+          .disabled(!pins.canConfirm || progress != nil || (live.isEmpty && (fitting.remarks ?? []).isEmpty))
+          if !(fitting.noteText ?? "").isEmpty && progress == nil {
+            Button(T("s6.readAgain")) { app.read.start(ticketId, fittingId) }
+              .buttonStyle(StitchButtonStyle(filled: false))
+              .accessibilityIdentifier("read-again")
+          }
           if !pins.canConfirm { Text(T("s9.blocked.pins")).font(.footnote).foregroundStyle(Tokens.pinRed) }
         }
       }

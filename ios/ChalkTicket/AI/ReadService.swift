@@ -1,0 +1,215 @@
+import ChalkLogic
+import Foundation
+import HybridKit
+import Observation
+
+/// Signal from the system's network path, with an override so a screen test can show "No signal".
+nonisolated final class SignalHub: SignalSource, @unchecked Sendable {
+  let path = PathSignal()
+  private let lock = NSLock()
+  private var forced = false
+
+  var forcedOffline: Bool {
+    get { lock.withLock { forced } }
+    set { lock.withLock { forced = newValue } }
+  }
+
+  var isOnline: Bool { !forcedOffline && path.isOnline }
+}
+
+/// Values the cloud settings service gave (Remote Config in the app). Empty until a fetch worked; a debug run can set
+/// them.
+nonisolated final class RemoteValues: ConfigSource, @unchecked Sendable {
+  private let lock = NSLock()
+  private var values: [String: String] = [:]
+
+  func string(_ key: String) -> String? { lock.withLock { values[key] } }
+  func set(_ key: String, _ value: String) { lock.withLock { values[key] = value } }
+}
+
+/// The model read: start, stop and show a read, queue one for when signal returns. The device reads small parts; with
+/// no device model the cloud reads the whole note once, after the person sees the exact text on the What goes up
+/// sheet. The model only proposes: shared code grounds every quote in the note and builds the lines.
+@MainActor @Observable
+final class ReadService {
+  static let queueKey = "chalk-ticket.readQueue"
+  static let features = ["c1_read", "c4_read_whole", "c5_second"]
+
+  struct Progress: Equatable {
+    var part: Int
+    var of: Int
+  }
+
+  /// The What goes up sheet waiting for an answer, bound to this exact text.
+  struct Ask: Identifiable {
+    let id = UUID()
+    let text: String
+    let answer: (WhatGoesUp.Decision) -> Void
+  }
+
+  @ObservationIgnored unowned let app: AppModel
+  @ObservationIgnored let router: HybridRouter
+  @ObservationIgnored let limits: ReadLimits
+  @ObservationIgnored let template: String
+  @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
+  /// Debug runs script the fake model here, just before each call.
+  @ObservationIgnored var beforeCall: ((_ prompt: String, _ whole: Bool) -> Void)?
+
+  var progress: [String: Progress] = [:]
+  var errors: [String: String] = [:]
+  var ask: Ask?
+  /// The last failure's kind and detail, for the log and tests.
+  @ObservationIgnored var lastFailure: String?
+  /// The last text that went to the cloud, for the read only What goes up page.
+  var lastPayload: String?
+
+  init(app: AppModel) {
+    self.app = app
+    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config)
+    limits = ReadLimits(guards: (try? SchemaGuard.folder(app.sharedURL.appending(path: "schemas/ai"))) ?? [:])
+    template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)) ?? ""
+  }
+
+  /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 is the whole note
+  /// in the cloud. c5, the second reader, is declared like the web's and not run yet.
+  func spec(_ id: String) -> FeatureSpec {
+    let read = app.config.modelList("model_read_cloud")
+    let down = app.config.modelList("model_step_down")
+    switch id {
+    case "c1_read":
+      return FeatureSpec(id: id, mode: .preferOnDevice, cloudModels: [])
+    case "c4_read_whole":
+      return FeatureSpec(id: id, mode: .onlyInCloud, cloudModels: ModelRead.readChain(read: read, stepDown: down))
+    default:
+      let second = app.config.modelList("model_second_reader")
+      return FeatureSpec(id: id, mode: .onlyInCloud, cloudModels: ModelRead.secondChain(read: read, second: second, stepDown: down))
+    }
+  }
+
+  var cloudAllowed: Bool { app.config.isCloudOn }
+
+  /// Who reads the note now: device, cloud, deviceOnly or none (the S5 line).
+  var who: String {
+    let ready = app.gate.isReady
+    if app.shop?.deviceOnly == true { return ready ? "deviceOnly" : "none" }
+    if ready { return "device" }
+    return app.signal.isOnline && cloudAllowed ? "cloud" : "none"
+  }
+
+  /// No model, no signal, the cloud allowed: the read can wait for signal.
+  var canQueue: Bool { who == "none" && app.shop?.deviceOnly != true && !app.signal.isOnline && cloudAllowed }
+
+  func start(_ ticketId: String, _ fittingId: String) {
+    guard running[fittingId] == nil, let ticket = app.ticket(ticketId),
+          let f = app.fittings(ticketId).first(where: { $0.id == fittingId }), f.status == "draft",
+          !(f.noteText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    let deviceReady = app.gate.isReady
+    if !deviceReady && (!cloudAllowed || app.shop?.deviceOnly == true) { return }
+    errors[fittingId] = nil
+    running[fittingId] = Task { await run(ticket, f, deviceReady: deviceReady) }
+  }
+
+  func stop(_ fittingId: String) { running[fittingId]?.cancel() }
+
+  /// Waits for the read in tests.
+  func wait(_ fittingId: String) async { await running[fittingId]?.value }
+
+  private func run(_ ticket: Ticket, _ f: Fitting, deviceReady: Bool) async {
+    let fid = f.id
+    defer {
+      running[fid] = nil
+      progress[fid] = nil
+    }
+    do {
+      let s = Sentences(app.rules)
+      let earlier = app.currentState(ticket.id).lines.map { s.sentence($0) }
+      let r = try await read(note: f.noteText ?? "", clauses: (f.review?.clauses ?? []).map { Clause(id: $0.id, start: $0.start, end: $0.end) },
+                             garment: ticket.garment.rawValue, earlier: earlier, deviceReady: deviceReady) { [weak self] part, of in
+        self?.progress[fid] = Progress(part: part, of: of)
+      }
+      // Merge onto the newest copy: the person may have added a line while the model read.
+      guard !Task.isCancelled, let latest = app.fittings(ticket.id).first(where: { $0.id == fid }), latest.status == "draft" else { return }
+      app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp()))
+    } catch {
+      lastFailure = String(describing: error)
+      if !Task.isCancelled { errors[fid] = ModelRead.errorKey((error as? HybridError)?.kind.rawValue ?? "") }
+    }
+  }
+
+  /// Reads a note: small parts on the device, or the whole note once in the cloud.
+  func read(note: String, clauses: [Clause], garment: String, earlier: [String], deviceReady: Bool,
+            progress: (Int, Int) -> Void) async throws -> ReadResult {
+    let whole = !deviceReady
+    let chunks = whole ? Chunker.wholeChunk(note) : Chunker(app.rules).smallChunks(note)
+    let checker = Checker(app.rules)
+    var lines: [Line] = []
+    var dropped: [Dropped] = []
+    var sources = Set<String>()
+    var models: [String] = []
+    for (n, chunk) in chunks.enumerated() {
+      try Task.checkCancellation()
+      progress(n + 1, chunks.count)
+      let prompt = ModelRead.prompt(template, garment: garment, earlier: earlier, text: chunk.text)
+      if whole { try await confirm(prompt) }
+      let file = whole ? "read-whole.wire.json" : "read.wire.json"
+      let limits = self.limits
+      beforeCall?(prompt, whole)
+      let outcome = await router.run(spec(whole ? "c4_read_whole" : "c1_read"), prompt: prompt, generating: ReadAnswer.self,
+                                     check: { limits.check($0, file) })
+      guard let a = outcome.answer else {
+        if case let .failed(kind, detail) = outcome { throw HybridError(kind, detail) }
+        throw HybridError(.other)
+      }
+      try Task.checkCancellation()
+      let origin = a.source == .onDevice ? "device" : "cloud"
+      if origin == "cloud" { lastPayload = prompt }
+      sources.insert(origin)
+      if let m = a.modelName, !models.contains(m) { models.append(m) }
+      let c = checker.checkRead(answer: a.value.lines.map(\.wire), chunk: (chunk.text, chunk.start), note: note, clauses: clauses,
+                                garment: garment, origin: origin, newId: { ULID.make() })
+      lines += c.lines
+      dropped += c.dropped
+    }
+    return ReadResult(lines: lines, dropped: dropped, readBy: ModelRead.readBy(sources), models: models)
+  }
+
+  /// The What goes up sheet: Send goes on, Not this time stops, Device model only stops and keeps every later note on
+  /// this device.
+  private func confirm(_ text: String) async throws {
+    let decision = await withCheckedContinuation { (c: CheckedContinuation<WhatGoesUp.Decision, Never>) in
+      ask = Ask(text: text) { [weak self] d in
+        self?.ask = nil
+        c.resume(returning: d)
+      }
+    }
+    switch decision {
+    case .send: return
+    case .notNow: throw HybridError(.declined, "kept for later")
+    case .keepPrivate:
+      if var shop = app.shop {
+        shop.deviceOnly = true
+        app.saveShop(shop)
+      }
+      throw HybridError(.declined, "kept on this device, and no model is here")
+    }
+  }
+
+  // MARK: Reads that wait for signal
+
+  var queued: [[String]] {
+    get { app.defaults.array(forKey: Self.queueKey) as? [[String]] ?? [] }
+    set { app.defaults.set(newValue, forKey: Self.queueKey) }
+  }
+
+  func queue(_ ticketId: String, _ fittingId: String) {
+    queued = queued.filter { $0.last != fittingId } + [[ticketId, fittingId]]
+  }
+
+  /// Queued reads run when signal returns, while the app is open.
+  func signalChanged(_ online: Bool) {
+    guard online else { return }
+    let q = queued
+    queued = []
+    for pair in q where pair.count == 2 { start(pair[0], pair[1]) }
+  }
+}

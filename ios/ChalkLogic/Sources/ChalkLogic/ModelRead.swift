@@ -1,0 +1,94 @@
+import Foundation
+
+// Port of the pure parts of web/src/ai/read.ts, setup.ts and hooks.ts: the prompt, the merge onto the draft, the
+// model chains and the error words. No model calls here.
+
+/// What one read of a note gives: the grounded lines, the quotes code dropped, and who read it.
+public struct ReadResult: Equatable, Sendable {
+  public var lines: [Line]
+  public var dropped: [Dropped]
+  /// device, cloud or mixed.
+  public var readBy: String
+  public var models: [String]
+
+  public init(lines: [Line], dropped: [Dropped], readBy: String, models: [String]) {
+    self.lines = lines
+    self.dropped = dropped
+    self.readBy = readBy
+    self.models = models
+  }
+}
+
+public enum ModelRead {
+  /// The read prompt with the garment, the earlier lines and the note filled in. A "$" in a note stays as typed.
+  public static func prompt(_ template: String, garment: String, earlier: [String], text: String) -> String {
+    let prior = earlier.isEmpty ? "(none)" : earlier.map { "- \($0)" }.joined(separator: "\n")
+    return first(first(first(template, "{GARMENT}", garment), "{EARLIER}", prior), "{TEXT}", text)
+  }
+
+  /// Replaces only the first place, like the web's string replace.
+  static func first(_ s: String, _ token: String, _ value: String) -> String {
+    guard let r = s.range(of: token) else { return s }
+    return s.replacingCharacters(in: r, with: value)
+  }
+
+  /// device and cloud together read as mixed.
+  public static func readBy(_ sources: Set<String>) -> String {
+    sources.count == 2 ? "mixed" : sources.contains("device") ? "device" : "cloud"
+  }
+
+  /// The read goes onto the draft: lines added, each clause it covers linked, dropped quotes kept for the sheet.
+  public static func merge(_ f: Fitting, _ r: ReadResult, now: String) -> Fitting {
+    var out = f
+    out.lines = f.lines + r.lines
+    if var review = f.review {
+      review.clauses = review.clauses.map { c in
+        let add = r.lines.filter { $0.sourceClauseIds?.contains(c.id) == true }.map(\.id)
+        var next = c
+        next.lineIds += add
+        return next
+      }
+      out.review = review
+    }
+    let kept = r.dropped.map { Dropped(reason: $0.reason, quote: String(utf16Prefix: $0.quote, 280)) }
+    out.dropped = Array(((f.dropped ?? []) + kept).prefix(40))
+    let before = f.readBy ?? "none"
+    out.readBy = before == "none" || before == r.readBy ? r.readBy : "mixed"
+    out.readAt = now
+    out.updatedAt = now
+    return out
+  }
+
+  /// The read chain starts with model_read_cloud and steps down the list on a 429.
+  public static func readChain(read: [String], stepDown: [String]) -> [String] { unique(read + stepDown) }
+
+  /// The second reader never uses the first reader's model while another is left.
+  public static func secondChain(read: [String], second: [String], stepDown: [String]) -> [String] {
+    let first = read.first
+    let rest = unique(second + stepDown).filter { $0 != first }
+    return rest.isEmpty ? (first.map { [$0] } ?? []) : rest
+  }
+
+  static func unique(_ xs: [String]) -> [String] {
+    var seen = Set<String>()
+    return xs.filter { seen.insert($0).inserted }
+  }
+
+  /// The words key for a failed read: a quota or a busy server waits for the cloud, no signal waits too, else nothing
+  /// was read.
+  public static func errorKey(_ kind: String) -> String {
+    switch kind {
+    case "rate_limited", "server_busy": "err.quota"
+    case "offline": "s6.waitingCloud"
+    default: "s6.empty"
+    }
+  }
+}
+
+extension String {
+  /// The first `n` UTF-16 units, like the web's `slice(0, n)`.
+  init(utf16Prefix s: String, _ n: Int) {
+    let ns = s as NSString
+    self = ns.length <= n ? s : ns.substring(to: n)
+  }
+}

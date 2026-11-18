@@ -2,6 +2,9 @@
 // project and the server accepts the shop write under the deployed rules. Headless and muted. Port 4173.
 import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
+import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
+
+holdIfGameUp('live-signin'); // opens a browser: not while a game is up (exit 3)
 
 const PORT = 4173;
 const vite = spawn(`npx --no-install vite --port ${PORT} --strictPort --host 127.0.0.1`, { shell: true, stdio: 'ignore' });

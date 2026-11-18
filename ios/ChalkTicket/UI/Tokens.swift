@@ -101,6 +101,7 @@ enum Tokens {
     static let sync = "tray.and.arrow.up"
     static let model = "cpu"
     static let locked = "lock"
+    static let reading = "text.magnifyingglass"
   }
 
   /// Zilla Slab, Inter and IBM Plex Mono are bundled when shared/fonts lands; until then the system's serif,
