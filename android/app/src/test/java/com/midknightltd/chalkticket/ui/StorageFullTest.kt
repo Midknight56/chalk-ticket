@@ -1,6 +1,8 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTouchInput
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.debug.FakeDeviceControl
 import com.midknightltd.hybridkit.fake.FakeWorld
@@ -55,5 +57,42 @@ class StorageFullTest : AndroidPathKit() {
         assertNull(w.core.addByHand(id, "Shorten left leg 2 cm."))
         assertFalse(w.core.storageFull.value)
         assertEquals(0, w.core.workspace.value.fittings[id].orEmpty().size)
+    }
+
+    /** Spec line 4034: every screen has a local save failure state. A failed save is never silent. */
+    @Test fun aFailedSaveSaysSoOnEveryScreenUntilASaveWorks() {
+        val w = world()
+        Seed.shop(w.core)
+        val id = Seed.ticket(w.core)
+        rule.setContent { ChalkApp(w.core, Route.Ticket(id)) }
+        rule.waitForIdle()
+        assertFalse(has("save-failed"))
+        w.store.onSave = { throw IllegalStateException("write failed") }
+        assertNull(w.core.addByHand(id, "Shorten left leg 2 cm."))
+        waitFor("the band") { has("save-failed") }
+        assertTrue(rule.onAllNodesWithText(S("err.notSaved"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), "the words")
+        w.store.onSave = null
+        assertNotNull(w.core.addByHand(id, "Shorten left leg 2 cm."))
+        waitFor("the band goes once a save works") { !has("save-failed") }
+    }
+
+    /** The customer editor keeps the typed words on screen when its save fails, so the tailor can try again. */
+    @Test fun theCustomerEditorStaysOpenWhenItsSaveFails() {
+        val w = world()
+        Seed.shop(w.core)
+        Seed.ticket(w.core, customer = "Dana Reyes")
+        val cid = w.core.customers.value.customers.keys.single()
+        rule.setContent { ChalkApp(w.core, Route.Customers) }
+        rule.waitForIdle()
+        tag("customer:$cid").performTouchInput { click(androidx.compose.ui.geometry.Offset(24f, 24f)) } // the top edge: the middle holds Remove
+        waitFor("the editor") { has("editCustomer") }
+        w.store.failWrites = true
+        btn("common.save")
+        rule.waitForIdle()
+        assertTrue(has("editCustomer"), "the editor stays open")
+        waitFor("the band") { has("save-failed") }
+        w.store.failWrites = false
+        btn("common.save")
+        waitFor("the editor closes once saved") { !has("editCustomer") }
     }
 }

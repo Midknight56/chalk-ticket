@@ -13,6 +13,8 @@ export class GuardError extends Error {
 export interface Repo {
   /** A write hit the browser's storage quota (spec 16.A15): edits since then live only in memory. */
   storageFull(): boolean;
+  /** The last write failed for another reason (spec line 4034): every screen says so until a write works. */
+  saveFailed(): boolean;
   shop(): Shop | null;
   tickets(): Ticket[];
   ticket(id: string): Ticket | undefined;
@@ -79,12 +81,14 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
   // Spec 16.A15 "Storage quota": a full device keeps the edit in memory (a backup still holds it) and says so.
   // Any other write error still fails the save.
   let full = false;
+  let failed = false;
   const put = async (key: string, v: unknown) => {
     try {
       await kv.set(key, structuredClone(v));
+      if (failed) { failed = false; tell(); }
     } catch (e) {
       const name = (e as { name?: string } | null)?.name;
-      if (name !== 'QuotaExceededError' && name !== 'NS_ERROR_DOM_QUOTA_REACHED') throw e;
+      if (name !== 'QuotaExceededError' && name !== 'NS_ERROR_DOM_QUOTA_REACHED') { failed = true; tell(); throw e; }
       full = true;
     }
   };
@@ -92,6 +96,7 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
 
   return {
     storageFull: () => full,
+    saveFailed: () => failed,
     shop: () => shop,
     tickets: () => [...tickets.values()],
     ticket: (id) => tickets.get(id),

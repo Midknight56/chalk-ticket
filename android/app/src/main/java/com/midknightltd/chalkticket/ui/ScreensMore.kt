@@ -654,7 +654,7 @@ fun CustomersScreen(core: Core, nav: Nav) {
                     var phone by remember { mutableStateOf(c.phone.orEmpty()) }
                     InkField(name, { name = it.take(80) }, S("s3.customer.name"))
                     InkField(phone, { phone = it.take(40) }, S("s3.customer.phone"))
-                    TapeButton(S("common.save"), { core.saveCustomer(c.copy(name = name, phone = phone.ifBlank { null }, updatedAt = core.now())); edit = null }, Modifier.fillMaxWidth())
+                    TapeButton(S("common.save"), { if (core.saveCustomer(c.copy(name = name, phone = phone.ifBlank { null }, updatedAt = core.now()))) edit = null }, Modifier.fillMaxWidth())
                 }
             } else {
                 PaperCard(onClick = { edit = c }, tag = "customer:${c.id}") {

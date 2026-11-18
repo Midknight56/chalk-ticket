@@ -42,6 +42,9 @@ fun ChalkApp(core: Core, start: Route? = null) {
                 if (full) Band(S("err.storage"), Modifier.testTag("storage-full")) {
                     PaperButton(S("s15.backup"), { nav.go(Route.Settings) })
                 }
+                // Spec line 4034: a local save failure is never silent. It shows until a save works.
+                val saveError by core.saveError.collectAsState()
+                if (saveError != null) Band(S("err.notSaved"), Modifier.testTag("save-failed"))
                 RouteScreen(core, nav, nav.top)
             }
             sheet?.let { WhatGoesUpSheet(core, it) }

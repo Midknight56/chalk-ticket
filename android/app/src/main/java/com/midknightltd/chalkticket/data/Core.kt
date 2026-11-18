@@ -342,14 +342,17 @@ class Core(env0: Env) {
         return ok
     }
 
-    private fun saveBook(change: (CustomerBook) -> CustomerBook): Boolean = try {
+    private fun saveBook(change: (CustomerBook) -> CustomerBook): Boolean {
         val next = change(book.value)
-        env.store.saveCustomers(next)
-        book.value = next
-        true
-    } catch (e: Exception) {
-        writeError.value = e.message ?: "write failed"
-        false
+        return try {
+            env.store.saveCustomers(next)
+            book.value = next
+            writeError.value = null
+            true
+        } catch (e: Exception) {
+            if (noSpace(e)) { book.value = next; fullFlow.value = true; true } // spec 16.A15, as save()
+            else { writeError.value = e.message ?: "write failed"; false }
+        }
     }
 
     fun startShop(unitWord: String, currency: String): Boolean {

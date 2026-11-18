@@ -64,6 +64,7 @@ export function Root() {
     <div class="shell">
       <Nav path={path} />
       <main class="main">
+        {a.repo.saveFailed() && <div class="band err no-print" role="alert"><p>{t('err.notSaved')}</p></div>}
         {a.repo.storageFull() && (
           <div class="band err no-print" role="alert">
             <p>{t('err.storage')}</p>

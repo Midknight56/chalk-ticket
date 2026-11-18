@@ -48,3 +48,21 @@ describe('the device is full (spec 16.A15)', { timeout: 20_000 }, () => {
     await waitFor(() => expect(window.location.hash).toBe('#/settings'));
   });
 });
+
+describe('a failed save is never silent (spec line 4034)', { timeout: 20_000 }, () => {
+  it('shows err.notSaved above every screen until a save works', async () => {
+    const mem = createMemoryStore();
+    const o = { broken: false };
+    const kv = { ...mem, async set(k: string, v: unknown) { if (o.broken) throw new Error('disk gone'); return mem.set(k, v); } };
+    const b = await boot('/queue', undefined, { kv: kv as never });
+    expect(screen.queryByText(t('err.notSaved'))).toBeNull();
+    o.broken = true;
+    await b.work.updateShop({ deviceOnly: true }).catch(() => undefined);
+    const band = await waitFor(() => screen.getByText(t('err.notSaved')));
+    expect(band.closest('[role="alert"]')).toBeTruthy();
+    expect(b.repo.saveFailed()).toBe(true);
+    o.broken = false;
+    await b.work.updateShop({ deviceOnly: true });
+    await waitFor(() => expect(screen.queryByText(t('err.notSaved'))).toBeNull());
+  });
+});
