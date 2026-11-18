@@ -698,6 +698,10 @@ class Core(env0: Env) {
         }
     }
 
+    /** Spec line 3439: the What goes up sheet for a read shows the repair template a cloud read may send (spec 5d). */
+    fun repairShown(feature: String): String? =
+        if (feature == Features.READ) Shared.text("prompts/repair.txt").trimEnd() else null
+
     fun stopReading(ticketId: String) {
         readJobs.remove(ticketId)?.cancel()
         readsFlow.update { m -> m[ticketId]?.let { m + (ticketId to it.copy(running = false)) } ?: m }
@@ -795,7 +799,7 @@ class Core(env0: Env) {
             // Spec 5c: an answer that throws on decode is asked once more. A second bad answer leaves the chunk with
             // no line, so rule R6 boxes its sentences.
             var result = readChunk(prompt, force)
-            if (result is Mapped.Failed && result.kind == FailureKind.BAD_OUTPUT) result = readChunk(prompt, force)
+            if (result is Mapped.Failed && result.askAgain) result = readChunk(prompt, force)
             when (result) {
                 is Mapped.Ok -> {
                     fun check(wire: List<com.midknightltd.chalkticket.logic.WireLine>, side: Side) = Check.checkRead(
@@ -808,7 +812,7 @@ class Core(env0: Env) {
                     // still fails is dropped and its sentence boxed (R6). A repair call that fails keeps the first answer.
                     val failed = checked.dropped.filter { it.reason == "quote_not_in_note" }
                     if (failed.isNotEmpty()) {
-                        val repair = Shared.text("prompts/repair.txt").trimEnd()
+                        val repair = repairShown(Features.READ)!!
                             .replace("{N}", failed.size.toString())
                             .replace("{LIST}", failed.joinToString("\n") { "- \"${it.quote}\"" })
                         val fixed = readChunk(KitPrompt(prompt.text + "\n\n" + repair), side)
@@ -908,9 +912,19 @@ object RunTrace {
 /** A model result reduced to what the screens need. */
 sealed interface Mapped<out T> {
     data class Ok<T>(val value: T, val side: Side, val model: String?) : Mapped<T>
-    /** [retryAfterMs]: the wait a 429 asked for ("Please retry in 11h24m"), or null. */
-    data class Failed(val kind: FailureKind, val retryAfterMs: Long? = null) : Mapped<Nothing>
+    /**
+     * [retryAfterMs]: the wait a 429 asked for ("Please retry in 11h24m"), or null.
+     * [refused]: the model stopped for safety, blocked words, personal data, recitation or an unsupported language
+     * (spec line 3815). Such a stop opens manual work: it is never asked again or repaired.
+     */
+    data class Failed(val kind: FailureKind, val retryAfterMs: Long? = null, val refused: Boolean = false) : Mapped<Nothing> {
+        /** Spec 5c: a broken answer (not a refusal) is asked once more. */
+        val askAgain: Boolean get() = kind == FailureKind.BAD_OUTPUT && !refused
+    }
 }
+
+/** Firebase AI's ResponseStoppedException says "Content generation stopped. Reason: <FinishReason>". */
+private val REFUSAL = Regex("""Reason: (SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|LANGUAGE)\b""")
 
 /** A list over the shared cap is a bad answer, as the full schema says (the model schema leaves the cap out). */
 fun <T> Mapped<List<T>>.capped(max: Int): Mapped<List<T>> =
@@ -923,6 +937,7 @@ fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
             "${failure.kind.word} http=${failure.httpStatus} tried=$triedModels | " +
                 generateSequence(failure as Throwable) { it.cause }.take(6).joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message?.take(300)}" },
         )
-        Mapped.Failed(failure.kind, failure.retryAfterMs)
+        val refused = generateSequence(failure as Throwable) { it.cause }.take(6).any { REFUSAL.containsMatchIn(it.message.orEmpty()) }
+        Mapped.Failed(failure.kind, failure.retryAfterMs, refused)
     }
 }

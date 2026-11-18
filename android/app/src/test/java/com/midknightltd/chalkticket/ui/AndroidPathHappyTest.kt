@@ -75,6 +75,11 @@ class AndroidPathHappyTest : AndroidPathKit() {
         // S17: the first cloud send shows "What goes up"; Send.
         waitFor("the What goes up sheet") { has("screen:S17sheet") }
         assertEquals("read_note", w.core.sheet.value!!.payload.feature, "the first sheet is the read")
+        // Spec line 3439: the read sheet shows the repair content a cloud read may send, and counts its bytes.
+        rule.onAllNodesWithText(S("s17.repair"), useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty(), "the repair line shows") }
+        val p = w.core.sheet.value!!.payload
+        val appText = S("s17.appText", "n" to p.textBytes + w.core.repairShown(p.feature)!!.toByteArray().size)
+        rule.onAllNodesWithText(appText, useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty(), "the bytes count the repair: $appText") }
         btn("s17.send")
         waitFor("the review screen with 3 lines") { has("screen:S6") && tagsStarting("line:").size >= 3 }
         val ticketId = w.core.workspace.value.tickets.keys.single()

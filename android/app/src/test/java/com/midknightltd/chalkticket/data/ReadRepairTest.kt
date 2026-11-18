@@ -2,6 +2,9 @@ package com.midknightltd.chalkticket.data
 
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.logic.TestShared
+import com.midknightltd.hybridkit.ai.RunResult
+import com.midknightltd.hybridkit.core.FailureKind
+import com.midknightltd.hybridkit.core.KitFailure
 import com.midknightltd.hybridkit.fake.FakeAnswer
 import com.midknightltd.hybridkit.preview.Decision
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +18,8 @@ import kotlinx.serialization.json.Json
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** Spec 5d (call C4): the repair prompt is the C1 prompt, a blank line, then repair.txt with {N} and {LIST} filled. */
 class ReadRepairTest {
@@ -35,5 +40,33 @@ class ReadRepairTest {
             "- \"Shorten both sleeves 3 cm\"\n" +
             "Answer again with every line. Copy each quote letter for letter from the note. If the words are not in the note, leave that line out."
         assertEquals(calls[0].prompt + "\n\n" + repair, calls[1].prompt)
+        // Only what the sheet showed (spec line 3439) plus the model's own quote goes up.
+        val shown = w.core.repairShown(Features.READ)!!
+        assertEquals(calls[0].prompt + "\n\n" + shown.replace("{N}", "1").replace("{LIST}", "- \"Shorten both sleeves 3 cm\""), calls[1].prompt)
+    }
+
+    /** Spec line 3439: the read's What goes up sheet shows the repair template; other features have none. */
+    @Test fun onlyTheReadShowsTheRepairTemplate() {
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        assertEquals(com.midknightltd.chalkticket.logic.Shared.text("prompts/repair.txt").trimEnd(), w.core.repairShown(Features.READ))
+        for (f in listOf(Features.SECOND, Features.PRICES, Features.COPY)) assertEquals(null, w.core.repairShown(f), f)
+    }
+
+    private fun failed(message: String, cause: Throwable? = null) =
+        RunResult.Failed(KitFailure(FailureKind.BAD_OUTPUT, message, cause), emptyList()).map { it } as Mapped.Failed
+
+    /** Spec line 3815: a safety refusal or unsupported input opens manual work. It is not asked again or repaired. */
+    @Test fun aRefusalIsNotAskedAgainButABrokenAnswerIs() {
+        for (reason in listOf("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "LANGUAGE")) {
+            val stop = failed("Content generation stopped. Reason: $reason")
+            assertTrue(stop.refused, reason)
+            assertFalse(stop.askAgain, reason)
+        }
+        assertTrue(failed("wrapped", RuntimeException("Content generation stopped. Reason: SAFETY")).refused, "found in the cause")
+        for (m in listOf("the answer is not JSON", "the answer does not fit the type", "Content generation stopped. Reason: MAX_TOKENS")) {
+            val bad = failed(m)
+            assertFalse(bad.refused, m)
+            assertTrue(bad.askAgain, m)
+        }
     }
 }

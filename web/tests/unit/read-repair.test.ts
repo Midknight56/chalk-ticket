@@ -6,6 +6,7 @@ import { createKitConfig, createRouter, createManualSignal, newId } from '@kit/i
 import { createFakeBackend } from '@kit/testing';
 import { guard } from '../../src/data/schemas';
 import { FEATURES, readNote } from '../../src/ai/read';
+import { repairShown } from '../../src/ai/sheet';
 
 const NOTE = 'Shorten left leg 2 cm.';
 const BAD = { part: 'sleeve_hem', op: 'shorten', side: 'both', amount: 3, unit: 'cm', basis: 'unstated', quote: 'Shorten both sleeves 3 cm' };
@@ -36,6 +37,8 @@ describe('the repair turn (spec 5d, C4)', () => {
     const r = await read();
     expect(backend.calls).toHaveLength(2);
     expect(backend.calls[1]!.prompt).toBe(`${backend.calls[0]!.prompt}\n\n${REPAIR}`);
+    // Only what the sheet showed (the read prompt and the repair template) plus the model's own quote goes up.
+    expect(backend.calls[1]!.prompt).toBe(`${backend.calls[0]!.prompt}\n\n${repairShown('c4_read_whole')!.replace('{N}', '1').replace('{LIST}', '- "Shorten both sleeves 3 cm"')}`);
     expect(r.lines).toHaveLength(0);
     expect(r.dropped.map((d) => d.quote)).toEqual(['Shorten both sleeves 3 cm']);
   });
@@ -66,5 +69,24 @@ describe('an answer that is not JSON (spec 5c)', () => {
     const r = await read();
     expect(backend.calls).toHaveLength(2);
     expect(r.lines.map((l) => l.quote)).toEqual(['Shorten left leg 2 cm']);
+  });
+});
+
+describe('a refusal (spec line 3815)', () => {
+  it('a blocked answer is not asked again and gets no repair: the read fails and the tailor writes the lines', async () => {
+    const backend = createFakeBackend();
+    backend.setDeviceState('unavailable');
+    const config = createKitConfig({
+      defaults: { cloud_enabled: true, model_read_cloud: 'gemini-3.5-flash-lite' },
+      allowList: ['gemini-3.5-flash-lite'],
+      source: { fetchAndActivate: async () => true, getString: () => undefined, hasFetched: () => true },
+    });
+    await config.fetch();
+    const kind = 'no_api';
+    const gate = { current: () => ({ kind }), refresh: async () => ({ kind }), get: async () => ({ kind }), check: async () => ({ kind }), subscribe: () => () => {} } as never;
+    const router = createRouter({ backend, config, gate, features: FEATURES, guard, signal: createManualSignal(true) });
+    backend.answer(/./, [{ error: { code: 'response-error', message: 'AI: Response error: Candidate was blocked due to SAFETY (AI/response-error)' } }, { text: JSON.stringify({ lines: [GOOD] }), source: 'cloud' }]);
+    await expect(readNote(router, { note: NOTE, clauses: [], garment: 'trousers', earlier: [], unit: 'cm', deviceReady: false, newId, consentGiven: true })).rejects.toThrow();
+    expect(backend.calls).toHaveLength(1);
   });
 });

@@ -555,9 +555,15 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
             Text(S("s17.intro"), style = Type.body)
             PayloadBox(req.payload.text)
             Text(S("s17.size", "n" to req.payload.totalBytes), style = Type.body)
+            val repair = core.repairShown(req.payload.feature)
+            if (repair != null) {
+                Text(S("s17.repair"), style = Type.body)
+                PayloadBox(repair)
+                Text(S("s17.repairFill"), style = Type.small)
+            }
             Text(S("s17.notSent"), style = Type.small)
             Text(S("s17.check"), style = Type.small.copy(color = Tokens.pinRed))
-            Text(S("s17.appText", "n" to req.payload.textBytes), style = Type.small)
+            Text(S("s17.appText", "n" to req.payload.textBytes + (repair?.toByteArray()?.size ?: 0)), style = Type.small)
             if (allowSkip) SwitchRow(S("s17.dontShow"), dontShow, { dontShow = it })
             TapeButton(S("s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {

@@ -7,25 +7,30 @@ import { timeText } from '../ui/format';
 
 export const bytesOf = (text: string) => new TextEncoder().encode(text).length;
 
-function Body({ text }: { text: string }) {
+function Body({ text, repair }: { text: string; repair?: string | undefined }) {
   const n = bytesOf(text);
   return (
     <>
       <p>{t('s17.intro')}</p>
       <pre class="payload mono" data-testid="payload">{text}</pre>
       <p>{t('s17.size', { n })}</p>
+      {repair && <>
+        <p>{t('s17.repair')}</p>
+        <pre class="payload mono" data-testid="payload-repair">{repair}</pre>
+        <p class="help">{t('s17.repairFill')}</p>
+      </>}
       <p class="soft">{t('s17.notSent')}</p>
       <p class="help">{t('s17.check')}</p>
-      <p class="help">{t('s17.appText', { n })}</p>
+      <p class="help">{t('s17.appText', { n: n + (repair ? bytesOf(repair) : 0) })}</p>
     </>
   );
 }
 
 /** The sending form: Send, Not this time, Device model only. Consent is bound to this exact text (16.A7). */
-export function WhatGoesUp({ text, onSend, onSkip, onDeviceOnly }: { text: string; onSend: () => void; onSkip: () => void; onDeviceOnly: () => void }) {
+export function WhatGoesUp({ text, repair, onSend, onSkip, onDeviceOnly }: { text: string; repair?: string | undefined; onSend: () => void; onSkip: () => void; onDeviceOnly: () => void }) {
   return (
     <Sheet title={t('s17.title')} onClose={onSkip}>
-      <Body text={text} />
+      <Body text={text} repair={repair} />
       <div class="row end">
         <button type="button" class="btn" onClick={onDeviceOnly}>{t('s0.deviceOnly')}</button>
         <button type="button" class="btn" onClick={onSkip}>{t('s17.notThisTime')}</button>
