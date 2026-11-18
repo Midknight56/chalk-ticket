@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,7 +109,7 @@ fun TourScreen(core: Core, nav: Nav) {
     var unit by rememberSaveable { mutableStateOf<String?>(null) }
     var currency by rememberSaveable { mutableStateOf(runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrDefault("USD")) }
     var error by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().background(Tokens.paper).statusBarsPadding().navigationBarsPadding().testTag("screen:S1")) {
+    Column(Modifier.fillMaxSize().background(Tokens.paper).navigationBarsPadding().testTag("screen:S1")) {
         RulerStrip()
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
