@@ -1,5 +1,6 @@
 {
-  "$comment": "Spec 6k. sided: never (no side), must (a side is required), may (a side is allowed).",
+  "$comment": "Spec 6k. sided: never (no side), must (a side is required), may (a side is allowed). lengthParts (decision D9): when two parts share the clause's word (sleeve: sleeve_hem, sleeve_width), a LENGTH op takes the one listed here and a WIDTH or TAPER op the other.",
+  "lengthParts": ["leg_hem", "sleeve_hem", "hem"],
   "parts": {
     "waist":        { "shown": "waist",         "plural": null,             "sided": "never", "words": ["waist", "waistband"] },
     "seat":         { "shown": "seat",          "plural": null,             "sided": "never", "words": ["seat"] },

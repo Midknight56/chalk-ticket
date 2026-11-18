@@ -1,4 +1,4 @@
-// The 40 labelled notes (spec 9g). A perfect model answer (shared/fixtures/model-answers) goes through the real read,
+// The 43 labelled notes (spec 9g, 16.A14; g41 to g43 feed real wrong answers, decision D9). A model answer (shared/fixtures/model-answers) goes through the real read,
 // check, merge and pin code; the lines and the pins must equal the labels. This scores the code apart from any model.
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -91,8 +91,8 @@ async function run(id: string): Promise<string[]> {
 }
 
 describe('golden notes (spec 9g)', { timeout: 60_000 }, () => {
-  it('there are 40, each with a model answer per fitting', () => {
-    expect(ids).toHaveLength(40);
+  it('there are 43, each with a model answer per fitting', () => {
+    expect(ids).toHaveLength(43);
     for (const id of ids) expect(read('model-answers', id).fittings.length).toBe(read('golden', id).fittings.length);
   });
   it('g15 masks the customer name and the phone before anything else', async () => {

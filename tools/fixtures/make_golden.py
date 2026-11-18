@@ -10,8 +10,9 @@ def L(part, op, side, amount, unit, basis, quote, parts=None, bases=None):
     return dict(part=part, op=op, side=side, amount=amount, unit=unit, basis=basis, quote=quote,
                 parts=parts or [part], bases=bases or ([basis, 'total'] if basis == U else [basis]))
 
-def F(note, lines, pins=(), boxed=0, answers=None):
-    return dict(note=note, lines=lines, pins=list(pins), boxed=boxed, answers=answers or {})
+def F(note, lines, pins=(), boxed=0, answers=None, wire=None):
+    # wire: a real wrong model answer to feed instead of the perfect one (decision D9 notes g41 and g42).
+    return dict(note=note, lines=lines, pins=list(pins), boxed=boxed, answers=answers or {}, wire=wire)
 
 G = {}
 # The first 15, from the spec table (9g).
@@ -88,6 +89,16 @@ G['g37'] = ('dress', None, [F('Repair lining.', [L('lining', 'repair', 'none', N
 G['g38'] = ('trousers', None, [F('TI waist 2.', [L('waist', 'take_in', 'none', 2, 'none', U, 'TI waist 2')], ['R3', 'R21'])])
 G['g39'] = ('trousers', None, [F('L hem 1.5 R hem 2.', [L('leg_hem', 'shorten', 'left', 1.5, 'none', U, 'L hem 1.5'), L('leg_hem', 'shorten', 'right', 2, 'none', U, 'R hem 2')], ['R3', 'R21'])])
 G['g40'] = ('dress', None, [F('Wants it Friday. Bring the belt.', [], ['R6'], boxed=2)])
+# Decision D9 (17 Nov): the iPhone proof read "sleeves up 1.5 both, keep buttons" wrongly in both models. The words
+# settle it: "up" names only shorten, and a LENGTH op takes sleeve length over sleeve width.
+SLEEVES = 'sleeves up 1.5 both, keep buttons'
+SLEEVE_LINE = L('sleeve_hem', 'shorten', 'both', 1.5, 'none', U, 'sleeves up 1.5 both')
+W = lambda part, op: {'part': part, 'op': op, 'side': 'both', 'amount': 1.5, 'unit': 'none', 'basis': U, 'quote': 'sleeves up 1.5 both'}
+# "keep" is a negation word in the same clause (the comma does not split it), so R21 still asks: the safer reading.
+G['g41'] = ('jacket', None, [F(SLEEVES, [SLEEVE_LINE], ['R3', 'R21'], wire=[W('sleeve_width', 'shorten')])])
+G['g42'] = ('jacket', None, [F(SLEEVES, [SLEEVE_LINE], ['R3', 'R21'], wire=[W('sleeve_hem', 'lengthen')])])
+# Without "keep buttons" the words settle the op, so no R21: the pin fires only when the words do not settle it.
+G['g43'] = ('jacket', None, [F('sleeves up 1.5 both', [SLEEVE_LINE], ['R3'], wire=[W('sleeve_hem', 'lengthen')])])
 
 os.makedirs(f'{ROOT}/golden', exist_ok=True); os.makedirs(f'{ROOT}/model-answers', exist_ok=True)
 for gid, (garment, customer, fits) in G.items():
@@ -104,7 +115,7 @@ for gid, (garment, customer, fits) in G.items():
             if l['amount'] is not None: w['amount'] = l['amount']
             wire.append(w)
         gold['fittings'].append({'note': f['note'], 'expect': {'lines': exp, 'pins': f['pins'], 'boxed': f['boxed']}, 'answers': f['answers']})
-        ans['fittings'].append({'lines': wire})
+        ans['fittings'].append({'lines': f['wire'] if f['wire'] is not None else wire})
     for d, o in (('golden', gold), ('model-answers', ans)):
         with open(f'{ROOT}/{d}/{gid}.json', 'w', encoding='utf-8', newline='\n') as fh:
             json.dump(o, fh, indent=2, ensure_ascii=False); fh.write('\n')
