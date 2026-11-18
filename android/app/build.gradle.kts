@@ -81,6 +81,8 @@ android {
 
     sourceSets {
         getByName("main").assets.srcDir(sharedAssets.get().asFile)
+        // The emulator batch proof (androidTestDebug GoldenProofFakeTest) reads the golden notes and model answers.
+        getByName("androidTestDebug").assets.srcDir("${rootDir}/../shared/fixtures")
     }
 
     testOptions {

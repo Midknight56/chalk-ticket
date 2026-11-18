@@ -22,5 +22,14 @@
   ],
   "secretsIgnore": [],
   "deviceUntilYes": [],
-  "consentState": "\\bconsent\\w*\\??\\.\\s*(?:textFeatures|text_features)\\b|\\b(?:has)?[Ss]tandingConsent\\b|\\b\\w+\\.approved\\b"
+  "consentState": "\\bconsent\\w*\\??\\.\\s*(?:textFeatures|text_features)\\b|\\b(?:has)?[Ss]tandingConsent\\b|\\b\\w+\\.approved\\b",
+  "wiringAllow": [
+    {
+      "rule": "cloud-no-consent",
+      "platform": "android",
+      "file": "android/app/src/main/java/com/midknightltd/chalkticket/data/Core.kt",
+      "text": "in proofRead <- ",
+      "why": "Batch proof only (spec P-A4): Core.proofRead calls readParts with force = Side.DEVICE, so every router call on this path is pinned to the device model and never reaches the cloud. The gate checks the literal at the router call, not one call up. Only paths through proofRead are allowed; any other path to this call still fails."
+    }
+  ]
 }

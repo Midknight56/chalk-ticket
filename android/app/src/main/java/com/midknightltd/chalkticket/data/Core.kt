@@ -613,6 +613,17 @@ class Core(env0: Env) {
     }
 
     /**
+     * Batch proof (spec P-A4): reads [note] as a device read does (the spec's small chunks, this app's read prompt,
+     * schema and read check) onto a new draft fitting of [ticketId], with every call pinned to the device model, so a
+     * proof never spends the cloud. Waits for the read; returns the read fitting, or null when the store refused it.
+     */
+    suspend fun proofRead(ticketId: String, note: String): StoredFitting? {
+        val f = newFitting(ticketId, note, readBy = "none") ?: return null
+        readParts(ticketId, f.id, Chunk.smallChunks(f.noteText), small = true, force = Side.DEVICE)
+        return ws.value.fittings[ticketId]?.firstOrNull { it.id == f.id }
+    }
+
+    /**
      * "Read note": saves the fitting, plans the read (spec 5c) and runs it in the background. Lines appear in the
      * fitting as each part comes back. Returns the fitting, or null when the device store refused the write.
      */
