@@ -34,7 +34,12 @@ final class AppModel {
   #if DEBUG
   let fake: FakeBackend?
   #endif
+  /// Every What goes up question, one sheet at a time.
+  let asks = AskQueue()
   var read: ReadService!
+  var prices: PriceService!
+  /// Every model run on this device, for S14 (kept in the defaults).
+  private(set) var ledger = Ledger()
   var copy: CopyService!
   /// Usage counts (PRIVACY.md): names only, no text, id, name or time.
   var usage: Usage!
@@ -45,6 +50,7 @@ final class AppModel {
   var gateState: ModelGate.State
   var firstRunDone: Bool
   var signedIn = false
+  var storeUnreadable = false
   var lastError: String?
   /// Bumped on every store write, so screens that read fittings, versions or prices redraw.
   var revision = 0
@@ -89,12 +95,19 @@ final class AppModel {
     let real = made is FirebaseBackend
     config = Self.kitConfig(sharedURL, source: real ? RemoteConfigSource() : remote, defaults: defaults)
     self.defaults = defaults
+    ledger = Ledger(store: DefaultsLedgerStore(defaults))
     firstRunDone = defaults.bool(forKey: Self.firstRunKey)
     reload()
     usage = Usage(shared: sharedURL) { [weak self] in self?.shop?.shareUsage ?? true }
     read = ReadService(app: self)
     copy = CopyService(app: self)
-    signal.path.onChange = { [weak self] on in Task { @MainActor in self?.read.signalChanged(on) } }
+    prices = PriceService(app: self)
+    signal.path.onChange = { [weak self] on in
+      Task { @MainActor in
+        self?.read.signalChanged(on)
+        await self?.prices.signalChanged(on)
+      }
+    }
     #if DEBUG
     if Launch.seed { seedForScreens() }
     applyModelFlags()
@@ -149,7 +162,15 @@ final class AppModel {
     }
   }
 
+  /// A local file could not be read (damaged or locked): the screen says so, and nothing is saved over it until
+  /// Try again reads it.
+  func retryLoad() {
+    for s in [workspace, customerStore] { s.load() }
+    reload()
+  }
+
   func reload() {
+    storeUnreadable = [workspace, customerStore].contains { $0.loadError != nil }
     shop = workspace.all("shop", as: Shop.self).first
     tickets = workspace.all("ticket", as: Ticket.self).sorted { ($0.dueDate, $0.id) < ($1.dueDate, $1.id) }
     customers = customerStore.all("customer", as: Customer.self).sorted { $0.name.lowercased() < $1.name.lowercased() }
@@ -274,16 +295,24 @@ final class AppModel {
       lastError = "\(error)"
       return false
     }
-    try? workspace.clear()
-    try? customerStore.clear()
-    for key in [Self.firstRunKey, ReadService.queueKey] { defaults.removeObject(forKey: key) }
-    read.lastPayload = nil
-    firstRunDone = false
+    wipeDevice()
     signedIn = false
-    reload()
-    revision += 1
     usage.count("delete_end")
     return true
+  }
+
+  /// Every record and every waiting job on this device, as Delete my data and Clear this device both leave it.
+  func wipeDevice() {
+    try? workspace.clear()
+    try? customerStore.clear()
+    for key in [Self.firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, DefaultsLedgerStore.key] {
+      defaults.removeObject(forKey: key)
+    }
+    read.lastSent = nil
+    prices.found = nil
+    firstRunDone = false
+    reload()
+    revision += 1
   }
 
   func removeAllCustomers() {

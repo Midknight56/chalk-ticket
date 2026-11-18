@@ -17,6 +17,16 @@ struct PrivacyTests {
     #expect(screen.contains("Privacy.url"))
   }
 
+  /// CH-IOS-GAPS 5.10: About has "The code", opening the same address as Android's CODE_URL.
+  @Test func aboutHasTheCodeLinkAtAndroidsAddress() throws {
+    let android = try String(contentsOf: Self.repo.appending(path: "android/app/src/main/java/com/midknightltd/chalkticket/ui/ScreensMore.kt"), encoding: .utf8)
+    let line = try #require(android.split(separator: "\n").first { $0.contains("const val CODE_URL") })
+    #expect(line.contains("\"\(Privacy.codeURL?.absoluteString ?? "none")\""))
+    let screen = try String(contentsOf: Self.repo.appending(path: "ios/ChalkTicket/Screens/MoreScreens.swift"), encoding: .utf8)
+    #expect(screen.contains("let code = Privacy.codeURL"))
+    #expect(screen.contains(#"Link(T("s16.codeLink"), destination: code)"#))
+  }
+
   @Test func privacyMdNamesEveryEventInTheTable() throws {
     let policy = try String(contentsOf: Self.repo.appending(path: "PRIVACY.md"), encoding: .utf8)
     let table = try JSONSerialization.jsonObject(with: Data(contentsOf: Self.repo.appending(path: "shared/rules/events.json"))) as! [String: Any]

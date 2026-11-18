@@ -25,6 +25,8 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
   if (!tk || !v) return <><TopBar title={t('s10.title')} /><div class="page"><Empty><p>{t('s4.error')}</p></Empty></div></>;
   const s = v.ticketSnapshot;
   const out = v.id !== tk.currentVersionId || tk.stale;
+  const forked = a.work.forkOf(tk).forked;
+  const held = out || forked; // 16.A9: a fork blocks Start work, Mark ready and printing the current ticket
   const shop = a.repo.shop()!;
   const customer = shop.printName && tk.customerRef ? a.repo.customer(tk.customerRef) : undefined;
   const byPart = new Map<string, VersionLine[]>();
@@ -40,6 +42,10 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
         {out && (
           <div class="band" role="alert"><span>{t('s10.outOfDate')}</span>
             <button type="button" class="btn" onClick={() => a.go(`/t/${id}/approve`)}>{t('s10.approveAgain')}</button></div>
+        )}
+        {forked && (
+          <div class="band" role="alert"><span>{t('s4.fork')}</span>
+            <button type="button" class="btn" onClick={() => a.go(`/t/${id}/choose`)}>{t('s20.title')}</button></div>
         )}
         <article class="card paper" data-testid="paper">
           <div class="big-num mono num-paper">{s.number}</div>
@@ -71,10 +77,10 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
           {!a.online.value && <p class="err">{t('s10.offline')}</p>}
         </article>
         <div class="row no-print">
-          <button type="button" class="btn main" disabled={out} onClick={() => printPage(a)}>{t('common.print')}</button>
-          <button type="button" class="btn" disabled={out} onClick={() => printPage(a)}>{t('s10.pdf')}</button>
+          <button type="button" class="btn main" disabled={held} onClick={() => printPage(a)}>{t('common.print')}</button>
+          <button type="button" class="btn" disabled={held} onClick={() => printPage(a)}>{t('s10.pdf')}</button>
           {canShare && <button type="button" class="btn" onClick={() => navigator.share({ title: `${t('app.name')} ${s.number}`, text: v.lines.map((l) => l.sentence).join('\n') }).catch(() => {})}>{t('common.share')}</button>}
-          {next && !out && (
+          {next && !held && (
             <button type="button" class="btn" onClick={() => (next[0] === 'pickup' ? a.go(`/t/${id}/pickup`) : a.work.setState(tk, next[0] as 'in_work' | 'ready'))}>{t(next[1])}</button>
           )}
           <button type="button" class="btn" onClick={() => a.go(`/t/${id}/copy`)}>{t('s9.copy')}</button>

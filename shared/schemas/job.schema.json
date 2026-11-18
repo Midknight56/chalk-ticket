@@ -107,6 +107,10 @@
       "minimum": 0,
       "maximum": 200000
     },
+    "approved": {
+      "type": "boolean",
+      "description": "The person pressed Send on the What goes up sheet for this job (kit 882ee5a). Without it the job needs a standing yes."
+    },
     "lastError": {
       "type": [
         "string",

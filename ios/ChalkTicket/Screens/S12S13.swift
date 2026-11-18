@@ -46,12 +46,16 @@ struct HistoryScreen: View {
   }
 }
 
-/// S13. The shop's own price list, typed by hand. Pasting a list comes with the cloud price reader.
+/// S13. The shop's own price list: typed by hand, or pasted and read in the cloud (spec 5f), each found row kept or not.
 struct PricesScreen: View {
   @Environment(AppModel.self) private var app
   var showGate: () -> Void
   @State private var editing: PriceRow?
   @State private var removing: PriceRow?
+  @State private var paste: String?
+  @State private var found: [FoundRow]?
+  @State private var loading = false
+  @State private var note: String?
 
   var body: some View {
     let rows = app.priceRows
@@ -59,9 +63,15 @@ struct PricesScreen: View {
       TopBar(title: T("s13.title"), showGate: showGate)
       ScrollView {
         LazyVStack(alignment: .leading, spacing: Tokens.gap) {
-          Button(T("s13.add")) { editing = blank() }.buttonStyle(StitchButtonStyle())
+          HStack(spacing: Tokens.gap) {
+            Button(T("s13.paste")) { paste = "" }.buttonStyle(StitchButtonStyle(filled: false)).disabled(!cloudOpen)
+            Button(T("s13.add")) { editing = blank() }.buttonStyle(StitchButtonStyle())
+          }
           if app.shop?.deviceOnly == true { Notice(text: T("s13.deviceOnly")) }
-          if rows.isEmpty { Notice(text: T("s13.empty")) }
+          if let note { Notice(text: note) }
+          if loading { Text(T("s13.loading")).font(.headline).accessibilityIdentifier("s13-loading") }
+          if let f = found { foundList(f) } else if paste != nil { pasteBox }
+          if rows.isEmpty && found == nil && paste == nil { Notice(text: T("s13.empty")) }
           ForEach(rows, id: \.id) { r in card(r) }
         }
         .padding(Tokens.edge)
@@ -81,6 +91,81 @@ struct PricesScreen: View {
     }
     .onAppear {
       if Launch.screen == "S13e", editing == nil { editing = rows.first ?? blank() }
+    }
+    .onChange(of: app.prices.found, initial: true) { _, rows in
+      // A list that waited for signal has been read: its rows wait here for review.
+      guard let rows else { return }
+      found = (found ?? []) + rows
+      app.prices.found = nil
+      note = app.prices.note
+    }
+  }
+
+  private var cloudOpen: Bool { app.shop?.deviceOnly != true && app.config.isCloudOn }
+
+  private var pasteBox: some View {
+    VStack(alignment: .leading, spacing: Tokens.gap) {
+      TextEditor(text: Binding(get: { paste ?? "" }, set: { paste = String($0.prefix(PriceService.maxText)) }))
+        .frame(minHeight: Tokens.Size.pasteBox)
+        .padding(Tokens.Space.editorInset)
+        .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+        .accessibilityLabel(T("s13.paste"))
+        .accessibilityIdentifier("paste")
+      Button(app.signal.isOnline ? T("s13.read") : T("s5.readLater")) { readList() }
+        .buttonStyle(StitchButtonStyle())
+        .disabled((paste ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading)
+    }
+  }
+
+  private func readList() {
+    let text = paste ?? ""
+    loading = true
+    note = nil
+    Task {
+      switch await app.prices.importList(text) {
+      case let .rows(rows, dropped):
+        found = rows
+        note = app.prices.note ?? (dropped > 0 ? T("s13.dropped", ["n": "\(dropped)"]) : nil)
+        paste = nil
+      case .queued:
+        note = T("s13.queued")
+        paste = nil
+      case .failed:
+        note = app.prices.note ?? T("s13.partFailed")
+      case .notSent:
+        break
+      }
+      loading = false
+    }
+  }
+
+  private func foundList(_ rows: [FoundRow]) -> some View {
+    VStack(alignment: .leading, spacing: Tokens.gap) {
+      ForEach(Array(rows.enumerated()), id: \.element.row.id) { i, f in
+        CardBox {
+          Text("\u{201C}\(f.row.quote)\u{201D}").font(Tokens.small)
+          Text("\(f.row.label) · \(Price.formatMoney(f.row.priceMinor, currency: app.shop?.currency ?? "CAD"))").font(.headline)
+          if f.row.pins.contains(.twoPrices) { pin(T("s13.pin.twoPrices")) }
+          if f.row.pins.contains(.check) { pin(T("s13.pin.check")) }
+          Toggle(T("s13.keep"), isOn: Binding(get: { found?[i].keep ?? true }, set: { found?[i].keep = $0 }))
+            .frame(minHeight: Tokens.touch)
+        }
+        .accessibilityIdentifier("found:\(i)")
+      }
+      Button(T("s13.saveRows")) {
+        let n = app.prices.save(rows)
+        note = T("s13.done", ["added": "\(n)", "dropped": "\(rows.count - n)"])
+        found = nil
+      }
+      .buttonStyle(StitchButtonStyle())
+    }
+  }
+
+  private func pin(_ text: String) -> some View {
+    HStack(spacing: Tokens.Space.s) {
+      PinIcon(red: false)
+      Text(text).font(Tokens.small).foregroundStyle(Tokens.thread)
     }
   }
 

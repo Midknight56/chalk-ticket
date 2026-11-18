@@ -17,16 +17,27 @@ export function S04Ticket({ id }: { id: string }) {
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);
   const [custSheet, setCustSheet] = useState(false);
+  const [workAsk, setWorkAsk] = useState(false);
 
   const fittings = tk ? a.repo.fittings(id) : [];
   const versions = tk ? a.repo.versions(id).slice().reverse() : [];
   const draft = fittings.find((f) => f.status === 'draft');
   const confirmed = fittings.filter((f) => f.status === 'confirmed');
   const closed = tk?.state === 'picked_up' || tk?.state === 'cancelled';
-  const canApprove = !!tk && !closed && !draft && confirmed.length > 0 && tk.state === 'fitted';
+  const notCached = !!tk && a.work.notCached(tk);
+  const forked = !!tk && a.work.forkOf(tk).forked;
+  const full = !!tk && !draft && a.work.fittingsFull(tk);
+  const canApprove = !!tk && !closed && !draft && confirmed.length > 0 && tk.state === 'fitted' && !notCached && !forked;
   const lines = tk ? a.work.stateLines(id) : [];
 
-  async function newFitting(target: Ticket) {
+  async function linked(target: Ticket) {
+    const n = await a.work.linkedTicket(target);
+    a.go(`/t/${n.id}`);
+  }
+
+  async function newFitting(target: Ticket, afterWork = false) {
+    if (!draft && !afterWork && (target.state === 'in_work' || target.state === 'ready')) { setWorkAsk(true); return; }
+    if (!draft && a.work.fittingsFull(target)) { await linked(target); return; }
     if (draft) { a.go(draft.lines.length || draft.readBy !== 'none' ? `/t/${id}/review/${draft.id}` : `/t/${id}/note/${draft.id}`); return; }
     const f = a.work.newFitting(target, '');
     await a.work.saveFitting(target, f);
@@ -83,6 +94,11 @@ export function S04Ticket({ id }: { id: string }) {
           <p class="soft">{t('s3.due')}: {dueText(tk.dueDate)}</p>
           {customer && <p class="soft">{customer.name}</p>}
         </div>
+        {notCached && <div class="band" role="status"><span>{t('s4.notCached')}</span></div>}
+        {forked && (
+          <div class="band" role="alert"><span>{t('s4.fork')}</span>
+            <button type="button" class="btn" onClick={() => a.go(`/t/${id}/choose`)}>{t('s20.title')}</button></div>
+        )}
         {tk.stale && (
           <div class="band" role="alert"><span>{t('pin.R13')}</span>
             <button type="button" class="btn" onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button></div>
@@ -94,9 +110,9 @@ export function S04Ticket({ id }: { id: string }) {
               {closed ? (
                 tk.state === 'cancelled' && !fittings.length
                   ? <button type="button" class="btn main" onClick={() => a.work.setState(tk, 'draft')}>{t('s4.openAgain')}</button>
-                  : <button type="button" class="btn main" onClick={async () => { const n = await a.work.linkedTicket(tk); a.go(`/t/${n.id}`); }}>{t('s4.startAnother')}</button>
+                  : <button type="button" class="btn main" onClick={() => linked(tk)}>{t('s4.startAnother')}</button>
               ) : (
-                <button type="button" class="btn main" onClick={() => newFitting(tk)}>{draft ? t('s4.resume') : t('s4.newFitting')}</button>
+                <button type="button" class="btn main" onClick={() => newFitting(tk)}>{draft ? t('s4.resume') : full ? t('s4.linkedFull') : t('s4.newFitting')}</button>
               )}
               <button type="button" class="btn" disabled={confirmed.length < 2} onClick={() => a.go(`/t/${id}/compare`)}>{t('s4.compare')}</button>
               <button type="button" class="btn" disabled={!canApprove} onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button>
@@ -160,11 +176,17 @@ export function S04Ticket({ id }: { id: string }) {
           <button type="button" class="btn" onClick={() => { setMenu(false); a.go(`/t/${id}/edit`); }}>{t('s4.menu.editGarment')}</button>
           <button type="button" class="btn" onClick={() => { setMenu(false); setCustSheet(true); }}>{t('s4.menu.customer')}</button>
           {!closed && <button type="button" class="btn danger" onClick={() => { setMenu(false); setAsk(true); }}>{t('s4.menu.cancel')}</button>}
+          {a.work.needsRenumber(tk) && <button type="button" class="btn" onClick={async () => { setMenu(false); await a.work.renumber(tk); }}>{t('s4.menu.renumber')}</button>}
           <button type="button" class="btn" onClick={() => setMenu(false)}>{t('common.close')}</button>
         </Sheet>
       )}
       {ask && <Ask text={t('s4.cancelAsk', { number: tk.number })} onNo={() => setAsk(false)} onYes={async () => { setAsk(false); await a.work.setState(tk, 'cancelled'); a.go('/queue', true); }} />}
       {custSheet && <CustomerSheet tk={tk} onClose={() => setCustSheet(false)} />}
+      {workAsk && (
+        <Ask text={t('s4.workChanged.ask')} no={t('s4.workChanged.no')} yes={t('s4.workChanged.yes')} onClose={() => setWorkAsk(false)}
+          onNo={async () => { setWorkAsk(false); await newFitting(await a.work.reviseAfterWork(tk), true); }}
+          onYes={async () => { setWorkAsk(false); await linked(tk); }} />
+      )}
     </>
   );
 }

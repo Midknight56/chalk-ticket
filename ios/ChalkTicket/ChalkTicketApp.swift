@@ -27,7 +27,15 @@ struct RootView: View {
 
   var body: some View {
     Group {
-      if app.firstRunDone {
+      if app.storeUnreadable {
+        // A damaged or locked file: say so and save nothing until it reads (never start empty over it).
+        VStack(alignment: .leading, spacing: Tokens.gap) {
+          Notice(text: T("err.load"), error: true)
+          Button(T("common.tryAgain")) { app.retryLoad() }.buttonStyle(StitchButtonStyle()).accessibilityIdentifier("store-retry")
+        }
+        .padding(Tokens.edge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      } else if app.firstRunDone {
         TabView(selection: $tab) {
           QueueScreen(showGate: { showGate = true })
             .tabItem { Label("Queue", systemImage: Tokens.Icon.queueTab) }.tag(Tab.queue)
@@ -42,7 +50,7 @@ struct RootView: View {
     }
     .background(Tokens.paper)
     .sheet(isPresented: $showGate) { ModelGateScreen() }
-    .sheet(item: Binding(get: { app.read.ask ?? app.copy.ask }, set: { if $0 == nil { (app.read.ask ?? app.copy.ask)?.answer(.notNow) } })) { ask in
+    .sheet(item: Binding(get: { app.asks.current }, set: { if $0 == nil { app.asks.current?.answer(.notNow) } })) { ask in
       WhatGoesUpSheet(ask: ask).interactiveDismissDisabled()
     }
     .onAppear(perform: applyLaunchArguments)
@@ -52,8 +60,8 @@ struct RootView: View {
   private func applyLaunchArguments() {
     switch Launch.screen {
     case "S0": showGate = true
-    case "S13", "S13e": tab = .prices
-    case "More", "S12", "S15", "S16", "S19": tab = .more
+    case "S13", "S13e", "S13p": tab = .prices
+    case "More", "S12", "S14", "S15", "S16", "S17", "S19": tab = .more
     default: break
     }
   }

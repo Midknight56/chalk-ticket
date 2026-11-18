@@ -1,0 +1,105 @@
+import ChalkLogic
+import Foundation
+import HybridKit
+import HybridKitTesting
+import Testing
+@testable import Chalk_Ticket
+
+/// CH-IOS-GAPS 5.7, S13 "Paste your price list" (spec 5f; web ai/prices.ts, Android CoreActs.kt importPrices): What goes
+/// up first, then the cloud reads the masked list; code keeps only grounded rows; the person keeps rows and saves them.
+/// With no signal, Send queues the list with its own yes; it is read when signal returns. Counted: start, end or fail.
+@MainActor
+struct PriceImportTests {
+  let folder = FileManager.default.temporaryDirectory.appending(path: "chalk-prices-\(UUID().uuidString)")
+  let defaults = UserDefaults(suiteName: "chalk-prices-\(UUID().uuidString)")!
+  static let list = "ALTERATIONS 2026\nHem trousers ........ $15\nDress hem 30.00\nCall 902 555 0199"
+  static let answer = #"{"rows":[{"label":"Hem trousers","garment":"trousers","part":"leg_hem","op":"shorten","price":15,"quote":"Hem trousers ........ $15"},{"label":"Dress hem","garment":"dress","part":"hem","op":"shorten","price":30,"quote":"Dress hem 30.00"},{"label":"Zip","garment":"any","part":"any","op":"replace","price":12,"quote":"Replace zip 12"}]}"#
+
+  func rig(online: Bool = true) -> (AppModel, FakeBackend) {
+    let fake = FakeBackend([], availability: .deviceNotEligible)
+    let app = AppModel(folder: folder, defaults: defaults, availability: { .deviceNotEligible }, backend: fake)
+    app.remote.set(KitConfig.cloudEnabledKey, "true")
+    app.config.markFetched()
+    app.startShop(unit: .cm, currency: "CAD")
+    if !online { app.signal.forcedOffline = true }
+    return (app, fake)
+  }
+
+  func answering(_ app: AppModel, _ d: WhatGoesUp.Decision) -> Task<Void, Never> {
+    Task { @MainActor in
+      while !Task.isCancelled {
+        app.prices.ask?.answer(d)
+        try? await Task.sleep(for: .milliseconds(5))
+      }
+    }
+  }
+
+  @Test func sendReadsTheListAndKeepsOnlyGroundedRows() async {
+    let (app, fake) = rig()
+    fake.push(.answer(Self.answer, source: .inCloud, model: "m"))
+    let a = answering(app, .send)
+    let r = await app.prices.importList(Self.list)
+    a.cancel()
+    guard case let .rows(rows, dropped) = r else { Issue.record("no rows: \(r)"); return }
+    #expect(rows.map(\.label) == ["Hem trousers", "Dress hem"] && dropped == 1)
+    #expect(fake.requests.count == 1)
+    #expect(fake.requests[0].prompt.contains("[phone]") && !fake.requests[0].prompt.contains("555 0199"))
+    #expect(app.usage.pending["prices_import_start"] == 1 && app.usage.pending["prices_import_end"] == 1)
+    #expect(await app.ledgerPage().rows.first { $0.feature == "prices" }?.cloud == 1)
+  }
+
+  @Test func notNowSendsNothing() async {
+    let (app, fake) = rig()
+    let a = answering(app, .notNow)
+    let r = await app.prices.importList(Self.list)
+    a.cancel()
+    #expect(r == .notSent)
+    #expect(fake.requests.isEmpty)
+  }
+
+  @Test func keptOnThisDeviceAsksNothingAndSendsNothing() async {
+    let (app, fake) = rig()
+    var s = app.shop!
+    s.deviceOnly = true
+    app.saveShop(s)
+    #expect(await app.prices.importList(Self.list) == .notSent)
+    #expect(fake.requests.isEmpty && app.prices.ask == nil)
+  }
+
+  @Test func saveRowsKeepsOnlyTheKeptOnesAsCloudRows() async {
+    let (app, fake) = rig()
+    fake.push(.answer(Self.answer, source: .inCloud, model: "m"))
+    let a = answering(app, .send)
+    guard case var .rows(rows, _) = await app.prices.importList(Self.list) else { a.cancel(); Issue.record("no rows"); return }
+    a.cancel()
+    rows[1].keep = false
+    #expect(app.prices.save(rows) == 1)
+    #expect(app.priceRows.count == 1)
+    let saved = app.priceRows[0]
+    #expect(saved.priceMinor == 1500 && saved.origin == "cloud" && saved.quote == "Hem trousers ........ $15" && saved.importId != nil)
+  }
+
+  @Test func withNoSignalSendQueuesAndSignalBackReadsIt() async {
+    let (app, fake) = rig(online: false)
+    let a = answering(app, .send)
+    #expect(await app.prices.importList(Self.list) == .queued)
+    a.cancel()
+    #expect(fake.requests.isEmpty)
+    #expect(app.prices.queued.count == 1 && app.prices.queued[0].approved)
+    fake.push(.answer(Self.answer, source: .inCloud, model: "m"))
+    app.signal.forcedOffline = false
+    await app.prices.signalChanged(true)
+    #expect(fake.requests.count == 1)
+    #expect(app.prices.found?.count == 2)
+    #expect(app.prices.queued.isEmpty)
+  }
+
+  @Test func aQueuedListWithNoSendNeverSends() async {
+    let (app, fake) = rig(online: false)
+    app.prices.queued = [QueuedList(text: Self.list, approved: false)]
+    app.signal.forcedOffline = false
+    await app.prices.signalChanged(true)
+    #expect(fake.requests.isEmpty)
+    #expect(app.prices.found == nil)
+  }
+}

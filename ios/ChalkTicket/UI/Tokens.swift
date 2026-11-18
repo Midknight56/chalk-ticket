@@ -73,6 +73,7 @@ enum Tokens {
   enum Size {
     static let chipHeight: CGFloat = 36
     static let noteEditor: CGFloat = 220
+    static let pasteBox: CGFloat = 160
     static let priceField: CGFloat = 120
     static let holdBar: CGFloat = 56
     static let garmentMap: CGFloat = 200

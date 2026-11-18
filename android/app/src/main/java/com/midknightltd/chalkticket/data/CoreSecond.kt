@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.data
 
+import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.chalkticket.ai.ReadWholeAnswer
 import com.midknightltd.chalkticket.ai.firebaseAISchema
 import com.midknightltd.chalkticket.logic.Check
@@ -66,6 +67,8 @@ suspend fun Core.runSecondRead(ticketId: String, fittingId: String, ask: Boolean
 private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, ask: Boolean): HandlerResult {
     val f = workspace.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
     if (!f.confirmed) return HandlerResult.Done(null)
+    // A queued retry whose yes was taken back (Keep on this device, or the cloud turned off): nothing goes up.
+    if (!ask && cloudState() != CloudState.ON) { setSecondReader(ticketId, fittingId, status = "off"); return HandlerResult.Done(null) }
     val prompt = secondReaderPrompt(ticketId, f)
     val target = "$ticketId/$fittingId"
     if (ask) {
@@ -76,7 +79,7 @@ private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, a
         }
         saveRaw({ it.copy(lastSent = SentRecord(Features.SECOND, payload.text, payload.totalBytes, now())) })
         if (!online) {
-            queue.enqueue("second_read", payload = null, target = target)
+            queue.enqueue("second_read", payload = null, target = target, approved = true)
             return HandlerResult.Done(null)
         }
     }
@@ -90,7 +93,7 @@ private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, a
             FailureKind.OFFLINE, FailureKind.RATE_LIMITED, FailureKind.SERVER_BUSY, FailureKind.TIMEOUT -> {
                 setSecondReader(ticketId, fittingId, status = "waiting")
                 if (ask) {
-                    queue.enqueue("second_read", payload = null, target = target)
+                    queue.enqueue("second_read", payload = null, target = target, approved = true)
                     HandlerResult.Done(null)
                 } else {
                     HandlerResult.Retry(KitFailure(r.kind, "second reader"))

@@ -41,11 +41,6 @@ final class ReadService {
   }
 
   /// The What goes up sheet waiting for an answer, bound to this exact text.
-  struct Ask: Identifiable {
-    let id = UUID()
-    let text: String
-    let answer: (WhatGoesUp.Decision) -> Void
-  }
 
   @ObservationIgnored unowned let app: AppModel
   @ObservationIgnored let router: HybridRouter
@@ -57,17 +52,30 @@ final class ReadService {
 
   var progress: [String: Progress] = [:]
   var errors: [String: String] = [:]
-  var ask: Ask?
+  /// This service's question on the What goes up sheet, when one waits.
+  var ask: Ask? { app.asks.pending.first { $0.owner == "read" } }
   /// The last failure's kind and detail, for the log and tests.
   @ObservationIgnored var lastFailure: String?
-  /// The last text that went to the cloud, for the read only What goes up page.
-  var lastPayload: String?
+  static let lastSentKey = "chalk-ticket.lastSent"
+  /// The last text that went to the cloud and when, for the read only What goes up page (S17, kept in the defaults).
+  var lastSent: LastSent?
+  /// The last text sent; setting it keeps the time of the Send.
+  var lastPayload: String? {
+    get { lastSent?.text }
+    set { if let newValue { noteSent(newValue) } else { lastSent = nil } }
+  }
+
+  func noteSent(_ text: String) {
+    lastSent = LastSent(text: text, at: Dates.stamp())
+    if let data = try? JSONEncoder().encode(lastSent) { app.defaults.set(data, forKey: Self.lastSentKey) }
+  }
 
   init(app: AppModel) {
     self.app = app
-    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config)
+    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
     limits = ReadLimits(guards: (try? SchemaGuard.folder(app.sharedURL.appending(path: "schemas/ai"))) ?? [:])
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)) ?? ""
+    lastSent = app.defaults.data(forKey: Self.lastSentKey).flatMap { try? JSONDecoder().decode(LastSent.self, from: $0) }
   }
 
   /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 is the whole note
@@ -197,12 +205,7 @@ final class ReadService {
   /// this device.
   private func confirm(_ text: String) async throws {
     app.usage.count("preview_shown")
-    let decision = await withCheckedContinuation { (c: CheckedContinuation<WhatGoesUp.Decision, Never>) in
-      ask = Ask(text: text) { [weak self] d in
-        self?.ask = nil
-        c.resume(returning: d)
-      }
-    }
+    let decision = await app.asks.ask(text, from: "read")
     switch decision {
     case .send: return
     case .notNow:
@@ -226,6 +229,17 @@ final class ReadService {
 
   func queue(_ ticketId: String, _ fittingId: String) {
     queued = queued.filter { $0.last != fittingId } + [[ticketId, fittingId]]
+  }
+
+  /// S14 Remove: the read stops waiting and nothing is sent.
+  func removeQueued(_ fittingId: String) {
+    queued = queued.filter { $0.last != fittingId }
+  }
+
+  /// S14 Run now: this read starts now (with signal), with its What goes up sheet as any read.
+  func runNow(_ ticketId: String, _ fittingId: String) {
+    removeQueued(fittingId)
+    start(ticketId, fittingId)
   }
 
   /// Queued reads run when signal returns, while the app is open.

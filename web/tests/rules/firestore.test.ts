@@ -177,6 +177,10 @@ describe('kit records', () => {
     await assertSucceeds(setDoc(j, job()));
     await assertSucceeds(updateDoc(j, { status: 'running', claimedBy: ID(2), claimUntil: 1763413260000, updatedAt: 1763413201000 }));
   });
+  it('a job keeps the Send yes as a bool (kit 882ee5a), and nothing else', async () => {
+    await assertSucceeds(setDoc(doc(db(A), `shops/${A}/jobs/${ID(42)}`), job({ id: ID(42), approved: true })));
+    await assertFails(setDoc(doc(db(A), `shops/${A}/jobs/${ID(43)}`), job({ id: ID(43), approved: 'yes' })));
+  });
   it('a job of an unknown kind is refused', async () => {
     await assertFails(setDoc(doc(db(A), `shops/${A}/jobs/${ID(41)}`), job({ id: ID(41), kind: 'chat' })));
   });

@@ -233,7 +233,7 @@ service cloud.firestore {
         allow create, update: if live(uid)
           && d().keys().hasOnly(['id','kind','feature','status','attempts','modelIndex','quotaHits','nextTryAt',
                                  'claimedBy','claimUntil','deviceId','payload','payloadRef','bytes','lastError',
-                                 'result','createdAt','updatedAt'])
+                                 'result','createdAt','updatedAt','approved'])
           && d().id == jobId && ulid(jobId)
           && d().kind in ['read_note','second_read','price_list','customer_copy']
           && d().feature in ['read','second','prices','copy']
@@ -251,6 +251,8 @@ service cloud.firestore {
           && (d().lastError == null || d().lastError is string)
           && (d().result == null || d().result is map)
           && d().createdAt is int && d().updatedAt is int
+          // The person pressed Send for this job (kit 882ee5a); written only when true.
+          && (!('approved' in d()) || d().approved is bool)
           && kept(['id','kind','feature','deviceId','createdAt']);
       }
 

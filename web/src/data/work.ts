@@ -7,13 +7,13 @@ import { normalizeNote, splitClauses } from '@shared/logic/chunk';
 import { sha256Hex, approvalDigest, versionCode } from '@shared/logic/digest';
 import { pinsFor, type PinResult } from '@shared/logic/pins';
 import { computeState, type StateLine } from '@shared/logic/state';
-import { cutDigest, isStale } from '@shared/logic/approve';
+import { cutDigest, findForks, isStale, type ForkResult } from '@shared/logic/approve';
 import { chooseCut } from '@shared/logic/answer';
 import { matchRow, linePrice, totals as sumTotals, type Totals } from '@shared/logic/price';
 import { nmOf, parseAmountField, type Unit } from '@shared/logic/units';
 import { sentenceFor, whereOf } from '@shared/logic/sentences';
 import { addDays, todayLocal } from '@shared/logic/dates';
-import { newNumber } from '@shared/logic/ticketNumber';
+import { duplicateNumbers, newNumber } from '@shared/logic/ticketNumber';
 import type { Garment, Line } from '@shared/logic/types';
 import { t } from '../strings';
 import type { Repo } from './repo';
@@ -95,6 +95,76 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       const tk = await work.newTicket({ garment: old.garment, label: old.label, dueDate: work.defaultDue(), rush: false });
       return save({ ...tk, previousTicketId: old.id, ...(old.customerRef ? { customerRef: old.customerRef } : {}) });
     },
+    /**
+     * 16.A9 fork check on the confirmed fittings (and the versions). A fitting saved before parent links has no
+     * `basedOn`: it counts as built on the fitting one seq before it, so old tickets are one chain.
+     */
+    forkOf(tk: Ticket): ForkResult {
+      const fs = repo.fittings(tk.id).filter((f) => f.status === 'confirmed');
+      const before = (seq: number) => fs.find((p) => p.seq === seq - 1)?.id;
+      const r = findForks(fs.map((f) => {
+        const basedOn = f.basedOn ?? (f.seq > 1 ? before(f.seq) : undefined);
+        return { id: f.id, ...(basedOn ? { basedOn } : {}), ...(f.mergedFrom ? { mergedFrom: f.mergedFrom } : {}) };
+      }));
+      const vs = repo.versions(tk.id);
+      const v = findForks(vs.map((x) => {
+        const basedOn = x.basedOnVersion ?? (x.n > 1 ? vs.find((p) => p.n === x.n - 1)?.id : undefined);
+        return { id: x.id, ...(basedOn ? { basedOn } : {}) };
+      }));
+      return { ...r, forked: r.forked || v.forked };
+    },
+    /** The state lines of one branch: its chain of fittings from the head back to the first. */
+    branchLines(tk: Ticket, head: string): StateLine[] {
+      const chain = new Set(work.forkOf(tk).branches[head] ?? []);
+      return computeState(repo.fittings(tk.id).filter((f) => chain.has(f.id)), { shopUnit: unit() }).lines;
+    },
+    /**
+     * S20 (16.A9 step 4). "Use this one" (`heads` = the chosen head) or "Review both" (`heads` = every head): a new
+     * fitting whose `basedOn` is the first of `heads` and whose `mergedFrom` lists the other heads. Its note holds
+     * each branch's current sentences (under "Branch n" when more than one), and its lines copy those state lines as
+     * proposed, each quoting its sentence. Nothing adds automatically and nothing is deleted.
+     */
+    async mergeFitting(tk: Ticket, heads: string[]): Promise<FittingRec> {
+      const fork = work.forkOf(tk);
+      const groups = heads.map((h) => ({ n: fork.heads.indexOf(h) + 1, lines: work.branchLines(tk, h) }));
+      const note = groups.map((g) => {
+        const text = g.lines.map((l) => sentenceFor(l)).join(' ');
+        return heads.length > 1 ? `${t('s20.branch', { n: g.n })}: ${text}` : text;
+      }).join('\n');
+      let f = work.newFitting(tk, note);
+      f = { ...f, basedOn: heads[0]!, ...(fork.heads.length > 1 ? { mergedFrom: fork.heads.filter((h) => h !== heads[0]) } : {}) };
+      let at = 0;
+      for (const g of groups) {
+        for (const l of g.lines) {
+          const s = sentenceFor(l);
+          const start = f.noteText.indexOf(s, at);
+          if (start >= 0) at = start + s.length;
+          const src = l.sourceLineIds.length === 1 ? repo.fittings(tk.id).flatMap((x) => x.lines).find((x) => x.id === l.sourceLineIds[0]) : undefined;
+          const same = src && src.nm === l.nm && src.unit === l.unit;
+          const amount = l.nm === undefined || l.unit === 'none' ? undefined : same && src.amount !== undefined ? src.amount : Number((l.nm / (l.unit === 'in' ? 25_400_000 : 10_000_000)).toFixed(4));
+          f = work.putLine(f, {
+            part: l.part, op: l.op, side: l.side, unit: l.unit === 'none' ? 'none' : l.unit, basis: 'total',
+            ...(amount !== undefined ? { amount, amountText: same && src.inputText ? src.inputText : String(amount) } : {}),
+            ...(start >= 0 ? { quoteStart: start, quoteEnd: start + s.length } : { quote: s }), ...(l.remark ? { remark: l.remark } : {}),
+          });
+        }
+      }
+      await work.saveFitting(tk, f);
+      return repo.fittings(tk.id).find((x) => x.id === f.id)!;
+    },
+    /** True when the ticket summary counts fittings this device does not hold yet (16.A15 S4/S6). */
+    notCached: (tk: Ticket) => repo.fittings(tk.id).length < tk.fittingCount,
+    /** At 20 confirmed fittings the next fitting goes on a linked ticket (16.A2 Draft fitting). */
+    fittingsFull: (tk: Ticket) => repo.fittings(tk.id).filter((f) => f.status === 'confirmed').length >= limits.fittingsPerTicket,
+    /** Rule R17: an open ticket made later than another open ticket with the same number. */
+    needsRenumber: (tk: Ticket) => duplicateNumbers(repo.tickets()).has(tk.id),
+    /** "Renumber" (R17, 6i): a new number not on any ticket here; the next version's paper carries it. */
+    async renumber(tk: Ticket): Promise<Ticket> { return save({ ...tk, number: work.freeNumber() }); },
+    /**
+     * New fitting after work starts (16.A2), "No work done": a revision on this ticket. The old work order goes stale
+     * and the ticket is fitted again, so the new fitting can be approved.
+     */
+    async reviseAfterWork(tk: Ticket): Promise<Ticket> { return save({ ...tk, state: 'fitted', stale: true }); },
     /** Sets, changes or clears the customer kept on this device for a ticket. */
     async setCustomer(tk: Ticket, c: { name: string; phone?: string; email?: string }): Promise<Ticket> {
       const name = c.name.trim();
@@ -120,8 +190,10 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
 
     /** A draft fitting with the masked note cut into clauses. Not saved. */
     newFitting(tk: Ticket, raw: string): FittingRec {
+      // 16.A9: the newest confirmed fitting this device knows; left out when there is none (never null).
+      const base = repo.fittings(tk.id).filter((x) => x.status === 'confirmed').pop();
       const f: FittingRec = {
-        schemaVersion: 1, id: id(), seq: repo.fittings(tk.id).length + 1, noteText: '', readBy: 'none', status: 'draft', lines: [],
+        schemaVersion: 1, id: id(), seq: repo.fittings(tk.id).length + 1, ...(base ? { basedOn: base.id } : {}), noteText: '', readBy: 'none', status: 'draft', lines: [],
         remarks: [], dropped: [], removedKeys: [], asymOk: [], secondReader: { status: shop().secondReader ? 'waiting' : 'off', diffs: [] },
         review: { noteDigest: '', clauses: [] }, createdOn: 'web', createdAt: stamp(), updatedAt: stamp(),
       };
@@ -238,6 +310,10 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
 
     /** Why approval is blocked, in one line, or null. */
     approvalBlock(tk: Ticket): string | null {
+      // 16.A15: the summary in the cache is no proof its fittings are here; at 50 versions the work goes on a linked ticket.
+      if (work.notCached(tk)) return t('s4.notCached');
+      if (work.forkOf(tk).forked) return t('s4.fork');
+      if (repo.versions(tk.id).length >= limits.versionsPerTicket) return t('s4.linkedFull');
       const last = repo.fittings(tk.id).filter((f) => f.status === 'confirmed').pop();
       if (!last) return t('s4.empty');
       if (repo.fittings(tk.id).some((f) => f.status === 'draft' && f.seq > last.seq && f.lines.length)) return t('s9.blocked.pins');
