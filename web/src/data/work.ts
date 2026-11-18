@@ -13,7 +13,7 @@ import { matchRow, linePrice, totals as sumTotals, type Totals } from '@shared/l
 import { nmOf, parseAmountField, type Unit } from '@shared/logic/units';
 import { sentenceFor, whereOf } from '@shared/logic/sentences';
 import { addDays, todayLocal } from '@shared/logic/dates';
-import { newNumber } from '@shared/logic/ticketNumber';
+import { duplicateNumbers, newNumber } from '@shared/logic/ticketNumber';
 import type { Garment, Line } from '@shared/logic/types';
 import { t } from '../strings';
 import type { Repo } from './repo';
@@ -95,6 +95,19 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       const tk = await work.newTicket({ garment: old.garment, label: old.label, dueDate: work.defaultDue(), rush: false });
       return save({ ...tk, previousTicketId: old.id, ...(old.customerRef ? { customerRef: old.customerRef } : {}) });
     },
+    /** True when the ticket summary counts fittings this device does not hold yet (16.A15 S4/S6). */
+    notCached: (tk: Ticket) => repo.fittings(tk.id).length < tk.fittingCount,
+    /** At 20 confirmed fittings the next fitting goes on a linked ticket (16.A2 Draft fitting). */
+    fittingsFull: (tk: Ticket) => repo.fittings(tk.id).filter((f) => f.status === 'confirmed').length >= limits.fittingsPerTicket,
+    /** Rule R17: an open ticket made later than another open ticket with the same number. */
+    needsRenumber: (tk: Ticket) => duplicateNumbers(repo.tickets()).has(tk.id),
+    /** "Renumber" (R17, 6i): a new number not on any ticket here; the next version's paper carries it. */
+    async renumber(tk: Ticket): Promise<Ticket> { return save({ ...tk, number: work.freeNumber() }); },
+    /**
+     * New fitting after work starts (16.A2), "No work done": a revision on this ticket. The old work order goes stale
+     * and the ticket is fitted again, so the new fitting can be approved.
+     */
+    async reviseAfterWork(tk: Ticket): Promise<Ticket> { return save({ ...tk, state: 'fitted', stale: true }); },
     /** Sets, changes or clears the customer kept on this device for a ticket. */
     async setCustomer(tk: Ticket, c: { name: string; phone?: string; email?: string }): Promise<Ticket> {
       const name = c.name.trim();
@@ -238,6 +251,9 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
 
     /** Why approval is blocked, in one line, or null. */
     approvalBlock(tk: Ticket): string | null {
+      // 16.A15: the summary in the cache is no proof its fittings are here; at 50 versions the work goes on a linked ticket.
+      if (work.notCached(tk)) return t('s4.notCached');
+      if (repo.versions(tk.id).length >= limits.versionsPerTicket) return t('s4.linkedFull');
       const last = repo.fittings(tk.id).filter((f) => f.status === 'confirmed').pop();
       if (!last) return t('s4.empty');
       if (repo.fittings(tk.id).some((f) => f.status === 'draft' && f.seq > last.seq && f.lines.length)) return t('s9.blocked.pins');
