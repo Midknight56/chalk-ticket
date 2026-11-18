@@ -2,7 +2,7 @@
 // the What goes up sheet, and the S0 state and model chip. The cloud stays off until a fresh fetch says so.
 import { effect } from '@preact/signals';
 import {
-  createKitConfig, createPreview, createRouter, createWebGate, createMemoryStore, createLocalStorageStore, newId,
+  createKitConfig, createPreview, createRouter, createWebGate, createMemoryStore, createLocalStorageStore, newId, createLedger, createKvLedgerStore,
   type AiBackend, type GateState, type KitConfig, type ModelGate, type PreviewDecision, type RemoteSource,
 } from '@kit/index';
 import { modelGuard as guard } from '../data/schemas';
@@ -11,6 +11,8 @@ import { PRICE_FEATURES } from './prices';
 import { COPY_FEATURES } from './copy';
 import { createAiHooks, type Hooks } from './hooks';
 import type { App, GateView } from '../app/app';
+import { ledgerViewOf } from './ledger';
+import { ledgerView } from '../screens/S14Ledger';
 
 export const ALLOWED = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
 export const DEFAULTS = {
@@ -83,7 +85,20 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
       };
     }),
   });
-  router = createRouter({ backend: o.backend, config, gate, features, guard, preview });
+  let ledgerKv;
+  try { ledgerKv = createLocalStorageStore('chalk-ticket.ledger'); } catch { ledgerKv = createMemoryStore(); }
+  const base0 = createLedger({ store: createKvLedgerStore(ledgerKv) });
+  const waitingNow = () => {
+    let reads = 0, prices = 0;
+    try { reads = JSON.parse(localStorage.getItem('chalk-ticket.readQueue') ?? '[]').length; prices = localStorage.getItem('chalk-ticket.priceQueue') ? 1 : 0; } catch { /* storage off */ }
+    const second = app.repo.tickets().reduce((n, tk) => n + app.repo.fittings(tk.id).filter((f) => f.status === 'confirmed' && f.secondReader.status === 'waiting').length, 0);
+    return { read: reads, second, prices, copy: 0 };
+  };
+  const refreshLedger = () => { void ledgerViewOf(base0, waitingNow()).then((v) => { ledgerView.value = v; }).catch(() => undefined); };
+  const ledger = { ...base0, async record(row: Parameters<typeof base0.record>[0]) { const e = await base0.record(row); refreshLedger(); return e; } };
+  router = createRouter({ backend: o.backend, config, gate, features, guard, preview, ledger });
+  refreshLedger();
+  app.rev.subscribe(() => refreshLedger());
   const hooks = createAiHooks(app, router, gate, { newId: () => newId(), config });
 
   const show = (s: GateState) => { app.gate.value = gateView(s); };
