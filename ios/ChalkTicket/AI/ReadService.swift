@@ -72,12 +72,16 @@ final class ReadService {
 
   /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 is the whole note
   /// in the cloud. c5, the second reader, is declared like the web's and not run yet.
+  /// The device answer cap. The read answer holds at most 2 lines (`read.wire.json` maxItems), about 200 tokens, so a
+  /// longer answer is a runaway: it stops here and fails fast instead of filling the device's 4096 token window.
+  static let deviceAnswerTokens = 400
+
   func spec(_ id: String) -> FeatureSpec {
     let read = app.config.modelList("model_read_cloud")
     let down = app.config.modelList("model_step_down")
     switch id {
     case "c1_read":
-      return FeatureSpec(id: id, mode: .preferOnDevice, cloudModels: [])
+      return FeatureSpec(id: id, mode: .preferOnDevice, cloudModels: [], deviceAnswerTokens: Self.deviceAnswerTokens)
     case "c4_read_whole":
       return FeatureSpec(id: id, mode: .onlyInCloud, cloudModels: ModelRead.readChain(read: read, stepDown: down))
     default:
@@ -157,23 +161,28 @@ final class ReadService {
       let file = whole ? "read-whole.wire.json" : "read.wire.json"
       let limits = self.limits
       beforeCall?(prompt, whole)
-      let outcome = await router.run(spec(whole ? "c4_read_whole" : "c1_read"), prompt: prompt, generating: ReadAnswer.self,
-                                     check: { limits.check($0, file) })
-      guard let a = outcome.answer else {
-        if case let .failed(kind, detail) = outcome { throw HybridError(kind, detail) }
-        throw HybridError(.other)
-      }
+      let a = whole
+        ? try Self.rows(await router.run(spec("c4_read_whole"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, file) }))
+        : try Self.rows(await router.run(spec("c1_read"), prompt: prompt, generating: DeviceReadAnswer.self, check: { limits.check($0, file) }))
       try Task.checkCancellation()
       let origin = a.source == .onDevice ? "device" : "cloud"
       if origin == "cloud" { lastPayload = prompt }
       sources.insert(origin)
       if let m = a.modelName, !models.contains(m) { models.append(m) }
-      let c = checker.checkRead(answer: a.value.lines.map(\.wire), chunk: (chunk.text, chunk.start), note: note, clauses: clauses,
+      let c = checker.checkRead(answer: a.lines.map(\.wire), chunk: (chunk.text, chunk.start), note: note, clauses: clauses,
                                 garment: garment, origin: origin, newId: { ULID.make() })
       lines += c.lines
       dropped += c.dropped
     }
     return ReadResult(lines: lines, dropped: dropped, readBy: ModelRead.readBy(sources), models: models)
+  }
+
+  private static func rows<T: ReadShape>(_ outcome: RunOutcome<T>) throws -> (lines: [ReadRow], source: AnswerSource, modelName: String?) {
+    guard let a = outcome.answer else {
+      if case let .failed(kind, detail) = outcome { throw HybridError(kind, detail) }
+      throw HybridError(.other)
+    }
+    return (a.value.lines, a.source, a.modelName)
   }
 
   /// The What goes up sheet: Send goes on, Not this time stops, Device model only stops and keeps every later note on
