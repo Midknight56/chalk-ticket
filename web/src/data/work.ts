@@ -325,7 +325,8 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
     /** The version lines, priced, with totals (S9). `prices` overrides a line's price by key. */
     approvalDraft(tk: Ticket, prices: Record<string, number> = {}): ApprovalDraft {
       const s = shop();
-      const rows = repo.priceRows();
+      // 16.A5: a row keeps its own currency; only rows in the shop's currency price a new version.
+      const rows = repo.priceRows().filter((r) => !r.currency || r.currency === s.currency);
       const choose: Record<string, PriceRow[]> = {};
       const lines: VersionLine[] = stateLines(tk.id).map((l) => {
         const key = l.keys.join(',').slice(0, 60);
