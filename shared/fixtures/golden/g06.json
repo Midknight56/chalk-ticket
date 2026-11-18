@@ -1,0 +1,30 @@
+{
+  "id": "g06",
+  "garment": "jacket",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten both sleeves 1 1/2 in",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "both",
+            "unit": "in",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1.5
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

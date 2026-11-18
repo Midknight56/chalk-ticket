@@ -1,0 +1,30 @@
+{
+  "id": "g35",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "right",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten right sleeve 1 cm",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "cancel",
+          "side": "right",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Do not shorten the right sleeve"
+        }
+      ]
+    }
+  ]
+}

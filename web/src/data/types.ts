@@ -87,7 +87,12 @@ export interface FittingRec {
   updatedAt: string;
 }
 
-export interface VersionLine extends Line { sourceLineId?: string; sourceFittingId?: string; priceMinor?: number; cut?: 'cut' | 'turn_up' | 'na' }
+export interface VersionLine {
+  key: string; part: Line['part']; side: Line['side']; op: Line['op']; kind: 'change' | 'finished' | 'job';
+  amount?: number; unit?: 'cm' | 'in'; inputText?: string; approx?: boolean; nm?: number;
+  cut: 'cut' | 'turn_up' | 'na'; priceMinor: number; priceRowId?: string; remark?: string; sentence: string;
+  sourceLineId?: string; sourceFittingId?: string; extent?: string; measurementScope?: Line['measurementScope'];
+}
 
 export interface VersionRec {
   schemaVersion: 1;

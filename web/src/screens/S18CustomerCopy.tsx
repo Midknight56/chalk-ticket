@@ -1,0 +1,69 @@
+// S18. Customer copy: what will be done, in the customer's language. The instructions are a fixed code table.
+import { useEffect, useState } from 'preact/hooks';
+import type { CopyResult } from '../ai/copy';
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { Empty, TopBar } from '../ui/parts';
+import { dueText } from '../ui/format';
+import { copyRows, DICT, type CopyLine, type Lang } from '../data/copy';
+import { sentenceFor } from '@shared/logic/sentences';
+
+const LANGS: [Lang, string][] = [['en', 'English'], ['es', 'Español'], ['fr', 'Français']];
+
+export function S18CustomerCopy({ id }: { id: string }) {
+  const a = useApp();
+  const tk = a.repo.ticket(id);
+  const [lang, setLang] = useState<Lang>('en');
+  const [made, setMade] = useState<Partial<Record<Lang, CopyResult | 'writing'>>>({});
+  const ai = a.ai.value;
+  if (!tk) return <><TopBar title={t('s18.title')} /><div class="page"><Empty><p>{t('s4.error')}</p></Empty></div></>;
+  const v = tk.currentVersionId && !tk.stale ? a.repo.versions(id).find((x) => x.id === tk.currentVersionId) : undefined;
+  const lines: CopyLine[] = v ? v.lines : a.work.stateLines(id).map((l) => ({ ...l, unit: l.unit === 'none' ? undefined : l.unit, sentence: sentenceFor(l) }));
+  const d = DICT[lang];
+  const sentences = lines.filter((l) => !('remark' in l && l.remark)).map((l) => l.sentence);
+  useEffect(() => {
+    if (lang === 'en' || made[lang] || !ai?.makeCopy || !sentences.length) return;
+    const l = lang;
+    setMade((m) => ({ ...m, [l]: 'writing' }));
+    void ai.makeCopy(sentences, l).then((r) => setMade((m) => ({ ...m, [l]: r }))).catch(() => setMade((m) => ({ ...m, [l]: { status: 'failed' } })));
+  }, [lang]);
+  const cur = lang === 'en' ? undefined : made[lang];
+  const langName = lang === 'es' ? 'Spanish' : 'French';
+  const rows = copyRows(lines, lang);
+  return (
+    <>
+      <TopBar title={t('s18.title')} back={`/t/${id}`} />
+      <div class="page">
+        <div class="chips no-print" role="group">
+          {LANGS.map(([k, name]) => <button key={k} type="button" class="chip" aria-pressed={lang === k} lang={k} onClick={() => setLang(k)}>{name}</button>)}
+        </div>
+        <article class="card" lang={lang} data-testid="copy">
+          <h2>{d.fixed.title}</h2>
+          <p><span>{d.fixed.number}</span> <span class="mono">{tk.number}</span> · {d.fixed.ready} {dueText(tk.dueDate)}</p>
+          {!v && <p class="err">{d.fixed.notApproved}</p>}
+          <div class="table-wrap">
+            <table class="price-table">
+              <thead><tr><th>{d.fields.part}</th><th>{d.fields.action}</th><th>{d.fields.side}</th><th>{d.fields.amount}</th></tr></thead>
+              <tbody>{rows.map((r, i) => (
+                <>
+                  <tr key={i}><td>{r.part}</td><td>{r.op}</td><td>{r.side}</td><td class="mono">{r.amount}</td></tr>
+                  {r.warning && <tr key={`w${i}`}><td colSpan={4} class="err">{r.warning}</td></tr>}
+                </>
+              ))}</tbody>
+            </table>
+          </div>
+          {cur && cur !== 'writing' && cur.status === 'ok' ? (
+            <div class="stack snug" data-testid="copy-explained">{cur.sentences.map((s, i) => <p key={i}>{s}</p>)}</div>
+          ) : lang !== 'en' && <div class="stack soft" lang="en">{lines.map((l, i) => <p key={i} class="help">{l.sentence}</p>)}</div>}
+          {cur === 'writing' && <p class="help no-print" role="status" lang="en">{t('s18.writing', { language: langName })}</p>}
+          {cur && cur !== 'writing' && cur.status === 'ok' && cur.device && <p class="err" lang="en">{t('s18.deviceNote')}</p>}
+          {cur && cur !== 'writing' && cur.status === 'failed' && <p class="err no-print" lang="en">{t('s18.failed', { language: langName })}</p>}
+          {cur && cur !== 'writing' && cur.status === 'needsSignal' && <p class="soft no-print" lang="en">{t('s18.needsSignal')}</p>}
+        </article>
+        <div class="row no-print">
+          <button type="button" class="btn main" onClick={() => window.print()}>{t('common.print')}</button>
+        </div>
+      </div>
+    </>
+  );
+}

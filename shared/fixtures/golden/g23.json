@@ -1,0 +1,30 @@
+{
+  "id": "g23",
+  "garment": "skirt",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten hem 2 1/2 in.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "in",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2.5
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

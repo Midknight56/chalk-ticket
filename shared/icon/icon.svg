@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Spec 11d: tape yellow square, ruler ticks down the left, a paper ticket with a notch, a red pin, a chalk tick. -->
+  <rect width="512" height="512" rx="96" fill="#F5C83B"/>
+  <g stroke="#1E1A16" stroke-width="10" stroke-linecap="round">
+    <path d="M40 72 H84 M40 120 H66 M40 168 H66 M40 216 H84 M40 264 H66 M40 312 H66 M40 360 H84 M40 408 H66 M40 456 H66"/>
+  </g>
+  <path d="M136 132 H352 L396 176 V404 H136 Z" fill="#FFFFFF" stroke="#1E1A16" stroke-width="14" stroke-linejoin="round"/>
+  <circle cx="356" cy="172" r="14" fill="#F5C83B" stroke="#1E1A16" stroke-width="10"/>
+  <path d="M190 292 L240 342 L338 226" fill="none" stroke="#1E1A16" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M190 292 L240 342 L338 226" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M168 96 L216 176" stroke="#1E1A16" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="164" cy="88" r="34" fill="#C8281E" stroke="#1E1A16" stroke-width="10"/>
+</svg>

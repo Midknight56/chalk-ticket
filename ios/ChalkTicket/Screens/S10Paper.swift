@@ -72,7 +72,7 @@ struct PaperScreen: View {
   /// A PDF of the same sheet, sized to its content at a phone width, written to the caches folder for share and print.
   @MainActor
   private func makePdf(_ sheet: PaperSheet) {
-    let renderer = ImageRenderer(content: sheet.frame(width: 360).padding(18).background(Color.white))
+    let renderer = ImageRenderer(content: sheet.frame(width: Tokens.Size.pdfWidth).padding(Tokens.Space.pdfMargin).background(Tokens.sheet))
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("Ticket \(sheet.version.ticketSnapshot.number) v\(sheet.version.n).pdf")
     var ok = false
     renderer.render { size, draw in
@@ -124,18 +124,18 @@ struct PaperSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: Tokens.Space.row) {
       if outOfDate {
         Text(T("s10.outOfDate"))
           .font(.headline.weight(.heavy))
           .foregroundStyle(.white)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(10)
+          .padding(Tokens.Space.row)
           .background(Tokens.pinRed)
       }
       let s = version.ticketSnapshot
       HStack(alignment: .firstTextBaseline) {
-        Text(s.number).font(.system(size: 64, weight: .heavy, design: .monospaced))
+        Text(s.number).font(Tokens.Fonts.paperNumber)
         Spacer()
         VStack(alignment: .trailing) {
           Text(T("fixed.ready")).font(.caption.weight(.semibold))
@@ -146,7 +146,7 @@ struct PaperSheet: View {
       Text([Garment(rawValue: s.garment)?.title ?? s.garment, s.label].filter { !$0.isEmpty }.joined(separator: ", "))
         .font(.title3.weight(.semibold))
       if let customerName { Text(customerName).font(.subheadline) }
-      Rectangle().fill(Color.black).frame(height: 2)
+      Rectangle().fill(Tokens.sheetInk).frame(height: Tokens.Size.paperRule)
       Text(T("fixed.title")).font(.headline)
       HStack {
         Spacer()
@@ -154,12 +154,12 @@ struct PaperSheet: View {
         Text(T("s10.left")).font(.caption.weight(.bold)).frame(width: Self.column, alignment: .trailing)
       }
       ForEach(groups) { g in
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Tokens.Space.s) {
           Text((Words.shared?.parts[g.part]?.shown ?? g.part).capitalizedFirst).font(.headline)
           ForEach(g.lines) { line(for: $0) }
         }
-        .padding(.vertical, 4)
-        Rectangle().fill(Color.black.opacity(0.3)).frame(height: 1)
+        .padding(.vertical, Tokens.Space.xs)
+        Rectangle().fill(Tokens.sheetRule).frame(height: Tokens.Size.hairRule)
       }
       if !version.remarks.isEmpty {
         Text(T("s10.notes")).font(.headline)
@@ -170,9 +170,9 @@ struct PaperSheet: View {
         Spacer()
         Text(Price.formatMoney(version.totalMinor, currency: version.currency)).font(.headline.monospacedDigit())
       }
-      VStack(alignment: .leading, spacing: 3) {
+      VStack(alignment: .leading, spacing: Tokens.Space.tight) {
         Text(T("s10.version", ["n": "\(version.n)", "code": version.code])).font(.system(.body, design: .monospaced).weight(.bold))
-        Text(version.id).font(.system(size: 10, design: .monospaced))
+        Text(version.id).font(Tokens.Fonts.paperId)
         Text(T("s10.approvedAt", ["time": Self.time(version.approvedAt)]))
         if version.customerAgreedAt == nil { Text(T("s10.noAgreement")) }
         Text(T("s10.sr", ["state": T(version.secondReader == "agreed" ? "s10.sr.agrees"
@@ -181,15 +181,15 @@ struct PaperSheet: View {
       }
       .font(.footnote)
     }
-    .foregroundStyle(Color.black)
-    .padding(14)
-    .background(Color.white)
-    .overlay(Rectangle().stroke(Color.black, lineWidth: 2))
+    .foregroundStyle(Tokens.sheetInk)
+    .padding(Tokens.Space.sheet)
+    .background(Tokens.sheet)
+    .overlay(Rectangle().stroke(Tokens.sheetInk, lineWidth: Tokens.Stroke.bold))
     .accessibilityElement(children: .combine)
   }
 
   private func line(for l: VersionLine) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: Tokens.Space.hair) {
       HStack(alignment: .firstTextBaseline) {
         Text(l.sentence).font(.body).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 8)
@@ -204,10 +204,10 @@ struct PaperSheet: View {
       if l.op == "shorten" && l.cut != "na" {
         Text(l.cut == "cut" ? T("s10.cutMark") : T("s10.noCut"))
           .font(.subheadline.weight(.heavy))
-          .foregroundStyle(l.cut == "cut" ? Color.white : Color.black)
-          .padding(.horizontal, 8).padding(.vertical, 3)
-          .background(l.cut == "cut" ? Color.black : Color.white)
-          .overlay(Rectangle().stroke(Color.black, lineWidth: 2))
+          .foregroundStyle(l.cut == "cut" ? Tokens.sheet : Tokens.sheetInk)
+          .padding(.horizontal, Tokens.Space.m).padding(.vertical, Tokens.Space.tight)
+          .background(l.cut == "cut" ? Tokens.sheetInk : Tokens.sheet)
+          .overlay(Rectangle().stroke(Tokens.sheetInk, lineWidth: Tokens.Stroke.bold))
       }
     }
   }
@@ -249,7 +249,7 @@ struct PickupScreen: View {
     let digits = Price.currencyDigits(currency)
     Form {
       Section {
-        Text(ticket?.number ?? "").font(Tokens.number(40)).monospaced()
+        Text(ticket?.number ?? "").font(Tokens.Fonts.ticketNumber).monospaced()
         HStack {
           Text(T("s4.total"))
           Spacer()
@@ -257,7 +257,10 @@ struct PickupScreen: View {
         }
       }
       Section(T("s11.paid")) {
-        TextField(T("s11.paid"), text: $paid).keyboardType(.decimalPad).font(Tokens.number(20))
+        HStack(spacing: Tokens.Space.xs) {
+          Text(Self.symbol(currency)).font(Tokens.Fonts.numberField).accessibilityHidden(true)
+          TextField(T("s11.paid"), text: $paid).keyboardType(.decimalPad).font(Tokens.Fonts.numberField)
+        }
         if error { Text(T("s11.err")).font(.footnote).foregroundStyle(Tokens.pinRed) }
       }
       Section(T("s7.remark")) {
@@ -290,5 +293,14 @@ struct PickupScreen: View {
     .onAppear {
       if paid.isEmpty { paid = ApproveScreen.plain(version?.totalMinor ?? 0, digits: digits) }
     }
+  }
+
+  /// The sign the total shows for this currency, so "Paid" reads the same as "Total".
+  static func symbol(_ currency: String) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .currency
+    f.locale = .current
+    f.currencyCode = currency
+    return f.currencySymbol ?? currency
   }
 }

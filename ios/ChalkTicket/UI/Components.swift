@@ -15,11 +15,11 @@ struct StitchButtonStyle: ButtonStyle {
         RoundedRectangle(cornerRadius: Tokens.corner)
           .fill(filled ? (configuration.isPressed ? Tokens.tapePressed : Tokens.tape) : Tokens.card)
       )
-      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 2))
+      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.bold))
       .overlay(
         RoundedRectangle(cornerRadius: Tokens.corner - 4)
-          .stroke(Tokens.ink.opacity(filled ? 0.55 : 0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-          .padding(4)
+          .stroke(Tokens.ink.opacity(filled ? 0.55 : 0.35), style: StrokeStyle(lineWidth: Tokens.Stroke.mid, dash: [6, 4]))
+          .padding(Tokens.Space.xs)
       )
   }
 }
@@ -35,7 +35,7 @@ struct Chip: View {
       Text(title)
         .font(.subheadline.weight(chosen ? .semibold : .regular))
         .foregroundStyle(Tokens.ink)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Tokens.Space.l)
         .frame(minHeight: Tokens.touch)
         .background(Capsule().fill(chosen ? Tokens.tape : Tokens.card))
         .overlay(Capsule().stroke(Tokens.ink, lineWidth: chosen ? 2 : 1))
@@ -59,10 +59,10 @@ struct SourceChip: View {
     Text(text)
       .font(.caption.weight(.semibold))
       .foregroundStyle(fg)
-      .padding(.horizontal, 8)
-      .padding(.vertical, 4)
+      .padding(.horizontal, Tokens.Space.m)
+      .padding(.vertical, Tokens.Space.xs)
       .background(Capsule().fill(bg))
-      .overlay(Capsule().stroke(fg, lineWidth: 1))
+      .overlay(Capsule().stroke(fg, lineWidth: Tokens.Stroke.thin))
   }
 }
 
@@ -84,7 +84,7 @@ nonisolated struct PinShape: Shape {
 struct PinIcon: View {
   var red = true
   var body: some View {
-    PinShape().fill(red ? Tokens.pinRed : Tokens.thread).frame(width: 14, height: 22)
+    PinShape().fill(red ? Tokens.pinRed : Tokens.thread).frame(width: Tokens.Size.pinWidth, height: Tokens.Size.pinHeight)
       .accessibilityLabel(red ? "Must answer" : "Notice")
   }
 }
@@ -97,16 +97,16 @@ struct RulerStrip: View {
       var x: CGFloat = 0
       while x <= size.width {
         let tall: CGFloat = i % 10 == 0 ? 12 : (i % 5 == 0 ? 9 : 5)
-        context.fill(Path(CGRect(x: x, y: 0, width: 1, height: tall)), with: .color(Tokens.ink))
+        context.fill(Path(CGRect(x: x, y: 0, width: Tokens.Size.hairRule, height: tall)), with: .color(Tokens.ink))
         if i % 10 == 0, i > 0 {
-          context.draw(Text("\(i / 10)").font(.system(size: 8, design: .monospaced)).foregroundStyle(Tokens.ink),
+          context.draw(Text("\(i / 10)").font(Tokens.Fonts.rulerMark).foregroundStyle(Tokens.ink),
                        at: CGPoint(x: x + 5, y: 13))
         }
         i += 1
-        x += 8
+        x += Tokens.Size.rulerStep
       }
     }
-    .frame(height: 18)
+    .frame(height: Tokens.Size.rulerHeight)
     .background(Tokens.tape)
     .accessibilityHidden(true)
   }
@@ -120,9 +120,9 @@ struct TopBar: View {
   var showGate: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: Tokens.Space.none) {
       Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
-        .padding(.horizontal, Tokens.edge).padding(.vertical, 8)
+        .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.Space.m)
         .accessibilityAddTraits(.isHeader)
       RulerStrip()
       // One row when both chips fit on one line each; else each chip takes the full row.
@@ -132,22 +132,22 @@ struct TopBar: View {
           Spacer(minLength: 0)
           modelChip
         }
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Tokens.Space.s) {
           syncChip
           modelChip
         }
       }
-      .padding(.horizontal, Tokens.edge).padding(.vertical, 6)
+      .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.Space.s)
     }
     .background(Tokens.paper)
   }
 
   private var syncChip: some View {
-    StatusChip(text: app.syncWords, systemImage: "tray.and.arrow.up").fixedSize()
+    StatusChip(text: app.syncWords, systemImage: Tokens.Icon.sync).fixedSize()
   }
 
   private var modelChip: some View {
-    Button(action: showGate) { StatusChip(text: app.modelChipWords, systemImage: "cpu").fixedSize() }
+    Button(action: showGate) { StatusChip(text: app.modelChipWords, systemImage: Tokens.Icon.model).fixedSize() }
       .buttonStyle(.plain)
       .accessibilityHint("Opens the model screen")
   }
@@ -162,10 +162,10 @@ struct StatusChip: View {
       .font(.caption)
       .foregroundStyle(Tokens.ink)
       .lineLimit(2)
-      .padding(.horizontal, 8)
+      .padding(.horizontal, Tokens.Space.m)
       .frame(minHeight: Tokens.touch)
       .background(Capsule().fill(Tokens.card))
-      .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1))
+      .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
   }
 }
 
@@ -173,11 +173,11 @@ struct StatusChip: View {
 struct CardBox<Content: View>: View {
   @ViewBuilder var content: Content
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) { content }
+    VStack(alignment: .leading, spacing: Tokens.Space.m) { content }
       .padding(Tokens.gap)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
   }
 }
 
@@ -185,7 +185,7 @@ struct CardBox<Content: View>: View {
 struct SectionTitle: View {
   var text: String
   var body: some View {
-    Text(text).font(Tokens.heading(18)).foregroundStyle(Tokens.ink).accessibilityAddTraits(.isHeader)
+    Text(text).font(Tokens.Fonts.section).foregroundStyle(Tokens.ink).accessibilityAddTraits(.isHeader)
   }
 }
 

@@ -1,0 +1,17 @@
+{
+  "id": "g37",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "lining",
+          "op": "repair",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Repair lining"
+        }
+      ]
+    }
+  ]
+}

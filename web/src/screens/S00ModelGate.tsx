@@ -1,0 +1,51 @@
+// S0. Model gate: can this browser read notes by itself, and get the model if it can.
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { Switch, TopBar } from '../ui/parts';
+
+export function S00ModelGate() {
+  const a = useApp();
+  const g = a.gate.value;
+  const shop = a.repo.shop()!;
+  const first = a.route.value.includes('first=1');
+  const locked = !a.cloudAllowed.value;
+  const done = () => (first ? a.go('/queue', true) : a.back('/queue'));
+
+  let state: string;
+  if (g.kind === 'ready') state = t('s0.ready');
+  else if (g.kind === 'canDownload') state = t('s0.canDownload');
+  else if (g.kind === 'downloading') state = g.pct === undefined ? t('s0.downloadingNoPct') : t('s0.downloading', { pct: g.pct });
+  else if (g.kind === 'error') state = t('s0.error');
+  else if (!a.online.value) state = t('s0.noSignalMissing');
+  else state = g.reason === 'hardware' ? t('s0.web.hardware') : t('s0.web.noModel');
+
+  return (
+    <>
+      <TopBar title={t('s0.title')} />
+      <div class="page">
+        <div class="card">
+          <h2 data-testid="gate-state" aria-live="polite">{state}</h2>
+          {g.kind === 'downloading' && (
+            g.pct === undefined
+              ? <progress aria-label={t('s0.downloadingNoPct')} class="bar" />
+              : <progress max={100} value={g.pct} aria-label={state} class="bar" />
+          )}
+          <h3>{t('s0.whatThisMeans')}</h3>
+          <p>{t('s16.model')}</p>
+          {g.kind === 'missing' && <p class="soft">{t('s0.web.nano4')}</p>}
+        </div>
+        <div class="row">
+          {(g.kind === 'canDownload' || g.kind === 'error') && a.ai.value && (
+            <button type="button" class="btn main" onClick={() => a.ai.value?.download()}>{g.kind === 'error' ? t('common.tryAgain') : t('s0.get')}</button>
+          )}
+          {g.kind !== 'ready' && !shop.deviceOnly && a.cloudAllowed.value && <button type="button" class="btn" onClick={done}>{t('s0.useCloud')}</button>}
+        </div>
+        <div class="card">
+          <Switch label={t('s0.deviceOnly')} help={locked ? t('s15.cloudOffRegion') : t('s0.deviceOnlyExplain')} checked={shop.deviceOnly || locked} disabled={locked}
+            onChange={(v) => a.work.updateShop({ deviceOnly: v })} />
+        </div>
+        <div class="row end"><button type="button" class="btn main" onClick={done}>{t('common.done')}</button></div>
+      </div>
+    </>
+  );
+}

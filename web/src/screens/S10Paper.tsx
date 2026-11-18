@@ -1,0 +1,85 @@
+// S10. Job ticket: the paper that goes on the garment. Everything comes from the version, never the live ticket.
+import { useState } from 'preact/hooks';
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { Empty, TopBar } from '../ui/parts';
+import { dueText, money, timeText } from '../ui/format';
+import { amountText } from '@shared/logic/units';
+import parts from '@shared/rules/parts.json';
+import ops from '@shared/rules/ops.json';
+import type { VersionLine } from '../data/types';
+
+const PART = parts.parts as Record<string, { shown: string }>;
+const OPS = ops.ops as Record<string, { shown: string }>;
+
+function cell(l: VersionLine) {
+  const amt = l.nm !== undefined && l.unit ? amountText(l.nm, l.unit) : '';
+  return `${OPS[l.op]?.shown ?? l.op}${amt ? ` ${amt}` : ''}`;
+}
+
+export function S10Paper({ id, vid }: { id: string; vid: string }) {
+  const a = useApp();
+  const tk = a.repo.ticket(id);
+  const v = tk ? a.repo.versions(id).find((x) => x.id === vid) : undefined;
+  const [checked] = useState(() => a.work.stamp());
+  if (!tk || !v) return <><TopBar title={t('s10.title')} /><div class="page"><Empty><p>{t('s4.error')}</p></Empty></div></>;
+  const s = v.ticketSnapshot;
+  const out = v.id !== tk.currentVersionId || tk.stale;
+  const shop = a.repo.shop()!;
+  const customer = shop.printName && tk.customerRef ? a.repo.customer(tk.customerRef) : undefined;
+  const byPart = new Map<string, VersionLine[]>();
+  for (const l of v.lines) byPart.set(l.part, [...(byPart.get(l.part) ?? []), l]);
+  const sr = v.secondReader === 'agreed' ? t('s10.sr.agrees') : v.secondReader === 'differs' ? t('s10.sr.differs') : t('s10.sr.notRun');
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+  const next = tk.state === 'approved' ? ['in_work', 's10.startWork'] : tk.state === 'in_work' ? ['ready', 's10.markReady'] : tk.state === 'ready' ? ['pickup', 's10.pickedUp'] : null;
+
+  return (
+    <>
+      <TopBar title={t('s10.title')} back={`/t/${id}`} />
+      <div class="page">
+        {out && (
+          <div class="band" role="alert"><span>{t('s10.outOfDate')}</span>
+            <button type="button" class="btn" onClick={() => a.go(`/t/${id}/approve`)}>{t('s10.approveAgain')}</button></div>
+        )}
+        <article class="card paper" data-testid="paper">
+          <div class="big-num mono num-paper">{s.number}</div>
+          <p><strong>{t(`garment.${s.garment}`)}</strong>{s.label ? ` · ${s.label}` : ''}{s.rush ? ` · ${t('s3.rush')}` : ''}</p>
+          <p>{t('s3.due')}: <strong>{dueText(s.dueDate)}</strong></p>
+          {customer && <p>{customer.name}</p>}
+          <table class="paper-table">
+            <thead><tr><th>{t('s13.col.part')}</th><th>{t('s10.right')}</th><th>{t('s10.left')}</th><th /></tr></thead>
+            <tbody>
+              {[...byPart].flatMap(([part, ls]) => ls.map((l, i) => (
+                <tr key={`${part}${i}`}>
+                  <td>{i === 0 ? PART[part]?.shown : ''}</td>
+                  {l.side === 'left' ? <><td /><td class="mono">{cell(l)}</td></>
+                    : l.side === 'right' ? <><td class="mono">{cell(l)}</td><td /></>
+                      : <td class="mono" colSpan={2}>{cell(l)}</td>}
+                  <td>{l.cut === 'cut' ? <strong class="cutmark">{t('s10.cutMark')}</strong> : l.cut === 'turn_up' ? <strong>{t('s10.noCut')}</strong> : ''}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+          {v.remarks.length > 0 && <div class="stack tight"><h3>{t('s10.notes')}</h3>{v.remarks.map((r, i) => <p key={i}>{r}</p>)}</div>}
+          <p class="mono">{t('s10.version', { n: v.n, code: v.code })}</p>
+          <p class="mono soft tiny wrap">{v.id}</p>
+          <p class="soft">{t('s10.approvedAt', { time: timeText(v.approvedAt) })}</p>
+          {!v.customerAgreedAt && <p>{t('s10.noAgreement')}</p>}
+          <p>{t('s10.sr', { state: sr })}</p>
+          <p class="amount">{t('s4.total')}: {money(v.totalMinor, v.currency)}</p>
+          <p class="soft">{t('s10.lastChecked', { time: timeText(checked) })}</p>
+          {!a.online.value && <p class="err">{t('s10.offline')}</p>}
+        </article>
+        <div class="row no-print">
+          <button type="button" class="btn main" disabled={out} onClick={() => window.print()}>{t('common.print')}</button>
+          <button type="button" class="btn" disabled={out} onClick={() => window.print()}>{t('s10.pdf')}</button>
+          {canShare && <button type="button" class="btn" onClick={() => navigator.share({ title: `${t('app.name')} ${s.number}`, text: v.lines.map((l) => l.sentence).join('\n') }).catch(() => {})}>{t('common.share')}</button>}
+          {next && !out && (
+            <button type="button" class="btn" onClick={() => (next[0] === 'pickup' ? a.go(`/t/${id}/pickup`) : a.work.setState(tk, next[0] as 'in_work' | 'ready'))}>{t(next[1])}</button>
+          )}
+          <button type="button" class="btn" onClick={() => a.go(`/t/${id}/copy`)}>{t('s9.copy')}</button>
+        </div>
+      </div>
+    </>
+  );
+}

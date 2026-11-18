@@ -17,6 +17,7 @@ service-account*.json
 # Build output and caches
 node_modules/
 dist/
+dist-test/
 coverage/
 test-results/
 playwright-report/

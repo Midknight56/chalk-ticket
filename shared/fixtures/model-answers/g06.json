@@ -1,0 +1,18 @@
+{
+  "id": "g06",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "both",
+          "unit": "in",
+          "basis": "unstated",
+          "quote": "Shorten both sleeves 1 1/2 in",
+          "amount": 1.5
+        }
+      ]
+    }
+  ]
+}

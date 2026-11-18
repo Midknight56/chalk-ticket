@@ -1,0 +1,628 @@
+{
+  "serve": {
+    "command": "npm --prefix web run preview:test -- --port 4176",
+    "url": "http://127.0.0.1:4176"
+  },
+  "playwrightFrom": "web",
+  "waitFor": "main",
+  "settleMs": 400,
+  "routes": [
+    {
+      "name": "first run, cards",
+      "path": "/"
+    },
+    {
+      "name": "first run, choices",
+      "path": "/",
+      "steps": [
+        {
+          "click": "role=button[name=\"Skip\"]"
+        }
+      ]
+    },
+    {
+      "name": "queue, empty",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/queue' })"
+        }
+      ]
+    },
+    {
+      "name": "queue, open tickets",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('queue')"
+        },
+        {
+          "waitFor": "[data-testid=ticket-card]"
+        }
+      ]
+    },
+    {
+      "name": "queue, no signal",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('queue')"
+        },
+        {
+          "waitFor": "[data-testid=ticket-card]"
+        },
+        {
+          "eval": "window.dispatchEvent(new Event('offline'))"
+        }
+      ]
+    },
+    {
+      "name": "queue, ready filter",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('queue')"
+        },
+        {
+          "waitFor": "[data-testid=ticket-card]"
+        },
+        {
+          "click": "role=button[name=\"Ready\"]"
+        }
+      ]
+    },
+    {
+      "name": "new ticket",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/new' })"
+        }
+      ]
+    },
+    {
+      "name": "new ticket, garment picked",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/new' })"
+        },
+        {
+          "click": "role=button[name=\"Trousers\"]"
+        }
+      ]
+    },
+    {
+      "name": "new ticket, customer sheet",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/new' })"
+        },
+        {
+          "click": "role=button[name=/Customer/]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "ticket, approved",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('ticket')"
+        },
+        {
+          "waitFor": "[data-testid=garment-map]"
+        }
+      ]
+    },
+    {
+      "name": "ticket, out of date",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('ticketStale')"
+        },
+        {
+          "waitFor": "[data-testid=garment-map]"
+        }
+      ]
+    },
+    {
+      "name": "ticket, draft fitting",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('ticketDraft')"
+        },
+        {
+          "waitFor": "[data-testid=garment-map]"
+        }
+      ]
+    },
+    {
+      "name": "ticket, menu",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('ticket')"
+        },
+        {
+          "waitFor": "[data-testid=garment-map]"
+        },
+        {
+          "click": "role=button[name=\"More actions\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "ticket, missing",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/t/01JZZZZZZZZZZZZZZZZZZZZZZZ' })"
+        }
+      ]
+    },
+    {
+      "name": "edit ticket",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('edit')"
+        }
+      ]
+    },
+    {
+      "name": "note",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('note')"
+        },
+        {
+          "waitFor": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "note, keep or discard",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('note')"
+        },
+        {
+          "waitFor": "textarea"
+        },
+        {
+          "click": "role=button[name=\"Back\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "note, no signal",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('note')"
+        },
+        {
+          "waitFor": "textarea"
+        },
+        {
+          "eval": "window.dispatchEvent(new Event('offline'))"
+        }
+      ]
+    },
+    {
+      "name": "review, pins open",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('review')"
+        },
+        {
+          "waitFor": "[data-testid=line-card]"
+        }
+      ]
+    },
+    {
+      "name": "review, line editor",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('review')"
+        },
+        {
+          "waitFor": "[data-testid=line-card]"
+        },
+        {
+          "click": "role=button[name=\"Add line\"] >> nth=-1"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "review, what goes up",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('review')"
+        },
+        {
+          "waitFor": "[data-testid=line-card]"
+        },
+        {
+          "click": "role=button[name=\"Read again\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "review, quota out",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('review')"
+        },
+        {
+          "waitFor": "[data-testid=line-card]"
+        },
+        {
+          "eval": "window.__fakeModel.answer('Shorten hem', [{ error: { status: 429, message: 'Resource exhausted' } }, { error: { status: 429, message: 'Resource exhausted' } }, { error: { status: 429, message: 'Resource exhausted' } }, { error: { status: 429, message: 'Resource exhausted' } }])"
+        },
+        {
+          "click": "role=button[name=\"Read again\"]"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "[data-testid=read-error]"
+        }
+      ]
+    },
+    {
+      "name": "compare",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('compare')"
+        }
+      ]
+    },
+    {
+      "name": "approve",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('approve')"
+        }
+      ]
+    },
+    {
+      "name": "approve, second reader differs",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('approveDiffers')"
+        },
+        {
+          "waitFor": "[data-testid=sr-diff]"
+        }
+      ]
+    },
+    {
+      "name": "approve, confirm ask",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('approve')"
+        },
+        {
+          "click": "role=button[name=\"Approve with confirmation\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "job ticket",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('paper')"
+        },
+        {
+          "waitFor": "[data-testid=paper]"
+        }
+      ]
+    },
+    {
+      "name": "job ticket, out of date",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('paperOld')"
+        },
+        {
+          "waitFor": "[data-testid=paper]"
+        }
+      ]
+    },
+    {
+      "name": "job ticket, no signal",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('paper')"
+        },
+        {
+          "waitFor": "[data-testid=paper]"
+        },
+        {
+          "eval": "window.dispatchEvent(new Event('offline'))"
+        }
+      ]
+    },
+    {
+      "name": "customer copy",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('copy')"
+        },
+        {
+          "waitFor": "[data-testid=copy]"
+        }
+      ]
+    },
+    {
+      "name": "customer copy, Spanish",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('copy')"
+        },
+        {
+          "waitFor": "[data-testid=copy]"
+        },
+        {
+          "click": "role=button[name=\"Espa\u00f1ol\"]"
+        }
+      ]
+    },
+    {
+      "name": "pickup",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('pickup')"
+        }
+      ]
+    },
+    {
+      "name": "history",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('history')"
+        }
+      ]
+    },
+    {
+      "name": "history, empty",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/history' })"
+        }
+      ]
+    },
+    {
+      "name": "prices",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('prices')"
+        },
+        {
+          "waitFor": "[data-testid=price-row]"
+        }
+      ]
+    },
+    {
+      "name": "prices, empty",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/prices' })"
+        }
+      ]
+    },
+    {
+      "name": "prices, add sheet",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/prices' })"
+        },
+        {
+          "click": "role=button[name=\"Add price\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "prices, paste sheet",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/prices' })"
+        },
+        {
+          "click": "role=button[name=\"Paste your price list\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "ledger",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('ledger')"
+        }
+      ]
+    },
+    {
+      "name": "settings",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('settings')"
+        }
+      ]
+    },
+    {
+      "name": "settings, clear ask",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('settings')"
+        },
+        {
+          "click": "role=button[name=\"Clear this device\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "settings, delete ask",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('settings')"
+        },
+        {
+          "click": "role=button[name=\"Delete my data\"]"
+        },
+        {
+          "waitFor": "[role=dialog]"
+        }
+      ]
+    },
+    {
+      "name": "about",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('about')"
+        }
+      ]
+    },
+    {
+      "name": "what goes up, nothing sent",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('sent')"
+        }
+      ]
+    },
+    {
+      "name": "customers",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('customers')"
+        },
+        {
+          "waitFor": "[data-testid=customer-row]"
+        }
+      ]
+    },
+    {
+      "name": "customers, empty",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('', { empty: true, path: '/customers' })"
+        }
+      ]
+    },
+    {
+      "name": "more",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('more')"
+        }
+      ]
+    },
+    {
+      "name": "model, no device model",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('model')"
+        },
+        {
+          "waitFor": "[data-testid=gate-state]"
+        }
+      ]
+    },
+    {
+      "name": "model, can download",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('model')"
+        },
+        {
+          "eval": "(window.__fakeModel.setDeviceState('downloadable'), window.__chalkGate.refresh())"
+        },
+        {
+          "waitFor": "[data-testid=gate-state]"
+        }
+      ]
+    },
+    {
+      "name": "model, ready",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('model')"
+        },
+        {
+          "eval": "(window.__fakeModel.setDeviceState('available'), window.__chalkGate.refresh())"
+        },
+        {
+          "waitFor": "[data-testid=gate-state]"
+        }
+      ]
+    }
+  ],
+  "ignore": []
+}

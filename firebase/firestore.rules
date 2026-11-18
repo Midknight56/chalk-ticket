@@ -113,14 +113,15 @@ service cloud.firestore {
             && d().removedKeys is list && d().removedKeys.size() <= 40
             && d().asymOk is list && d().asymOk.size() <= 60
             && d().secondReader is map
-            && d().secondReader.keys().hasOnly(['status','model','at','kept','diffs'])
+            && d().secondReader.keys().hasOnly(['status','model','at','kept','diffs','sameModel'])
             && d().secondReader.status in ['off','waiting','agreed','differs','failed']
             && d().review is map && d().review.keys().hasOnly(['noteDigest','clauses'])
             && exact(d().review.noteDigest, 64)
             && d().review.clauses is list && d().review.clauses.size() <= 200
             && d().createdOn in ['web','android','ios']
-            // A confirmed fitting never changes.
-            && (resource == null || resource.data.status == 'draft')
+            // A confirmed fitting never changes, except the second reader's result on it (spec 5e).
+            && (resource == null || resource.data.status == 'draft'
+                || d().diff(resource.data).affectedKeys().hasOnly(['secondReader','updatedAt']))
             && kept(['id','seq','createdAt','createdOn'])
             && times();
         }

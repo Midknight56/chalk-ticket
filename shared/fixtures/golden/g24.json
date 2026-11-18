@@ -1,0 +1,30 @@
+{
+  "id": "g24",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten right leg 2\".",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "right",
+            "unit": "in",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

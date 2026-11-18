@@ -1,0 +1,18 @@
+{
+  "id": "g40",
+  "garment": "dress",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Wants it Friday. Bring the belt.",
+      "expect": {
+        "lines": [],
+        "pins": [
+          "R6"
+        ],
+        "boxed": 2
+      },
+      "answers": {}
+    }
+  ]
+}

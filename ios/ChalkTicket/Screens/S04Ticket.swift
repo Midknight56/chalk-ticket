@@ -24,6 +24,17 @@ struct TicketScreen: View {
     }
   }
 
+  /// Approved and current lines in ink, and draft lines that still hold a red pin in red.
+  private func mapLines(_ ticket: Ticket, state: ComputedState, fittings: [Fitting], draft: Fitting?) -> [MapLine] {
+    var out = state.lines.map { MapLine(id: $0.sourceLineIds.first ?? $0.keys.first ?? "", part: $0.part, side: $0.side, red: false) }
+    if let draft {
+      let pins = app.pins(ticket, draft)
+      out += draft.lines.filter { $0.status != "rejected" && (pins.lines[$0.id] ?? []).contains { $0.colour == "red" } }
+        .map { MapLine(id: $0.id, part: $0.part, side: $0.side, red: true) }
+    }
+    return out
+  }
+
   private func content(_ ticket: Ticket) -> some View {
     let fittings = app.fittings(ticket.id)
     let versions = app.versions(ticket.id)
@@ -31,12 +42,16 @@ struct TicketScreen: View {
     let closed = ticket.state == .pickedUp || ticket.state == .cancelled
     let state = app.currentState(ticket.id)
     return ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: Tokens.Space.xl) {
         header(ticket)
         if ticket.stale {
           CardBox { Notice(text: T("pin.R13"), error: true) }
         }
-        GarmentMap(garment: ticket.garment, marked: Set(state.lines.map(\.part)))
+        GarmentMap(garment: ticket.garment, lines: mapLines(ticket, state: state, fittings: fittings, draft: draft)) { lineId in
+          fittings.first { $0.lines.contains { $0.id == lineId } }.map {
+            $0.status == "draft" ? Route.note(ticketId: ticket.id, fittingId: $0.id) : Route.review(ticketId: ticket.id, fittingId: $0.id)
+          }
+        }
         SectionTitle(text: T("s4.now"))
         nowSection(ticket, fittings: fittings, draft: draft, closed: closed)
         SectionTitle(text: T("s4.fittings"))
@@ -63,7 +78,7 @@ struct TicketScreen: View {
         ForEach(versions.reversed()) { v in
           NavigationLink(value: Route.paper(ticketId: ticket.id, versionId: v.id)) {
             RowBox {
-              Text(T("s10.version", ["n": "\(v.n)", "code": v.code])).font(Tokens.number(17))
+              Text(T("s10.version", ["n": "\(v.n)", "code": v.code])).font(Tokens.Fonts.numberSmall)
               Spacer()
               Text(v.id == ticket.currentVersionId && !ticket.stale ? T("s4.versionCurrent", ["n": "\(v.n)"])
                 : T("s4.versionOld", ["n": "\(v.n)"]))
@@ -87,7 +102,7 @@ struct TicketScreen: View {
           Button(T("s4.menu.editGarment")) { editing = true }
           if !closed { Button(T("s4.menu.cancel"), role: .destructive) { askCancel = true } }
         } label: {
-          Image(systemName: "ellipsis.circle").frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
+          Image(systemName: Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
         }
         .accessibilityLabel("More")
       }
@@ -143,7 +158,7 @@ struct TicketScreen: View {
   @ViewBuilder
   private func priceSection(_ ticket: Ticket, versions: [Version]) -> some View {
     if let v = versions.first(where: { $0.id == ticket.currentVersionId }) {
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: Tokens.Space.xs) {
         moneyRow(T("s4.subtotal"), v.subtotalMinor, v.currency)
         if v.rushMinor > 0 { moneyRow(T("s4.rush"), v.rushMinor, v.currency) }
         moneyRow(T("s4.tax"), v.taxMinor, v.currency)
@@ -166,12 +181,12 @@ struct TicketScreen: View {
   private func header(_ ticket: Ticket) -> some View {
     CardBox {
       HStack(alignment: .firstTextBaseline) {
-        Text(ticket.number).font(Tokens.number(40)).monospaced().foregroundStyle(Tokens.ink)
+        Text(ticket.number).font(Tokens.Fonts.ticketNumber).monospaced().foregroundStyle(Tokens.ink)
         Spacer()
         Text(ticket.state.word).font(.headline).foregroundStyle(Tokens.ink)
       }
-      HStack(spacing: 8) {
-        GarmentIcon(garment: ticket.garment, size: 22).accessibilityHidden(true)
+      HStack(spacing: Tokens.Space.m) {
+        GarmentIcon(garment: ticket.garment, size: Tokens.Size.headerIcon).accessibilityHidden(true)
         Text(ticket.garment.title)
       }
       .foregroundStyle(Tokens.ink)
@@ -194,54 +209,85 @@ struct RowBox<Content: View>: View {
   var body: some View {
     HStack {
       content
-      Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+      Image(systemName: Tokens.Icon.chevron).font(.footnote.weight(.semibold))
     }
     .foregroundStyle(Tokens.ink)
-    .padding(.horizontal, 12)
+    .padding(.horizontal, Tokens.Space.l)
     .frame(minHeight: Tokens.touch)
     .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1))
+    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
     .contentShape(Rectangle())
   }
 }
 
-/// The garment map: a line drawing with a marker for each part that has a line. 200 pt tall on phones.
+/// The garment map: the drawing with a marker at each part that has a line. Tap a marker to open its fitting.
+/// A part the drawing has no place for shows as a chip under it.
 struct GarmentMap: View {
+  @Environment(AppModel.self) private var app
   var garment: Garment
-  var marked: Set<String> = []
+  var lines: [MapLine] = []
+  var route: (String) -> Route? = { _ in nil }
 
   var body: some View {
-    ZStack {
-      RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card)
-      RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: 1)
-      GarmentIcon(garment: garment, size: 150).accessibilityHidden(true)
-      HStack {
-        Text("R").font(.caption.weight(.bold))
-        Spacer()
-        Text("L").font(.caption.weight(.bold))
-      }
-      .foregroundStyle(Tokens.ink)
-      .padding(Tokens.gap)
-      .accessibilityHidden(true)
-      if !marked.isEmpty {
-        VStack {
-          Spacer()
-          HStack(spacing: 6) {
-            ForEach(marked.sorted(), id: \.self) { part in
-              Text(Words.shared?.parts[part]?.shown ?? part)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(Tokens.tape))
-                .overlay(Capsule().stroke(Tokens.ink, lineWidth: 1))
+    let m = app.maps.markers(garment: garment.rawValue, lines: lines)
+    VStack(spacing: Tokens.Space.m) {
+      GeometryReader { geo in
+        let rect = CGRect(origin: .zero, size: geo.size)
+        let f = GarmentDrawing.fit(rect)
+        ZStack {
+          GarmentDrawing(steps: app.maps.drawings[m.drawing] ?? [])
+            .stroke(Tokens.ink, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, lineCap: .round, lineJoin: .round))
+          ForEach(["L", "R"], id: \.self) { side in
+            if let at = app.maps.labels[side] {
+              Text(side).font(.caption.weight(.bold)).foregroundStyle(Tokens.ink)
+                .position(x: f.x + at.x * f.scale, y: f.y + at.y * f.scale)
             }
           }
-          .foregroundStyle(Tokens.ink)
-          .padding(8)
+          ForEach(Array(m.points.enumerated()), id: \.offset) { _, p in
+            marker(p).position(x: f.x + p.x * f.scale, y: f.y + p.y * f.scale)
+          }
+        }
+      }
+      .frame(height: Tokens.Size.garmentMap)
+      if !m.rows.isEmpty {
+        HStack(spacing: Tokens.Space.s) {
+          ForEach(Array(m.rows.enumerated()), id: \.offset) { _, r in
+            Text((Words.shared?.parts[r.part]?.shown ?? r.part).capitalizedFirst)
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(r.kind == .red ? Tokens.card : Tokens.ink)
+              .padding(.horizontal, Tokens.Space.m).padding(.vertical, Tokens.Space.tight)
+              .background(Capsule().fill(r.kind == .red ? Tokens.pinRed : r.kind == .yellow ? Tokens.tape : Tokens.card))
+              .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+          }
         }
       }
     }
-    .frame(height: 200)
-    .accessibilityElement()
-    .accessibilityLabel(garment.title + " map. " + (marked.isEmpty ? "No lines yet." : "Lines at " + marked.sorted().joined(separator: ", ") + "."))
+    .padding(Tokens.gap)
+    .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(garment.title + " map")
+    .accessibilityIdentifier("garment-map")
+  }
+
+  @ViewBuilder
+  private func marker(_ p: MapPoint) -> some View {
+    let dot = Group {
+      if p.kind == .red {
+        PinShape().fill(Tokens.pinRed).frame(width: Tokens.Size.pinWidth, height: Tokens.Size.pinHeight)
+      } else {
+        Circle().fill(p.kind == .yellow ? Tokens.tape : Tokens.ink)
+          .overlay(Circle().stroke(Tokens.card, lineWidth: Tokens.Stroke.mid))
+          .frame(width: Tokens.Size.mapMarker, height: Tokens.Size.mapMarker)
+      }
+    }
+    .frame(width: Tokens.touch, height: Tokens.touch)
+    .contentShape(Rectangle())
+    let name = (Words.shared?.parts[p.part]?.shown ?? p.part).capitalizedFirst
+    if let r = route(p.lineId) {
+      NavigationLink(value: r) { dot }.buttonStyle(.plain).accessibilityLabel(name)
+    } else {
+      dot.accessibilityElement().accessibilityLabel(name)
+    }
   }
 }

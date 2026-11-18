@@ -1,0 +1,71 @@
+import ChalkLogic
+import Foundation
+import Testing
+
+/// The same checks as the web's read tests, for the parts that need no model.
+struct ModelReadTests {
+  let template = try! String(contentsOf: sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)
+
+  @Test func promptHoldsGarmentEarlierLinesAndNoteAndKeepsADollarSign() {
+    let p = ModelRead.prompt(template, garment: "trousers", earlier: ["Shorten the left leg hem by 2 cm."], text: "Hem $5 extra")
+    #expect(p.contains("Garment: trousers"))
+    #expect(p.contains("- Shorten the left leg hem by 2 cm."))
+    #expect(p.contains("<<<\nHem $5 extra\n>>>"))
+    #expect(ModelRead.prompt(template, garment: "skirt", earlier: [], text: "x").contains("Do not repeat them:\n(none)"))
+  }
+
+  func draft() -> Fitting {
+    var f = Fitting(id: "f1", seq: 1, status: "draft", lines: [])
+    f.readBy = "none"
+    f.dropped = []
+    f.review = .init(noteDigest: "d", clauses: [
+      ClauseReview(id: "c1", start: 0, end: 18, decision: "pending", lineIds: []),
+      ClauseReview(id: "c2", start: 20, end: 41, decision: "pending", lineIds: []),
+    ])
+    return f
+  }
+
+  func line(_ id: String, clause: String) -> Line {
+    var l = Line(id: id, part: "waist", op: "take_in", side: .none, unit: "cm", basis: "unstated", status: "proposed", origin: "cloud")
+    l.sourceClauseIds = [clause]
+    return l
+  }
+
+  @Test func mergeAddsLinesLinksClausesAndKeepsDropped() {
+    let r = ReadResult(lines: [line("a", clause: "c2")], dropped: [Dropped(reason: "quote_not_in_note", quote: String(repeating: "q", count: 300))],
+                       readBy: "cloud", models: ["m"])
+    let f = ModelRead.merge(draft(), r, now: "2026-11-17T16:00:00.000Z")
+    #expect(f.lines.map(\.id) == ["a"])
+    #expect(f.review?.clauses.map(\.lineIds) == [[], ["a"]])
+    #expect(f.dropped?.first?.quote.count == 280)
+    #expect(f.readBy == "cloud")
+    #expect(f.readAt == "2026-11-17T16:00:00.000Z")
+  }
+
+  @Test func aSecondReadByTheOtherSideIsMixedAndDroppedStopsAtForty() {
+    var f = draft()
+    f.readBy = "device"
+    f.dropped = Array(repeating: Dropped(reason: "duplicate", quote: "x"), count: 39)
+    let r = ReadResult(lines: [], dropped: [Dropped(reason: "bad_shape", quote: "y"), Dropped(reason: "bad_shape", quote: "z")],
+                       readBy: "cloud", models: [])
+    let out = ModelRead.merge(f, r, now: "t")
+    #expect(out.readBy == "mixed")
+    #expect(out.dropped?.count == 40)
+    #expect(out.dropped?.last?.quote == "y")
+    #expect(ModelRead.readBy(["device", "cloud"]) == "mixed")
+    #expect(ModelRead.readBy(["device"]) == "device")
+  }
+
+  @Test func chainsStepDownAndTheSecondReaderSkipsTheFirstModel() {
+    #expect(ModelRead.readChain(read: ["a"], stepDown: ["a", "b", "c"]) == ["a", "b", "c"])
+    #expect(ModelRead.secondChain(read: ["a"], second: ["b"], stepDown: ["a", "b", "c"]) == ["b", "c"])
+    #expect(ModelRead.secondChain(read: ["a"], second: ["a"], stepDown: ["a"]) == ["a"])
+  }
+
+  @Test func errorKeys() {
+    #expect(ModelRead.errorKey("rate_limited") == "err.quota")
+    #expect(ModelRead.errorKey("server_busy") == "err.quota")
+    #expect(ModelRead.errorKey("offline") == "s6.waitingCloud")
+    #expect(ModelRead.errorKey("bad_output") == "s6.empty")
+  }
+}

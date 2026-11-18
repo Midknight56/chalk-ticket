@@ -1,0 +1,158 @@
+// S13. Prices: the shop's own price list, typed once or pasted.
+import { useState } from 'preact/hooks';
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { Ask, Empty, Sheet, TopBar } from '../ui/parts';
+import type { PriceImport } from '../ai/prices';
+import { money } from '../ui/format';
+import { currencyDigits } from '@shared/logic/price';
+import { parsePriceField } from '@shared/logic/units';
+import garments from '@shared/rules/garments.json';
+import parts from '@shared/rules/parts.json';
+import ops from '@shared/rules/ops.json';
+import type { PriceRow } from '../data/types';
+
+const GARMENTS = Object.keys(garments.garments);
+const PART = parts.parts as Record<string, { shown: string }>;
+const OPS = ops.ops as Record<string, { shown: string }>;
+type SortKey = 'label' | 'garment' | 'part' | 'op' | 'priceMinor';
+
+function Editor({ row, onClose }: { row?: PriceRow; onClose: () => void }) {
+  const a = useApp();
+  const shop = a.repo.shop()!;
+  const d = currencyDigits(shop.currency);
+  const [v, setV] = useState({
+    label: row?.label ?? '', garment: row?.garment ?? 'any', part: row?.part ?? 'any', op: row?.op ?? 'shorten',
+    price: row ? (row.priceMinor / 10 ** d).toFixed(d) : '', chargeScope: row?.chargeScope ?? 'whole_garment',
+  });
+  const [err, setErr] = useState('');
+  const [ask, setAsk] = useState(false);
+  async function save() {
+    const p = parsePriceField(v.price, d);
+    if (!v.label.trim()) { setErr(t('s13.col.job')); return; }
+    if (!p.ok || p.minor < 1) { setErr(t('s13.pin.check')); return; }
+    await a.work.savePrice({ ...(row ? { id: row.id } : {}), label: v.label.trim(), garment: v.garment as PriceRow['garment'], part: v.part, op: v.op, priceMinor: p.minor, chargeScope: v.chargeScope as PriceRow['chargeScope'] });
+    onClose();
+  }
+  const sel = (k: 'garment' | 'part' | 'op' | 'chargeScope', label: string, opts: [string, string][]) => (
+    <label class="field">{label}
+      <select value={v[k]} onChange={(e) => setV({ ...v, [k]: (e.target as HTMLSelectElement).value })}>{opts.map(([val, txt]) => <option key={val} value={val}>{txt}</option>)}</select>
+    </label>
+  );
+  return (
+    <Sheet title={row ? row.label : t('s13.add')} onClose={onClose}>
+      <label class="field">{t('s13.col.job')}<input value={v.label} maxLength={60} onInput={(e) => setV({ ...v, label: (e.target as HTMLInputElement).value })} /></label>
+      {sel('garment', t('s13.col.garment'), [['any', t('s13.any')], ...GARMENTS.map((g) => [g, t(`garment.${g}`)] as [string, string])])}
+      {sel('part', t('s13.col.part'), [['any', t('s13.any')], ...Object.keys(PART).map((p) => [p, PART[p].shown] as [string, string])])}
+      {sel('op', t('s13.col.do'), Object.keys(OPS).filter((o) => o !== 'cancel').map((o) => [o, OPS[o].shown] as [string, string]))}
+      {sel('chargeScope', t('s13.col.scope'), [['whole_garment', t('s13.scope.whole_garment')], ['each_side', t('s13.scope.each_side')], ['both', t('s13.scope.both')]])}
+      <label class="field">{t('s13.col.price')} ({shop.currency})<input inputMode="decimal" value={v.price} onInput={(e) => setV({ ...v, price: (e.target as HTMLInputElement).value })} /></label>
+      {err && <p class="err">{err}</p>}
+      <div class="row end">
+        {row && <button type="button" class="btn danger" onClick={() => setAsk(true)}>{t('common.remove')}</button>}
+        <button type="button" class="btn" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" class="btn main" onClick={save}>{t('common.save')}</button>
+      </div>
+      {ask && row && <Ask text={t('s13.removeAsk')} onNo={() => setAsk(false)} onYes={async () => { await a.repo.deletePriceRow(row.id); onClose(); }} />}
+    </Sheet>
+  );
+}
+
+export function S13Prices() {
+  const a = useApp();
+  const shop = a.repo.shop()!;
+  const [edit, setEdit] = useState<PriceRow | 'new' | null>(null);
+  const [paste, setPaste] = useState(false);
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<PriceImport | null>(() => { const f = a.ai.value?.takeFoundPrices?.() ?? null; return f; });
+  const [keep, setKeep] = useState<Record<string, boolean>>(() => Object.fromEntries((found?.rows ?? []).map((x) => [x.id, true])));
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const ai = a.ai.value;
+
+  async function readList() {
+    if (!ai?.readPrices) return;
+    if (!a.online.value) { ai.queuePrices?.(text); setPaste(false); setText(''); setNote(t('s13.queued')); return; }
+    setBusy(true);
+    try {
+      const r = await ai.readPrices(text);
+      if (r.waiting) ai.queuePrices?.(text);
+      setKeep(Object.fromEntries(r.rows.map((x) => [x.id, true])));
+      setFound(r);
+      setPaste(false);
+    } catch { setNote(t('s13.partFailed')); } finally { setBusy(false); }
+  }
+  async function saveFound() {
+    const kept = found!.rows.filter((r) => keep[r.id]);
+    for (const r of kept) await a.work.savePrice({ label: r.label, garment: r.garment, part: r.part, op: r.op, priceMinor: r.priceMinor, chargeScope: 'whole_garment', quote: r.quote, origin: 'cloud' });
+    setNote(t('s13.done', { added: kept.length, dropped: found!.dropped + found!.rows.length - kept.length }));
+    setFound(null);
+  }
+  const [sort, setSort] = useState<SortKey>('label');
+  const rows = a.repo.priceRows().slice().sort((x, y) => (x[sort] < y[sort] ? -1 : x[sort] > y[sort] ? 1 : 0));
+  const cols: [SortKey, string][] = [['label', 's13.col.job'], ['garment', 's13.col.garment'], ['part', 's13.col.part'], ['op', 's13.col.do'], ['priceMinor', 's13.col.price']];
+  return (
+    <>
+      <TopBar title={t('s13.title')} />
+      <div class="page">
+        <div class="row">
+          <button type="button" class="btn main" onClick={() => setEdit('new')}>{t('s13.add')}</button>
+          <button type="button" class="btn" disabled={shop.deviceOnly} onClick={() => setPaste(true)}>{t('s13.paste')}</button>
+        </div>
+        {shop.deviceOnly && <p class="soft">{t('s13.deviceOnly')}</p>}
+        {note && <p class="help" role="status">{note}</p>}
+        {rows.length === 0 ? <Empty><p>{t('s13.empty')}</p></Empty> : (
+          <div class="table-wrap">
+            <table class="price-table">
+              <thead><tr>{cols.map(([k, s], i) => <th key={k} class={i > 0 && i < cols.length - 1 ? 'wide-col' : undefined}><button type="button" class="btn link" aria-sort={sort === k ? 'ascending' : 'none'} onClick={() => setSort(k)}>{t(s)}</button></th>)}</tr></thead>
+              <tbody>{rows.map((r) => (
+                <tr key={r.id} data-testid="price-row" class="clickable" onClick={() => setEdit(r)}>
+                  <td><button type="button" class="btn link cell-link" onClick={(e) => { e.stopPropagation(); setEdit(r); }}>{r.label}</button>
+                    <span class="narrow-sub help">{[r.garment === 'any' ? t('s13.any') : t(`garment.${r.garment}`), r.part === 'any' ? t('s13.any') : PART[r.part]?.shown, OPS[r.op]?.shown].join(' · ')}</span></td>
+                  <td class="wide-col">{r.garment === 'any' ? t('s13.any') : t(`garment.${r.garment}`)}</td>
+                  <td class="wide-col">{r.part === 'any' ? t('s13.any') : PART[r.part]?.shown}</td>
+                  <td class="wide-col">{OPS[r.op]?.shown}</td>
+                  <td class="mono">{money(r.priceMinor, r.currency)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      {edit && <Editor row={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
+      {paste && (
+        <Sheet title={t('s13.paste')} onClose={() => setPaste(false)}>
+          <textarea class="input" aria-label={t('s13.paste')} maxLength={20000} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+          {!a.online.value && <p class="soft">{t('common.needsSignal')}</p>}
+          <div class="row end">
+            <button type="button" class="btn" onClick={() => setPaste(false)}>{t('common.cancel')}</button>
+            <button type="button" class="btn main" disabled={!text.trim() || !ai?.readPrices || busy} onClick={() => void readList()}>{a.online.value ? t('s13.read') : t('s5.readLater')}</button>
+          </div>
+          {busy && <p class="help" role="status">{t('s13.loading')}</p>}
+        </Sheet>
+      )}
+      {found && (
+        <Sheet title={t('s13.read')} onClose={() => setFound(null)}>
+          {found.rows.map((r) => (
+            <label key={r.id} class="row ruled" data-testid="import-row">
+              <input type="checkbox" checked={!!keep[r.id]} onChange={(e) => setKeep({ ...keep, [r.id]: (e.target as HTMLInputElement).checked })} />
+              <span class="grow stack snug">
+                <span>{r.label}</span>
+                <span class="help">"{r.quote}"</span>
+                {r.pins.map((p) => <span key={p} class="err">{t(p === 'check' ? 's13.pin.check' : 's13.pin.twoPrices')}</span>)}
+              </span>
+              <span class="mono">{money(r.priceMinor, shop.currency)}</span>
+            </label>
+          ))}
+          {found.dropped > 0 && <p class="help">{t('s13.dropped', { n: found.dropped })}</p>}
+          {found.failedBlocks > 0 && <p class="err">{t('s13.partFailed')}</p>}
+          {found.waiting && <p class="help">{t('s13.waiting')}</p>}
+          <div class="row end">
+            <button type="button" class="btn" onClick={() => setFound(null)}>{t('common.cancel')}</button>
+            <button type="button" class="btn main" disabled={!found.rows.some((r) => keep[r.id])} onClick={() => void saveFound()}>{t('s13.saveRows')}</button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}

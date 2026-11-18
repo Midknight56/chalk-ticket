@@ -1,0 +1,18 @@
+{
+  "id": "g04",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "seat",
+          "op": "let_out",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Let out seat 0.5",
+          "amount": 0.5
+        }
+      ]
+    }
+  ]
+}

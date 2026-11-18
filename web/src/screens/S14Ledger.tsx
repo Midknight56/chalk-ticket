@@ -1,0 +1,48 @@
+// S14. Ledger: per feature, how many answers came from this device, the cloud, or are waiting.
+import { signal } from '@preact/signals';
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { TopBar } from '../ui/parts';
+import { timeText } from '../ui/format';
+
+export interface LedgerRow { feature: 'read' | 'second' | 'prices' | 'copy'; device: number; cloud: number; waiting: number }
+export interface LedgerCall { at: string; feature: string; source: 'device' | 'cloud'; model?: string; ms: number }
+export interface LedgerView { rows: LedgerRow[]; last: LedgerCall[]; bytesUp: number }
+
+/** Filled by the kit ledger once the model calls are set up. */
+export const ledgerView = signal<LedgerView>({
+  rows: (['read', 'second', 'prices', 'copy'] as const).map((feature) => ({ feature, device: 0, cloud: 0, waiting: 0 })), last: [], bytesUp: 0,
+});
+
+export function S14Ledger() {
+  useApp();
+  const v = ledgerView.value;
+  const empty = v.rows.every((r) => !r.device && !r.cloud && !r.waiting);
+  return (
+    <>
+      <TopBar title={t('s14.title')} back="/more" />
+      <div class="page">
+        <p class="card">{t('s14.card')}</p>
+        {empty && <p class="soft">{t('s14.empty')}</p>}
+        <div class="table-wrap">
+          <table class="price-table">
+            <thead><tr><th /><th>{t('s14.device')}</th><th>{t('s14.cloud')}</th><th>{t('s14.waiting')}</th></tr></thead>
+            <tbody>{v.rows.map((r) => (
+              <tr key={r.feature} data-testid="ledger-row"><td>{t(`s14.f.${r.feature}`)}</td><td class="mono">{r.device}</td><td class="mono">{r.cloud}</td><td class="mono">{r.waiting}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        {v.last.length > 0 && (
+          <section class="card">
+            <h2>{t('s14.last')}</h2>
+            {v.last.slice(0, 20).map((c, i) => (
+              <p key={i} class="row"><span class="soft">{timeText(c.at)}</span><span>{c.feature}</span>
+                <span class={`chip ${c.source}`}>{t(`chip.source.${c.source}`)}</span>{c.model && <span class="mono">{c.model}</span>}<span class="mono">{c.ms} ms</span></p>
+            ))}
+          </section>
+        )}
+        <p>{t('s14.bytes')}: <span class="mono">{v.bytesUp}</span></p>
+      </div>
+    </>
+  );
+}

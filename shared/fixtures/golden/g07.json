@@ -1,0 +1,34 @@
+{
+  "id": "g07",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Taper legs 1 cm each side from the knee",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "taper",
+            "side": "both",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [
+          "R27"
+        ],
+        "boxed": 0
+      },
+      "answers": {
+        "R27": "From knee, each side"
+      }
+    }
+  ]
+}

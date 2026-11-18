@@ -1,0 +1,18 @@
+{
+  "id": "g12",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "hem",
+          "op": "shorten",
+          "side": "none",
+          "unit": "in",
+          "basis": "unstated",
+          "quote": "Shorten hem 15 in",
+          "amount": 15
+        }
+      ]
+    }
+  ]
+}

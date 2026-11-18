@@ -2,6 +2,7 @@ import ChalkLogic
 import Foundation
 import FoundationModels
 import HybridKit
+import HybridKitTesting
 import Observation
 
 /// The app's state and its acts. Until Firebase config files arrive, every record lives in the local workspace
@@ -11,11 +12,20 @@ final class AppModel {
   static let firstRunKey = "chalk.firstRunDone"
 
   let rules: Rules
+  let maps: GarmentMaps
   let units: Units
   let guards: [String: SchemaGuard]
   let workspace: LocalStore
   let customerStore: LocalStore
   let gate: ModelGate
+  let sharedURL: URL
+  let signal = SignalHub()
+  let remote = RemoteValues()
+  let config: KitConfig
+  /// The model backend. Until the Firebase config files arrive it is the kit's scripted model with an empty script.
+  let backend: any ModelBackend
+  let fake: FakeBackend?
+  var read: ReadService!
 
   var shop: Shop?
   var tickets: [Ticket] = []
@@ -28,25 +38,49 @@ final class AppModel {
   var revision = 0
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard,
-       availability: @escaping @Sendable () -> DeviceAvailability = AppModel.appleAvailability) {
+       availability: @escaping @Sendable () -> DeviceAvailability = AppModel.appleAvailability,
+       backend: (any ModelBackend)? = nil) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
+    #if DEBUG
+    let availability = Launch.availability ?? availability
+    #endif
+    self.sharedURL = sharedURL
     rules = try! Rules(shared: sharedURL)
     Words.shared = rules
+    maps = try! GarmentMaps(shared: sharedURL, rules: rules)
+    Drawings.maps = maps
     units = Units(rules)
     guards = (try? SchemaGuard.folder(sharedURL.appending(path: "schemas"))) ?? [:]
     workspace = LocalStore(file: "workspace.json", folder: folder, guards: guards)
     customerStore = LocalStore(file: "customers.json", folder: folder, guards: guards)
     gate = ModelGate(read: availability)
     gateState = gate.state
+    let fakeBackend = FakeBackend([], availability: availability())
+    fake = backend == nil ? fakeBackend : nil
+    self.backend = backend ?? fakeBackend
+    config = Self.kitConfig(sharedURL, remote: remote, defaults: defaults)
     self.defaults = defaults
     firstRunDone = defaults.bool(forKey: Self.firstRunKey)
     reload()
+    read = ReadService(app: self)
+    signal.path.onChange = { [weak self] on in Task { @MainActor in self?.read.signalChanged(on) } }
     #if DEBUG
     if Launch.seed { seedForScreens() }
+    applyModelFlags()
     #endif
   }
 
-  private let defaults: UserDefaults
+  let defaults: UserDefaults
+
+  /// Remote Config defaults and the allow list, from the shared model file. The cloud stays off until a fetch says so.
+  static func kitConfig(_ shared: URL, remote: RemoteValues, defaults: UserDefaults) -> KitConfig {
+    let file = (try? JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "rules/models.allow.json")))) as? [String: Any] ?? [:]
+    var values = (file["defaults"] as? [String: String]) ?? [:]
+    values["cloud_enabled"] = "false"
+    values["second_reader_enabled"] = "true"
+    return KitConfig(defaults: values, allowList: Set(file["models"] as? [String] ?? []), source: remote,
+                     store: UserDefaultsStore(defaults, prefix: "chalk-ticket."))
+  }
 
   nonisolated static func appleAvailability() -> DeviceAvailability {
     switch SystemLanguageModel.default.availability {

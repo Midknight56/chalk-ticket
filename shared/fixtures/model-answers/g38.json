@@ -1,0 +1,18 @@
+{
+  "id": "g38",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "TI waist 2",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

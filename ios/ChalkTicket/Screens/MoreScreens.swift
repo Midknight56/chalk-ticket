@@ -11,7 +11,7 @@ struct MoreScreen: View {
 
   var body: some View {
     NavigationStack(path: $path) {
-      VStack(spacing: 0) {
+      VStack(spacing: Tokens.Space.none) {
         TopBar(title: "More", showGate: showGate)
         List {
           NavigationLink(T("s12.title"), value: Page.history)

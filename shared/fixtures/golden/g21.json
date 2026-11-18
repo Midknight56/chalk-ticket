@@ -1,0 +1,30 @@
+{
+  "id": "g21",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten left leg 3/4 in.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "in",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 0.75
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

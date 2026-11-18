@@ -157,6 +157,15 @@ describe('records that never change', () => {
     await assertSucceeds(updateDoc(f, { status: 'confirmed', confirmedAt: now, updatedAt: now }));
     await assertFails(updateDoc(f, { noteText: 'shorten hem 9 cm', updatedAt: now }));
   });
+  it('the second reader may update a confirmed fitting, but only secondReader and updatedAt', async () => {
+    const f = doc(db(A), `${tPath()}/fittings/${ID(22)}`);
+    await assertSucceeds(setDoc(f, fitting({ id: ID(22), status: 'confirmed', confirmedAt: now, secondReader: { status: 'waiting', diffs: [] } })));
+    await assertSucceeds(updateDoc(f, { secondReader: { status: 'agreed', model: 'gemini-4-hydrogen', at: now, diffs: [], sameModel: false }, updatedAt: now }));
+    await assertSucceeds(updateDoc(f, { secondReader: { status: 'differs', model: 'gemini-4-hydrogen', at: now, diffs: [{ k: 1 }], kept: ['mine'] }, updatedAt: now }));
+    await assertFails(updateDoc(f, { secondReader: { status: 'agreed', diffs: [] }, noteText: 'shorten hem 9 cm', updatedAt: now }));
+    await assertFails(updateDoc(f, { secondReader: { status: 'maybe', diffs: [] }, updatedAt: now }));
+    await assertFails(updateDoc(f, { secondReader: { status: 'agreed', diffs: [], extra: 1 }, updatedAt: now }));
+  });
   it('a confirmed fitting needs its confirmed time', async () => {
     await assertFails(setDoc(doc(db(A), `${tPath()}/fittings/${ID(21)}`), fitting({ id: ID(21), status: 'confirmed' })));
   });

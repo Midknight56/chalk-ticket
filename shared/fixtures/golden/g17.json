@@ -1,0 +1,55 @@
+{
+  "id": "g17",
+  "garment": "skirt",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten hem 3 cm. Take in waist 1 cm. Repair lining.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 3
+          },
+          {
+            "part": [
+              "waist"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          },
+          {
+            "part": [
+              "lining"
+            ],
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ]
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

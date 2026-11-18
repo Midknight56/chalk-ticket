@@ -1,0 +1,119 @@
+// The running app: the device store, the actions, and the few live values every screen reads.
+import { signal, type Signal } from '@preact/signals';
+import type { Repo } from '../data/repo';
+import type { Work } from '../data/work';
+
+export type ModelChip = { kind: 'ready' } | { kind: 'downloading'; pct?: number } | { kind: 'cloudOnly' } | { kind: 'deviceOnly' } | { kind: 'none' };
+/** What S0 shows: the device model's state on this browser. */
+export type GateView =
+  | { kind: 'ready' } | { kind: 'canDownload' } | { kind: 'downloading'; pct?: number }
+  | { kind: 'missing'; reason: 'noApi' | 'hardware' } | { kind: 'error' };
+export type SyncChip = { kind: 'allSaved' } | { kind: 'waiting'; n: number } | { kind: 'notYet' };
+
+/** The model calls, set up after start (section 5). Null until then: the app works by hand. */
+export interface AiHooks {
+  /** Starts reading a saved draft fitting; lines arrive in the store. */
+  startRead(ticketId: string, fittingId: string): void;
+  /** Saves a read job that runs when signal returns. */
+  queueRead(ticketId: string, fittingId: string): Promise<void>;
+  /** The reading in progress, if any, for S6. */
+  progress(fittingId: string): { part: number; of: number } | null;
+  stop(fittingId: string): void;
+  /** A string key for the last read failure of this fitting, or null. */
+  error?(fittingId: string): string | null;
+  /** After Confirm lines: the second reader (C5) when it is on. */
+  afterConfirm?(ticketId: string, fittingId: string): void;
+  /** C6: reads a pasted price list in the cloud (S13). */
+  readPrices?(text: string): Promise<import('../ai/prices').PriceImport>;
+  /** C6 with no signal: keeps the masked list and reads it when signal returns. */
+  queuePrices?(text: string): void;
+  /** Rows a queued list found after signal returned, taken once by S13. */
+  takeFoundPrices?(): import('../ai/prices').PriceImport | null;
+  /** C7: the customer copy explanation in Spanish or French (S18). */
+  makeCopy?(sentences: string[], lang: 'es' | 'fr'): Promise<import('../ai/copy').CopyResult>;
+  /** "Get the model": starts the download on this tap (S0). */
+  download(): void;
+}
+
+export interface App {
+  repo: Repo;
+  work: Work;
+  /** Bumped after every store write, so screens read fresh records. */
+  rev: Signal<number>;
+  online: Signal<boolean>;
+  model: Signal<ModelChip>;
+  sync: Signal<SyncChip>;
+  route: Signal<string>;
+  /** Cloud steps offered here (Remote Config cloud_enabled for this region). */
+  cloudAllowed: Signal<boolean>;
+  ai: Signal<AiHooks | null>;
+  gate: Signal<GateView>;
+  /** Google link and "Use an existing shop" (16.A8). Null until Firebase starts. */
+  account: Signal<{ link(): void; useExisting(): void } | null>;
+  /** The last text sent to the cloud, for S17's read only form. */
+  lastPayload: Signal<{ text: string; at: string } | null>;
+  /** The What goes up sheet waiting for an answer (16.A7): consent is bound to this exact text. */
+  consent: Signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>;
+  /** "Delete my data": every record here, and the account's copy once sync runs (16.A8). */
+  deleteAll(): Promise<void>;
+  go(path: string, replace?: boolean): void;
+  back(fallback?: string): void;
+}
+
+let app: App | null = null;
+
+export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Window } = {}): App {
+  const win = o.win ?? window;
+  const read = () => win.location.hash.replace(/^#/, '') || '/';
+  const route = signal(read());
+  const stack: string[] = [];
+  const rev = signal(0);
+  repo.subscribe(() => { rev.value++; });
+  win.addEventListener('hashchange', () => { route.value = read(); });
+  const a: App = {
+    repo, work, rev, route,
+    online: signal(o.online ?? win.navigator.onLine),
+    model: signal<ModelChip>({ kind: 'none' }),
+    sync: signal<SyncChip>({ kind: 'notYet' }),
+    cloudAllowed: signal(false),
+    ai: signal<AiHooks | null>(null),
+    gate: signal<GateView>({ kind: 'missing', reason: 'noApi' }),
+    account: signal<{ link(): void; useExisting(): void } | null>(null),
+    lastPayload: signal<{ text: string; at: string } | null>(null),
+    consent: signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
+    async deleteAll() { await repo.clear(); },
+    go(path, replace = false) {
+      if (!replace && route.value !== path) stack.push(route.value);
+      if (replace) win.location.replace(`#${path}`); else win.location.hash = path;
+      route.value = path;
+    },
+    back(fallback = '/queue') {
+      const to = stack.pop() ?? fallback;
+      win.location.replace(`#${to}`);
+      route.value = to;
+    },
+  };
+  win.addEventListener('online', () => { a.online.value = true; });
+  win.addEventListener('offline', () => { a.online.value = false; });
+  app = a;
+  return a;
+}
+
+export function useApp(): App {
+  if (!app) throw new Error('app not started');
+  void app.rev.value;
+  return app;
+}
+
+/** Matches "/t/:id/x" against a path; returns the params or null. */
+export function match(pattern: string, path: string): Record<string, string> | null {
+  const p = pattern.split('/');
+  const s = path.split('?')[0].split('/');
+  if (p.length !== s.length) return null;
+  const out: Record<string, string> = {};
+  for (let i = 0; i < p.length; i++) {
+    if (p[i].startsWith(':')) out[p[i].slice(1)] = decodeURIComponent(s[i]);
+    else if (p[i] !== s[i]) return null;
+  }
+  return out;
+}

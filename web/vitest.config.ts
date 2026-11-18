@@ -20,6 +20,7 @@ export default defineConfig({
       {
         plugins: [preact()],
         resolve: { alias },
+        server: { fs: { allow: [resolve(web, '..')] } },
         test: {
           name: 'web', environment: 'jsdom', include: ['tests/unit/**/*.test.{ts,tsx}'], root: web,
           setupFiles: ['tests/unit/setup.ts'],

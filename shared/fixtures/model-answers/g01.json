@@ -1,0 +1,36 @@
+{
+  "id": "g01",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Take in waist 2 cm",
+          "amount": 2
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten left leg 1.5 cm",
+          "amount": 1.5
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "right leg 2 cm",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

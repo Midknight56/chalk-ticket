@@ -7,12 +7,33 @@ in hybrid-kit, each with a planted fault that must fail.
 | Gate | What it checks |
 | --- | --- |
 | `billing_gate.mjs` | The Firebase project has no billing linked (`billingInfo`). |
-| `model_gate.mjs` | Every model name is on the allow list; the Remote Config country list matches `cloud-regions.json`; `cloud_enabled` defaults to false. |
+| `model_gate.mjs` | Every model name is on the allow list; the Remote Config country list matches `cloud-regions.json`; `cloud_enabled` defaults to false. A name inside a `chrome://flags/#...` link is a browser setting and is skipped. |
 | `secrets_gate.mjs` | No secrets, config files, debug tokens, coding tool files or trace words in the tree or commit messages; no paid plan SDK. |
 | `public_text_gate.mjs` | No dash between words and no banned word in public text. |
 | `internal_names_gate.mjs` | No internal planning names (plan file names, old working names, planning repo and lane names) in any tracked file, code included. The private kit skips `docs/` and its INTERFACE.md hand off notes with `internalNamesIgnore`. |
 | `release_gate.mjs` | The built release holds no test model and no debug token. |
-| `layout_gate.mjs` | Every control fits its screen at five phone sizes and one desktop size (needs `layout.routes.json`). |
+| `layout_gate.mjs` | Every control fits its screen at five phone sizes and one desktop size (needs `layout.routes.json`). Not run while a game is up. |
+
+## No whole gate and no browser while a game is up
+
+`game_up.ps1` lists any game or full screen window open now (a game build name such as `-Win64-Shipping`, even with
+no window; a Steam, Epic, Xbox or Riot game folder; a window that covers a whole screen). `holdIfGameUp(name)` in
+`_common.mjs` runs it and stops with exit 3 and `<name>: NOT RUN: game up`, the same code as the memory floor. A check
+that cannot run also stops with 3. On a Mac or Linux it does nothing.
+
+Call it first in every whole gate (a script that runs all suites) and every script that opens a browser:
+
+```js
+import { holdIfGameUp } from '../tools/gates/_common.mjs'; // path from your script
+holdIfGameUp('my_gate');
+```
+
+In an npm script, put `node ../tools/gates/game_guard.mjs e2e &&` in front of `playwright test` (it runs once,
+before Playwright starts its web server). For a direct `npx playwright test`, add `globalSetup: '../tools/gates/playwright_guard.mjs'` to
+`web/playwright.config.ts`. It runs once, not per worker; Playwright has already started its web server by then
+and stops it on the exit (tested). `layout_gate.mjs` calls it before the memory floor. In a shell: `powershell -NoProfile -ExecutionPolicy Bypass -File
+tools/gates/game_up.ps1` exits 1 while a game is up. Test: `node --test tools/gates/test/game_up.test.mjs` (a copy of
+node.exe named `KitFake-Win64-Shipping.exe` stands in for the game).
 
 ## Paths a gate skips
 
@@ -54,7 +75,10 @@ It measures every button, link button, field, select, tab and switch:
 - Nothing goes past the screen edge, the page does not scroll sideways, and no control is covered by another element.
 
 A link inside a sentence is text, not a control, and is skipped. A control inside a side scroller (a row that scrolls
-sideways on purpose) is not edge checked. Mark anything else to skip with `data-layout-ignore` and a reason in the
+sideways on purpose) is not edge checked. A control inside an `inert` subtree (the page behind an open sheet or
+dialog) cannot be clicked and is skipped; the sheet's own controls are still measured. A control in a fixed sheet that scrolls, cut off by that sheet, is
+not checked against the top and bottom edges (it is reached by scrolling the sheet); a sheet that cannot scroll is
+still checked. Mark anything else to skip with `data-layout-ignore` and a reason in the
 routes file.
 
 It fails naming the route, the size and the control, and saves a full page picture of each failing screen with the

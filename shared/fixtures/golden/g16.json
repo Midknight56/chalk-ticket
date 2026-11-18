@@ -1,0 +1,56 @@
+{
+  "id": "g16",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Take in waist 2 cm. Shorten left leg 1 cm. Shorten right leg 1 cm.",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "waist"
+            ],
+            "op": "take_in",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          },
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "left",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          },
+          {
+            "part": [
+              "leg_hem"
+            ],
+            "op": "shorten",
+            "side": "right",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 1
+          }
+        ],
+        "pins": [],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

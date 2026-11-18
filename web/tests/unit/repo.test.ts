@@ -63,6 +63,15 @@ describe('device store', () => {
     await r.saveFitting(ticket.id, { ...fitting, status: 'confirmed', confirmedAt: T });
     await expect(r.saveFitting(ticket.id, { ...fitting, noteText: 'x' })).rejects.toThrow(/never changes/);
   });
+  it('a confirmed fitting takes only the second reader result', async () => {
+    const r = await createRepo(createMemoryStore());
+    await r.saveTicket(ticket);
+    const c = { ...fitting, status: 'confirmed' as const, confirmedAt: T };
+    await r.saveFitting(ticket.id, c);
+    await r.saveFitting(ticket.id, { ...c, secondReader: { status: 'agreed', model: 'gemini-4-hydrogen', at: T, diffs: [] }, updatedAt: T });
+    expect(r.fittings(ticket.id)[0].secondReader.status).toBe('agreed');
+    await expect(r.saveFitting(ticket.id, { ...c, secondReader: { status: 'agreed', diffs: [] }, noteText: 'x' })).rejects.toThrow(/never changes/);
+  });
   it('tells listeners after each write', async () => {
     const r = await createRepo(createMemoryStore());
     let n = 0;

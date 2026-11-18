@@ -1,0 +1,36 @@
+{
+  "id": "g18",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "strap",
+          "op": "shorten",
+          "side": "left",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten left strap 1 cm",
+          "amount": 1
+        },
+        {
+          "part": "strap",
+          "op": "shorten",
+          "side": "right",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten right strap 1 cm",
+          "amount": 1
+        },
+        {
+          "part": "bust",
+          "op": "take_in",
+          "side": "none",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Take in bust 2 cm",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "g05",
+  "garment": "jacket",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Shorten sleeve 2 cm",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "sleeve_hem"
+            ],
+            "op": "shorten",
+            "side": "none",
+            "unit": "cm",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 2
+          }
+        ],
+        "pins": [
+          "R4"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

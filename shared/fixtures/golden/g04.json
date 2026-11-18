@@ -1,0 +1,33 @@
+{
+  "id": "g04",
+  "garment": "trousers",
+  "customer": null,
+  "fittings": [
+    {
+      "note": "Let out seat 0.5",
+      "expect": {
+        "lines": [
+          {
+            "part": [
+              "seat"
+            ],
+            "op": "let_out",
+            "side": "none",
+            "unit": "none",
+            "basis": [
+              "unstated",
+              "total"
+            ],
+            "amount": 0.5
+          }
+        ],
+        "pins": [
+          "R3",
+          "R28"
+        ],
+        "boxed": 0
+      },
+      "answers": {}
+    }
+  ]
+}

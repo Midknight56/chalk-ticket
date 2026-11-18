@@ -21,6 +21,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.midknightltd.chalkticket
         PRODUCT_NAME: Chalk Ticket
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
@@ -39,6 +40,8 @@ targets:
         product: HybridKit
       - package: HybridKit
         product: HybridKitFirebase
+      - package: HybridKit
+        product: HybridKitTesting
       - package: ChalkLogic
         product: ChalkLogic
   ChalkTicketTests:
@@ -59,12 +62,29 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Chalk Ticket.app/Chalk Ticket"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  ChalkTicketUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ChalkTicketUITests
+    dependencies:
+      - target: ChalkTicket
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ChalkTicket
 schemes:
   ChalkTicket:
     build:
       targets:
         ChalkTicket: all
         ChalkTicketTests: [test]
+        ChalkTicketUITests: [test]
     test:
       targets:
         - ChalkTicketTests
+        - ChalkTicketUITests

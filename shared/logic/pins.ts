@@ -214,7 +214,8 @@ export function pinsFor(input: PinInput): PinResult {
       const le = after.get(`${part}|left|${fam}`), ri = after.get(`${part}|right|${fam}`);
       if (!le || !ri || le.signedNm === ri.signedNm) continue;
       const d = asymDigest(part, fam, le.signedNm!, ri.signedNm!);
-      if (fitting.asymOk.includes(d)) continue;
+      // A Yes to this exact pair, in this fitting or an earlier one, holds: the digest has both values (g02).
+      if (fitting.asymOk.includes(d) || input.earlier.some((e) => e.asymOk.includes(d))) continue;
       const u = (e: Entry) => (e.inputUnit === 'none' ? shopUnit : e.inputUnit as Unit);
       const vars = { a: amountText(Math.abs(le.signedNm!), u(le)), b: amountText(Math.abs(ri.signedNm!), u(ri)), digest: d };
       for (const l of lines) if (keysOf(l).some((k) => k === le.key || k === ri.key)) add(l, pin('R10', vars));

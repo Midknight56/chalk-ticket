@@ -24,7 +24,7 @@ struct CompareScreen: View {
         } else {
           HStack {
             Picker("A", selection: $a) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
-            Image(systemName: "arrow.right").accessibilityHidden(true)
+            Image(systemName: Tokens.Icon.arrow).accessibilityHidden(true)
             Picker("B", selection: $b) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
           }
           .tint(Tokens.ink)
@@ -36,9 +36,9 @@ struct CompareScreen: View {
               ForEach(mine) { r in
                 Text(r.text).foregroundStyle(group == "dropped" ? Tokens.pinRed : Tokens.ink)
                   .frame(maxWidth: .infinity, alignment: .leading)
-                  .padding(10)
-                  .background(RoundedRectangle(cornerRadius: 8).fill(Tokens.card))
-                  .overlay(RoundedRectangle(cornerRadius: 8).stroke(Tokens.ink, lineWidth: 1))
+                  .padding(Tokens.Space.row)
+                  .background(RoundedRectangle(cornerRadius: Tokens.Radius.box).fill(Tokens.card))
+                  .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.box).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
               }
             }
           }
@@ -197,7 +197,7 @@ struct ApproveScreen: View {
   private func choiceChip(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
     Button(title, action: action)
       .font(.subheadline.weight(chosen ? .bold : .regular))
-      .padding(.horizontal, 12).frame(minHeight: Tokens.touch)
+      .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
       .background(Capsule().fill(chosen ? Tokens.tape : Tokens.card))
       .overlay(Capsule().stroke(Tokens.ink, lineWidth: chosen ? 2 : 1))
       .foregroundStyle(Tokens.ink)
@@ -220,7 +220,7 @@ struct ApproveScreen: View {
     let key = l.keys.joined(separator: ",")
     let p = price(ticket, l)
     let currency = app.shop?.currency ?? "CAD"
-    return VStack(alignment: .leading, spacing: 4) {
+    return VStack(alignment: .leading, spacing: Tokens.Space.xs) {
       if p.choose.count > 1 && chosenRow[key] == nil {
         Text(T("s9.chooseRow")).font(.footnote).foregroundStyle(Tokens.pinRed)
         HStack {
@@ -237,8 +237,8 @@ struct ApproveScreen: View {
           set: { prices[key] = $0 }))
           .multilineTextAlignment(.trailing)
           .keyboardType(.decimalPad)
-          .font(Tokens.number(17))
-          .frame(maxWidth: 120)
+          .font(Tokens.Fonts.numberSmall)
+          .frame(maxWidth: Tokens.Size.priceField)
       }
     }
   }
@@ -290,12 +290,12 @@ struct HoldToApprove: View {
           p.move(to: CGPoint(x: 12, y: geo.size.height * 0.62))
           p.addLine(to: CGPoint(x: 12 + (geo.size.width - 24) * progress, y: geo.size.height * 0.48))
         }
-        .stroke(Tokens.card, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+        .stroke(Tokens.card, style: StrokeStyle(lineWidth: Tokens.Stroke.chalk, lineCap: .round))
       }
       Text(T("s9.hold")).font(.headline).foregroundStyle(Tokens.ink).frame(maxWidth: .infinity)
     }
-    .frame(height: 56)
-    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
+    .frame(height: Tokens.Size.holdBar)
+    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: [6, 4])))
     .opacity(enabled ? 1 : 0.5)
     .onLongPressGesture(minimumDuration: 1.2, maximumDistance: 30) {
       guard enabled else { return }

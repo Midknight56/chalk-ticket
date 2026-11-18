@@ -1,0 +1,18 @@
+{
+  "id": "g07",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "taper",
+          "side": "both",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Taper legs 1 cm each side from the knee",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

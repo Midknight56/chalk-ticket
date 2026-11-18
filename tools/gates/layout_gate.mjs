@@ -9,13 +9,14 @@
 // Routes: `layout.routes.json` at the app root (the app lane fills it). See tools/gates/README.md.
 // Usage: node tools/gates/layout_gate.mjs [--root <app>] [--routes <file>] [--only <route name>]
 //        [--min-free-gb 8] [--wait-mem <minutes, default 10>]
-// Exit: 0 pass, 1 fail, 2 setup error, 3 not run (free memory under the floor).
+// Exit: 0 pass, 1 fail, 2 setup error, 3 not run (a game is up, or free memory under the floor).
 // Headless only. Audio muted. Starts and stops its own preview server when the routes file names one.
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, isAbsolute } from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, execFileSync } from 'node:child_process';
 import { freemem } from 'node:os';
+import { holdIfGameUp } from './_common.mjs';
 
 const argv = process.argv.slice(2);
 const flags = {};
@@ -37,6 +38,7 @@ const DEFAULT_SIZES = [
 const RULES = { padding: 8, edge: 16, gap: 12 };
 
 async function main() {
+  holdIfGameUp('layout_gate'); // no browser while he games
   if (!existsSync(routesFile)) return setupError(`no routes file at ${routesFile} (the app lane fills layout.routes.json)`);
   const cfg = JSON.parse(readFileSync(routesFile, 'utf8'));
   const routes = (cfg.routes ?? []).filter((r) => !flags.only || r.name === flags.only);
@@ -179,6 +181,8 @@ function measure({ rules, ignore }) {
     .filter((el) => {
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) return false;
+      // Behind an open sheet or dialog the page is inert: it cannot be clicked, so it is not measured.
+      if (el.closest('[inert]')) return false;
       if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
       // A link inside a sentence is text, not a control.
       if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') {
@@ -197,6 +201,18 @@ function measure({ rules, ignore }) {
   };
   const fixedAncestor = (el) => { for (let e = el; e; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === 'fixed' || p === 'sticky') return e; } return null; };
   const sideScroller = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (/(auto|scroll)/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1) return e; } return null; };
+
+  // A box that scrolls up and down and cuts the control off: the control is reached by scrolling that box.
+  const clippedByScroller = (el, r) => {
+    for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1) {
+        const b = e.getBoundingClientRect();
+        return r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5;
+      }
+    }
+    return false;
+  };
 
   const sx = window.scrollX, sy = window.scrollY;
   const info = controls.map((el, i) => {
@@ -241,7 +257,7 @@ function measure({ rules, ignore }) {
         if (vw - vr.right < rules.edge - 0.5) add(c, `is ${Math.round(vw - vr.right)} px from the right edge (needs ${rules.edge})`);
       }
     }
-    if (c.fixed) {
+    if (c.fixed && !clippedByScroller(el, vr)) {
       if (vr.top < rules.edge - 0.5) add(c, `is ${Math.round(vr.top)} px from the top edge (needs ${rules.edge})`);
       if (vh - vr.bottom < rules.edge - 0.5) add(c, `is ${Math.round(vh - vr.bottom)} px from the bottom edge (needs ${rules.edge})`);
     }

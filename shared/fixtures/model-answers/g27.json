@@ -1,0 +1,31 @@
+{
+  "id": "g27",
+  "fittings": [
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Shorten right leg 2 cm",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "lines": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "unit": "in",
+          "basis": "total",
+          "quote": "Shorten right leg 2 in total",
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

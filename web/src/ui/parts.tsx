@@ -1,0 +1,165 @@
+// Shared screen parts: top bar with the ruler strip, chips, pins, sheets, fields, the garment drawings.
+import type { ComponentChildren, JSX } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
+import { useApp } from '../app/app';
+import { t } from '../strings';
+import { markersFor, type MapLine } from '@shared/logic/garmentMap';
+import anchors from '@shared/garments/anchors.json';
+
+const svgs = import.meta.glob('../../../shared/garments/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const SVG: Record<string, string> = Object.fromEntries(Object.entries(svgs).map(([p, v]) => [p.replace(/^.*\/(\w+)\.svg$/, '$1'), v]));
+const inner = (name: string) => (SVG[name] ?? SVG.tag).replace(/^[\s\S]*?<g /, '<g ').replace(/<\/svg>\s*$/, '');
+
+/** The ruler strip: a tick every 8 px, a longer one each fifth, a number each tenth (11b). */
+export function Ruler() {
+  const ticks: JSX.Element[] = [];
+  for (let i = 0; i <= 300; i++) {
+    const x = i * 8;
+    const h = i % 10 === 0 ? 9 : i % 5 === 0 ? 7 : 4;
+    ticks.push(<line key={i} x1={x + 0.5} x2={x + 0.5} y1={0} y2={h} stroke="currentColor" stroke-width="1" />);
+    if (i % 10 === 0 && i) ticks.push(<text key={`n${i}`} x={x + 2} y={13} font-size="5" fill="currentColor" font-family="IBM Plex Mono">{i / 10}</text>);
+  }
+  return <svg class="ruler" aria-hidden="true" preserveAspectRatio="xMinYMin slice" viewBox="0 0 2400 14">{ticks}</svg>;
+}
+
+export function SyncChip() {
+  const { sync } = useApp();
+  const s = sync.value;
+  const text = s.kind === 'allSaved' ? t('chip.sync.allSaved') : s.kind === 'waiting' ? t('chip.sync.waiting', { n: s.n }) : t('chip.sync.notYet');
+  return <span class="chip" data-testid="sync-chip">{text}</span>;
+}
+
+export function ModelChip() {
+  const { model, go } = useApp();
+  const m = model.value;
+  const text = m.kind === 'ready' ? t('chip.model.ready') : m.kind === 'downloading'
+    ? (m.pct === undefined ? t('chip.model.downloadingNoPct') : t('chip.model.downloading', { pct: m.pct }))
+    : m.kind === 'cloudOnly' ? t('chip.model.cloudOnly') : m.kind === 'deviceOnly' ? t('chip.model.deviceOnly') : t('chip.model.none');
+  return <button type="button" class={`chip ${m.kind === 'ready' ? 'device' : ''}`} data-testid="model-chip" onClick={() => go('/model')}>{text}</button>;
+}
+
+export function TopBar({ title, back, children }: { title: string; back?: string | true; children?: ComponentChildren }) {
+  const a = useApp();
+  return (
+    <header class="top">
+      <div class="top-row">
+        {back && <button type="button" class="btn" onClick={() => a.back(back === true ? undefined : back)}>{t('common.back')}</button>}
+        <h1>{title}</h1>
+        {children}
+        <div class="top-chips"><SyncChip /><ModelChip /></div>
+      </div>
+      <Ruler />
+    </header>
+  );
+}
+
+export function SourceChip({ by }: { by: 'device' | 'cloud' | 'manual' }) {
+  return <span class={`chip ${by === 'device' ? 'device' : by === 'cloud' ? 'cloud' : ''}`}>{t(`chip.source.${by}`)}</span>;
+}
+
+/** A pin: a round head and a point, red or blue (11c). */
+export function PinIcon({ colour, size = 20 }: { colour: 'red' | 'blue'; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" class={`pin pin-${colour}`}>
+      <circle cx="10" cy="7" r="5.5" fill="currentColor" />
+      <path d="M10 12 L10 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  );
+}
+
+// Open sheets, bottom to top. Each sheet renders in its own layer on <body>; everything under the top layer
+// (the app and any lower sheet) is inert, so it cannot be clicked or tabbed to while a sheet is open.
+const layers: HTMLElement[] = [];
+function setInert() {
+  const app = document.getElementById('app');
+  const all = [app, ...layers].filter(Boolean) as HTMLElement[];
+  all.forEach((el, i) => { if (i < all.length - 1) el.setAttribute('inert', ''); else el.removeAttribute('inert'); });
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [layer] = useState(() => { const d = document.createElement('div'); d.className = 'layer'; return d; });
+  useLayoutEffect(() => {
+    document.body.appendChild(layer);
+    layers.push(layer);
+    setInert();
+    return () => { layers.splice(layers.indexOf(layer), 1); layer.remove(); setInert(); };
+  }, []);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && layers[layers.length - 1] === layer) onClose(); };
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); prev?.focus?.(); };
+  }, []);
+  return createPortal(
+    <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+        <div class="sheet-body">
+          <h2>{title}</h2>
+          {children}
+        </div>
+      </div>
+    </div>,
+    layer,
+  );
+}
+
+/** A Yes / No question. */
+export function Ask({ text, onYes, onNo, onClose, yes = t('common.yes'), no = t('common.no') }: { text: string; onYes: () => void; onNo: () => void; onClose?: () => void; yes?: string; no?: string }) {
+  return (
+    <Sheet title={text} onClose={onClose ?? onNo}>
+      <div class="row end">
+        <button type="button" class="btn" onClick={onNo}>{no}</button>
+        <button type="button" class="btn main" onClick={onYes}>{yes}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function Switch({ label, checked, onChange, disabled, help }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; help?: string }) {
+  return (
+    <label class="switch">
+      <span class="stack hair"><span>{label}</span>{help && <span class="help">{help}</span>}</span>
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+    </label>
+  );
+}
+
+/** A garment's small drawing, for cards and tiles. */
+export function GarmentIcon({ garment, class: cls = 'garment-icon' }: { garment: string; class?: string }) {
+  const d = (anchors.drawingFor as Record<string, string | null>)[garment] ?? 'tag';
+  return <svg class={cls} viewBox="0 0 200 320" aria-hidden="true" dangerouslySetInnerHTML={{ __html: inner(d) }} />;
+}
+
+/** The garment map: the drawing with a marker at each part that has a line (6k). */
+export function GarmentMap({ garment, lines, onPick }: { garment: string; lines: MapLine[]; onPick?: (lineId: string) => void }) {
+  const m = markersFor(garment, lines);
+  const fill = (k: string) => (k === 'red' ? 'var(--red)' : k === 'yellow' ? 'var(--main)' : 'var(--ink)');
+  return (
+    <div class="stack center">
+      <svg class="map" viewBox="0 0 200 320" role="img" aria-label={t(`garment.${garment}`)} data-testid="garment-map">
+        <g dangerouslySetInnerHTML={{ __html: inner(m.drawing) }} />
+        <text x="186" y="18" font-size="14" text-anchor="middle" fill="currentColor" font-family="Inter" font-weight="600">L</text>
+        <text x="14" y="18" font-size="14" text-anchor="middle" fill="currentColor" font-family="Inter" font-weight="600">R</text>
+        {m.points.map((p, i) => (
+          p.kind === 'red'
+            ? <g key={i} transform={`translate(${p.x - 10} ${p.y - 16})`} class="clickable" onClick={() => onPick?.(p.lineId)}><circle cx="10" cy="7" r="6" fill="var(--red)" /><path d="M10 12 L10 19" stroke="var(--red)" stroke-width="2.5" /></g>
+            : <circle key={i} cx={p.x} cy={p.y} r="6" fill={fill(p.kind)} stroke="var(--card)" stroke-width="1.5" class="clickable" onClick={() => onPick?.(p.lineId)} />
+        ))}
+      </svg>
+      {m.rows.length > 0 && <div class="chips">{m.rows.map((r, i) => <span key={i} class={`chip ${r.kind === 'red' ? 'red' : ''}`}>{r.part.replace('_', ' ')}</span>)}</div>}
+    </div>
+  );
+}
+
+/** Saves after a short pause in typing. */
+export function useDebounced(fn: () => void, deps: unknown[], ms = 600) {
+  const [, force] = useState(0);
+  useEffect(() => { const h = setTimeout(() => { fn(); force((x) => x + 1); }, ms); return () => clearTimeout(h); }, deps);
+}
+
+export function Empty({ children }: { children: ComponentChildren }) {
+  return <div class="empty card">{children}</div>;
+}
