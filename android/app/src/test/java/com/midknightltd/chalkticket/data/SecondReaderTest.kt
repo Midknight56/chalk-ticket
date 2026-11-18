@@ -89,6 +89,8 @@ class SecondReaderTest {
     @Test fun theSameReadingAgrees() = runTest {
         val r = confirmed(listOf(second()))
         assertEquals("agreed", r.sr().status())
+        // 16.A3: equal complete readings say "Second reader matches these lines." (section 16 overrides S9's "agrees").
+        assertEquals(com.midknightltd.chalkticket.ui.S("s9.sr.matches"), r.w.core.secondReaderState(r.id).line)
         assertTrue(r.w.engine.calls.any { it.spec.feature == "second_read" }, "the cloud model was called")
         assertTrue(r.w.engine.calls.none { it.spec.feature == "second_read" && it.spec.mode.name != "ONLY_IN_CLOUD" }, "only in the cloud")
         r.fitsSchema()
