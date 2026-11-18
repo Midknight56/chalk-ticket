@@ -29,4 +29,17 @@ class ModelSchemaTest {
         assertTrue(limits.isNotEmpty(), "the short lists keep their limit")
         assertTrue(limits.all { it <= 6 }, "a long limit is back in the model schema: $limits")
     }
+
+    /** Each short list limit is the shared wire schema's (a small read part holds 4 lines, spec 6c), as web. */
+    @Test fun eachShortListLimitIsTheSharedWireSchemas() {
+        val src = File("src/main/kotlin/com/midknightltd/chalkticket/ai/Answers.kt").readText()
+        fun limitIn(cls: String) = Regex("""data class $cls\(\s*@Guide\([^)]*maxItems\s*=\s*(\d+)""").find(src)?.groupValues?.get(1)?.toInt()
+        fun wire(name: String): Int? {
+            val shared = listOf(File("../../shared"), File("../shared")).first { it.isDirectory }
+            return Regex(""""maxItems"\s*:\s*(\d+)""").find(File(shared, "schemas/ai/$name").readText())?.groupValues?.get(1)?.toInt()
+        }
+        assertEquals(wire("read.wire.json"), limitIn("ReadAnswer"))
+        assertEquals(4, limitIn("ReadAnswer"))
+        assertEquals(wire("copy.wire.json"), limitIn("CopyAnswer"))
+    }
 }
