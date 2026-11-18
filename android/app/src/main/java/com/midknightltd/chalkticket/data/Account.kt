@@ -46,8 +46,12 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     data class Logged(val op: String, val path: String, val data: Map<String, Any?>?)
     val log = mutableListOf<Logged>()
     override suspend fun ensure(online: Boolean): SignInState = s.value
+    /** Test hook: a write over one of these paths, once it exists, is refused (one rule saying no to the change). */
+    val refuseChange = mutableSetOf<String>()
+    /** Test hook: these paths are left out of the next listing of their collection (a copy that did not see them yet). */
+    val hideOnce = mutableSetOf<String>()
     override suspend fun write(path: String, data: JsonObject): Boolean {
-        if (!acceptWrites) return false
+        if (!acceptWrites || (path in refuseChange && path in written)) return false
         written[path] = data
         log += Logged("set", path, cloudFields(data))
         return true
@@ -65,11 +69,18 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
         for ((k, n) in incs) m[k] = (m[k] ?: 0) + n
         return true
     }
-    override suspend fun listIds(collection: String): List<String>? =
-        if (!acceptWrites) null else written.keys.filter { it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' } }.map { it.substringAfterLast('/') }
+    override suspend fun listIds(collection: String): List<String>? {
+        if (!acceptWrites) return null
+        val keys = written.keys.filter { it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' } }
+        val hidden = keys.filter { it in hideOnce }.toSet()
+        hideOnce -= hidden
+        return keys.filter { it !in hidden }.map { it.substringAfterLast('/') }
+    }
     var userDeleted = false
+    /** Test hook: the sign in cannot be deleted (Firebase "requires recent login"). */
+    var refuseUserDelete = false
     override suspend fun deleteUser(): Boolean {
-        if (!acceptWrites) return false
+        if (!acceptWrites || refuseUserDelete) return false
         userDeleted = true
         s.value = SignInState.Unknown
         return true
@@ -115,8 +126,9 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
         true
     }.getOrDefault(false)
 
+    /** From the server, never the cache: Delete my data must see what the account really holds. */
     override suspend fun listIds(collection: String): List<String>? = runCatching {
-        kit.firestore.collection(collection).get().await().documents.map { it.id }
+        kit.firestore.collection(collection).get(com.google.firebase.firestore.Source.SERVER).await().documents.map { it.id }
     }.getOrNull()
 
     override suspend fun deleteUser(): Boolean = runCatching {

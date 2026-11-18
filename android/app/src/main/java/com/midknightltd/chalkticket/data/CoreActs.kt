@@ -476,7 +476,9 @@ private suspend fun Core.deleteMyDataRaw(): Boolean {
         if (!acc.write("accountDeletions/$uid", obj("schemaVersion" to 1, "state" to "deleting", "startedAt" to t))) return false
         phase("marked:$t")
     }
-    phase("children:${env.prefs.getString("delete.$uid")?.substringAfter(':')}")
+    // "finished": the record already says deleted (the rules allow that change once), only the sign in is left.
+    val finished = env.prefs.getString("delete.$uid")?.startsWith("finished:") == true
+    if (!finished) phase("children:${env.prefs.getString("delete.$uid")?.substringAfter(':')}")
     val tickets = acc.listIds("$base/tickets") ?: return false
     for (tid in tickets) {
         for (sub in listOf("fittings", "versions")) {
@@ -490,8 +492,16 @@ private suspend fun Core.deleteMyDataRaw(): Boolean {
         for (id in ids) if (!acc.delete("$base/$col/$id")) return false
     }
     if (!acc.delete(base)) return false
+    // A read from the server: nothing is left under the shop. A record the listing did not see stops it here, while
+    // the sign in can still reach it; the next try deletes it.
+    for (col in listOf("tickets", "priceRows", "jobs", "aiRuns", "meta", "usage")) {
+        if (acc.listIds("$base/$col")?.isEmpty() != true) return false
+    }
     val startedAt = env.prefs.getString("delete.$uid")?.substringAfter(':') ?: t
-    acc.write("accountDeletions/$uid", obj("schemaVersion" to 1, "state" to "deleted", "startedAt" to startedAt, "finishedAt" to now()))
+    if (!finished) {
+        if (!acc.write("accountDeletions/$uid", obj("schemaVersion" to 1, "state" to "deleted", "startedAt" to startedAt, "finishedAt" to now()))) return false
+        phase("finished:$startedAt")
+    }
     if (!acc.deleteUser()) return false
     env.prefs.putString("delete.$uid", null)
     env.jobStore.all().forEach { queue.remove(it.id) }
