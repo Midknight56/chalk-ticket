@@ -37,12 +37,17 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
   const stamp = (iso: string) => Timestamp.fromDate(new Date(iso));
   let sync: ReturnType<typeof createSync> | null = null;
   let starting = false;
+  let again = false; // signal came back while a sign in was still running: try once more if that one fails
 
   async function begin() {
-    if (sync || starting) return;
+    if (sync) return;
+    if (starting) { again = true; return; }
     starting = true;
+    again = false;
+    let signedIn = false;
     try {
       if ((await kit.signInQuietly()) !== 'signed_in') return;
+      signedIn = true;
       const uid = kit.currentUser()?.uid;
       if (!uid) return;
       (globalThis as { __chalkUid?: string }).__chalkUid = uid; // read by the e2e sign in check
@@ -52,7 +57,10 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
         { schemaVersion: 1, month, platform: 'web', counts: Object.fromEntries(Object.entries(incs).map(([k, n]) => [k, increment(n)])) }, { merge: true }));
       if (app.repo.shop()) sync.start();
       else { const un = app.repo.subscribe(() => { if (app.repo.shop() && sync) { un(); sync.start(); } }); }
-    } finally { starting = false; }
+    } finally {
+      starting = false;
+      if (!signedIn && again && app.online.value) void begin();
+    }
   }
   effect(() => { if (app.online.value) void begin(); });
   // Model calls: AI Logic needs the anonymous sign in first (signed in users mode); a read starts from a tap.

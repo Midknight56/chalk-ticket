@@ -30,7 +30,7 @@ async function newTicketNote(page: Page, note: string) {
   await page.getByRole('button', { name: 'New ticket' }).click();
   await page.getByRole('button', { name: 'Trousers' }).click();
   await page.getByRole('button', { name: 'Save and write the note' }).click();
-  await page.getByRole('textbox').first().fill(note);
+  await page.getByRole('textbox', { name: 'Fitting 1' }).fill(note); // by name: the new ticket screen has a text box too
 }
 
 test.beforeEach(async ({ page }) => {
@@ -76,16 +76,20 @@ test('happy path: read, answer both pins, confirm, approve, print, then a second
   await page.goto(`/#/t/${tid}`);
   await fake(page, 'answer', 'Waist now 1 in total', [{ text: wire('g02', 1), source: 'cloud' }]);
   await page.getByRole('button', { name: 'New fitting' }).click();
-  await page.getByRole('textbox').first().fill(G02);
+  await page.getByRole('textbox', { name: 'Fitting 2' }).fill(G02);
   await page.getByRole('button', { name: 'Read note' }).click();
   await send(page);
   await expect(page.getByText(/^Last time: 2 cm\. Now: 1 in/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Check what should be done.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirm lines' })).toBeDisabled();
+  // Every write the flow made is confirmed by the database: the sync chip clears.
+  await expect(page.getByTestId('sync-chip')).toHaveText('All saved', { timeout: 20_000 });
 });
 
 test('bad paths: no model and no signal, a read that waits for signal, a refused read, a quota answer', async ({ page, context }) => {
   await firstRun(page);
+  // Signed in before the signal drops: this test is about the queued read; signin-sync.spec.ts covers a sign in cut short.
+  await page.waitForFunction(() => (globalThis as { __chalkUid?: string }).__chalkUid, null, { timeout: 15_000 });
   await fake(page, 'setDeviceState', 'unavailable');
 
   // No model and no signal: the note is kept and read when signal returns.
@@ -112,4 +116,6 @@ test('bad paths: no model and no signal, a read that waits for signal, a refused
   await page.getByRole('button', { name: 'Read note' }).click();
   await send(page);
   await expect(page.getByTestId('read-error')).toHaveText('Waiting for the cloud', { timeout: 20_000 });
+  // Online again after the queued read: nothing is left waiting.
+  await expect(page.getByTestId('sync-chip')).toHaveText('All saved', { timeout: 20_000 });
 });

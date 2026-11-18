@@ -65,7 +65,8 @@ export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: 
       const json = JSON.stringify(rec);
       if (sent.get(path) === json) return null;
       sent.set(path, json);
-      return track(remote.set(path, toCloud(kind, rec, stamp)));
+      // A refused write is forgotten, so the next push sends it again.
+      return track(remote.set(path, toCloud(kind, rec, stamp)).catch((e) => { if (sent.get(path) === json) sent.delete(path); throw e; }));
     };
     // The shop goes first: every other write needs it to exist.
     const shop = now.get(shopPath);
@@ -79,11 +80,12 @@ export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: 
   }
 
   return {
-    pushAll(): Promise<void> { running = running.then(() => pushOnce()); return running; },
+    // One refused push must not break the chain: the next push runs whatever the last one did.
+    pushAll(): Promise<void> { running = running.catch(() => undefined).then(() => pushOnce()); return running; },
     start() {
       if (unsub) return;
-      void this.pushAll();
-      unsub = repo.subscribe(() => { void this.pushAll(); });
+      this.pushAll().catch(() => undefined);
+      unsub = repo.subscribe(() => { this.pushAll().catch(() => undefined); });
     },
     stop() { unsub?.(); unsub = null; },
     pending: () => pending,

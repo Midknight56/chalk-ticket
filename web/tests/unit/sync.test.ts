@@ -91,4 +91,20 @@ describe('sync', () => {
     await done;
     expect(states.at(-1)).toBe('allSaved');
   });
+  it('a refused write does not stop later syncs, and the refused record goes up again next time', async () => {
+    const { repo, work } = await setup();
+    const f = fakeRemote();
+    let refuse = true;
+    const base = f.r.set.bind(f.r);
+    f.r.set = async (path, data) => { if (refuse && path.includes('/tickets/')) { refuse = false; throw new Error('permission-denied'); } return base(path, data); };
+    const s = createSync(repo, f.r, 'uid1');
+    const tk = await work.newTicket({ garment: 'skirt', label: '', dueDate: '2026-11-20', rush: false });
+    await s.pushAll().catch(() => undefined);
+    expect(f.docs.has(`shops/uid1/tickets/${tk.id}`)).toBe(false);
+    await work.updateShop({ shopName: 'Ruiz Alterations' });
+    await s.pushAll().catch(() => undefined);
+    expect(f.docs.get('shops/uid1')?.shopName).toBe('Ruiz Alterations');
+    expect(f.docs.has(`shops/uid1/tickets/${tk.id}`)).toBe(true);
+    expect(s.pending()).toBe(0);
+  });
 });
