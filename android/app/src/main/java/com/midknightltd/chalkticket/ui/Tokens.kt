@@ -69,5 +69,7 @@ object Tokens {
     val artStrokeBold = 3.dp
     val pinHead = 12.dp
     val pinDot = 7.dp
+    /** The status pill's height and corner (design batch, as web's .pill). */
+    val pill = 28.dp
     val badgePad = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
 }
