@@ -3,14 +3,14 @@
 import { initKit, type Kit } from '@kit/index';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithCredential, signOut, type AuthCredential } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, increment, setDoc, Timestamp, updateDoc, type Firestore } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getDocsFromServer, getFirestore, increment, setDoc, Timestamp, updateDoc, type Firestore } from 'firebase/firestore';
 import { effect } from '@preact/signals';
 import { createSync, type Remote } from '../data/sync';
 import { createFirebaseBackend } from '@kit/index';
 import { startAi, DEFAULTS } from '../ai/setup';
 import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
 import { createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
-import { eraseSteps, usageFields } from '../data/cloudDocs';
+import { eraseAccount, usageFields } from '../data/cloudDocs';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from '../data/types';
 import type { App } from './app';
 
@@ -128,19 +128,28 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     app.usage.count('delete_start');
     try { await deleteEverything(); } catch (e) { app.usage.count('delete_fail'); throw e; }
   };
+  // Delete my data (16.A8): the cloud side first (cloudDocs.eraseAccount, the same steps as Android), and only when it
+  // finished, this device. Signed in with no signal it stops: the screen offers Clear this device instead. A stop
+  // throws with the sign in and this device's copy kept; the next try goes on from the saved step.
   async function deleteEverything() {
-    const uid = kit.currentUser()?.uid;
+    const user = kit.currentUser();
     app.usage.setWriter(null);
     sync?.stop();
     sync = null;
-    if (uid && app.online.value) {
-      const usage = (await getDocs(collection(kit.db, `shops/${uid}/usage`))).docs.map((m) => m.id);
-      for (const s of eraseSteps(app.repo, uid, usage, () => Timestamp.now())) {
-        const r = doc(kit.db, s.path);
-        if (s.op === 'set') await setDoc(r, s.data!);
-        else if (s.op === 'update') await updateDoc(r, s.data!);
-        else await deleteDoc(r);
-      }
+    if (user) {
+      if (!app.online.value) throw new Error('delete: needs signal');
+      const key = `chalk-ticket.delete.${user.uid}`;
+      await eraseAccount({
+        list: async (c) => (await getDocsFromServer(collection(kit.db, c))).docs.map((d) => d.id),
+        set: (p, d) => setDoc(doc(kit.db, p), d),
+        update: (p, d) => updateDoc(doc(kit.db, p), d),
+        remove: (p) => deleteDoc(doc(kit.db, p)),
+        deleteUser: () => user.delete(),
+        now: () => Timestamp.now(),
+      }, app.repo, user.uid, {
+        get: () => { try { return localStorage.getItem(key); } catch { return null; } },
+        put: (v) => { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* the next try starts over */ } },
+      });
     }
     await app.repo.clear();
     await signOut(kit.auth).catch(() => undefined);

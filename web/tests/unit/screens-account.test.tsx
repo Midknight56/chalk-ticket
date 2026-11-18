@@ -1,6 +1,6 @@
 // S15 Account: what the person sees after "Link this shop" (spec S15 and line 3497).
 import { describe, expect, it } from 'vitest';
-import { fireEvent, screen } from '@testing-library/preact';
+import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import { act } from 'preact/test-utils';
 import { boot } from './helpers';
 import { t } from '../../src/strings';
@@ -45,5 +45,41 @@ describe('S15 Link Google', () => {
     await settingsWith({ kind: 'cancelled' });
     expect(screen.queryByText(t('s15.linkFailed'))).toBeNull();
     expect(screen.queryByText(t('s21.hasShop'))).toBeNull();
+  });
+});
+
+describe('S15 Delete my data (16.A8)', () => {
+  async function toDelete(b: Awaited<ReturnType<typeof boot>>) {
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: t('s15.delete') })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: t('common.yes') })); });
+    fireEvent.input(screen.getByRole('textbox', { name: t('s15.deleteAsk2') }), { target: { value: 'DELETE' } });
+    void b;
+  }
+
+  it('a delete that stops says so, keeps the tickets, and Try again finishes it', async () => {
+    const b = await boot('/settings', async (w) => { await w.newTicket({ garment: 'trousers', label: 'A', dueDate: '2026-11-20', rush: false }); });
+    let tries = 0;
+    b.app.deleteAll = async () => { tries++; if (tries === 1) throw new Error('permission-denied'); await b.repo.clear(); };
+    await toDelete(b);
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: t('s15.delete') }).at(-1)!); });
+    expect(screen.getByText(t('s15.deleteNotDone'))).toBeTruthy();
+    expect(b.repo.tickets()).toHaveLength(1);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: t('common.tryAgain') })); });
+    expect(tries).toBe(2);
+    await waitFor(() => expect(b.repo.tickets()).toHaveLength(0));
+    expect(screen.queryByText(t('s15.deleteNotDone'))).toBeNull();
+  });
+
+  it('signed in with no signal: Delete my data says Needs signal and Clear this device stays', async () => {
+    const b = await boot('/settings', undefined, { online: false });
+    const flow = createLinkFlow({
+      repo: b.repo, linkGoogle: async () => ({ kind: 'cancelled' }), signInWith: async () => null, peekTree: async () => null,
+      archive: async () => undefined, stopSync: () => undefined, startSync: () => undefined, count: () => undefined,
+    });
+    await act(async () => { b.app.link.value = flow; });
+    const del = screen.getAllByRole('button', { name: t('common.needsSignal') }).find((e) => e.className.includes('danger')) as HTMLButtonElement;
+    expect(del).toBeTruthy();
+    expect(del.disabled).toBe(true);
+    expect((screen.getByRole('button', { name: t('s15.clear') }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
