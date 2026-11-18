@@ -194,7 +194,7 @@ class Core(val env: Env) {
         // The second reader reads the whole note on a larger model in the background: more time, 2048 tokens out (spec C5).
         router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_second_reader")) }, cloudTimeoutMs = 90_000, maxOutputTokens = 2048))
         router.register(Feature(Features.PRICES, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_long")) }))
-        router.register(Feature(Features.COPY, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_copy")) }))
+        router.register(Feature(Features.COPY, Mode.PREFER_IN_CLOUD, { stepDown(config.models("model_copy")) }, deviceAfterQuota = false))
         queue.register("second_read") { job, _ ->
             val (t, f) = (job.target ?: return@register HandlerResult.Fail("no target")).split('/').let { it[0] to it[1] }
             runSecondRead(t, f, ask = false)
