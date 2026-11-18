@@ -26,6 +26,9 @@ struct PaperScreen: View {
     return ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         sheet
+        if app.approvedOffline(ticket.id, version.id) {
+          Text(T("s10.offlineApproval")).font(.footnote).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("s10:offlineApproval")
+        }
         if pdfFailed {
           Notice(text: T("s10.error"), error: true)
           Button(T("common.tryAgain")) { makePdf(sheet) }.buttonStyle(StitchButtonStyle(filled: false))

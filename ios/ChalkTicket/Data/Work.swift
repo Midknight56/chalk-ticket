@@ -273,12 +273,22 @@ extension AppModel {
     do {
       try workspace.put([("version", "\(ticket.id)/\(version.id)", version), ("ticket", t.id, t)])
       revision += 1
+      // 16.A9 step 7: an approval with no signal is not checked against other devices until it reaches the account.
+      if !signal.isOnline { defaults.set(now, forKey: Self.offlineApprovalKey + version.id) }
       reload()
       return version
     } catch {
       lastError = T("s9.error")
       return nil
     }
+  }
+
+  static let offlineApprovalKey = "chalk-ticket.offlineApproval."
+
+  /// The S10 line s10.offlineApproval: approved with no signal, and the version is not in the account yet (Android
+  /// `approvedOffline`).
+  func approvedOffline(_ ticketId: String, _ versionId: String) -> Bool {
+    defaults.string(forKey: Self.offlineApprovalKey + versionId) != nil && unsynced.contains("version/\(ticketId)/\(versionId)")
   }
 
   func setState(_ ticket: Ticket, _ state: TicketState, paidMinor: Int? = nil, remark: String? = nil) {
