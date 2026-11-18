@@ -51,6 +51,11 @@ final class AppModel {
   var gateState: ModelGate.State
   var firstRunDone: Bool
   var signedIn = false
+  /// The Google or Apple account linked to this shop, for S15.
+  var linkedEmail: String?
+  /// Link this shop (Firebase in the app, a fake in tests, nil with no config).
+  @ObservationIgnored var linker: (any AccountLinker)?
+  @ObservationIgnored lazy var link = LinkFlow(app: self)
   var storeUnreadable = false
   var lastError: String?
   /// Why the last local save failed, until a save works: err.notSaved shows above every screen (spec line 4034).
