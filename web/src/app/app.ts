@@ -21,6 +21,10 @@ export interface AiHooks {
   /** The reading in progress, if any, for S6. */
   progress(fittingId: string): { part: number; of: number } | null;
   stop(fittingId: string): void;
+  /** "Read again" on a fitting that has model lines: the new reading waits here until "Use new lines" (16.A1 step 12). */
+  proposal?(fittingId: string): { lines: number } | null;
+  /** "Use new lines": puts the waiting reading on the draft (useNewLines). */
+  useNew?(ticketId: string, fittingId: string): Promise<void>;
   /** A string key for the last read failure of this fitting, or null. */
   error?(fittingId: string): string | null;
   /** After Confirm lines: the second reader (C5) when it is on. */

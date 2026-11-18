@@ -78,6 +78,17 @@ export function mergeRead(f: FittingRec, r: ReadResult, now: string): FittingRec
   };
 }
 
+/**
+ * "Use new lines" (16.A1 step 12): a new read replaces only the model's untouched proposals. Lines the tailor added,
+ * edited, confirmed or removed stay, and so do the clause marks; the old dropped quotes give way to the new ones.
+ */
+export function useNewLines(f: FittingRec, r: ReadResult, now: string): FittingRec {
+  const kept = f.lines.filter((l) => l.origin === 'manual' || l.status !== 'proposed');
+  const keep = new Set(kept.map((l) => l.id));
+  const clauses = f.review.clauses.map((c) => ({ ...c, lineIds: c.lineIds.filter((id) => keep.has(id)) }));
+  return mergeRead({ ...f, lines: kept, review: { ...f.review, clauses }, dropped: [] }, r, now);
+}
+
 export interface SecondInput {
   f: FittingRec;
   garment: Garment;

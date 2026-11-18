@@ -134,6 +134,11 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                 <button type="button" class="btn" onClick={() => ai?.stop(fid)}>{t('s6.stop')}</button></div>
             )}
             {readNothing && <p class="notice">{t('s6.empty')}</p>}
+            {!locked && ai?.proposal?.(fid) && (
+              <div class="notice row end" role="status" data-testid="new-lines">
+                <button type="button" class="btn main" onClick={() => void ai.useNew?.(id, fid)}>{t('s6.useNew')}</button>
+              </div>
+            )}
             {ai?.error?.(fid) === 's6.signalLost' ? (
               <div class="notice row" role="alert" data-testid="read-error">
                 <span class="grow">{t('s6.signalLost', { n: f.review.clauses.filter((c) => !c.lineIds.length).length })}</span>
