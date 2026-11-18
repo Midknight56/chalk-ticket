@@ -7,6 +7,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+apply(from = "../kit/release-check.gradle.kts")
+
 // The Firebase config file is never committed. It is copied in from the private configs folder when present.
 val firebaseConfig = file("google-services.json")
 val privateConfig = File(
