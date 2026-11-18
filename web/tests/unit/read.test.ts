@@ -35,9 +35,9 @@ const wire = (lines: object[]) => JSON.stringify({ lines });
 
 describe('read', () => {
   it('fills the prompt with the garment, earlier lines and the note, and keeps a $ sign as typed', () => {
-    const p = readPrompt('trousers', ['Shorten the left leg hem by 2 cm.'], 'Hem $5 extra');
+    const p = readPrompt('trousers', 'leg_hem shorten left 2 cm', 'Hem $5 extra');
     expect(p).toContain('Garment: trousers');
-    expect(p).toContain('- Shorten the left leg hem by 2 cm.');
+    expect(p).toContain('leg_hem shorten left 2 cm');
     expect(p).toContain('<<<\nHem $5 extra\n>>>');
   });
 
@@ -48,7 +48,7 @@ describe('read', () => {
       { part: 'leg_hem', op: 'shorten', side: 'left', amount: 3, unit: 'cm', basis: 'unstated', quote: 'Shorten left leg 3 cm' },
       { part: 'hem', op: 'shorten', side: 'none', unit: 'none', basis: 'unstated', quote: 'not in the note at all' },
     ]), source: 'cloud' }]);
-    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: 'trousers', earlier: [], deviceReady: false, newId });
+    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: 'trousers', earlier: [], unit: 'cm', deviceReady: false, newId });
     expect(backend.calls).toHaveLength(1);
     expect(backend.calls[0].mode).toBe('ONLY_IN_CLOUD');
     expect(r.readBy).toBe('cloud');
@@ -65,7 +65,7 @@ describe('read', () => {
       { part: 'leg_hem', op: 'shorten', side: 'left', amount: 3, unit: 'cm', basis: 'unstated', quote: 'Shorten left leg 3 cm' },
     ]), source: 'device' }]);
     const seen: string[] = [];
-    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: 'trousers', earlier: [], deviceReady: true, newId, onProgress: (i, n) => seen.push(`${i}/${n}`) });
+    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: 'trousers', earlier: [], unit: 'cm', deviceReady: true, newId, onProgress: (i, n) => seen.push(`${i}/${n}`) });
     expect(backend.calls.every((c) => c.mode === 'PREFER_ON_DEVICE')).toBe(true);
     expect(seen).toEqual(['1/1']); // two short sentences make one small part (6c step 4)
     expect(r.readBy).toBe('device');
@@ -75,7 +75,7 @@ describe('read', () => {
   it('merging a read saves the lines on the draft, links clauses, and the fitting passes the store guard', async () => {
     const { backend, router, repo, work, tk, f } = await rig('no_api');
     backend.answer('Take in waist', [{ text: wire([{ part: 'waist', op: 'take_in', side: 'none', amount: 2, unit: 'cm', basis: 'unstated', quote: 'Take in waist 2 cm' }]), source: 'cloud' }]);
-    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: 'trousers', earlier: [], deviceReady: false, newId });
+    const r = await readNote(router, { note: f.noteText, clauses: f.review.clauses, garment: 'trousers', earlier: [], unit: 'cm', deviceReady: false, newId });
     await work.saveFitting(tk, mergeRead(f, r, NOW));
     const saved = repo.fittings(tk.id)[0];
     expect(saved.readBy).toBe('cloud');
@@ -99,7 +99,7 @@ describe('second reader (C5)', () => {
       { part: 'waist', op: 'take_in', side: 'none', amount: 2, unit: 'cm', basis: 'unstated', quote: 'Take in waist 2 cm' },
       { part: 'leg_hem', op: 'shorten', side: 'left', amount: 3, unit: 'cm', basis: 'unstated', quote: 'Shorten left leg 3 cm' },
     ]), source: 'cloud' }]);
-    const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], firstModel: null, newId, now: NOW });
+    const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: null, newId, now: NOW });
     expect(backend.calls[0].mode).toBe('ONLY_IN_CLOUD');
     expect(backend.calls[0].cloudModel).toBe('gemini-4-hydrogen');
     expect(sr).toMatchObject({ status: 'agreed', model: 'gemini-4-hydrogen', diffs: [] });
@@ -110,7 +110,7 @@ describe('second reader (C5)', () => {
     backend.answer('Take in waist', [{ text: wire([
       { part: 'waist', op: 'take_in', side: 'none', amount: 2, unit: 'cm', basis: 'unstated', quote: 'Take in waist 2 cm' },
     ]), source: 'cloud' }]);
-    const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], firstModel: null, newId, now: NOW });
+    const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: null, newId, now: NOW });
     expect(sr.status).toBe('differs');
     expect(sr.diffs.length).toBeGreaterThan(0);
     expect(guard.check('fitting.schema.json', { ...f, secondReader: sr }).ok).toBe(true);
@@ -118,10 +118,10 @@ describe('second reader (C5)', () => {
   it('a quota error leaves it waiting; a broken answer twice is failed', async () => {
     const { backend, router, f } = await confirmed();
     backend.answer('Take in waist', [{ error: { status: 429, message: 'quota' } }, { error: { status: 429, message: 'quota' } }, { error: { status: 429, message: 'quota' } }]);
-    expect((await secondRead(router, { f, garment: 'trousers', earlier: [], firstModel: null, newId, now: NOW })).status).toBe('waiting');
+    expect((await secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: null, newId, now: NOW })).status).toBe('waiting');
     const fresh = await confirmed();
     const broken = Array.from({ length: 6 }, () => ({ text: 'not json', source: 'cloud' as const }));
     fresh.backend.answer('Take in waist', broken);
-    expect((await secondRead(fresh.router, { f: fresh.f, garment: 'trousers', earlier: [], firstModel: null, newId, now: NOW })).status).toBe('failed');
+    expect((await secondRead(fresh.router, { f: fresh.f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: null, newId, now: NOW })).status).toBe('failed');
   });
 });
