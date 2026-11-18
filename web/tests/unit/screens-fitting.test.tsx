@@ -1,7 +1,7 @@
 // S4 ticket, S5 note, S6 review, S7 line editor: the by hand path and the pin answers.
 import { describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/preact';
-import { boot } from './helpers';
+import { boot, expectCounted } from './helpers';
 import type { Work } from '../../src/data/work';
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -30,7 +30,7 @@ describe('S4 ticket', () => {
 
 describe('S5 note to S6 review, by hand', () => {
   it('types a note, adds lines by hand, answers the boxed sentence, confirms, and the ticket shows the line', async () => {
-    const { repo } = await boot('/queue', withTicket);
+    const { repo, app } = await boot('/queue', withTicket);
     const tk = repo.tickets()[0];
     window.location.hash = `/t/${tk.id}`;
     await waitFor(() => screen.getByText('Write the first fitting note.'));
@@ -64,11 +64,13 @@ describe('S5 note to S6 review, by hand', () => {
     click('Confirm lines');
     await waitFor(() => expect(repo.fittings(tk.id)[0].status).toBe('confirmed'));
     await waitFor(() => expect(screen.getByText('Shorten the left leg hem by 2 cm.')).toBeTruthy());
+    expectCounted(app, 'lines_confirm_start');
+    expectCounted(app, 'lines_confirm_end');
     expect(repo.ticket(tk.id)!.remarks).toEqual(['Customer is picky.']);
     expect(screen.getByTestId('garment-map').querySelectorAll('circle').length).toBe(1);
   });
   it('a red pin chip answers the pin: a missing side gets Left', async () => {
-    const { repo, work } = await boot('/queue', withTicket);
+    const { repo, work, app } = await boot('/queue', withTicket);
     const tk = repo.tickets()[0];
     let f = work.newFitting(tk, 'Shorten leg 2 cm.');
     const c = f.review.clauses[0];
@@ -80,6 +82,8 @@ describe('S5 note to S6 review, by hand', () => {
     click('Left');
     await waitFor(() => expect(screen.getByText('1 line. 0 pins left. 0 dropped.')).toBeTruthy());
     expect(repo.fittings(tk.id)[0].lines[0].side).toBe('left');
+    expectCounted(app, 'pin_shown');
+    expectCounted(app, 'pin_answered');
   });
   it('Remove strikes the line out and keeps it in the record', async () => {
     const { repo, work } = await boot('/queue', withTicket);

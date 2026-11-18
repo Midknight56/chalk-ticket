@@ -1,13 +1,13 @@
 // S1 first run, S2 queue, S3 new ticket: every state the spec names.
 import { describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/preact';
-import { boot } from './helpers';
+import { boot, expectCounted } from './helpers';
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('S1 first run', () => {
   it('shows the three cards, then the choices, and Start makes the shop and opens the model screen once', async () => {
-    const { repo } = await boot('/', undefined, { shop: false });
+    const { repo, app } = await boot('/', undefined, { shop: false });
     expect(screen.getByText('Type the fitting note. This device reads it.')).toBeTruthy();
     click('Next');
     expect(screen.getByText('A wrong unit or a missing side gets a pin.')).toBeTruthy();
@@ -17,6 +17,8 @@ describe('S1 first run', () => {
     click('in');
     click('Start');
     await waitFor(() => expect(repo.shop()?.unit).toBe('in'));
+    expectCounted(app, 'tour_start');
+    expectCounted(app, 'tour_end');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Model' })).toBeTruthy());
     click('Done');
     await waitFor(() => expect(screen.getByText('No tickets yet. Start with the garment on your table.')).toBeTruthy());
@@ -53,7 +55,7 @@ describe('S2 queue', () => {
 
 describe('S3 new ticket', () => {
   it('Save stays off until a garment is picked, then saves and opens the ticket', async () => {
-    const { repo } = await boot('/new');
+    const { repo, app } = await boot('/new');
     expect(screen.getByText(/^No\. [0-9A-Z]{4}$/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     click('Trousers');
@@ -61,6 +63,8 @@ describe('S3 new ticket', () => {
     click('Save');
     await waitFor(() => expect(repo.tickets()).toHaveLength(1));
     expect(repo.tickets()[0]).toMatchObject({ garment: 'trousers', label: 'Navy suit', dueDate: '2026-11-24' });
+    expectCounted(app, 'ticket_new_start');
+    expectCounted(app, 'ticket_new_end');
     await waitFor(() => expect(screen.getByText('Write the first fitting note.')).toBeTruthy());
   });
   it('a label over 60 characters is cut with the count shown', async () => {
