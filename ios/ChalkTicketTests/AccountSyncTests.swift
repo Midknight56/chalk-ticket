@@ -15,6 +15,8 @@ nonisolated final class MemoryChalkAccount: ChalkAccount, @unchecked Sendable {
   private var userGone = false
   var failWrites = false
   var failAfter: Int?
+  /// Every write is refused as Firestore's resource exhausted (the service quota).
+  var quotaBusy = false
   var docs: [String: JSONValue] { lock.withLock { docsValue } }
   var log: [Op] { lock.withLock { logValue } }
   var userDeleted: Bool { lock.withLock { userGone } }
@@ -37,6 +39,11 @@ nonisolated final class MemoryChalkAccount: ChalkAccount, @unchecked Sendable {
       logValue.append(Op(path: path, op: "set", data: data))
       return true
     }
+  }
+
+  func send(_ path: String, _ data: JSONValue) async -> SyncWrite {
+    if lock.withLock({ quotaBusy }) { return .busy }
+    return await write(path, data) ? .sent : .failed
   }
 
   func delete(_ path: String) async -> Bool {
