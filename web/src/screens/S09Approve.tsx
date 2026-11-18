@@ -73,6 +73,7 @@ export function S09Approve({ id }: { id: string }) {
     try {
       const v = await a.work.approve(a.repo.ticket(id)!, a.work.approvalDraft(a.repo.ticket(id)!, prices), { agreed });
       a.usage.count('approve_end');
+      a.noteApproval(v.id);
       a.go(`/t/${id}/v/${v.id}`, true);
     } catch { a.usage.count('approve_fail'); setError(t('s9.error')); }
   }

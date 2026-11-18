@@ -33,14 +33,30 @@ export function TicketCard({ tk, onOpen }: { tk: Ticket; onOpen: () => void }) {
   );
 }
 
+const PAGE = 50;
+
 export function S02Queue() {
   const a = useApp();
   const [filter, setFilter] = useState<QueueFilter>('all');
   const [q, setQ] = useState('');
+  // 16.A15: page 50 at a time in due date and id order; a search looks in the loaded pages until "Search all tickets".
+  const [shown, setShown] = useState(PAGE);
+  const [all, setAll] = useState(false);
   const [failed, setFailed] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   let list: Ticket[] = [];
-  try { list = a.work.queue(filter, q); } catch { if (!failed) setFailed(true); }
+  let more = false;
+  try {
+    const every = a.work.queue(filter, '');
+    const loaded = new Set(every.slice(0, shown).map((x) => x.id));
+    list = a.work.queue(filter, q).filter((x) => all || loaded.has(x.id));
+    more = !q.trim() && every.length > shown;
+  } catch { if (!failed) setFailed(true); }
+  async function searchAll() {
+    setAll(true);
+    if (!a.online.value || !a.searchAccount) return;
+    try { await a.searchAccount(q); } catch { /* the device's own matches still show */ }
+  }
   const any = a.repo.tickets().some((x) => x.state !== 'picked_up' && x.state !== 'cancelled');
 
   useEffect(() => {
@@ -74,7 +90,7 @@ export function S02Queue() {
           <>
             <div class="row">
               <input ref={search} class="input grow search" type="search" placeholder={t('s2.search')} aria-label={t('s2.search')} value={q}
-                onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+                onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAll(false); }} />
               <button type="button" class="btn main" onClick={() => a.go('/new')}>{t('s2.new')}</button>
             </div>
             <div class="chips scroll" role="toolbar">
@@ -83,6 +99,9 @@ export function S02Queue() {
             <div class="stack">
               {list.map((tk) => <TicketCard key={tk.id} tk={tk} onOpen={() => a.go(`/t/${tk.id}`)} />)}
             </div>
+            {more && <button type="button" class="btn" onClick={() => setShown(shown + PAGE)}>{t('s2.loadMore')}</button>}
+            {q.trim() && !all && <button type="button" class="btn" onClick={() => void searchAll()}>{t('s2.searchAll')}</button>}
+            {q.trim() && all && !a.online.value && <p class="hint" role="status">{t('s2.searchOffline')}</p>}
             <button type="button" class="btn" onClick={() => { a.rev.value++; }}>{t('s2.refresh')}</button>
           </>
         )}
