@@ -61,6 +61,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
         for (p in pins) if (seenPins.add("${p.lineId}|${p.rule}|${p.id}")) core.usage.count("pin_shown")
     }
     val live = f.lines.filter { it.status != LineStatus.rejected }
+    val full = f.lines.size >= com.midknightltd.chalkticket.data.LINES_PER_FITTING
     val redLeft = pins.count { it.red }
     val boxed = pins.filter { it.rule == "R6" }
     val readOn = progress?.running == true
@@ -86,11 +87,13 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
         footer = if (f.confirmed) null else ({
             Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
             if (f.dropped.isNotEmpty()) LinkButton(S("s6.droppedTitle") + " (${f.dropped.size})", { showDropped = !showDropped })
+            // 16.A15 S6: the 40 line cap. "Add line" is off and the screen says why.
+            if (full) Text(S("s6.cap"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("s6:cap"))
             // "Read again" (spec S6): reads the same note again; the new lines wait for "Use new lines" (16.A1 step 12).
             // Its own row, so no word wraps at font 2.0.
             if (f.noteText.isNotBlank() && !readOn) PaperButton(S("s6.readAgain"), { core.readAgain(id, fittingId) }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f))
+                PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f), enabled = !full)
                 TapeButton(S("s6.confirm"), { if (core.confirmLines(id, fittingId)) nav.back() }, Modifier.weight(1f), enabled = canConfirm)
             }
         })) {
@@ -125,7 +128,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                 }
                 Text("“${f.noteText.substring(c.start, c.end).trim()}”", style = Type.small)
                 if (!f.confirmed) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f))
+                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f), enabled = !full)
                     PaperButton(S("s6.remark"), { answer(p, "remark") }, Modifier.weight(1f))
                 }
             }

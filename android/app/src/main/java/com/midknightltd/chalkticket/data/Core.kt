@@ -536,7 +536,14 @@ class Core(env0: Env) {
         return save({ w -> w.copy(fittings = w.fittings + (ticketId to (w.fittings[ticketId].orEmpty().map { if (it.id == fittingId) next else it }))) }, "fitting/$ticketId/$fittingId")
     }
 
-    fun upsertLine(ticketId: String, fittingId: String, line: Line): Boolean = updateFitting(ticketId, fittingId) { f ->
+    fun upsertLine(ticketId: String, fittingId: String, line: Line): Boolean {
+        // 16.A15 S6: at 40 lines a new line is refused (S6 turns "Add line" off and says so); none is pushed out.
+        val f0 = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId }
+        if (f0 != null && f0.lines.none { it.id == line.id } && f0.lines.size >= LINES_PER_FITTING) return false
+        return upsertLineRaw(ticketId, fittingId, line)
+    }
+
+    private fun upsertLineRaw(ticketId: String, fittingId: String, line: Line): Boolean = updateFitting(ticketId, fittingId) { f ->
         val exists = f.lines.any { it.id == line.id }
         f.copy(lines = if (exists) f.lines.map { if (it.id == line.id) line else it } else f.lines + line)
     }
@@ -700,7 +707,7 @@ class Core(env0: Env) {
         return updateFitting(ticketId, fittingId) { f ->
             val kept = f.lines.filter { it.origin == LineOrigin.manual || it.status != LineStatus.proposed }
             val keep = kept.map { it.id }.toSet()
-            val add = p.lines
+            val add = fitLines(kept, p.lines).drop(kept.size) // 16.A15 S6: only what fits under the 40 line cap
             val clauses = f.review?.clauses.orEmpty().map { c ->
                 c.copy(lineIds = c.lineIds.filter { it in keep } + add.filter { c.id in it.sourceClauseIds.orEmpty() }.map { it.id })
             }
@@ -843,8 +850,8 @@ class Core(env0: Env) {
                         proposalsFlow.update { m -> val o = m[fittingId] ?: ReadProposal(); m + (fittingId to ReadProposal(o.lines + add.lines, o.dropped + add.dropped, o.sides + add.sides)) }
                     } else updateFitting(ticketId, fittingId) { x ->
                         x.copy(
-                            lines = x.lines + checked.lines,
-                            dropped = x.dropped + checked.dropped.map { DroppedAnswer(it.reason, it.quote) },
+                            lines = fitLines(x.lines, checked.lines), // 16.A15 S6: the 40 line cap
+                            dropped = (x.dropped + checked.dropped.map { DroppedAnswer(it.reason, it.quote) }).take(40), // schema maxItems 40, as web
                             readAt = now(),
                             readBy = when {
                                 sides.size > 1 -> "mixed"
@@ -960,3 +967,11 @@ fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
         Mapped.Failed(failure.kind, failure.retryAfterMs)
     }
 }
+
+/** Spec 16.A15 S6: the most lines one fitting holds (`shared/rules/limits.json` linesPerFitting, 40). */
+val LINES_PER_FITTING: Int by lazy { (Shared.json("rules/limits.json").getValue("linesPerFitting") as kotlinx.serialization.json.JsonPrimitive).content.toInt() }
+
+/** Lines added to a fitting up to the cap: none already there moves, and lines past the cap are not added (their
+ * clauses stay unread in the note, and S6 says "This fitting has 40 lines. Continue in another fitting."). */
+fun fitLines(have: List<com.midknightltd.chalkticket.logic.Line>, add: List<com.midknightltd.chalkticket.logic.Line>): List<com.midknightltd.chalkticket.logic.Line> =
+    have + add.take(maxOf(0, LINES_PER_FITTING - have.size))

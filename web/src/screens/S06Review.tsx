@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
+import limits from '@shared/rules/limits.json';
 import { Empty, PinIcon, Sheet, SourceChip, TopBar } from '../ui/parts';
 import { pinText, answerLabel } from '../ui/pinText';
 import { LineEditor, type EditorOpen } from './S07LineEditor';
@@ -67,6 +68,7 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
   const pins = locked ? null : a.work.pins(tk, f);
   const boxed = new Set(Object.keys(pins?.clauses ?? {}));
   const live = f.lines.filter((l) => l.status !== 'rejected');
+  const full = f.lines.length >= limits.linesPerFitting; // 16.A15 S6: the 40 line cap
   const progress = ai?.progress(fid) ?? null;
   const canConfirm = !!pins && pins.canConfirm && !progress && (live.length > 0 || f.remarks.length > 0);
   const readNothing = f.readBy !== 'none' && f.readBy !== 'manual' && !f.lines.length && !progress;
@@ -155,7 +157,7 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                 <div class="row"><PinIcon colour="red" /><span class="grow">{f.noteText.slice(c.start, c.end)}</span></div>
                 <p class="err">{t('pin.R6')}</p>
                 <div class="row">
-                  <button type="button" class="btn" onClick={() => setEditor({ clause: c })}>{t('s6.addLine')}</button>
+                  <button type="button" class="btn" disabled={full} onClick={() => setEditor({ clause: c })}>{t('s6.addLine')}</button>
                   <button type="button" class="btn" onClick={() => put(a.work.markRemark(f, c.id))}>{t('s6.remark')}</button>
                 </div>
               </div>
@@ -203,9 +205,10 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
               <span class="grow" data-testid="footer">{f.dropped.length ? <button type="button" class="btn link" onClick={() => setDroppedOpen(true)}>{footer}</button> : footer}</span>
             </div>
             {error && <p class="err" role="alert">{error}</p>}
+            {!locked && full && <p class="notice" role="status" data-testid="line-cap">{t('s6.cap')}</p>}
             {!locked && (
               <div class="row end">
-                <button type="button" class="btn" onClick={() => setEditor({})}>{t('s6.addLine')}</button>
+                <button type="button" class="btn" disabled={full} onClick={() => setEditor({})}>{t('s6.addLine')}</button>
                 {ai && f.noteText && <button type="button" class="btn" onClick={() => ai.startRead(id, fid)}>{t('s6.readAgain')}</button>}
                 <button type="button" class="btn main" disabled={!canConfirm} onClick={confirm}>{t('s6.confirm')}</button>
               </div>
