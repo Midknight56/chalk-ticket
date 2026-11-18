@@ -54,7 +54,7 @@ class FirebaseEngine(
 
     override suspend fun <T : Any> generateObject(spec: InstanceSpec, prompt: KitPrompt, schema: KitSchema<T>): EngineReply<T> {
         val model = modelOffMain(spec)
-        val response = model.generateObject(schema.firebase(), prompt.toContent())
+        val response = model.generateObject(schema.firebase().withoutBounds(), prompt.toContent())
         val raw = response.response.text.orEmpty()
         val value: T = runCatching { response.getObject() }.getOrNull()
             ?: runCatching { json.decodeFromString(schema.serializer, raw) }.getOrNull()
