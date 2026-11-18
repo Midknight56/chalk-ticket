@@ -295,17 +295,24 @@ final class AppModel {
       lastError = "\(error)"
       return false
     }
-    try? workspace.clear()
-    try? customerStore.clear()
-    for key in [Self.firstRunKey, ReadService.queueKey, PriceService.queueKey, DefaultsLedgerStore.key] { defaults.removeObject(forKey: key) }
-    read.lastPayload = nil
-    prices.found = nil
-    firstRunDone = false
+    wipeDevice()
     signedIn = false
-    reload()
-    revision += 1
     usage.count("delete_end")
     return true
+  }
+
+  /// Every record and every waiting job on this device, as Delete my data and Clear this device both leave it.
+  func wipeDevice() {
+    try? workspace.clear()
+    try? customerStore.clear()
+    for key in [Self.firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, DefaultsLedgerStore.key] {
+      defaults.removeObject(forKey: key)
+    }
+    read.lastSent = nil
+    prices.found = nil
+    firstRunDone = false
+    reload()
+    revision += 1
   }
 
   func removeAllCustomers() {

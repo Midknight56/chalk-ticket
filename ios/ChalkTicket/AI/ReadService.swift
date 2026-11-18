@@ -56,14 +56,26 @@ final class ReadService {
   var ask: Ask? { app.asks.pending.first { $0.owner == "read" } }
   /// The last failure's kind and detail, for the log and tests.
   @ObservationIgnored var lastFailure: String?
-  /// The last text that went to the cloud, for the read only What goes up page.
-  var lastPayload: String?
+  static let lastSentKey = "chalk-ticket.lastSent"
+  /// The last text that went to the cloud and when, for the read only What goes up page (S17, kept in the defaults).
+  var lastSent: LastSent?
+  /// The last text sent; setting it keeps the time of the Send.
+  var lastPayload: String? {
+    get { lastSent?.text }
+    set { if let newValue { noteSent(newValue) } else { lastSent = nil } }
+  }
+
+  func noteSent(_ text: String) {
+    lastSent = LastSent(text: text, at: Dates.stamp())
+    if let data = try? JSONEncoder().encode(lastSent) { app.defaults.set(data, forKey: Self.lastSentKey) }
+  }
 
   init(app: AppModel) {
     self.app = app
     router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
     limits = ReadLimits(guards: (try? SchemaGuard.folder(app.sharedURL.appending(path: "schemas/ai"))) ?? [:])
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)) ?? ""
+    lastSent = app.defaults.data(forKey: Self.lastSentKey).flatMap { try? JSONDecoder().decode(LastSent.self, from: $0) }
   }
 
   /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 is the whole note

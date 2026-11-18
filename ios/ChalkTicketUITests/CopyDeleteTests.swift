@@ -43,8 +43,10 @@ final class CopyDeleteTests: XCTestCase {
   func testDeleteMyDataAsksTwiceThenShowsTheFirstRun() {
     let app = launch("S15")
     let delete = app.buttons["delete-my-data"]
-    XCTAssertTrue(delete.waitForExistence(timeout: 10))
+    // The Settings list is drawn as it scrolls: the delete row lies below the backup rows.
+    XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
     scrollTo(app, delete)
+    XCTAssertTrue(delete.exists)
     shot(app, "S15-delete")
     delete.tap()
     let alert = app.alerts.firstMatch

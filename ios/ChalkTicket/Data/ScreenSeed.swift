@@ -103,6 +103,7 @@ extension AppModel {
     if shop == nil { startShop(unit: .cm, currency: "CAD") }
     if Launch.screen == "S14" { seedLedger() }
     if Launch.screen == "S13p" { seedFoundPrices() }
+    if Launch.screen == "S17" { read.noteSent("Trousers. Note: shorten hem 2 cm each leg, take in waist 1 cm.") }
     guard tickets.isEmpty else { return }
     if var s = shop {
       s.taxPct = 15
