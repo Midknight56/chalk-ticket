@@ -100,7 +100,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     lastPayload: signal<{ text: string; at: string } | null>(null),
     consent: signal<{ text: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
     usage: createUsage({ enabled: () => repo.shop()?.shareUsage !== false, strict: import.meta.env.MODE !== 'production' }),
-    async deleteAll() { await countedDelete(a.usage, () => repo.clear())(); },
+    async deleteAll() { await countedDelete(a.usage, () => wipeThisDevice(repo))(); },
     go(path, replace = false) {
       if (!replace && route.value !== path) stack.push(route.value);
       if (replace) win.location.replace(`#${path}`); else win.location.hash = path;
@@ -117,6 +117,25 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
   app?.usage.stop();
   app = a;
   return a;
+}
+
+/** Every key the app keeps in this browser's local storage starts with this. */
+export const STORAGE_PREFIX = 'chalk-ticket';
+
+/**
+ * Delete my data, the device part: every record (IndexedDB), then every key of the app in local storage (the waiting
+ * read and price list, the payload log and "do not ask" ticks, the ledger, archives, the delete receipt). Keys of
+ * other apps on the same site stay.
+ */
+export async function wipeThisDevice(repo: Pick<Repo, 'clear'>, storage: Storage | undefined = globalThis.localStorage): Promise<void> {
+  await repo.clear();
+  if (!storage) return;
+  const mine: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && k.startsWith(STORAGE_PREFIX)) mine.push(k);
+  }
+  for (const k of mine) storage.removeItem(k);
 }
 
 /** Delete my data, counted (4h): start, then end once every step finished, or fail. Firebase builds pass their steps. */
