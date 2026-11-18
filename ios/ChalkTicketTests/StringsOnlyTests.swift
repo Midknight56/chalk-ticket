@@ -100,6 +100,12 @@ struct StringsOnlyTests {
     #expect(found.isEmpty, "\(found.count) lines written straight into Swift:\n\(found.joined(separator: "\n"))")
   }
 
+  /// The line editor's pickers had a hard coded "Pick" (lead, 18 Nov): its words come from keys too.
+  @Test func theLineEditorReadsEveryWordFromAKey() throws {
+    let found = try Self.faults("S07LineEditor.swift")
+    #expect(found.isEmpty, "\(found)")
+  }
+
   @Test func theScannerSeesASentenceAndLeavesTheRest() {
     func hit(_ line: String) -> Bool {
       Self.literals(in: line).contains { Self.shown($0.text, $0.before) }

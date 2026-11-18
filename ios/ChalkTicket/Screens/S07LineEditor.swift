@@ -57,7 +57,7 @@ struct LineEditor: View {
             .font(Tokens.Fonts.numberField)
           fieldError("amount")
           Picker(T("s7.unit"), selection: $unit) {
-            Text("Pick").tag("")
+            Text(T("s7.pick")).tag("")
             ForEach(unitOrder, id: \.self) { Text($0).tag($0) }
           }
           .pickerStyle(.segmented)
@@ -75,7 +75,7 @@ struct LineEditor: View {
         if op == "taper" {
           Section {
             Picker(T("s7.extent"), selection: $extent) {
-              Text("Pick").tag("")
+              Text(T("s7.pick")).tag("")
               ForEach(["whole", "knee", "other"], id: \.self) { Text(T("extent.\($0)")).tag($0) }
             }
             if extent == "other" {
@@ -84,7 +84,7 @@ struct LineEditor: View {
                 .accessibilityIdentifier("extent-other")
             }
             Picker(T("s7.scope"), selection: $scope) {
-              Text("Pick").tag("")
+              Text(T("s7.pick")).tag("")
               ForEach(["total_reduction", "each_seam", "each_side"], id: \.self) {
                 Text(T("scope.\($0 == "total_reduction" ? "total" : $0)")).tag($0)
               }
