@@ -58,9 +58,12 @@ export function gateView(s: GateState): GateView {
   }
 }
 
-export interface AiSetup { hooks: Hooks; gate: ModelGate; config: KitConfig }
+export interface AiSetup { hooks: Hooks; gate: ModelGate; config: KitConfig; preview: ReturnType<typeof createPreview> }
 
-export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource; languageModel?: unknown; testing?: boolean }): AiSetup {
+/** 16.A7, R-16: only C7 (the customer copy, fixed text the code builds) may remember a yes; every other yes is a receipt for one payload. */
+export const canRememberFeature = (feature: string) => feature === 'c7_copy';
+
+export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource; languageModel?: unknown; testing?: boolean; account?: () => string | null }): AiSetup {
   const base = createKitConfig({ defaults: DEFAULTS, allowList: ALLOWED, modelListKeys: LIST_KEYS, ...(o.source ? { source: o.source } : {}) });
   const config = withChains(base);
   const chainOf: Record<string, string> = { c5_second: 'second_chain', c6_prices: 'long_chain', c7_copy: 'copy_chain' };
@@ -75,6 +78,9 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   const preview = createPreview({
     store,
     ask: createSheetAsk(app),
+    canRemember: canRememberFeature,
+    // The signed in uid is part of each receipt, so another account is asked again.
+    account: () => o.account?.() ?? null,
   });
   let ledgerKv;
   try { ledgerKv = createLocalStorageStore('chalk-ticket.ledger'); } catch { ledgerKv = createMemoryStore(); }
@@ -126,5 +132,5 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
       : shop?.deviceOnly ? { kind: 'deviceOnly' } : app.cloudAllowed.value && app.online.value ? { kind: 'cloudOnly' } : { kind: 'none' };
   });
   app.ai.value = hooks;
-  return { hooks, gate, config };
+  return { hooks, gate, config, preview };
 }

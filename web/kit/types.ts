@@ -161,6 +161,11 @@ export interface PayloadDescription {
   attachments: Array<{ mimeType: string; bytes: number; label?: string }>;
   /** UTF-8 bytes of the text plus the raw bytes of the attachments. */
   bytes: number;
+  /**
+   * False for a feature whose yes must be given for each payload (spec C 16.A7): the app's sheet shows no
+   * "do not ask again" box. Missing means true.
+   */
+  canRemember?: boolean;
   /** The cloud model that would get it first. */
   modelName: string | null;
 }
@@ -193,7 +198,9 @@ export interface LedgerCounts {
 }
 
 /** Status of a cloud job. */
-export type JobStatus = 'waiting' | 'running' | 'waiting_quota' | 'done' | 'failed' | 'removed';
+// blocked: sign in or App Check still refused after the one refresh (V48). It does not run by itself and steps no
+// model; the app shows it and Try now runs it again once access is back.
+export type JobStatus = 'waiting' | 'running' | 'waiting_quota' | 'done' | 'failed' | 'removed' | 'blocked';
 
 /** One cloud job. Stored in Firestore by the app's JobStore; a private payload stays on the device. */
 export interface Job {

@@ -98,9 +98,11 @@ class Env(
     val wipeDevice: () -> Boolean = { true },
     /** The kit's Firestore offline cache (MainActivity: KitFirebase). Delete my data clears it. */
     val localCache: com.midknightltd.hybridkit.core.LocalCache? = null,
+    /** Refresh App Check and sign in after the cloud refused a queued job (MainActivity: KitFirebase). */
+    val refreshAuth: (suspend () -> Unit)? = null,
 ) {
     /** The same outside world with another device store. */
-    fun withStore(s: DeviceStore) = Env(s, account, engine, deviceControl, prefs, signal, configValue, refreshConfig, ledgerStore, jobStore, clock, deviceId, scope, today, strictEvents, wipeDevice, localCache)
+    fun withStore(s: DeviceStore) = Env(s, account, engine, deviceControl, prefs, signal, configValue, refreshConfig, ledgerStore, jobStore, clock, deviceId, scope, today, strictEvents, wipeDevice, localCache, refreshAuth)
 }
 
 /** How a note read is going, for S5 and S6. */
@@ -233,7 +235,12 @@ class Core(env0: Env) {
             if (d == Decision.PRIVATE) usage.count("private_on")
             d
         } },
-    )
+    ).also { g ->
+        // 16.A7, R-16: only C7 (the customer copy, fixed text the code builds) may remember a yes; every other yes is a
+        // receipt for one payload. The signed in uid is part of each receipt, so another account is asked again.
+        g.canRememberFor = { it == Features.COPY }
+        g.account = { (env.account.state.value as? SignInState.SignedIn)?.uid }
+    }
 
     val queue = CloudQueue(
         store = env.jobStore,
@@ -244,6 +251,11 @@ class Core(env0: Env) {
         // Spec C asks before every read, second reading and price list (the What goes up sheet with alwaysAsk), so no
         // job kind has a standing yes: a job runs only when it was made after the person pressed Send (approved).
         hasStandingYes = { false },
+        // R-15 (kit 0f0a83a): read at each run. With Device model only on, the region rule or no fresh config, a waiting
+        // job is not claimed or tried; it runs once the cloud is on again.
+        isCloudOn = { cloudState() == CloudState.ON },
+        // Kit ac38d71 (V48): an App Check or sign in refusal refreshes both once; a second one ends the job BLOCKED.
+        refreshAuth = env.refreshAuth,
     )
 
     init {

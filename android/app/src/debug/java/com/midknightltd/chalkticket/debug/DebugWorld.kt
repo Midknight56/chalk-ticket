@@ -56,6 +56,8 @@ class DebugWorld(
     val store = MemoryStore()
     val account = LocalOnlyAccount(if (signedIn) SignInState.SignedIn("uid-test", null) else SignInState.NeedsSignal, acceptWrites = signedIn)
     val clock = StepClock()
+    /** How many times the queue asked to refresh App Check and sign in (kit refreshAuth). */
+    @Volatile var authRefreshes = 0
     val env = Env(
         store = store,
         account = account,
@@ -71,6 +73,7 @@ class DebugWorld(
         deviceId = "debug-device",
         scope = scope,
         today = { today },
+        refreshAuth = { authRefreshes++ },
     )
     val core = Core(env)
 }

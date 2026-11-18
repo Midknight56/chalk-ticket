@@ -259,8 +259,8 @@ fun LedgerScreen(core: Core, nav: Nav) {
     var showJobs by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(tick) {
-        jobs = core.env.jobStore.all().filter { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA }
-        val waiting = jobs.groupingBy { kindToFeature(it.kind) }.eachCount()
+        jobs = core.env.jobStore.all().filter { it.status in LISTED }
+        val waiting = jobs.filter { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA }.groupingBy { kindToFeature(it.kind) }.eachCount()
         counts = core.ledger.counts(Features.all, waiting)
         bytes = core.ledger.sentBytes()
         last = core.env.ledgerStore.all().takeLast(20).reversed()
@@ -279,11 +279,18 @@ fun LedgerScreen(core: Core, nav: Nav) {
                 if (c.waiting > 0) LinkButton(S("s14.waiting"), { showJobs = !showJobs })
             }
         }
-        if (showJobs) for (j in jobs) PaperCard(tag = "job:${j.id}") {
+        // Waiting jobs open from the count; failed (spec line 1801) and blocked jobs always show, each with its own way back.
+        for (j in jobs.filter { showJobs || it.status == JobStatus.FAILED || it.status == JobStatus.BLOCKED }) PaperCard(tag = "job:${j.id}") {
             Text(S(featureKey(kindToFeature(j.kind))), style = Type.label)
+            when (j.status) {
+                JobStatus.FAILED -> Text(S("s14.failed"), style = Type.small.copy(color = Tokens.pinRed))
+                JobStatus.BLOCKED -> Text(S("s14.blocked"), style = Type.small.copy(color = Tokens.pinRed))
+                else -> {}
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("s14.runNow"), { scope.launch { core.queue.runNow(j.id); tick++ } }, Modifier.weight(1f), enabled = online)
-                PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true)
+                val again = if (j.status == JobStatus.BLOCKED) "s14.tryNow" else "s14.runNow"
+                PaperButton(S(again), { scope.launch { core.queue.runNow(j.id); core.queue.runDue(online); tick++ } }, Modifier.weight(1f), enabled = online, tag = "${again.replace('.', ':')}:${j.id}")
+                PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true, tag = "s14:remove:${j.id}")
             }
         }
         MoneyRow(S("s14.bytes"), "$bytes")
@@ -503,6 +510,9 @@ fun AboutScreen(core: Core, nav: Nav) {
 const val CODE_URL = "https://github.com/Midknight56/chalk-ticket"
 private const val LICENCES = "Firebase Android SDK, AndroidX, Jetpack Compose, Kotlin and kotlinx: Apache License 2.0. Zilla Slab, Inter and IBM Plex Mono: SIL Open Font License 1.1."
 
+/** Jobs S14 lists: waiting ones under their count, failed and blocked ones always. */
+private val LISTED = setOf(JobStatus.WAITING, JobStatus.WAITING_QUOTA, JobStatus.FAILED, JobStatus.BLOCKED)
+
 // ---- S17. What goes up ----
 
 @Composable
@@ -533,7 +543,8 @@ private fun PayloadBox(text: String) {
 @Composable
 fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
     var dontShow by remember { mutableStateOf(false) }
-    val allowSkip = req.payload.feature == Features.COPY
+    // The box shows only for a feature that may remember a yes (16.A7: C7 only).
+    val allowSkip = core.whatGoesUp.canRemember(req.payload.feature)
     fun answer(d: Decision) {
         if (dontShow && allowSkip && d == Decision.SEND) core.whatGoesUp.setSkip(req.payload.feature, true)
         req.answer.complete(d)

@@ -99,6 +99,14 @@ private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, a
                     HandlerResult.Retry(KitFailure(r.kind, "second reader"))
                 }
             }
+            // No access in the queue: the kit refreshes App Check and sign in once, then holds the job as BLOCKED.
+            FailureKind.APP_CHECK, FailureKind.UNAUTHENTICATED -> if (!ask) {
+                setSecondReader(ticketId, fittingId, status = "waiting")
+                HandlerResult.Retry(KitFailure(r.kind, "second reader"))
+            } else {
+                setSecondReader(ticketId, fittingId, status = "failed")
+                HandlerResult.Done(null)
+            }
             else -> {
                 // A schema failure after the router's repair try, or anything else: never counts as agreement.
                 setSecondReader(ticketId, fittingId, status = "failed")
