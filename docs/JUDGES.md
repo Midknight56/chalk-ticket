@@ -23,8 +23,9 @@ key.
 1. The first screen shows three cards. Press **Skip**, or **Next** to read them.
 2. Under **Your unit**, press **cm**. Press **Start**.
 3. The **Model** screen says whether this computer can read notes by itself. Press **Done**.
-   - To turn the model on: in `chrome://flags` turn on "Gemma 4 for Built-in AI", then press **Get the model**.
-   - Chrome's own needs for the model: 22 GB free, and more than 4 GB of video memory or 16 GB of memory.
+   - To get the model: update Chrome (`chrome://settings/help`), then press **Get the model**. No Chrome flags are
+     needed. On 17 Nov a new Chrome 157 profile with no flags offered the model and downloaded it in a few minutes.
+   - Chrome's own needs for the model (https://developer.chrome.com/docs/ai/prompt-api): Chrome 148 or later, 22 GB free, and more than 4 GB of video memory, or 16 GB of memory and 4 processor cores.
    - Without the model the app still works. Press **Use the cloud for now**. Each line then says where it was read.
 4. On **Queue**, press **New ticket**. Pick **Trousers**. Press **Save and write the note**.
 5. Type: `Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.` Press **Read note**.
