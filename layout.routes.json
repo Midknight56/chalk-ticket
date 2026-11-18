@@ -315,6 +315,18 @@
       ]
     },
     {
+      "name": "approve, second reader differs",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('approveDiffers')"
+        },
+        {
+          "waitFor": "[data-testid=sr-diff]"
+        }
+      ]
+    },
+    {
       "name": "approve, confirm ask",
       "path": "/",
       "steps": [

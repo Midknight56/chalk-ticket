@@ -95,6 +95,18 @@ export function installSeed(app: App) {
     if (!app.repo.shop()) await app.work.startShop({ unit: 'cm', currency: 'USD' });
     if (o.empty) { app.go(o.path ?? '/queue', true); return null; }
     const s = await seed(app);
+    if (screen === 'approveDiffers') {
+      // The skirt's last fitting as the second reader would leave it: a different meaning and a missing line.
+      const tk = app.repo.ticket(s.outOfDate.id)!;
+      const last = app.repo.fittings(tk.id).filter((f) => f.status === 'confirmed').pop()!;
+      const at = new Date().toISOString();
+      await app.work.saveFitting(tk, { ...last, secondReader: { status: 'differs', model: 'gemini-4-hydrogen', at, diffs: [
+        { id: '01JDZZZZZZZZZZZZZZZZZZZZZ1', kind: 'meaning', key: 'waist', text: 'Reads a different meaning', quote: 'Take in waist 0.5 cm more', kept: false },
+        { id: '01JDZZZZZZZZZZZZZZZZZZZZZ2', kind: 'missing', key: 'waist', text: 'Second reader did not find this line.', quote: 'Take in waist 0.5 cm more', kept: false },
+      ] } });
+      app.go(pathFor(s, 'approve'), true);
+      return s;
+    }
     app.go(o.path ?? pathFor(s, screen), true);
     return s;
   };

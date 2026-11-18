@@ -78,13 +78,14 @@ export function S13Prices() {
         {rows.length === 0 ? <Empty><p>{t('s13.empty')}</p></Empty> : (
           <div class="table-wrap">
             <table class="price-table">
-              <thead><tr>{cols.map(([k, s]) => <th key={k}><button type="button" class="btn link" aria-sort={sort === k ? 'ascending' : 'none'} onClick={() => setSort(k)}>{t(s)}</button></th>)}</tr></thead>
+              <thead><tr>{cols.map(([k, s], i) => <th key={k} class={i > 0 && i < cols.length - 1 ? 'wide-col' : undefined}><button type="button" class="btn link" aria-sort={sort === k ? 'ascending' : 'none'} onClick={() => setSort(k)}>{t(s)}</button></th>)}</tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.id} data-testid="price-row" class="clickable" onClick={() => setEdit(r)}>
-                  <td><button type="button" class="btn link cell-link" onClick={(e) => { e.stopPropagation(); setEdit(r); }}>{r.label}</button></td>
-                  <td>{r.garment === 'any' ? t('s13.any') : t(`garment.${r.garment}`)}</td>
-                  <td>{r.part === 'any' ? t('s13.any') : PART[r.part]?.shown}</td>
-                  <td>{OPS[r.op]?.shown}</td>
+                  <td><button type="button" class="btn link cell-link" onClick={(e) => { e.stopPropagation(); setEdit(r); }}>{r.label}</button>
+                    <span class="narrow-sub help">{[r.garment === 'any' ? t('s13.any') : t(`garment.${r.garment}`), r.part === 'any' ? t('s13.any') : PART[r.part]?.shown, OPS[r.op]?.shown].join(' · ')}</span></td>
+                  <td class="wide-col">{r.garment === 'any' ? t('s13.any') : t(`garment.${r.garment}`)}</td>
+                  <td class="wide-col">{r.part === 'any' ? t('s13.any') : PART[r.part]?.shown}</td>
+                  <td class="wide-col">{OPS[r.op]?.shown}</td>
                   <td class="mono">{money(r.priceMinor, r.currency)}</td>
                 </tr>
               ))}</tbody>
