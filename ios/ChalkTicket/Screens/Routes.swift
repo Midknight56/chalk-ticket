@@ -14,7 +14,7 @@ enum Route: Hashable {
 extension View {
   /// Registers every work screen on a stack whose path is `path`.
   func workRoutes(_ path: Binding<NavigationPath>, showGate: @escaping () -> Void) -> some View {
-    navigationDestination(for: String.self) { id in TicketScreen(ticketId: id, showGate: showGate) }
+    navigationDestination(for: String.self) { id in TicketScreen(ticketId: id, showGate: showGate, path: path) }
       .navigationDestination(for: Route.self) { route in
         switch route {
         case let .note(t, f): NoteScreen(ticketId: t, fittingId: f, path: path)

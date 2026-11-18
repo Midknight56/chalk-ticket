@@ -169,6 +169,11 @@ struct ApproveScreen: View {
         NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
           .accessibilityIdentifier("open-copy")
         if let blocked { Text(blocked).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.pinRed) }
+        // 16.A15 S9: at 50 versions the work goes on a linked ticket.
+        if app.versions(ticket.id).count >= app.rules.limits.versionsPerTicket {
+          Button(T("s4.linkedFull")) { if let n = app.linkedTicket(ticket) { path.append(n.id) } }
+            .buttonStyle(StitchButtonStyle()).accessibilityIdentifier("s9:linked")
+        }
         if failed { Notice(text: T("s9.error"), error: true) }
         if !voiceOver {
           HoldToApprove(enabled: blocked == nil) { approve(ticket, built, totals) }
@@ -200,6 +205,8 @@ struct ApproveScreen: View {
   }
 
   private func blockedReason(_ ticket: Ticket, _ lines: [StateLine], _ totals: Totals) -> String? {
+    // 16.A15: fittings this device does not hold, or 50 versions, stop approval first.
+    if let limit = app.approvalLimit(ticket) { return limit }
     if lines.isEmpty { return T("s4.empty") }
     for l in lines where l.op == "shorten" && l.kind == .change && cutChoice(ticket, l) == nil {
       return T("s9.blocked.cut", ["where": Sentences(app.rules).whereOf(part: l.part, side: l.side)])

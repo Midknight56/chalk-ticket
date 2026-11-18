@@ -7,7 +7,9 @@ struct TicketScreen: View {
   @Environment(\.dismiss) private var dismiss
   var ticketId: String
   var showGate: () -> Void
+  var path: Binding<NavigationPath>?
   @State private var editing = false
+  @State private var askWork = false
   @State private var askCancel = false
   @State private var linked: String?
 
@@ -44,6 +46,10 @@ struct TicketScreen: View {
     return ScrollView {
       VStack(alignment: .leading, spacing: Tokens.Space.xl) {
         header(ticket)
+        // 16.A15 S4: the summary counts a fitting this device does not hold yet; approval stays off.
+        if app.notCached(ticket) {
+          CardBox { Notice(text: T("s4.notCached"), error: false) }
+        }
         if ticket.stale {
           CardBox { Notice(text: T("pin.R13"), error: true) }
         }
@@ -101,6 +107,8 @@ struct TicketScreen: View {
         Menu {
           Button(T("s4.menu.editGarment")) { editing = true }
           if !closed { Button(T("s4.menu.cancel"), role: .destructive) { askCancel = true } }
+          // R17: only the later of two open tickets with one number.
+          if app.needsRenumber(ticket) { Button(T("s4.menu.renumber")) { _ = app.renumber(ticket) } }
         } label: {
           Image(systemName: Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
         }
@@ -110,7 +118,14 @@ struct TicketScreen: View {
     .sheet(isPresented: $editing) {
       NewTicketScreen(editing: ticket) { _, _ in editing = false }
     }
-    .navigationDestination(item: $linked) { TicketScreen(ticketId: $0, showGate: showGate) }
+    .navigationDestination(item: $linked) { TicketScreen(ticketId: $0, showGate: showGate, path: path) }
+    // 16.A2: a tap outside takes neither answer.
+    .confirmationDialog(T("s4.workChanged.ask"), isPresented: $askWork, titleVisibility: .visible) {
+      Button(T("s4.workChanged.no")) {
+        if app.reviseAfterWork(ticket) != nil { path?.wrappedValue.append(Route.note(ticketId: ticket.id, fittingId: nil)) }
+      }
+      Button(T("s4.workChanged.yes")) { linked = app.linkedTicket(ticket)?.id }
+    }
     .confirmationDialog(T("s4.cancelAsk", ["number": ticket.number]), isPresented: $askCancel, titleVisibility: .visible) {
       Button(T("common.yes"), role: .destructive) { app.cancelTicket(ticket); dismiss() }
       Button(T("common.no"), role: .cancel) {}
@@ -132,11 +147,16 @@ struct TicketScreen: View {
       if let draft {
         NavigationLink(T("s4.resume"), value: Route.note(ticketId: ticket.id, fittingId: draft.id))
           .buttonStyle(StitchButtonStyle())
-      } else if fittings.count < app.rules.limits.fittingsPerTicket {
+      } else if app.fittingsFull(ticket) {
+        // 16.A2, 16.A15 S4: at 20 confirmed fittings the work goes on a linked ticket.
+        Button(T("s4.linkedFull")) { linked = app.linkedTicket(ticket)?.id }.buttonStyle(StitchButtonStyle())
+      } else if app.asksIfWorkChanged(ticket) {
+        Button(T("s4.newFitting")) { askWork = true }.buttonStyle(StitchButtonStyle())
+      } else {
         NavigationLink(T("s4.newFitting"), value: Route.note(ticketId: ticket.id, fittingId: nil))
           .buttonStyle(StitchButtonStyle(filled: fittings.isEmpty || ticket.state != .fitted))
       }
-      if draft == nil && fittings.contains(where: { $0.status == "confirmed" })
+      if draft == nil && fittings.contains(where: { $0.status == "confirmed" }) && !app.notCached(ticket)
         && (ticket.state == .fitted || ticket.stale) {
         NavigationLink(T("s4.approve"), value: Route.approve(ticketId: ticket.id)).buttonStyle(StitchButtonStyle())
       }
@@ -149,10 +169,7 @@ struct TicketScreen: View {
 
   /// "Start another fitting" on a picked up ticket: a linked ticket for the garment as it is now.
   private func startAnother(_ ticket: Ticket) {
-    var t = app.makeTicket(number: app.newNumber(), garment: ticket.garment, label: ticket.label, due: Dates.defaultDue(),
-                           rush: false, customerRef: ticket.customerRef)
-    t.previousTicketId = ticket.id
-    if app.saveTicket(t) { linked = t.id }
+    linked = app.linkedTicket(ticket)?.id
   }
 
   @ViewBuilder

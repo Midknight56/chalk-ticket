@@ -21,6 +21,7 @@ public struct Rules: Sendable {
     public var chunksPerRead: Int
     public var quoteMaxChars: Int
     public var fittingsPerTicket: Int
+    public var versionsPerTicket: Int
     public var linesPerFitting: Int
     public var versionLines: Int
     public var priceListMaxChars: Int
