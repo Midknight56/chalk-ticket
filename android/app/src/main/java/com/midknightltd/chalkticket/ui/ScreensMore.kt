@@ -54,7 +54,8 @@ import com.midknightltd.chalkticket.data.copyIn
 import com.midknightltd.chalkticket.data.deleteMyData
 import com.midknightltd.chalkticket.data.importPrices
 import com.midknightltd.chalkticket.data.LinkView
-import com.midknightltd.chalkticket.data.mergeBackup
+import com.midknightltd.chalkticket.data.mergeOpenedBackup
+import com.midknightltd.chalkticket.data.openBackup
 import com.midknightltd.chalkticket.data.MergeCounts
 import com.midknightltd.chalkticket.data.previewBackup
 import com.midknightltd.chalkticket.data.removePrice
@@ -338,9 +339,8 @@ fun SettingsScreen(core: Core, nav: Nav) {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) backupText = runCatching { context.contentResolver.openInputStream(uri)!!.use { s -> if (s.available() > 50_000_000) null else s.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
             .also {
-                core.usage.count("backup_open_start")
+                core.openBackup(it)
                 if (it == null) message = S("s15.backupTooBig")
-                if (it == null || core.previewBackup(it)?.mismatch != false) core.usage.count("backup_open_fail")
             }
     }
     val cloud = core.cloudState()
@@ -424,7 +424,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
             if (p == null || p.mismatch) Band(S("s15.backupMismatch"))
             else PaperCard {
                 Text(S("s15.backupSummary", "n" to p.tickets, "newer" to p.newerHere), style = Type.body)
-                TapeButton(S("s15.merge"), { val c = core.mergeBackup(text); if (c != null) { core.usage.count("backup_open_end"); message = c.words() } else core.usage.count("backup_open_fail"); backupText = null }, Modifier.fillMaxWidth())
+                TapeButton(S("s15.merge"), { val c = core.mergeOpenedBackup(text); if (c != null) message = c.words(); backupText = null }, Modifier.fillMaxWidth())
             }
         }
         NavRow(S("s15.clear"), { ask = "clear" })

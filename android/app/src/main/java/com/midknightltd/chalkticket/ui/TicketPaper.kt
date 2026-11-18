@@ -105,10 +105,13 @@ object TicketPaper {
     /** Print, counted (4h): start, then end when the print system has the job, or fail. */
     fun print(context: Context, core: Core, t: Ticket, v: Version): Boolean {
         core.usage.count("print_start")
-        val ok = runCatching { printRaw(context, core, t, v) }.getOrDefault(false)
+        val ok = runCatching { sendToPrinter(context, core, t, v) }.getOrDefault(false)
         if (ok) core.usage.count("print_end") else core.usage.count("print_fail")
         return ok
     }
+
+    /** The step that hands the page to the print system. Tests swap it: the test stand-in for Android cannot draw a PDF. */
+    internal var sendToPrinter: (Context, Core, Ticket, Version) -> Boolean = ::printRaw
 
     private fun printRaw(context: Context, core: Core, t: Ticket, v: Version): Boolean {
         val f = pdf(context, core, t, v) ?: return false
