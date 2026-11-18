@@ -103,7 +103,7 @@ test('bad paths: no model and no signal, a read that waits for signal, a refused
   await newTicketNote(page, 'Shorten both legs 9 cm.');
   await page.getByRole('button', { name: 'Read note' }).click();
   await send(page);
-  await expect(page.getByTestId('read-error')).toHaveText('The cloud could not read this note. Try again, or add lines by hand.', { timeout: 15_000 });
+  await expect(page.getByTestId('read-error')).toHaveText('This note could not be read. Try again, or add lines by hand.', { timeout: 15_000 });
   await expect(page.getByText(/Nothing was read/)).toHaveCount(0);
 
   // A quota answer (429) says it waits for the cloud.

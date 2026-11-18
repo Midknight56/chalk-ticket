@@ -18,7 +18,7 @@ class ReadErrorTest {
 
     @Test fun anyOtherErrorSaysTheReadFailed() {
         for (k in listOf(FailureKind.BAD_OUTPUT, FailureKind.FORBIDDEN, FailureKind.TIMEOUT, FailureKind.OTHER, FailureKind.APP_CHECK, null)) {
-            assertEquals("The cloud could not read this note. Try again, or add lines by hand.", failureText(k), "$k")
+            assertEquals("This note could not be read. Try again, or add lines by hand.", failureText(k), "$k")
         }
     }
 }

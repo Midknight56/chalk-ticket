@@ -274,7 +274,7 @@ const files = {
   'ledger-entry.schema.json': ledgerEntry, 'usage-counts.schema.json': usageCounts, 'usage.schema.json': usage,
   'customer.schema.json': customer, 'payload-consent.schema.json': consent, 'device.schema.json': device,
   'backup.schema.json': backup, 'account-deletion.schema.json': accountDeletion,
-  'ai/read.wire.json': wireLine(2), 'ai/read-whole.wire.json': wireLine(24), 'ai/read.schema.json': readGuard,
+  'ai/read.wire.json': wireLine(4), 'ai/read-whole.wire.json': wireLine(24), 'ai/read.schema.json': readGuard,
   'ai/prices.wire.json': pricesWire, 'ai/prices.schema.json': pricesGuard,
   'ai/copy.wire.json': copyWire, 'ai/copy.schema.json': copyGuard,
 };

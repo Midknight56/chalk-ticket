@@ -181,7 +181,7 @@
   "s6.useNew": "Use new lines",
   "s6.confirm": "Confirm lines",
   "s6.empty": "Nothing was read. Add lines by hand, or mark the sentences as remarks.",
-  "s6.readFailed": "The cloud could not read this note. Try again, or add lines by hand.",
+  "s6.readFailed": "This note could not be read. Try again, or add lines by hand.",
   "s6.signalLost": "Signal lost. {n} {n|sentence|sentences} not read.",
   "s6.cap": "This fitting has 40 lines. Continue in another fitting.",
   "s6.basis.additional": "more",
