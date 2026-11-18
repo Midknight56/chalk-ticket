@@ -785,7 +785,7 @@ class Core(env0: Env) {
         for ((i, part) in parts.withIndex()) {
             readsFlow.update { it + (ticketId to ReadProgress(fittingId, i + 1, parts.size, running = true, signalLostParts = lost)) }
             val prompt = KitPrompt(promptFor(ticketId, part.text, small))
-            suspend fun ask(p: KitPrompt, side: Side?) = if (small) {
+            suspend fun readChunk(p: KitPrompt, side: Side?) = if (small) {
                 router.obj(Features.READ, p, KitSchema(ReadAnswer.serializer(), "schemas/ai/read.wire.json") { ReadAnswer.firebaseAISchema() }, side)
                     .map { a -> a.lines.map { it.wire() } }
             } else {
@@ -794,8 +794,8 @@ class Core(env0: Env) {
             }
             // Spec 5c: an answer that throws on decode is asked once more. A second bad answer leaves the chunk with
             // no line, so rule R6 boxes its sentences.
-            var result = ask(prompt, force)
-            if (result is Mapped.Failed && result.kind == FailureKind.BAD_OUTPUT) result = ask(prompt, force)
+            var result = readChunk(prompt, force)
+            if (result is Mapped.Failed && result.kind == FailureKind.BAD_OUTPUT) result = readChunk(prompt, force)
             when (result) {
                 is Mapped.Ok -> {
                     fun check(wire: List<com.midknightltd.chalkticket.logic.WireLine>, side: Side) = Check.checkRead(
@@ -811,7 +811,7 @@ class Core(env0: Env) {
                         val repair = Shared.text("prompts/repair.txt").trimEnd()
                             .replace("{N}", failed.size.toString())
                             .replace("{LIST}", failed.joinToString("\n") { "- \"${it.quote}\"" })
-                        val fixed = ask(KitPrompt(prompt.text + "\n\n" + repair), side)
+                        val fixed = readChunk(KitPrompt(prompt.text + "\n\n" + repair), side)
                         if (fixed is Mapped.Ok) { side = fixed.side; checked = check(fixed.value, side) }
                     }
                     sides += side
