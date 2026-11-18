@@ -40,6 +40,21 @@ class Nav(start: Route) {
     val top: Route get() = stack.last()
     fun go(r: Route) { stack.add(r) }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+
+    /**
+     * Where the phone's own Back goes: the screen under this one, or the Queue from a tab opened on its own (Prices,
+     * More). Null on the first screens (Tour, Gate, Queue): there Back closes the app.
+     */
+    val systemBackTarget: Route?
+        get() = when {
+            stack.size > 1 -> stack[stack.lastIndex - 1]
+            top == Route.Tour || top == Route.Gate || top == Route.Queue -> null
+            else -> Route.Queue
+        }
+
+    fun systemBack() {
+        if (stack.size > 1) back() else if (systemBackTarget != null) reset(Route.Queue)
+    }
     fun reset(r: Route) {
         stack.clear()
         stack.add(r)
