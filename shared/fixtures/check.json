@@ -315,6 +315,160 @@
         }
       ],
       "dropped": 0
+    },
+    {
+      "name": "D9: the device read \"sleeves up\" as lengthen; the words settle shorten (iPhone, 17 Nov)",
+      "note": "sleeves up 1.5 both, keep buttons",
+      "garment": "jacket",
+      "answer": [
+        {
+          "part": "sleeve_hem",
+          "op": "lengthen",
+          "side": "both",
+          "amount": 1.5,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "sleeves up 1.5 both"
+        },
+        {
+          "part": "button",
+          "op": "take_in",
+          "side": "none",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "keep buttons"
+        }
+      ],
+      "expect": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "both",
+          "amount": 1.5
+        },
+        {
+          "part": "button",
+          "op": "take_in"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "D9: the cloud read \"sleeves up\" as sleeve width; a length op settles sleeve length (iPhone, 17 Nov)",
+      "note": "sleeves up 1.5 both, keep buttons",
+      "garment": "jacket",
+      "answer": [
+        {
+          "part": "sleeve_width",
+          "op": "shorten",
+          "side": "both",
+          "amount": 1.5,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "sleeves up 1.5 both"
+        }
+      ],
+      "expect": [
+        {
+          "part": "sleeve_hem",
+          "op": "shorten",
+          "side": "both",
+          "amount": 1.5
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "D9: words of two ops (take in, short) do not settle it; the model op stays for R21",
+      "note": "take in short sleeves 1 cm",
+      "garment": "shirt",
+      "answer": [
+        {
+          "part": "sleeve_width",
+          "op": "lengthen",
+          "side": "none",
+          "amount": 1,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "take in short sleeves 1 cm"
+        }
+      ],
+      "expect": [
+        {
+          "part": "sleeve_width",
+          "op": "lengthen"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "D9: a grounded op stays; only the part follows its family",
+      "note": "let down sleeves 2 cm",
+      "garment": "coat",
+      "answer": [
+        {
+          "part": "sleeve_width",
+          "op": "lengthen",
+          "side": "none",
+          "amount": 2,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "let down sleeves 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "part": "sleeve_hem",
+          "op": "lengthen"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "D9: a negation is never settled into work: \"Do not shorten\" keeps the model's cancel (g35)",
+      "note": "Do not shorten the right sleeve.",
+      "garment": "jacket",
+      "answer": [
+        {
+          "part": "sleeve_hem",
+          "op": "cancel",
+          "side": "right",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Do not shorten the right sleeve"
+        }
+      ],
+      "expect": [
+        {
+          "part": "sleeve_hem",
+          "op": "cancel",
+          "side": "right"
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "D9: a model \"other\" is left for the tailor, even when one op is named",
+      "note": "sleeves up 1.5 both",
+      "garment": "jacket",
+      "answer": [
+        {
+          "part": "sleeve_width",
+          "op": "other",
+          "side": "both",
+          "amount": 1.5,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "sleeves up 1.5 both"
+        }
+      ],
+      "expect": [
+        {
+          "part": "sleeve_width",
+          "op": "other"
+        }
+      ],
+      "dropped": 0
     }
   ]
 }
