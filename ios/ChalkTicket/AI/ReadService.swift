@@ -33,6 +33,8 @@ nonisolated final class RemoteValues: ConfigSource, @unchecked Sendable {
 @MainActor @Observable
 final class ReadService {
   static let queueKey = "chalk-ticket.readQueue"
+  /// The next chunk to read per fitting, for "Read the rest" (spec 6c step 4, web chalk-ticket.readRest).
+  static let restKey = "chalk-ticket.readRest"
   static let features = ["c1_read", "c4_read_whole", "c5_second"]
 
   struct Progress: Equatable {
@@ -54,6 +56,8 @@ final class ReadService {
   /// A new reading of a draft that already has model lines waits here until "Use new lines" (6.1).
   var proposals: [String: ReadResult] = [:]
   var errors: [String: String] = [:]
+  /// Fittings with chunks left unread, and the next chunk of each. Kept on this device so the offer survives a restart.
+  var rest: [String: Int] = [:]
   /// This service's question on the What goes up sheet, when one waits.
   var ask: Ask? { app.asks.pending.first { $0.owner == "read" } }
   /// The last failure's kind and detail, for the log and tests.
@@ -80,6 +84,7 @@ final class ReadService {
     limits = ReadLimits(guards: (try? SchemaGuard.folder(app.sharedURL.appending(path: "schemas/ai"))) ?? [:])
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)) ?? ""
     lastSent = app.defaults.data(forKey: Self.lastSentKey).flatMap { try? JSONDecoder().decode(LastSent.self, from: $0) }
+    rest = app.defaults.dictionary(forKey: Self.restKey) as? [String: Int] ?? [:]
   }
 
   /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 is the whole note
@@ -116,7 +121,17 @@ final class ReadService {
   /// No model, no signal, the cloud allowed: the read can wait for signal.
   var canQueue: Bool { who == "none" && app.shop?.deviceOnly != true && !app.signal.isOnline && cloudAllowed }
 
-  func start(_ ticketId: String, _ fittingId: String) {
+  func hasRest(_ fittingId: String) -> Bool { rest[fittingId] != nil }
+
+  /// "Read the rest": the next chunks onto the draft.
+  func readRest(_ ticketId: String, _ fittingId: String) { start(ticketId, fittingId, from: rest[fittingId] ?? 0) }
+
+  private func setRest(_ fittingId: String, _ next: Int?) {
+    rest[fittingId] = next
+    app.defaults.set(rest, forKey: Self.restKey)
+  }
+
+  func start(_ ticketId: String, _ fittingId: String, from: Int = 0) {
     guard running[fittingId] == nil, let ticket = app.ticket(ticketId),
           let f = app.fittings(ticketId).first(where: { $0.id == fittingId }), f.status == "draft",
           !(f.noteText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -124,7 +139,7 @@ final class ReadService {
     if !deviceReady && (!cloudAllowed || app.shop?.deviceOnly == true) { return }
     errors[fittingId] = nil
     app.usage.count("note_read_start")
-    running[fittingId] = Task { await run(ticket, f, deviceReady: deviceReady) }
+    running[fittingId] = Task { await run(ticket, f, deviceReady: deviceReady, from: from) }
   }
 
   func stop(_ fittingId: String) { running[fittingId]?.cancel() }
@@ -132,10 +147,11 @@ final class ReadService {
   /// Waits for the read in tests.
   func wait(_ fittingId: String) async { await running[fittingId]?.value }
 
-  private func run(_ ticket: Ticket, _ f: Fitting, deviceReady: Bool) async {
+  private func run(_ ticket: Ticket, _ f: Fitting, deviceReady: Bool, from: Int = 0) async {
     let fid = f.id
     // A new reading of a draft that already has model lines waits as a proposal (6.1); the first goes straight on.
-    let again = f.lines.contains { $0.origin != "manual" }
+    // "Read the rest" adds to this reading; only a new reading from the start waits as a proposal.
+    let again = from == 0 && f.lines.contains { $0.origin != "manual" }
     defer {
       running[fid] = nil
       progress[fid] = nil
@@ -143,12 +159,13 @@ final class ReadService {
     do {
       let earlier = app.currentState(ticket.id).lines
       let r = try await read(note: f.noteText ?? "", clauses: (f.review?.clauses ?? []).map { Clause(id: $0.id, start: $0.start, end: $0.end) },
-                             garment: ticket.garment.rawValue, earlier: earlier, deviceReady: deviceReady) { [weak self] part, of in
+                             garment: ticket.garment.rawValue, earlier: earlier, deviceReady: deviceReady, from: from) { [weak self] part, of in
         self?.progress[fid] = Progress(part: part, of: of)
       }
       // Merge onto the newest copy: the person may have added a line while the model read.
       guard !Task.isCancelled, let latest = app.fittings(ticket.id).first(where: { $0.id == fid }), latest.status == "draft" else { return }
       if again { proposals[fid] = r } else { app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp())) }
+      setRest(fid, r.next)
       app.usage.count("note_read_end")
     } catch {
       lastFailure = String(describing: error)
@@ -172,10 +189,14 @@ final class ReadService {
   }
 
   /// Reads a note: small parts on the device, or the whole note once in the cloud.
-  func read(note: String, clauses: [Clause], garment: String, earlier: [StateLine], deviceReady: Bool,
+  func read(note: String, clauses: [Clause], garment: String, earlier: [StateLine], deviceReady: Bool, from: Int = 0,
             progress: (Int, Int) -> Void) async throws -> ReadResult {
     let whole = !deviceReady
-    let chunks = whole ? Chunker.wholeChunk(note) : Chunker(app.rules).smallChunks(note)
+    let all = whole ? Chunker.wholeChunk(note) : Chunker(app.rules).smallChunks(note)
+    // Spec 6c step 4: at most chunksPerRead small chunks in one go, starting at `from`.
+    let start = whole ? 0 : min(max(0, from), all.count)
+    let chunks = Array(all[start..<min(all.count, start + app.rules.limits.chunksPerRead)])
+    let next = start + chunks.count < all.count ? start + chunks.count : nil
     let checker = Checker(app.rules)
     var lines: [Line] = []
     var dropped: [Dropped] = []
@@ -204,7 +225,7 @@ final class ReadService {
       lines += c.lines
       dropped += c.dropped
     }
-    return ReadResult(lines: lines, dropped: dropped, readBy: ModelRead.readBy(sources), models: models)
+    return ReadResult(lines: lines, dropped: dropped, readBy: ModelRead.readBy(sources), models: models, next: next)
   }
 
   private static func rows<T: ReadShape>(_ outcome: RunOutcome<T>) throws -> (lines: [ReadRow], source: AnswerSource, modelName: String?) {

@@ -10,12 +10,15 @@ public struct ReadResult: Equatable, Sendable {
   /// device, cloud or mixed.
   public var readBy: String
   public var models: [String]
+  /// The next chunk when more than `chunksPerRead` remain unread (S6 then offers "Read the rest"), else nil.
+  public var next: Int?
 
-  public init(lines: [Line], dropped: [Dropped], readBy: String, models: [String]) {
+  public init(lines: [Line], dropped: [Dropped], readBy: String, models: [String], next: Int? = nil) {
     self.lines = lines
     self.dropped = dropped
     self.readBy = readBy
     self.models = models
+    self.next = next
   }
 }
 
