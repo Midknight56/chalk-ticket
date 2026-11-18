@@ -125,6 +125,7 @@ final class AppModel {
     unsynced = loadUnsynced()
     self.account = account
     if account == nil, real { self.account = FirestoreChalkAccount() }
+    if real { linker = FirebaseAccountLinker() }
     usage = Usage(shared: sharedURL) { [weak self] in self?.shop?.shareUsage ?? true }
     read = ReadService(app: self)
     copy = CopyService(app: self)

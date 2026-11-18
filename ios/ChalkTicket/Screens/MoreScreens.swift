@@ -1,3 +1,4 @@
+import AuthenticationServices
 import ChalkLogic
 import SwiftUI
 import UniformTypeIdentifiers
@@ -68,6 +69,8 @@ struct SettingsScreen: View {
   @State private var opened: (data: Data, result: BackupOpen)?
   @State private var message: String?
   @State private var askClear = false
+  @State private var askSignOut = false
+  @State private var appleNonce = ""
 
   var body: some View {
     if let shop = app.shop {
@@ -97,6 +100,7 @@ struct SettingsScreen: View {
           Text(T("s15.whatGoesUp.text")).font(.subheadline)
           NavigationLink(T("s15.showLast"), value: MoreScreen.Page.sent)
         } header: { header(T("s15.whatGoesUp")) }
+        accountSection
         Section {
           NavigationLink(T("s15.customers"), value: MoreScreen.Page.customers)
           Toggle(T("s15.backupCustomers"), isOn: $includeCustomers)
@@ -209,6 +213,60 @@ struct SettingsScreen: View {
       .navigationBarTitleDisplayMode(.inline)
     }
     .presentationDetents([.medium])
+  }
+
+  /// S15 Account (spec C 16.A8, 16.A13, line 273; Android ScreensMore.kt): Link this shop with Google, or Sign in with
+  /// Apple on iPhone, Use an existing shop, the "This account has a shop" choice, and Sign out.
+  @ViewBuilder private var accountSection: some View {
+    let flow = app.link
+    let online = app.signal.isOnline
+    let busy = flow.view == .busy
+    Section {
+      if let e = app.linkedEmail, let at = e.firstIndex(of: "@") {
+        Text("\(e.prefix(1))…\(e[at...])").accessibilityIdentifier("s15:linked")
+      }
+      if app.linkedEmail == nil && app.linker != nil {
+        Button(online ? T("s15.link") : T("common.needsSignal")) { Task { await flow.link() } }
+          .disabled(!online || busy).accessibilityIdentifier("s15:link")
+        Button(T("s15.useExisting")) { Task { await flow.useExisting() } }.disabled(!online || busy)
+        SignInWithAppleButton(.signIn) { request in
+          appleNonce = AppleNonce.make()
+          request.requestedScopes = []
+          request.nonce = AppleNonce.sha256(appleNonce)
+        } onCompletion: { result in
+          let answer = AppleAnswer.from(result, nonce: appleNonce)
+          Task { await flow.linkApple(answer) }
+        }
+        .signInWithAppleButtonStyle(.black)
+        .frame(height: 44)
+        .disabled(!online || busy)
+        .accessibilityIdentifier("s15:apple")
+      }
+      switch flow.view {
+      case .failed: Notice(text: T("s15.linkFailed"), error: true).accessibilityIdentifier("link:failed")
+      case .openFailed: Notice(text: T("s21.openFailed"), error: true).accessibilityIdentifier("link:openFailed")
+      case .inUse:
+        Text(T("s21.hasShop"))
+        Button(T("s21.openIt")) { Task { await flow.openIt() } }.disabled(!online).accessibilityIdentifier("link:openIt")
+        Button(T("s21.move")) { flow.move() }.accessibilityIdentifier("link:move")
+      case let .movePreview(n):
+        Text(T("s21.movePreview", ["n": "\(n)"]))
+        Button(T("s21.move")) { Task { await flow.confirmMove() } }.disabled(!online).accessibilityIdentifier("link:confirmMove")
+        Button(T("common.cancel")) { flow.keep() }
+      case .done: Text(T("common.done")).accessibilityIdentifier("link:done")
+      case .idle, .busy: EmptyView()
+      }
+      if app.signedIn {
+        Button(T("s15.signOut")) {
+          if app.signOutAsks { askSignOut = true } else { Task { await app.signOut() } }
+        }
+        .accessibilityIdentifier("s15:signOut")
+      }
+    } header: { header(T("s15.account")) }
+    .alert(T("s15.signOutAsk"), isPresented: $askSignOut) {
+      Button(T("s15.keepAndSignOut")) { Task { await app.signOut() } }
+      Button(T("s15.stay"), role: .cancel) {}
+    }
   }
 
   private func header(_ text: String) -> some View {
