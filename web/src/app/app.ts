@@ -11,7 +11,8 @@ export type ModelChip = { kind: 'ready' } | { kind: 'downloading'; pct?: number 
 export type GateView =
   | { kind: 'ready' } | { kind: 'canDownload' } | { kind: 'downloading'; pct?: number }
   | { kind: 'missing'; reason: 'noApi' | 'hardware' } | { kind: 'error' };
-export type SyncChip = { kind: 'allSaved' } | { kind: 'waiting'; n: number } | { kind: 'notYet' };
+/** busy: the account refused a write for its service quota (spec 16.A15); the record waits on the device. */
+export type SyncChip = { kind: 'allSaved' } | { kind: 'waiting'; n: number } | { kind: 'notYet' } | { kind: 'busy' };
 
 /** The model calls, set up after start (section 5). Null until then: the app works by hand. */
 export interface AiHooks {

@@ -65,6 +65,12 @@ export function Root() {
       <Nav path={path} />
       <main class="main">
         {a.repo.saveFailed() && <div class="band err no-print" role="alert"><p>{t('err.notSaved')}</p></div>}
+        {a.sync.value.kind === 'busy' && (
+          <div class="band err no-print" role="alert" data-testid="sync-busy">
+            <p>{t('err.serviceQuota')}</p>
+            <button type="button" class="btn" onClick={() => a.go('/settings')}>{t('s15.backup')}</button>
+          </div>
+        )}
         {a.repo.storageFull() && (
           <div class="band err no-print" role="alert">
             <p>{t('err.storage')}</p>

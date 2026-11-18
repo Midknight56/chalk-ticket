@@ -95,4 +95,26 @@ class StorageFullTest : AndroidPathKit() {
         btn("common.save")
         waitFor("the editor closes once saved") { !has("editCustomer") }
     }
+
+    /** Spec 16.A15 "Service quota": "Account sync is busy. Work is saved on this device." The record keeps waiting. */
+    @Test fun aBusyAccountSaysSoAndKeepsTheRecordWaiting() {
+        val w = DebugWorld(
+            CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            FakeDeviceControl(DeviceStatus.AVAILABLE), FakeWorld(deviceAvailable = true), signedIn = true,
+        ).also { cur = it }
+        w.account.quotaBusy = true // before the shop exists, so no background sync can send it first
+        Seed.shop(w.core)
+        rule.setContent { ChalkApp(w.core, Route.Queue) }
+        rule.waitForIdle()
+        kotlinx.coroutines.runBlocking { w.core.syncNow() }
+        assertTrue(w.core.syncBusy.value, "busy")
+        assertTrue("shop" in w.core.workspace.value.unsynced, "the shop still waits on the device")
+        waitFor("the band says busy") { has("sync-busy") && rule.onAllNodesWithText(S("err.serviceQuota"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithText(S("s15.backup"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), "the export stays open")
+        w.account.quotaBusy = false
+        kotlinx.coroutines.runBlocking { w.core.syncNow() }
+        assertFalse(w.core.syncBusy.value, "not busy once a write goes through")
+        assertFalse("shop" in w.core.workspace.value.unsynced, "sent")
+        waitFor("the band goes") { !has("sync-busy") }
+    }
 }

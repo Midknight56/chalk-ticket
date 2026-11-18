@@ -378,6 +378,9 @@ class Core(env0: Env) {
     private val problemsFlow = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     /** Records the schema guard refused, by record key. They stay on the device and out of the account. */
     val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
+    private val busyFlow = MutableStateFlow(false)
+    /** The account refused a write for its service quota (spec 16.A15): work waits on the device until a write goes. */
+    val syncBusy: StateFlow<Boolean> = busyFlow.asStateFlow()
 
     /** True while Delete my data runs: no sync and no usage counts go up, as web stops its writer first. */
     @Volatile internal var deleting = false
@@ -388,16 +391,19 @@ class Core(env0: Env) {
         val w = ws.value
         val done = mutableSetOf<String>()
         val problems = mutableMapOf<String, List<String>>()
+        var busy: Boolean? = null // null: no write was tried this pass
         // Parents before children: shop, tickets, then fittings, versions and prices.
         val order = listOf("shop", "ticket", "fitting", "version", "price")
         for (key in w.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) }) {
             when (val r = cloudRecord(signed.uid, key, w)) {
                 null -> done += key
                 is CloudRecord.Bad -> problems[key] = r.problems
-                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) done += key
+                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) { done += key; if (busy == null) busy = false }
+                    else if (env.account.lastWriteBusy) busy = true
             }
         }
         problemsFlow.value = problems
+        busy?.let { busyFlow.value = it }
         flushUsage(shopSent = w.shop != null && ("shop" !in w.unsynced || "shop" in done))
         if (done.isNotEmpty()) synchronized(wsLock) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)
