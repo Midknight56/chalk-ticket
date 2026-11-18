@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.midknightltd.chalkticket.ui.Faces.load(assets) // Zilla Slab, Inter, IBM Plex Mono from shared/fonts
         val core = DebugHook.core(this, lifecycleScope) ?: realCore()
         setContent { ChalkApp(core) }
     }
