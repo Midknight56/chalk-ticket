@@ -29,6 +29,8 @@ export interface AiHooks {
   queuePrices?(text: string): void;
   /** Rows a queued list found after signal returned, taken once by S13. */
   takeFoundPrices?(): import('../ai/prices').PriceImport | null;
+  /** C7: the customer copy explanation in Spanish or French (S18). */
+  makeCopy?(sentences: string[], lang: 'es' | 'fr'): Promise<import('../ai/copy').CopyResult>;
   /** "Get the model": starts the download on this tap (S0). */
   download(): void;
 }

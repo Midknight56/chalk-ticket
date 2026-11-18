@@ -4,6 +4,7 @@ import { HybridError, type KitConfig, type ModelGate, type Router } from '@kit/i
 import { sentenceFor } from '@shared/logic/sentences';
 import { readNote, mergeRead, secondRead } from './read';
 import { importPriceList, type PriceImport } from './prices';
+import { makeCopy } from './copy';
 import { mask } from '@shared/logic/mask';
 import { currencyDigits } from '@shared/logic/price';
 import type { AiHooks, App } from '../app/app';
@@ -94,6 +95,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
 
   const hooks: Hooks = {
     readPrices, queuePrices,
+    makeCopy: (sentences, lang) => makeCopy(router, sentences, lang, {
+      deviceOnly: !!app.repo.shop()?.deviceOnly || !app.cloudAllowed.value, deviceReady: gate.current().kind === 'available',
+    }),
     takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
     startRead(tid, fid) { void run(tid, fid); },
