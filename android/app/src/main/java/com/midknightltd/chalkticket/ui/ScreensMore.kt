@@ -548,6 +548,12 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
     var result by remember { mutableStateOf<CopyResult?>(null) }
     var loading by remember { mutableStateOf(false) }
     val english = core.sheetLines(id)
+    // The tailor's choice for a shortened line, as web's copy.ts: "cut" or "turned up", nothing before a choice.
+    fun cutWarning(key: String): String? = when (t.cutChoices.firstOrNull { it.key == key }?.choice) {
+        "cut" -> S("fixed.cut")
+        "turn_up" -> S("fixed.turn_up")
+        else -> null
+    }
     val approved = w.versionsOf(id).isNotEmpty() && t.state != "fitted"
     LaunchedEffect(lang) {
         result = null
@@ -562,8 +568,8 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
         appendLine("${S("fixed.ready")} ${dayText(t.dueDate)}")
         if (!approved) appendLine(S("fixed.notApproved"))
         val r = result
-        val lines = if (lang != "en" && r is CopyResult.Ready) r.sentences else english.map { it.sentence }
-        lines.forEach { appendLine(it) }
+        if (lang != "en" && r is CopyResult.Ready) r.sentences.forEach { appendLine(it) }
+        else english.forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
     }
     Screen(S("s18.title"), barState(core, nav), onBack = { nav.back() }, tag = "S18",
         footer = {
@@ -582,7 +588,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             val r = result
             val name = S("lang.$lang")
             when {
-                lang == "en" -> english.forEach { l -> Text(l.sentence, style = Type.body); if (l.isShorten) Text(S("fixed.cut"), style = Type.small.copy(color = Tokens.pinRed)) }
+                lang == "en" -> english.forEach { l -> Text(l.sentence, style = Type.body); cutWarning(l.key)?.let { Text(it, style = Type.small.copy(color = Tokens.pinRed)) } }
                 loading -> Text(S("s18.writing", "language" to name), style = Type.body, modifier = Modifier.testTag("s18:writing"))
                 r is CopyResult.Ready -> {
                     SourceChip(if (r.side == Side.DEVICE) AnswerSide.DEVICE else AnswerSide.CLOUD)
