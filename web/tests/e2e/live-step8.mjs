@@ -2,19 +2,31 @@
 // cloud model (headless Chromium has no device model). Fitting 1 is read, its pins answered, confirmed and approved;
 // fitting 2 "Waist now 1 in total." must show the unit change pin and "Check what should be done.".
 // Headless, muted, port 4175. Prints lines and pins, never a token. Pictures go to the scratch folder in SHOTS.
+// BASE=<url> runs the same steps on a deployed build (a Hosting preview) through the kit's headless chrome_side
+// with a fresh profile, and also waits for the sync chip to read All saved.
 import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { holdIfGameUp } from '../../../tools/gates/_common.mjs';
+import { startSideChrome } from '../../../tools/gates/chrome_side.mjs';
 
 holdIfGameUp('live-step8'); // opens a browser: not while a game is up (exit 3)
 
 const PORT = 4175;
 const SHOTS = process.env.SHOTS;
-const vite = spawn(`npx --no-install vite --port ${PORT} --strictPort --host 127.0.0.1`, { shell: true, stdio: 'ignore' });
-const stop = () => { try { spawnSync(`taskkill /pid ${vite.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } };
+const REMOTE = process.env.BASE?.replace(/\/$/, '');
+const BASE = REMOTE ?? `http://127.0.0.1:${PORT}`;
+const vite = REMOTE ? null : spawn(`npx --no-install vite --port ${PORT} --strictPort --host 127.0.0.1`, { shell: true, stdio: 'ignore' });
+const side = REMOTE ? await startSideChrome({ profile: mkdtempSync(join(tmpdir(), 'chalk-step8-')), port: 4176, width: 1280, height: 900, name: 'live-step8' }) : null;
+const stop = async () => {
+  if (vite) { try { spawnSync(`taskkill /pid ${vite.pid} /T /F`, { shell: true, stdio: 'ignore' }); } catch { /* gone */ } }
+  if (side) await side.stop();
+};
 const mask = (s) => s.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<masked>').slice(0, 300);
 let page;
+const notes = [];
 const shot = async (n) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${n}.png`), fullPage: true }); };
 const send = async () => {
   await page.getByRole('dialog', { name: 'What goes up' }).waitFor({ timeout: 20000 });
@@ -28,12 +40,18 @@ const pins = async () => (await page.locator('main').innerText()).split('\n').ma
   .filter((s) => /^Last time:|Check what should be done\.|On purpose\?|Not all of this was read\.|Which side\?/.test(s));
 
 try {
-  for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}`)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); }
-  const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
-  page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  const notes = [];
-  page.on('console', (m) => { if (m.type() === 'error') notes.push(mask(m.text())); });
-  await page.goto(`http://127.0.0.1:${PORT}/`);
+  for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); }
+  let browser;
+  if (side) {
+    for (let i = 0; i < 20 && !browser; i++) { try { browser = await chromium.connectOverCDP(side.cdp); } catch { await new Promise((r) => setTimeout(r, 500)); } }
+    const ctx = browser.contexts()[0];
+    page = ctx.pages()[0] ?? await ctx.newPage();
+  } else {
+    browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
+    page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  }
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') notes.push(mask(m.text())); });
+  await page.goto(`${BASE}/`);
   await page.getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('button', { name: 'cm', exact: true }).click();
   await page.getByRole('button', { name: 'Start' }).click();
@@ -71,7 +89,7 @@ try {
 
   // Step 8: the second fitting.
   const tid = /#\/t\/([^/]+)/.exec(page.url())?.[1];
-  await page.goto(`http://127.0.0.1:${PORT}/#/t/${tid}`);
+  await page.goto(`${BASE}/#/t/${tid}`);
   await page.getByRole('button', { name: 'New fitting' }).click();
   await page.getByRole('textbox', { name: 'Fitting 2' }).fill('Waist now 1 in total.');
   await page.getByRole('button', { name: 'Read note' }).click();
@@ -84,11 +102,15 @@ try {
   const unit = p2.some((s) => /^Last time: 2 cm\. Now: 1 in/.test(s));
   const check = p2.includes('Check what should be done.');
   console.log(`STEP 8: unit change pin ${unit ? 'yes' : 'NO'}, check pin ${check ? 'yes' : 'NO'}`);
+  const chip = page.getByTestId('sync-chip');
+  const saved = await chip.filter({ hasText: /^All saved$/ }).waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  console.log('sync chip:', await chip.innerText());
   console.log('console errors:', notes.length ? notes.slice(0, 5) : 'none');
   await browser.close();
-  if (!unit || !check) process.exitCode = 1;
+  if (!unit || !check || !saved) process.exitCode = 1;
 } catch (e) {
-  console.log('FAILED', e.message);
+  console.log('FAILED', e.message.split('\n')[0]);
+  console.log('console errors:', notes.slice(0, 8));
   await shot('live-failed').catch(() => undefined);
   process.exitCode = 1;
-} finally { stop(); }
+} finally { await stop(); }
