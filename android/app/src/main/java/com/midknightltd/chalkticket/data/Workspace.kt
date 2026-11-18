@@ -82,8 +82,11 @@ class FileStore(private val dir: File) : DeviceStore {
 /** For tests and captures: keeps everything in memory. */
 class MemoryStore(var workspace: Workspace = Workspace(), var customers: CustomerBook = CustomerBook(), var failWrites: Boolean = false) : DeviceStore {
     override fun loadWorkspace() = workspace
+    /** Tests only: runs before each workspace write, to hold a write at a chosen moment. */
+    var onSave: ((Workspace) -> Unit)? = null
     override fun saveWorkspace(w: Workspace) {
         check(!failWrites) { "write failed" }
+        onSave?.invoke(w)
         workspace = w
     }
     override fun loadCustomers() = customers
