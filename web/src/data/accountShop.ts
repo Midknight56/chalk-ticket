@@ -57,6 +57,25 @@ export function localTree(repo: Repo): ShopTree {
   };
 }
 
+/** How "Search all tickets" reads the account: its tickets, then the fittings and versions of a ticket. */
+export interface AccountReader {
+  tickets(): Promise<Ticket[]>;
+  fittings(ticketId: string): Promise<FittingRec[]>;
+  versions(ticketId: string): Promise<VersionRec[]>;
+}
+
+/** "Search all tickets" with signal: adds the account's tickets that match and are not on this device. Returns the count. */
+export async function addMissing(repo: Repo, search: string, read: AccountReader): Promise<number> {
+  const q = search.trim().toLowerCase();
+  if (!q) return 0;
+  const found = (await read.tickets()).filter((t) => !repo.ticket(t.id)
+    && (t.number.toLowerCase().includes(q) || t.label.toLowerCase().includes(q) || t.garment.includes(q)));
+  const tree: ShopTree = { shop: null, tickets: found, fittings: {}, versions: {}, priceRows: [] };
+  for (const t of found) { tree.fittings[t.id] = await read.fittings(t.id); tree.versions[t.id] = await read.versions(t.id); }
+  await addTree(repo, tree);
+  return found.filter((t) => repo.ticket(t.id)).length;
+}
+
 /** Adds the tree's records the device does not have; a ticket summary in both takes the account's copy. */
 async function addTree(repo: Repo, tree: ShopTree) {
   const keep = async (f: () => Promise<void>) => { try { await f(); } catch { /* a record the store refuses stays out */ } };

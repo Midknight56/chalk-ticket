@@ -134,6 +134,11 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                 <button type="button" class="btn" onClick={() => ai?.stop(fid)}>{t('s6.stop')}</button></div>
             )}
             {readNothing && <p class="notice">{t('s6.empty')}</p>}
+            {!locked && !progress && ai?.rest?.(fid) && (
+              <div class="notice row end" role="status">
+                <button type="button" class="btn main" onClick={() => ai.readRest?.(id, fid)}>{t('s6.readRest')}</button>
+              </div>
+            )}
             {!locked && ai?.proposal?.(fid) && (
               <div class="notice row end" role="status" data-testid="new-lines">
                 <button type="button" class="btn main" onClick={() => void ai.useNew?.(id, fid)}>{t('s6.useNew')}</button>

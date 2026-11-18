@@ -7,6 +7,7 @@ import { smallChunks, wholeChunk } from '@shared/logic/chunk';
 import { checkRead, type Dropped, type WireLine } from '@shared/logic/check';
 import type { Clause, Garment, Line } from '@shared/logic/types';
 import readTxt from '@shared/prompts/read.txt?raw';
+import limits from '@shared/rules/limits.json';
 import type { FittingRec, SecondReaderRec } from '../data/types';
 
 export const FEATURES: FeatureSpec[] = [
@@ -36,12 +37,22 @@ export interface ReadInput {
   signal?: AbortSignal;
   /** The person already said yes on the What goes up sheet (a queued read). */
   consentGiven?: boolean;
+  /** "Read the rest": the first small chunk to read (spec 6c step 4). */
+  from?: number;
 }
-export interface ReadResult { lines: Line[]; dropped: Dropped[]; readBy: 'device' | 'cloud' | 'mixed'; models: string[] }
+export interface ReadResult {
+  lines: Line[]; dropped: Dropped[]; readBy: 'device' | 'cloud' | 'mixed'; models: string[];
+  /** The next chunk when more than 12 remain unread (S6 then offers "Read the rest"), else null. */
+  next: number | null;
+}
 
 export async function readNote(router: Router, i: ReadInput): Promise<ReadResult> {
   const whole = !i.deviceReady;
-  const chunks = whole ? wholeChunk(i.note) : smallChunks(i.note);
+  const all = whole ? wholeChunk(i.note) : smallChunks(i.note);
+  // Spec 6c step 4: at most 12 chunks in one go; the whole shape is one chunk.
+  const from = whole ? 0 : Math.min(Math.max(0, i.from ?? 0), all.length);
+  const chunks = all.slice(from, from + limits.chunksPerRead);
+  const next = from + chunks.length < all.length ? from + chunks.length : null;
   const lines: Line[] = [];
   const dropped: Dropped[] = [];
   const sources = new Set<'device' | 'cloud'>();
@@ -60,7 +71,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
     dropped.push(...c.dropped);
   }
   const readBy = sources.size === 2 ? 'mixed' : sources.has('device') ? 'device' : 'cloud';
-  return { lines, dropped, readBy, models: [...models] };
+  return { lines, dropped, readBy, models: [...models], next };
 }
 
 /** The read goes onto the draft: lines added, each clause it covers linked, dropped quotes kept for the sheet. */

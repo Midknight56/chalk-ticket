@@ -1,6 +1,6 @@
 // The running app: the device store, the actions, and the few live values every screen reads.
 import type { LinkFlow } from '../data/accountShop';
-import { signal, type Signal } from '@preact/signals';
+import { effect, signal, type Signal } from '@preact/signals';
 import type { Repo } from '../data/repo';
 import type { LocalCache } from '@kit/index';
 import type { Work } from '../data/work';
@@ -19,6 +19,10 @@ export interface AiHooks {
   startRead(ticketId: string, fittingId: string): void;
   /** Saves a read job that runs when signal returns. */
   queueRead(ticketId: string, fittingId: string): Promise<void>;
+  /** True when the last read stopped at 12 chunks and more remain (S6 "Read the rest", spec 6c step 4). */
+  rest?(fittingId: string): boolean;
+  /** Reads the next 12 chunks onto the draft. */
+  readRest?(ticketId: string, fittingId: string): void;
   /** The reading in progress, if any, for S6. */
   progress(fittingId: string): { part: number; of: number } | null;
   stop(fittingId: string): void;
@@ -54,6 +58,12 @@ export interface App {
   /** Cloud steps offered here (Remote Config cloud_enabled for this region). */
   cloudAllowed: Signal<boolean>;
   ai: Signal<AiHooks | null>;
+  /** "Search all tickets" with signal: adds the account's matching tickets this device lacks. Set once Firebase starts. */
+  searchAccount?: (search: string) => Promise<void>;
+  /** Versions approved with no signal, not yet checked against other devices (16.A9 step 7). This browser only. */
+  offlineApprovals: Signal<string[]>;
+  /** After an approval: remembers it when there is no signal now. */
+  noteApproval(versionId: string): void;
   gate: Signal<GateView>;
   /** Google link and "Use an existing shop" (16.A8). Null until Firebase starts. */
   /** Link Google and the "This account has a shop" choice; null with no Firebase in the build. */
@@ -78,6 +88,11 @@ export interface App {
 
 let app: App | null = null;
 
+const OFFLINE_KEY = 'chalk-ticket.offlineApprovals';
+function readOffline(win: Window): string[] {
+  try { const v = JSON.parse(win.localStorage.getItem(OFFLINE_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
+
 export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Window } = {}): App {
   const win = o.win ?? window;
   const read = () => win.location.hash.replace(/^#/, '') || '/';
@@ -93,6 +108,12 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     sync: signal<SyncChip>({ kind: 'notYet' }),
     cloudAllowed: signal(false),
     ai: signal<AiHooks | null>(null),
+    offlineApprovals: signal<string[]>(readOffline(win)),
+    noteApproval(versionId) {
+      if (a.online.value) return;
+      a.offlineApprovals.value = [...a.offlineApprovals.value, versionId];
+      try { win.localStorage.setItem(OFFLINE_KEY, JSON.stringify(a.offlineApprovals.value)); } catch { /* storage off: the line lasts this visit */ }
+    },
     gate: signal<GateView>({ kind: 'missing', reason: 'noApi' }),
     link: signal<LinkFlow | null>(null),
     account: signal<{ email: string | null } | null>(null),
@@ -113,6 +134,12 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
       route.value = to;
     },
   };
+  // Once this device has saved everything to the account with signal, its offline approvals have been checked.
+  effect(() => {
+    if (!a.online.value || a.sync.value.kind !== 'allSaved' || a.offlineApprovals.peek().length === 0) return;
+    a.offlineApprovals.value = [];
+    try { win.localStorage.removeItem(OFFLINE_KEY); } catch { /* storage off */ }
+  });
   win.addEventListener('online', () => { a.online.value = true; });
   win.addEventListener('offline', () => { a.online.value = false; });
   app?.usage.stop();
