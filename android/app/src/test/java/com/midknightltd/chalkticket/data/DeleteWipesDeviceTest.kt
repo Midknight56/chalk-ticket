@@ -51,12 +51,14 @@ class DeleteWipesDeviceTest {
         val local = ctx.noBackupFilesDir
         val prefs = PrefsKeyValueStore(ctx)
         prefs.putString("device.id", "install-1")
+        var cacheCleared = 0
         val core = Core(Env(
             store = FileStore(local), account = e.account, engine = e.engine, deviceControl = e.deviceControl, prefs = prefs,
             signal = e.signal, configValue = e.configValue, refreshConfig = e.refreshConfig,
             ledgerStore = FileLedgerStore(File(local, "local/ledger.json")), jobStore = FileJobStore(File(local, "local/jobs.json")),
             clock = e.clock, deviceId = "install-1", scope = e.scope, today = e.today,
             wipeDevice = { DeviceWipe.run(ctx) },
+            localCache = com.midknightltd.hybridkit.core.LocalCache { cacheCleared++ },
         ))
         dbg.scope.launch { core.sheet.collect { it?.answer?.complete(Decision.SEND) } }
         core.start()
@@ -75,5 +77,6 @@ class DeleteWipesDeviceTest {
 
         assertTrue(core.deleteMyData())
         assertEquals(emptyList(), leftovers(), "what Delete my data left on the device")
+        assertEquals(1, cacheCleared, "the Firestore offline cache is cleared")
     }
 }

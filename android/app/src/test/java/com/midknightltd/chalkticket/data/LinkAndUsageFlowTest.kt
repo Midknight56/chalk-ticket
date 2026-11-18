@@ -72,6 +72,6 @@ class LinkAndUsageFlowTest {
 
 /** A usage count, waiting or already sent: startShop starts a background sync that may send the counts first. */
 internal fun counted(w: com.midknightltd.chalkticket.debug.DebugWorld, name: String): Int? {
-    val n = (w.core.usage.pending()[name] ?: 0) + w.account.counts.values.sumOf { it[name] ?: 0 }
+    val n = kotlinx.coroutines.runBlocking { w.core.usage.settled { (w.core.usage.pending()[name] ?: 0) + w.account.counts.values.sumOf { it[name] ?: 0 } } }
     return n.takeIf { it > 0 }
 }

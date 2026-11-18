@@ -9,18 +9,12 @@ import java.io.File
  * consent receipts, install id, delete receipt). Delete my data runs it last. False when something could not go.
  */
 object DeviceWipe {
-    /** The key-value file the kit's PrefsKeyValueStore uses (MainActivity builds it with the default name). */
-    const val PREFS = "hybrid_kit"
-
     fun folders(context: Context): List<File> = listOf(
         File(context.noBackupFilesDir, "local"),
         File(context.noBackupFilesDir, "archive"),
         File(context.cacheDir, "tickets"),
     )
 
-    fun run(context: Context): Boolean {
-        val files = folders(context).all { !it.exists() || it.deleteRecursively() }
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
-        return files && prefs
-    }
+    /** The key-value file is the kit's (deleteDeviceData clears it); this removes the app's folders. */
+    fun run(context: Context): Boolean = folders(context).all { !it.exists() || it.deleteRecursively() }
 }

@@ -126,6 +126,9 @@ fun PricesScreen(core: Core, nav: Nav) {
     var edit by remember { mutableStateOf<PriceRowRec?>(null) }
     var paste by rememberSaveable { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<List<FoundPrice>?>(null) }
+    // A list that waited for signal and has now been read: its rows wait here for review.
+    val waitingRows by core.queuedPrices.collectAsState()
+    LaunchedEffect(waitingRows) { waitingRows?.let { found = it.rows; core.queuedPrices.value = null } }
     var loading by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var askRemove by remember { mutableStateOf<String?>(null) }

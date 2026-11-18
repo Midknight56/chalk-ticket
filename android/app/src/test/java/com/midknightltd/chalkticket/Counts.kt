@@ -8,6 +8,6 @@ import kotlin.test.assertEquals
  * that drives the real act; EventsPathsTest reads the test files and fails on a name with none.
  */
 fun assertCounted(w: DebugWorld, name: String, n: Int = 1) {
-    val got = (w.core.usage.pending()[name] ?: 0) + w.account.counts.values.sumOf { it[name] ?: 0 }
+    val got = kotlinx.coroutines.runBlocking { w.core.usage.settled { (w.core.usage.pending()[name] ?: 0) + w.account.counts.values.sumOf { it[name] ?: 0 } } }
     assertEquals(n, got, "usage count $name")
 }

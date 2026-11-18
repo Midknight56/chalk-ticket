@@ -61,12 +61,13 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
         if (acceptWrites) log += Logged("delete", path, null)
         return acceptWrites
     }
-    val counts = mutableMapOf<String, MutableMap<String, Int>>()
+    /** Read from the test thread while a background sync writes: safe across threads. */
+    val counts: MutableMap<String, MutableMap<String, Int>> = java.util.concurrent.ConcurrentHashMap()
     override suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean {
         if (!acceptWrites) return false
         log += Logged("merge", path, countFields(month, incs))
-        val m = counts.getOrPut(path) { mutableMapOf() }
-        for ((k, n) in incs) m[k] = (m[k] ?: 0) + n
+        val m = counts.getOrPut(path) { java.util.concurrent.ConcurrentHashMap() }
+        for ((k, n) in incs) m.merge(k, n, Int::plus)
         return true
     }
     override suspend fun listIds(collection: String): List<String>? {

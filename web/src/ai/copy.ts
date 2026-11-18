@@ -13,7 +13,7 @@ const LANGUAGE: Record<CopyLang, string> = { es: 'Spanish', fr: 'French' };
 
 export function copyPrompt(sentences: string[], lang: CopyLang): string {
   const numbered = sentences.map((s, i) => `${i + 1}. ${s}`).join('\n');
-  return copyTxt.replace('{LANGUAGE}', () => LANGUAGE[lang]).replace('{NUMBERED}', () => numbered);
+  return copyTxt.replaceAll('{LANGUAGE}', () => LANGUAGE[lang]).replace('{NUMBERED}', () => numbered);
 }
 
 export type CopyResult = { status: 'ok'; sentences: string[]; device: boolean } | { status: 'failed' } | { status: 'needsSignal' };
@@ -29,7 +29,8 @@ export async function makeCopy(router: Router, sentences: string[], lang: CopyLa
     const chunk = rest.slice(0, device ? 1 : 6);
     const r = await router.runChecked<{ sentences: string[] }>('c7_copy', { prompt: copyPrompt(chunk, lang) }, {
       check: (v) => { const c = checkCopy(chunk, v?.sentences ?? []); return c.ok ? { ok: true } : { ok: false, reason: c.reason }; },
-      opts: { ...(device ? { mode: 'ONLY_ON_DEVICE' as const } : { deviceAfterCloud: false }), ...(o.consentGiven ? { consentGiven: true } : {}) },
+      // The device model answers in the copy's language (Chrome expectedOutputs); the prompt also says it for the cloud.
+      opts: { outputLanguage: lang, ...(device ? { mode: 'ONLY_ON_DEVICE' as const } : { deviceAfterCloud: false }), ...(o.consentGiven ? { consentGiven: true } : {}) },
     });
     if (r.ok) {
       out.push(...r.value!.sentences);

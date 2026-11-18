@@ -2,6 +2,7 @@
 import type { LinkFlow } from '../data/accountShop';
 import { signal, type Signal } from '@preact/signals';
 import type { Repo } from '../data/repo';
+import type { LocalCache } from '@kit/index';
 import type { Work } from '../data/work';
 import { createUsage, type Usage } from '../data/usage';
 
@@ -125,9 +126,9 @@ export const STORAGE_PREFIX = 'chalk-ticket';
 /**
  * Delete my data, the device part: every record (IndexedDB), then every key of the app in local storage (the waiting
  * read and price list, the payload log and "do not ask" ticks, the ledger, archives, the delete receipt). Keys of
- * other apps on the same site stay.
+ * other apps on the same site stay. Then the kit's Firestore offline cache, when a cloud build passes it.
  */
-export async function wipeThisDevice(repo: Pick<Repo, 'clear'>, storage: Storage | undefined = globalThis.localStorage): Promise<void> {
+export async function wipeThisDevice(repo: Pick<Repo, 'clear'>, storage: Storage | undefined = globalThis.localStorage, cache?: LocalCache): Promise<void> {
   await repo.clear();
   if (!storage) return;
   const mine: string[] = [];
@@ -136,6 +137,7 @@ export async function wipeThisDevice(repo: Pick<Repo, 'clear'>, storage: Storage
     if (k && k.startsWith(STORAGE_PREFIX)) mine.push(k);
   }
   for (const k of mine) storage.removeItem(k);
+  if (cache) await cache.clearLocalCache();
 }
 
 /** Delete my data, counted (4h): start, then end once every step finished, or fail. Firebase builds pass their steps. */

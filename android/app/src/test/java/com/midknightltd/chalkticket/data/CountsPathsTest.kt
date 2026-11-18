@@ -58,7 +58,7 @@ class CountsPathsTest {
         throw AssertionError("timed out waiting for $what")
     }
 
-    private fun counted(w: DebugWorld, name: String) = (w.core.usage.pending()[name] ?: 0) + w.account.counts.values.sumOf { it[name] ?: 0 }
+    private fun counted(w: DebugWorld, name: String) = kotlinx.coroutines.runBlocking { w.core.usage.settled { (w.core.usage.pending()[name] ?: 0) + w.account.counts.values.sumOf { it[name] ?: 0 } } }
 
     private fun line(core: Core, id: String, fid: String, part: Part, op: Op, side: Side, cm: Long, q: String, start: Int) =
         core.upsertLine(id, fid, Line(

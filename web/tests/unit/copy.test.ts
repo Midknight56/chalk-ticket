@@ -24,6 +24,20 @@ const ES = (xs: string[]) => xs.map((s) => s.replace('Shorten the left leg hem b
 const say = (xs: string[]) => JSON.stringify({ sentences: xs });
 
 describe('C7 customer copy', () => {
+  it('says the answer language in the prompt, since Android and iPhone device models have no language setting', () => {
+    for (const [lang, word] of [['es', 'Spanish'], ['fr', 'French']] as const) {
+      const p = copyPrompt(['A 2 cm.'], lang);
+      expect(p).toContain(`You MUST respond in ${word}.`);
+      expect(p).not.toContain('{LANGUAGE}');
+    }
+  });
+  it('asks the Chrome device model for the answer language (expectedOutputs)', async () => {
+    const { backend, router } = await rig('available');
+    backend.answer('1. Shorten the left leg hem by 1 cm.', [{ text: say(ES(EN.slice(0, 1))), source: 'device' }]);
+    await makeCopy(router, EN.slice(0, 1), 'fr', { deviceOnly: true, deviceReady: true });
+    expect(backend.calls.length).toBeGreaterThan(0);
+    expect(backend.calls.map((c) => c.outputLanguage)).toEqual(backend.calls.map(() => 'fr'));
+  });
   it('numbers the sentences and names the language', () => {
     const p = copyPrompt(['A 2 cm.', 'B $5.'], 'es');
     expect(p).toContain('Translate each sentence into Spanish.');

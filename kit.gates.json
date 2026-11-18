@@ -20,5 +20,6 @@
   "releaseScan": [
     "web/dist"
   ],
-  "secretsIgnore": []
+  "secretsIgnore": [],
+  "deviceUntilYes": []
 }
