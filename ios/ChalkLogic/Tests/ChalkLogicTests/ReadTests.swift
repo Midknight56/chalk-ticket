@@ -204,3 +204,20 @@ struct PinsTests {
       == Digest.sha256Hex("leg_hem|LENGTH|-15000000|-20000000"))
   }
 }
+
+/// Decision D10, the cases of pins.test.ts: a negation word counts only in its own piece and for the part it names.
+struct NegationPieceTests {
+  let pins = Pins(rules)
+
+  @Test func aPieceThatNamesAnotherPartDoesNotNegateTheLine() {
+    #expect(!pins.negatedFor(quote: "sleeves up 1.5 both", part: "sleeve_hem", clauseLower: "sleeves up 1.5 both, keep buttons"))
+    #expect(!pins.negatedFor(quote: "sleeves up 1.5 both", part: "sleeve_hem", clauseLower: "shorten sleeves 2 cm, do not touch the cuffs"))
+    #expect(!pins.negatedFor(quote: "take in seat 1 cm", part: "seat", clauseLower: "take in seat 1 cm and keep the waistband"))
+  }
+
+  @Test func aPieceThatNamesThisPartOrNoPartOrTheQuoteStillNegates() {
+    #expect(pins.negatedFor(quote: "sleeves up 1.5 both", part: "sleeve_hem", clauseLower: "sleeves up 1.5 both, keep the sleeves as they are"))
+    #expect(pins.negatedFor(quote: "take in seat 1 cm", part: "seat", clauseLower: "take in seat 1 cm, but not yet"))
+    #expect(pins.negatedFor(quote: "do not shorten the right sleeve", part: "sleeve_hem", clauseLower: "do not shorten the right sleeve"))
+  }
+}

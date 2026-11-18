@@ -106,6 +106,30 @@ public struct Pins: Sendable {
   /// The ops of one family, for the S7 picker and R21 chips.
   public func opsOfFamily(_ op: String) -> [String] { opsOf(family: state.familyOf(op)) }
 
+  static let pieceCut = try! NSRegularExpression(pattern: "\\s*(?:[,;]|\\band\\b|\\bbut\\b)\\s*")
+
+  /// Decision D10: a negation word counts for a line when it is in the line's quote, or in a piece of the clause (cut at a
+  /// comma, a semicolon, "and", "but") that names the line's part or names no part at all. "keep buttons" names the
+  /// buttons, so it does not stop "sleeves up 1.5".
+  public func negatedFor(quote: String, part: String, clauseLower: String) -> Bool {
+    let neg = { (t: String) in rules.words.negationWords.contains { Units.hasWord(t, $0) } }
+    if neg(quote.lowercased()) { return true }
+    let mine = rules.parts[part]?.words ?? []
+    let ns = clauseLower as NSString
+    var pieces: [String] = []
+    var from = 0
+    for m in Self.pieceCut.matches(in: clauseLower, range: NSRange(location: 0, length: ns.length)) {
+      pieces.append(ns.substring(with: NSRange(location: from, length: m.range.location - from)))
+      from = m.range.location + m.range.length
+    }
+    pieces.append(ns.substring(from: from))
+    for piece in pieces where neg(piece) {
+      let named = rules.parts.values.contains { $0.words.contains { Units.hasWord(piece, $0) } }
+      if !named || mine.contains(where: { Units.hasWord(piece, $0) }) { return true }
+    }
+    return false
+  }
+
   static let rangeRe = try! NSRegularExpression(pattern: "\\d\\s*([-\u{2013}\u{2014}]|to|or)\\s*\\d", options: .caseInsensitive)
 
   public func pinsFor(fitting: Fitting, earlier: [Fitting], clauses: [PinClause], garment: String,
@@ -151,7 +175,7 @@ public struct Pins: Sendable {
       // R21: negation or range in the clause, or no word of the op in it.
       if !manual && l.meaningConfirmed != true {
         let ctextRange = NSRange(location: 0, length: (ctext as NSString).length)
-        let negation = l.op != "cancel" && (rules.words.negationWords.contains { Units.hasWord(ctext, $0) }
+        let negation = l.op != "cancel" && (negatedFor(quote: l.quote ?? "", part: l.part, clauseLower: ctext)
           || units.parseNumbers(ctext).contains { $0.ambiguous && Self.rangeRe.firstMatch(in: ctext, range: ctextRange) != nil })
         let grounded = rules.groundExempt.contains(l.op) || basis == "same_as_before"
           || (rules.ops[l.op]?.words ?? []).contains { !rules.shorthandWords.contains($0) && Units.hasWord(ctext, $0) }
