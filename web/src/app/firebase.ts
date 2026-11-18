@@ -10,6 +10,7 @@ import { createFirebaseBackend } from '@kit/index';
 import { startAi, DEFAULTS } from '../ai/setup';
 import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
 import { createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
+import { eraseSteps, usageFields } from '../data/cloudDocs';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from '../data/types';
 import type { App } from './app';
 
@@ -51,8 +52,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     const s = createSync(app.repo, remote, uid, (c) => { app.sync.value = c; }, stamp);
     sync = s;
     // Usage counts (4h): names and whole counts only, merged into this month's document with increment.
-    app.usage.setWriter((month, incs) => setDoc(doc(kit.db, `shops/${uid}/usage/${month}`),
-      { schemaVersion: 1, month, platform: 'web', counts: Object.fromEntries(Object.entries(incs).map(([k, n]) => [k, increment(n)])) }, { merge: true }));
+    app.usage.setWriter((month, incs) => setDoc(doc(kit.db, `shops/${uid}/usage/${month}`), usageFields(month, incs, increment), { merge: true }));
     if (app.repo.shop()) s.start();
     else { const un = app.repo.subscribe(() => { if (app.repo.shop() && sync === s) { un(); s.start(); } }); }
   }
@@ -134,18 +134,13 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     sync?.stop();
     sync = null;
     if (uid && app.online.value) {
-      const at = Timestamp.now();
-      await setDoc(doc(kit.db, `accountDeletions/${uid}`), { schemaVersion: 1, state: 'deleting', startedAt: at });
-      const base = `shops/${uid}`;
-      for (const tk of app.repo.tickets()) {
-        for (const f of app.repo.fittings(tk.id)) await deleteDoc(doc(kit.db, `${base}/tickets/${tk.id}/fittings/${f.id}`));
-        for (const v of app.repo.versions(tk.id)) await deleteDoc(doc(kit.db, `${base}/tickets/${tk.id}/versions/${v.id}`));
-        await deleteDoc(doc(kit.db, `${base}/tickets/${tk.id}`));
+      const usage = (await getDocs(collection(kit.db, `shops/${uid}/usage`))).docs.map((m) => m.id);
+      for (const s of eraseSteps(app.repo, uid, usage, () => Timestamp.now())) {
+        const r = doc(kit.db, s.path);
+        if (s.op === 'set') await setDoc(r, s.data!);
+        else if (s.op === 'update') await updateDoc(r, s.data!);
+        else await deleteDoc(r);
       }
-      for (const p of app.repo.priceRows()) await deleteDoc(doc(kit.db, `${base}/priceRows/${p.id}`));
-      for (const m of (await getDocs(collection(kit.db, `${base}/usage`))).docs) await deleteDoc(m.ref);
-      await deleteDoc(doc(kit.db, base));
-      await updateDoc(doc(kit.db, `accountDeletions/${uid}`), { state: 'deleted', finishedAt: Timestamp.now() });
     }
     await app.repo.clear();
     await signOut(kit.auth).catch(() => undefined);

@@ -1,0 +1,284 @@
+{
+  "format": "hybrid-sync-payloads/1",
+  "app": "chalk-ticket",
+  "platform": "web",
+  "writes": [
+    {
+      "kind": "shop",
+      "path": "shops/{uid}",
+      "op": "set",
+      "data": {
+        "createdAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "currency": "USD",
+        "deleting": false,
+        "deviceOnly": false,
+        "printName": false,
+        "rushPct": 0,
+        "schemaVersion": 1,
+        "secondReader": true,
+        "shareUsage": true,
+        "shopId": "00000000000000000000000001",
+        "shopName": "",
+        "taxPct": 0,
+        "unit": "cm",
+        "updatedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        }
+      }
+    },
+    {
+      "kind": "ticket",
+      "path": "shops/{uid}/tickets/00000000000000000000000002",
+      "op": "set",
+      "data": {
+        "allowances": [],
+        "approvedFittingSeq": 1,
+        "createdAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "createdOn": "web",
+        "currentVersion": 1,
+        "currentVersionId": "00000000000000000000000003",
+        "cutChoices": [
+          {
+            "choice": "turn_up",
+            "instructionDigest": "71f0384f9e91e7c32a76c45c11c95edeb6bbc3e4d5b6d27153df98419ccd12c3",
+            "key": "leg_hem|left|LENGTH",
+            "nm": 20000000
+          }
+        ],
+        "dueDate": "2026-11-24",
+        "fittingCount": 1,
+        "garment": "trousers",
+        "id": "00000000000000000000000002",
+        "label": "Navy suit",
+        "number": "07GQ",
+        "openPins": 0,
+        "remarks": [],
+        "rush": false,
+        "schemaVersion": 1,
+        "stale": false,
+        "state": "approved",
+        "updatedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        }
+      }
+    },
+    {
+      "kind": "fitting",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/fittings/00000000000000000000000004",
+      "op": "set",
+      "data": {
+        "asymOk": [],
+        "confirmedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "createdAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "createdOn": "web",
+        "dropped": [],
+        "id": "00000000000000000000000004",
+        "lines": [
+          {
+            "amount": 2,
+            "basis": "unstated",
+            "id": "00000000000000000000000005",
+            "inputText": "2",
+            "nm": 20000000,
+            "op": "shorten",
+            "origin": "manual",
+            "part": "leg_hem",
+            "partConfirmed": true,
+            "quote": "Shorten left leg 2 cm.",
+            "quoteEnd": 22,
+            "quoteStart": 0,
+            "side": "left",
+            "status": "confirmed",
+            "unit": "cm",
+            "unitConfirmed": true,
+            "valueConfirmed": true
+          }
+        ],
+        "noteText": "Shorten left leg 2 cm.",
+        "readBy": "manual",
+        "remarks": [],
+        "removedKeys": [],
+        "review": {
+          "clauses": [
+            {
+              "decision": "work_shown",
+              "end": 22,
+              "id": "00000000000000000000000006",
+              "lineIds": [
+                "00000000000000000000000005"
+              ],
+              "start": 0
+            }
+          ],
+          "noteDigest": "b0f66f7c9a84f23742d8786ea7a3fcb93e68b7d1226b35a3fef044b81d984239"
+        },
+        "schemaVersion": 1,
+        "secondReader": {
+          "diffs": [],
+          "status": "waiting"
+        },
+        "seq": 1,
+        "status": "confirmed",
+        "updatedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        }
+      }
+    },
+    {
+      "kind": "version",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/versions/00000000000000000000000003",
+      "op": "set",
+      "data": {
+        "approvalDigest": "aa566d0bac160da9719bb6fa4eb551ee28e8433a0c85cf250e726d1263896f1b",
+        "approvedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "approvedOn": "web",
+        "code": "6066",
+        "currency": "USD",
+        "customerAgreedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "fittingId": "00000000000000000000000004",
+        "fittingSeq": 1,
+        "id": "00000000000000000000000003",
+        "lines": [
+          {
+            "cut": "turn_up",
+            "key": "leg_hem|left|LENGTH",
+            "kind": "change",
+            "nm": 20000000,
+            "op": "shorten",
+            "part": "leg_hem",
+            "priceMinor": 1500,
+            "priceRowId": "00000000000000000000000007",
+            "sentence": "Shorten the left leg hem by 2 cm.",
+            "side": "left",
+            "sourceLineId": "00000000000000000000000005",
+            "unit": "cm"
+          }
+        ],
+        "n": 1,
+        "remarks": [],
+        "rushMinor": 0,
+        "rushPct": 0,
+        "schemaVersion": 1,
+        "secondReader": "waiting",
+        "subtotalMinor": 1500,
+        "taxMinor": 0,
+        "taxPct": 0,
+        "ticketSnapshot": {
+          "dueDate": "2026-11-24",
+          "garment": "trousers",
+          "label": "Navy suit",
+          "number": "07GQ",
+          "rush": false,
+          "shopName": ""
+        },
+        "totalMinor": 1500
+      }
+    },
+    {
+      "kind": "price",
+      "path": "shops/{uid}/priceRows/00000000000000000000000007",
+      "op": "set",
+      "data": {
+        "chargeScope": "each_side",
+        "createdAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "currency": "USD",
+        "garment": "trousers",
+        "id": "00000000000000000000000007",
+        "label": "Hem",
+        "op": "shorten",
+        "origin": "manual",
+        "part": "leg_hem",
+        "priceMinor": 1500,
+        "schemaVersion": 1,
+        "updatedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        }
+      }
+    },
+    {
+      "kind": "usage",
+      "path": "shops/{uid}/usage/2026-11",
+      "op": "merge",
+      "data": {
+        "counts": {
+          "approve_end": {
+            "$increment": 1
+          },
+          "ticket_new_end": {
+            "$increment": 1
+          }
+        },
+        "month": "2026-11",
+        "platform": "web",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "kind": "account-deletion",
+      "path": "accountDeletions/{uid}",
+      "op": "set",
+      "data": {
+        "schemaVersion": 1,
+        "startedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "state": "deleting"
+      }
+    },
+    {
+      "kind": "fitting",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/fittings/00000000000000000000000004",
+      "op": "delete"
+    },
+    {
+      "kind": "version",
+      "path": "shops/{uid}/tickets/00000000000000000000000002/versions/00000000000000000000000003",
+      "op": "delete"
+    },
+    {
+      "kind": "ticket",
+      "path": "shops/{uid}/tickets/00000000000000000000000002",
+      "op": "delete"
+    },
+    {
+      "kind": "price",
+      "path": "shops/{uid}/priceRows/00000000000000000000000007",
+      "op": "delete"
+    },
+    {
+      "kind": "usage",
+      "path": "shops/{uid}/usage/2026-11",
+      "op": "delete"
+    },
+    {
+      "kind": "shop",
+      "path": "shops/{uid}",
+      "op": "delete"
+    },
+    {
+      "kind": "account-deletion",
+      "path": "accountDeletions/{uid}",
+      "op": "update",
+      "data": {
+        "finishedAt": {
+          "$timestamp": "2026-11-17T21:00:00.000Z"
+        },
+        "state": "deleted"
+      }
+    }
+  ]
+}

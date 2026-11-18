@@ -42,19 +42,25 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     private val s = MutableStateFlow(initial)
     override val state: StateFlow<SignInState> get() = s
     val written = mutableMapOf<String, JsonObject>()
+    /** Every write, in order, as FirestoreAccount would send it (tests save it for the rules replay). */
+    data class Logged(val op: String, val path: String, val data: Map<String, Any?>?)
+    val log = mutableListOf<Logged>()
     override suspend fun ensure(online: Boolean): SignInState = s.value
     override suspend fun write(path: String, data: JsonObject): Boolean {
         if (!acceptWrites) return false
         written[path] = data
+        log += Logged("set", path, cloudFields(data))
         return true
     }
     override suspend fun delete(path: String): Boolean {
         written.remove(path)
+        if (acceptWrites) log += Logged("delete", path, null)
         return acceptWrites
     }
     val counts = mutableMapOf<String, MutableMap<String, Int>>()
     override suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean {
         if (!acceptWrites) return false
+        log += Logged("merge", path, countFields(month, incs))
         val m = counts.getOrPut(path) { mutableMapOf() }
         for ((k, n) in incs) m[k] = (m[k] ?: 0) + n
         return true
@@ -95,7 +101,7 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     override suspend fun ensure(online: Boolean): SignInState = kit.ensureSignedIn(online)
 
     override suspend fun write(path: String, data: JsonObject): Boolean = runCatching {
-        kit.firestore.document(path).set(cloudMap(data)).await()
+        kit.firestore.document(path).set(cloudFields(data)).await()
         true
     }.getOrDefault(false)
 
@@ -105,9 +111,7 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     }.getOrDefault(false)
 
     override suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean = runCatching {
-        val counts = incs.mapValues { com.google.firebase.firestore.FieldValue.increment(it.value.toLong()) }
-        val doc = mapOf("schemaVersion" to 1, "month" to month, "platform" to "android", "counts" to counts)
-        kit.firestore.document(path).set(doc, com.google.firebase.firestore.SetOptions.merge()).await()
+        kit.firestore.document(path).set(countFields(month, incs), com.google.firebase.firestore.SetOptions.merge()).await()
         true
     }.getOrDefault(false)
 
@@ -157,26 +161,36 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
         else -> JsonPrimitive(v.toString())
     }
 
-    /** Top level time keys become Firestore timestamps; the rules refuse them as text. */
-    private fun cloudMap(o: JsonObject): Map<String, Any?> = o.mapValues { (k, v) ->
-        if (k in CloudShape.TIME_KEYS && v is JsonPrimitive && v.isString) {
-            com.google.firebase.Timestamp(java.util.Date.from(java.time.Instant.parse(v.content)))
-        } else {
-            plain(v)
-        }
+}
+
+/**
+ * A record as the Firestore fields FirestoreAccount sends. Top level time keys become Firestore timestamps; the rules
+ * refuse them as text. Tests save this map for the rules replay (shared/fixtures/sync-payloads/android.json).
+ */
+internal fun cloudFields(o: JsonObject): Map<String, Any?> = o.mapValues { (k, v) ->
+    if (k in CloudShape.TIME_KEYS && v is JsonPrimitive && v.isString) {
+        com.google.firebase.Timestamp(java.util.Date.from(java.time.Instant.parse(v.content)))
+    } else {
+        plain(v)
     }
+}
 
-    private fun toMap(o: JsonObject): Map<String, Any?> = o.mapValues { plain(it.value) }
+/** A month's usage counts as sent with merge: each count is FieldValue.increment (spec 4h). */
+internal fun countFields(month: String, incs: Map<String, Int>): Map<String, Any?> = mapOf(
+    "schemaVersion" to 1, "month" to month, "platform" to "android",
+    "counts" to incs.mapValues { com.google.firebase.firestore.FieldValue.increment(it.value.toLong()) },
+)
 
-    private fun plain(e: JsonElement): Any? = when (e) {
-        is JsonNull -> null
-        is JsonObject -> toMap(e)
-        is JsonArray -> e.map { plain(it) }
-        is JsonPrimitive -> when {
-            e.isString -> e.content
-            e.booleanOrNull != null -> e.booleanOrNull
-            e.longOrNull != null -> e.longOrNull
-            else -> e.doubleOrNull
-        }
+private fun toMap(o: JsonObject): Map<String, Any?> = o.mapValues { plain(it.value) }
+
+private fun plain(e: JsonElement): Any? = when (e) {
+    is JsonNull -> null
+    is JsonObject -> toMap(e)
+    is JsonArray -> e.map { plain(it) }
+    is JsonPrimitive -> when {
+        e.isString -> e.content
+        e.booleanOrNull != null -> e.booleanOrNull
+        e.longOrNull != null -> e.longOrNull
+        else -> e.doubleOrNull
     }
 }

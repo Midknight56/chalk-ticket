@@ -74,7 +74,11 @@ describe('usage counts and privacy', () => {
     const code = readFileSync(join(SRC, 'data', 'usage.ts'), 'utf8');
     expect(code).not.toMatch(/Date\.now|toISOString|getTime|performance\.now|localStorage|sessionStorage|indexedDB/);
     const writer = readFileSync(join(SRC, 'app', 'firebase.ts'), 'utf8').match(/setWriter\(([\s\S]*?)\);\n/)?.[1] ?? '';
-    expect(writer).toContain('increment(');
+    expect(writer).toContain('usageFields(month, incs, increment)');
     expect(writer).not.toMatch(/Timestamp|serverTimestamp|Date|At:/);
+    // The document itself (data/cloudDocs.ts usageFields): counts with increment, no time.
+    const fields = readFileSync(join(SRC, 'data', 'cloudDocs.ts'), 'utf8').match(/export function usageFields[\s\S]*?\n}\n/)?.[0] ?? '';
+    expect(fields).toContain('increment(');
+    expect(fields).not.toMatch(/Timestamp|serverTimestamp|Date|At:/);
   });
 });
