@@ -25,8 +25,9 @@ export function S04Ticket({ id }: { id: string }) {
   const confirmed = fittings.filter((f) => f.status === 'confirmed');
   const closed = tk?.state === 'picked_up' || tk?.state === 'cancelled';
   const notCached = !!tk && a.work.notCached(tk);
+  const forked = !!tk && a.work.forkOf(tk).forked;
   const full = !!tk && !draft && a.work.fittingsFull(tk);
-  const canApprove = !!tk && !closed && !draft && confirmed.length > 0 && tk.state === 'fitted' && !notCached;
+  const canApprove = !!tk && !closed && !draft && confirmed.length > 0 && tk.state === 'fitted' && !notCached && !forked;
   const lines = tk ? a.work.stateLines(id) : [];
 
   async function linked(target: Ticket) {
@@ -94,6 +95,10 @@ export function S04Ticket({ id }: { id: string }) {
           {customer && <p class="soft">{customer.name}</p>}
         </div>
         {notCached && <div class="band" role="status"><span>{t('s4.notCached')}</span></div>}
+        {forked && (
+          <div class="band" role="alert"><span>{t('s4.fork')}</span>
+            <button type="button" class="btn" onClick={() => a.go(`/t/${id}/choose`)}>{t('s20.title')}</button></div>
+        )}
         {tk.stale && (
           <div class="band" role="alert"><span>{t('pin.R13')}</span>
             <button type="button" class="btn" onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button></div>
