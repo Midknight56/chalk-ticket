@@ -244,6 +244,9 @@ class Core(env0: Env) {
         // Spec C asks before every read, second reading and price list (the What goes up sheet with alwaysAsk), so no
         // job kind has a standing yes: a job runs only when it was made after the person pressed Send (approved).
         hasStandingYes = { false },
+        // R-15 (kit 0f0a83a): read at each run. With Device model only on, the region rule or no fresh config, a waiting
+        // job is not claimed or tried; it runs once the cloud is on again.
+        isCloudOn = { cloudState() == CloudState.ON },
     )
 
     init {
