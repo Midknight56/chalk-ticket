@@ -1,5 +1,5 @@
 {
-  "$comment": "Spec 6a (families, signs, amounts) and the 16.A1 step 9 fold note (words). A line's op is grounded when one of its words is a whole word in the clause, case ignored.",
+  "$comment": "Spec 6a (families, signs, amounts) and the 16.A1 step 9 fold note (words). A line's op is grounded when one of its words is a whole word in the clause, case ignored. shorthandWords (ti, lo) name an op for clause cuts but never ground it, so such a line still gets R21 (16.A1 step 9, decision D4).",
   "ops": {
     "shorten":  { "shown": "Shorten",  "family": "LENGTH", "sign": -1, "needsAmount": true,  "words": ["shorten", "short", "shorter", "take up", "hem up", "up"] },
     "lengthen": { "shown": "Lengthen", "family": "LENGTH", "sign": 1,  "needsAmount": true,  "words": ["lengthen", "longer", "let down", "drop"] },
@@ -15,5 +15,6 @@
     "cancel":   { "shown": "Drop a planned line", "family": "NONE", "sign": 0, "needsAmount": false, "words": ["skip", "cancel", "drop the", "no longer"] }
   },
   "families": ["LENGTH", "WIDTH", "TAPER", "JOB"],
-  "groundExempt": ["other"]
+  "groundExempt": ["other"],
+  "shorthandWords": ["ti", "lo"]
 }
