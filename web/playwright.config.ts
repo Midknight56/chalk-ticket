@@ -8,6 +8,8 @@ const PORT = 4172;
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // Stops a direct `npx playwright test` while a game is up (exit 3 NOT RUN: game up). Kit file, runs once.
+  globalSetup: '../tools/gates/playwright_guard.mjs',
   timeout: 60_000,
   workers: 1,
   reporter: [['list']],
