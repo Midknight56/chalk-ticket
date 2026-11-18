@@ -31,5 +31,6 @@
       "text": "in proofRead <- ",
       "why": "Batch proof only (spec P-A4): Core.proofRead calls readParts with force = Side.DEVICE, so every router call on this path is pinned to the device model and never reaches the cloud. The gate checks the literal at the router call, not one call up. Only paths through proofRead are allowed; any other path to this call still fails."
     }
-  ]
+  ],
+  "prodGuard": {"keys": ["VITE_FB_API_KEY", "VITE_FB_APP_ID", "VITE_FB_AUTH_DOMAIN", "VITE_FB_PROJECT_ID", "VITE_RECAPTCHA_ENTERPRISE_SITE_KEY"], "testMode": "testbuild", "markers": ["__fakeModel"]}
 }
