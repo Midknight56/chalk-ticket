@@ -80,8 +80,8 @@ struct PricesScreen: View {
     .background(Tokens.paper)
     .sheet(item: Binding(get: { editing.map(EditBox.init) }, set: { editing = $0?.row })) { box in
       PriceRowSheet(row: box.row) { saved in
-        app.savePriceRow(saved)
-        editing = nil
+        // The editor stays open until its save works (spec line 4034).
+        if app.savePriceRow(saved) { editing = nil }
       }
     }
     .confirmationDialog(T("s13.removeAsk"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),

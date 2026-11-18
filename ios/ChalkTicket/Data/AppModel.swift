@@ -53,6 +53,10 @@ final class AppModel {
   var signedIn = false
   var storeUnreadable = false
   var lastError: String?
+  /// Why the last local save failed, until a save works: err.notSaved shows above every screen (spec line 4034).
+  var saveError: String?
+  /// The device is full (16.A15): edits stay in memory and err.storage shows with Save a backup file.
+  var storageFull = false
   /// Bumped on every store write, so screens that read fittings, versions or prices redraw.
   var revision = 0
   /// The account the records sync to (`shops/{uid}`): Firestore in the real app, a test account in tests, else nil.
@@ -128,6 +132,13 @@ final class AppModel {
       }
     }
     workspace.onSaved = { [weak self] keys in self?.markUnsynced(keys) }
+    for store in [workspace, customerStore] {
+      store.onResult = { [weak self] error in
+        self?.saveError = error
+        if error == nil { self?.storageFull = false }
+      }
+      store.onFull = { [weak self] in self?.storageFull = true }
+    }
     #if DEBUG
     if Launch.seed { seedForScreens() }
     applyModelFlags()

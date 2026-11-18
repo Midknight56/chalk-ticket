@@ -36,13 +36,9 @@ struct RootView: View {
         .padding(Tokens.edge)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       } else if app.firstRunDone {
-        TabView(selection: $tab) {
-          QueueScreen(showGate: { showGate = true })
-            .tabItem { Label("Queue", systemImage: Tokens.Icon.queueTab) }.tag(Tab.queue)
-          PricesScreen(showGate: { showGate = true })
-            .tabItem { Label("Prices", systemImage: Tokens.Icon.pricesTab) }.tag(Tab.prices)
-          MoreScreen(showGate: { showGate = true })
-            .tabItem { Label("More", systemImage: Tokens.Icon.moreTab) }.tag(Tab.more)
+        VStack(spacing: Tokens.Space.none) {
+          saveBands
+          tabs
         }
       } else {
         FirstRunScreen(onStart: { showGate = true })
@@ -54,6 +50,32 @@ struct RootView: View {
       WhatGoesUpSheet(ask: ask).interactiveDismissDisabled()
     }
     .onAppear(perform: applyLaunchArguments)
+  }
+
+  /// Above every screen: a full device (16.A15) with Save a backup file, and a failed save until a save works.
+  @ViewBuilder private var saveBands: some View {
+    if app.storageFull {
+      VStack(alignment: .leading, spacing: Tokens.Space.tight) {
+        Notice(text: T("err.storage"), error: true)
+        Button(T("s15.backup")) { tab = .more }.buttonStyle(StitchButtonStyle(filled: false))
+      }
+      .padding(.horizontal, Tokens.edge)
+      .accessibilityIdentifier("storage-full")
+    }
+    if app.saveError != nil {
+      Notice(text: T("err.notSaved"), error: true).padding(.horizontal, Tokens.edge).accessibilityIdentifier("save-failed")
+    }
+  }
+
+  private var tabs: some View {
+    TabView(selection: $tab) {
+      QueueScreen(showGate: { showGate = true })
+        .tabItem { Label("Queue", systemImage: Tokens.Icon.queueTab) }.tag(Tab.queue)
+      PricesScreen(showGate: { showGate = true })
+        .tabItem { Label("Prices", systemImage: Tokens.Icon.pricesTab) }.tag(Tab.prices)
+      MoreScreen(showGate: { showGate = true })
+        .tabItem { Label("More", systemImage: Tokens.Icon.moreTab) }.tag(Tab.more)
+    }
   }
 
   /// Screen tests open a screen directly: `-screen S0` and so on.

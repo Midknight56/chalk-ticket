@@ -10,6 +10,15 @@ final class LocalStore {
     case disk(String)
     /// The file is there but could not be read: nothing is written over it until it reads.
     case unreadable(String)
+    /// No space left on the device.
+    case full
+  }
+
+  static func noSpace(_ error: any Error) -> Bool {
+    let ns = error as NSError
+    if ns.domain == NSCocoaErrorDomain, ns.code == NSFileWriteOutOfSpaceError { return true }
+    if ns.domain == NSPOSIXErrorDomain, ns.code == Int(ENOSPC) { return true }
+    return (ns.userInfo[NSUnderlyingErrorKey] as? NSError).map(noSpace) ?? false
   }
 
   let url: URL
@@ -20,6 +29,13 @@ final class LocalStore {
   private(set) var loadError: String?
   /// Told the keys of every save, after the file write (the account sync marks them unsynced).
   var onSaved: (([String]) -> Void)?
+  /// After each put: nil when it was saved, else why not (spec line 4034: a failed local save is never silent).
+  var onResult: ((String?) -> Void)?
+  /// The device is full (16.A15): the edit is kept in memory and the app says so.
+  var onFull: (() -> Void)?
+  /// The file write itself; tests put a failing one here.
+  var writeData: (Data, URL) throws -> Void = LocalStore.diskWrite
+  static let diskWrite: (Data, URL) throws -> Void = { try $0.write(to: $1, options: [.atomic, .completeFileProtection]) }
 
   init(file: String, folder: URL? = nil, guards: [String: SchemaGuard]) {
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -57,19 +73,33 @@ final class LocalStore {
 
   /// Checks every record against its schema file, then writes them all in one file write.
   func put(_ items: [(kind: String, id: String, value: any Encodable)]) throws {
-    if let loadError { throw StoreError.unreadable(loadError) }
-    var next = records
-    for item in items {
-      let json = try encode(item.value)
-      if let guardFor = guards["\(item.kind).schema.json"] {
-        let issues = guardFor.validate(json)
-        if !issues.isEmpty { throw StoreError.schema(item.kind, issues.map(\.description)) }
+    do {
+      if let loadError { throw StoreError.unreadable(loadError) }
+      var next = records
+      for item in items {
+        let json = try encode(item.value)
+        if let guardFor = guards["\(item.kind).schema.json"] {
+          let issues = guardFor.validate(json)
+          if !issues.isEmpty { throw StoreError.schema(item.kind, issues.map(\.description)) }
+        }
+        next["\(item.kind)/\(item.id)"] = json
       }
-      next["\(item.kind)/\(item.id)"] = json
+      do {
+        try write(next)
+      } catch StoreError.full {
+        // Spec 16.A15: a full device keeps the edit in memory and says so; a later write saves it when there is room.
+        records = next
+        onFull?()
+        onSaved?(items.map { "\($0.kind)/\($0.id)" })
+        return
+      }
+      records = next
+      onResult?(nil)
+      onSaved?(items.map { "\($0.kind)/\($0.id)" })
+    } catch {
+      onResult?(String(describing: error))
+      throw error
     }
-    try write(next)
-    records = next
-    onSaved?(items.map { "\($0.kind)/\($0.id)" })
   }
 
   func remove(_ kind: String, _ id: String) throws {
@@ -89,12 +119,13 @@ final class LocalStore {
   private func write(_ next: [String: JSONValue]) throws {
     do {
       try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try Data(JSONValue.object(next).serialized().utf8).write(to: url, options: [.atomic, .completeFileProtection])
+      try writeData(Data(JSONValue.object(next).serialized().utf8), url)
       var folder = url.deletingLastPathComponent()
       var values = URLResourceValues()
       values.isExcludedFromBackup = true
       try folder.setResourceValues(values)
     } catch {
+      if Self.noSpace(error) { throw StoreError.full }
       throw StoreError.disk(String(describing: error))
     }
   }
