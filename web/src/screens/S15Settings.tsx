@@ -141,6 +141,8 @@ export function S15Settings() {
           <input ref={file} type="file" accept="application/json,.json" hidden aria-label={t('s15.openBackup')}
             onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openBackup(f); }} />
           <Switch label={t('s15.shareUsage')} checked={shop.shareUsage} onChange={(v) => set({ shareUsage: v })} />
+          {/* 16.A7: the shared device notice, by the button it points to. */}
+          <p class="help" data-testid="shared-device">{t('s15.sharedDevice')}</p>
           <button type="button" class="btn" onClick={() => setAsk('clear')}>{t('s15.clear')}</button>
           <button type="button" class="btn danger" disabled={needsSignal || deleteState === 'working'} onClick={() => setAsk('delete1')}>{needsSignal ? t('common.needsSignal') : t('s15.delete')}</button>
           {deleteState === 'failed' && (

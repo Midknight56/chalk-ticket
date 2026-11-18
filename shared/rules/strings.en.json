@@ -357,6 +357,7 @@
   "s15.backup": "Save a backup file",
   "s15.backupCustomers": "Include customers from this device",
   "s15.clear": "Clear this device",
+  "s15.sharedDevice": "This browser keeps shop data. Use a private device or sign out and clear this device when finished.",
   "s15.clearAsk": "Some work is not saved to your account yet. Clear this device anyway?",
   "s15.openBackup": "Open a backup file",
   "s15.backupSummary": "{n} {n|ticket|tickets}, {newer} newer on this device",
