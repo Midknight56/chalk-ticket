@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -19,6 +20,13 @@ import com.midknightltd.chalkticket.data.Core
 /** The whole app: one route on top of the stack, and the "What goes up" sheet over it when a request waits. */
 @Composable
 fun ChalkApp(core: Core, start: Route? = null) {
+    // Data safety: the saved work could not be read. Only this message shows, and nothing can be written over it.
+    if (core.loadFailed) {
+        Box(Modifier.fillMaxSize().background(Tokens.paper).safeDrawingPadding().testTag("load-failed"), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            EmptyState(S("err.load"))
+        }
+        return
+    }
     val w = core.workspace.value
     val nav = remember { Nav(start ?: if (w.tourDone && w.shop != null) Route.Queue else Route.Tour) }
     val sheet by core.sheet.collectAsState()

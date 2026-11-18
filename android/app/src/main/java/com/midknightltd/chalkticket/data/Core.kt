@@ -94,7 +94,10 @@ class Env(
     val today: () -> String = { Dates.todayLocal() },
     /** Debug builds and tests refuse a usage name not in the table; a release build drops it quietly. */
     val strictEvents: Boolean = true,
-)
+) {
+    /** The same outside world with another device store. */
+    fun withStore(s: DeviceStore) = Env(s, account, engine, deviceControl, prefs, signal, configValue, refreshConfig, ledgerStore, jobStore, clock, deviceId, scope, today, strictEvents)
+}
 
 /** How a note read is going, for S5 and S6. */
 /** A second reading of a fitting that had model lines, held off the draft until "Use new lines" (16.A1 step 12). */
@@ -128,11 +131,18 @@ object Features {
  * The shop's state and every act on it. Each act writes the device store first; only then does the screen say
  * "Saved on this device". Records go up to the account in the background, by id, so a repeat makes no copies.
  */
-class Core(val env: Env) {
-    private val ws = MutableStateFlow(env.store.loadWorkspace())
+class Core(env0: Env) {
+    // Data safety: a saved file that is there but cannot be read (damaged, or a read error) is never taken as an empty
+    // shop. The app starts on an empty view, says the load failed, and every write is refused until it can be read.
+    private val loadedWs = runCatching { env0.store.loadWorkspace() }
+    private val loadedBook = runCatching { env0.store.loadCustomers() }
+    val loadFailed: Boolean = loadedWs.isFailure || loadedBook.isFailure
+    val env: Env = if (loadFailed) env0.withStore(ReadOnlyStore(env0.store)) else env0
+
+    private val ws = MutableStateFlow(loadedWs.getOrElse { Workspace() })
     val workspace: StateFlow<Workspace> = ws.asStateFlow()
 
-    private val book = MutableStateFlow(env.store.loadCustomers())
+    private val book = MutableStateFlow(loadedBook.getOrElse { CustomerBook() })
     val customers: StateFlow<CustomerBook> = book.asStateFlow()
 
     private val writeError = MutableStateFlow<String?>(null)

@@ -66,7 +66,8 @@ class FileStore(private val dir: File) : DeviceStore {
         customerFile.delete()
     }
 
-    private fun read(f: File): String? = runCatching { if (f.exists()) f.readText(Charsets.UTF_8) else null }.getOrNull()
+    /** No file yet is a new shop. A file that is there but cannot be read throws: it is never taken as empty. */
+    private fun read(f: File): String? = if (f.exists()) f.readText(Charsets.UTF_8) else null
 
     private fun write(f: File, text: String) {
         f.parentFile?.mkdirs()
@@ -77,6 +78,19 @@ class FileStore(private val dir: File) : DeviceStore {
             check(tmp.renameTo(f)) { "could not save ${f.name}" }
         }
     }
+}
+
+/**
+ * Data safety: used when a saved file is there but could not be read. Every write is refused, so the empty start can
+ * never be saved over the real records. The file stays as it is for the next start (or a repair).
+ */
+class ReadOnlyStore(private val real: DeviceStore) : DeviceStore {
+    override fun loadWorkspace(): Workspace = real.loadWorkspace()
+    override fun saveWorkspace(w: Workspace) = error("not saved: the saved work could not be read")
+    override fun loadCustomers(): CustomerBook = real.loadCustomers()
+    override fun saveCustomers(c: CustomerBook) = error("not saved: the saved work could not be read")
+    override fun archive(name: String, text: String) = error("not saved: the saved work could not be read")
+    override fun clear() = error("not cleared: the saved work could not be read")
 }
 
 /** For tests and captures: keeps everything in memory. */
