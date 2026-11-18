@@ -1,0 +1,65 @@
+package com.midknightltd.chalkticket.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.midknightltd.chalkticket.debug.DebugWorld
+import com.midknightltd.chalkticket.logic.TestShared
+import com.midknightltd.hybridkit.base.LinkResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** S15 Link Google: in every build (the release key's sign in client is registered), with the Activity for the picker. */
+@RunWith(RobolectricTestRunner::class)
+class LinkGoogleScreenTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Before fun setUp() = TestShared.install()
+
+    @Test fun linkGoogleIsNotADebugOnlyButton() {
+        val src = File("src/main/java/com/midknightltd/chalkticket/ui/ScreensMore.kt").takeIf { it.exists() }
+            ?: File("app/src/main/java/com/midknightltd/chalkticket/ui/ScreensMore.kt")
+        val settings = src.readText().substringAfter("fun SettingsScreen(").substringBefore("\n@Composable")
+        assertFalse("BuildConfig.DEBUG" in settings, "Link Google must show in release builds too")
+    }
+
+    @Test fun activityOfUnwrapsContextWrappers() {
+        val activity = org.robolectric.Robolectric.buildActivity(Activity::class.java).get()
+        assertEquals(activity, activityOf(ContextWrapper(ContextWrapper(activity))))
+    }
+
+    @Test fun theLinkButtonGivesThePickerTheActivityEvenUnderAWrappedContext() {
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), signedIn = true).also { Seed.shop(it.core) }
+        w.account.linkAnswer = LinkResult.Linked("avery@example.com")
+        var gotActivity: Boolean? = null
+        rule.setContent {
+            val ctx = LocalContext.current
+            CompositionLocalProvider(
+                LocalContext provides ContextWrapper(ctx),
+                LocalGoogleToken provides { c: Context -> gotActivity = c is Activity; "token-1" },
+            ) { ChalkApp(w.core, Route.Settings) }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("btn:link").performScrollTo().performClick()
+        rule.waitUntil(5_000) { w.account.linkedWith != null }
+        assertEquals(true, gotActivity)
+        assertEquals("token-1", w.account.linkedWith)
+        assertTrue(w.core.usage.pending().containsKey("link_end"))
+    }
+}
