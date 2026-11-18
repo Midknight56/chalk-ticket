@@ -17,6 +17,8 @@ struct MoreScreen: View {
           NavigationLink(T("s12.title"), value: Page.history)
           NavigationLink(T("s15.title"), value: Page.settings)
           NavigationLink(T("s16.title"), value: Page.about)
+          // The policy page the web build makes from PRIVACY.md, opened in the browser (as Android).
+          if let url = Privacy.url { Link(T("more.privacy"), destination: url) }
           Button(T("s0.title")) { showGate() }
         }
         .scrollContentBackground(.hidden)
