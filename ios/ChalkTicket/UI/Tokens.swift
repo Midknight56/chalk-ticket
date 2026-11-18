@@ -146,5 +146,3 @@ extension Color {
   }
 }
 
-/// "1 ticket", "2 tickets".
-func counted(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }

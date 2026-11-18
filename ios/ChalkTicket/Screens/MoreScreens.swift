@@ -12,12 +12,12 @@ struct MoreScreen: View {
   var body: some View {
     NavigationStack(path: $path) {
       VStack(spacing: Tokens.Space.none) {
-        TopBar(title: "More", showGate: showGate)
+        TopBar(title: T("more.title"), showGate: showGate)
         List {
           NavigationLink(T("s12.title"), value: Page.history)
-          NavigationLink("Settings", value: Page.settings)
-          NavigationLink("About", value: Page.about)
-          Button("Model") { showGate() }
+          NavigationLink(T("s15.title"), value: Page.settings)
+          NavigationLink(T("s16.title"), value: Page.about)
+          Button(T("s0.title")) { showGate() }
         }
         .scrollContentBackground(.hidden)
       }
@@ -59,37 +59,37 @@ struct SettingsScreen: View {
     if let shop = app.shop {
       Form {
         Section {
-          TextField("Shop name", text: binding(shop, \.shopName, limit: 60), prompt: Text("Shop name").foregroundStyle(Tokens.inkSoft))
-          Picker("Unit", selection: binding(shop, \.unit)) { Text("cm").tag("cm"); Text("in").tag("in") }
-          Picker("Currency", selection: binding(shop, \.currency)) {
+          TextField(T("s15.shopName"), text: binding(shop, \.shopName, limit: 60), prompt: Text(T("s15.shopName")).foregroundStyle(Tokens.inkSoft))
+          Picker(T("s15.unit"), selection: binding(shop, \.unit)) { Text("cm").tag("cm"); Text("in").tag("in") }
+          Picker(T("s15.currency"), selection: binding(shop, \.currency)) {
             ForEach(FirstRunScreen.currencies, id: \.self) { Text($0).tag($0) }
           }
-          Stepper("Tax \(shop.taxPct.formatted()) %", value: binding(shop, \.taxPct), in: 0...30, step: 0.5)
-          Stepper("Rush \(shop.rushPct.formatted()) %", value: binding(shop, \.rushPct), in: 0...100, step: 5)
-          Toggle("Print the name on tickets", isOn: binding(shop, \.printName))
-        } header: { header("Shop") }
+          Stepper("\(T("s15.tax")) \(shop.taxPct.formatted())", value: binding(shop, \.taxPct), in: 0...30, step: 0.5)
+          Stepper("\(T("s15.rushPct")) \(shop.rushPct.formatted())", value: binding(shop, \.rushPct), in: 0...100, step: 5)
+          Toggle(T("s15.printName"), isOn: binding(shop, \.printName))
+        } header: { header(T("s15.shop")) }
         Section {
           HStack {
             Text(app.gateSentence).font(.subheadline)
             Spacer()
-            Button("Open", action: showGate)
+            Button(T("s15.open"), action: showGate)
           }
-          Toggle("Device model only", isOn: binding(shop, \.deviceOnly))
-          Toggle("Second reader", isOn: binding(shop, \.secondReader))
-        } header: { header("Models") }
+          Toggle(T("s15.deviceOnly"), isOn: binding(shop, \.deviceOnly))
+          Toggle(T("s15.secondReader"), isOn: binding(shop, \.secondReader))
+        } header: { header(T("s15.models")) }
         Section {
-          NavigationLink("Customers on this device", value: MoreScreen.Page.customers)
+          NavigationLink(T("s15.customers"), value: MoreScreen.Page.customers)
           Toggle(T("s15.shareUsage"), isOn: binding(shop, \.shareUsage))
           Button(T("s15.delete"), role: .destructive) { askDelete = true }
             .accessibilityIdentifier("delete-my-data")
           if deleteFailed { Notice(text: T("s15.deleteNotDone"), error: true) }
-        } header: { header("Data") }
-        Section { NavigationLink("About", value: MoreScreen.Page.about) }
+        } header: { header(T("s15.data")) }
+        Section { NavigationLink(T("s15.about"), value: MoreScreen.Page.about) }
       }
       .tint(Tokens.leaf)
       .scrollContentBackground(.hidden)
       .background(Tokens.paper)
-      .navigationTitle("Settings")
+      .navigationTitle(T("s15.title"))
       .alert(T("s15.deleteAsk1"), isPresented: $askDelete) {
         Button(T("common.cancel"), role: .cancel) {}
         Button(T("s15.delete"), role: .destructive) {
@@ -180,7 +180,7 @@ struct AboutScreen: View {
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle("About")
+    .navigationTitle(T("s16.title"))
   }
 }
 
@@ -194,39 +194,39 @@ struct CustomersScreen: View {
   var body: some View {
     List {
       Section {
-        Text("These stay on this device. They are not in your account and are never sent to any model.")
+        Text(T("s19.intro"))
       }
       if app.customers.isEmpty {
-        Text("No customers saved on this device.")
+        Text(T("s19.empty"))
       }
       ForEach(app.customers) { c in
         Button { editing = c } label: {
           VStack(alignment: .leading) {
-            Text(c.name.isEmpty ? "No name" : c.name).foregroundStyle(Tokens.ink)
-            Text([c.phone, counted(app.ticketCount(for: c), "ticket")].compactMap { $0 }.joined(separator: " · "))
+            Text(c.name).foregroundStyle(Tokens.ink)
+            Text([c.phone, T("s19.tickets", ["n": "\(app.ticketCount(for: c))"])].compactMap { $0 }.joined(separator: " · "))
               .font(.footnote).foregroundStyle(Tokens.inkSoft)
           }
           .frame(minHeight: Tokens.touch, alignment: .leading)
         }
-        .swipeActions { Button("Remove", role: .destructive) { removing = c } }
-        .contextMenu { Button("Remove", role: .destructive) { removing = c } }
+        .swipeActions { Button(T("common.remove"), role: .destructive) { removing = c } }
+        .contextMenu { Button(T("common.remove"), role: .destructive) { removing = c } }
       }
       if !app.customers.isEmpty {
-        Button("Remove all", role: .destructive) { removeAll = true }
+        Button(T("s19.removeAll"), role: .destructive) { removeAll = true }
       }
     }
     .scrollContentBackground(.hidden)
     .background(Tokens.paper)
-    .navigationTitle("Customers on this device")
+    .navigationTitle(T("s19.title"))
     .sheet(item: $editing) { c in CustomerEditSheet(customer: c) }
-    .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+    .confirmationDialog("\(T("common.remove")) \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                         titleVisibility: .visible) {
-      Button("Yes", role: .destructive) { if let c = removing { app.removeCustomer(c) }; removing = nil }
-      Button("No", role: .cancel) { removing = nil }
-    } message: { Text("Tickets keep their number and label.") }
-    .confirmationDialog("Remove every customer from this device?", isPresented: $removeAll, titleVisibility: .visible) {
-      Button("Yes", role: .destructive) { app.removeAllCustomers() }
-      Button("No", role: .cancel) {}
+      Button(T("common.yes"), role: .destructive) { if let c = removing { app.removeCustomer(c) }; removing = nil }
+      Button(T("common.no"), role: .cancel) { removing = nil }
+    }
+    .confirmationDialog("\(T("s19.removeAll"))?", isPresented: $removeAll, titleVisibility: .visible) {
+      Button(T("common.yes"), role: .destructive) { app.removeAllCustomers() }
+      Button(T("common.no"), role: .cancel) {}
     }
   }
 }
@@ -239,17 +239,17 @@ struct CustomerEditSheet: View {
   var body: some View {
     NavigationStack {
       Form {
-        TextField("Name", text: $customer.name, prompt: Text("Name").foregroundStyle(Tokens.inkSoft))
-        TextField("Phone", text: Binding(get: { customer.phone ?? "" }, set: { customer.phone = $0.isEmpty ? nil : $0 }), prompt: Text("Phone").foregroundStyle(Tokens.inkSoft))
+        TextField(T("s3.customer.name"), text: $customer.name, prompt: Text(T("s3.customer.name")).foregroundStyle(Tokens.inkSoft))
+        TextField(T("s3.customer.phone"), text: Binding(get: { customer.phone ?? "" }, set: { customer.phone = $0.isEmpty ? nil : $0 }), prompt: Text(T("s3.customer.phone")).foregroundStyle(Tokens.inkSoft))
           .keyboardType(.phonePad)
-        TextField("Email", text: Binding(get: { customer.email ?? "" }, set: { customer.email = $0.isEmpty ? nil : $0 }), prompt: Text("Email").foregroundStyle(Tokens.inkSoft))
+        TextField(T("s3.customer.email"), text: Binding(get: { customer.email ?? "" }, set: { customer.email = $0.isEmpty ? nil : $0 }), prompt: Text(T("s3.customer.email")).foregroundStyle(Tokens.inkSoft))
           .keyboardType(.emailAddress).textInputAutocapitalization(.never)
       }
-      .navigationTitle("Customer")
+      .navigationTitle(T("s4.menu.customer"))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-        ToolbarItem(placement: .confirmationAction) { Button("Save") { if app.saveCustomer(customer) { dismiss() } } }
+        ToolbarItem(placement: .cancellationAction) { Button(T("common.cancel")) { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) { Button(T("common.save")) { if app.saveCustomer(customer) { dismiss() } } }
       }
     }
   }
