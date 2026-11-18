@@ -21,7 +21,7 @@ describe('useNewLines', () => {
       review: { noteDigest: 'd', clauses: [{ id: 'c1', start: 0, end: 18, decision: 'work_shown', lineIds: ['old', 'mine', 'fixed', 'gone'] }] },
       dropped: [{ quote: 'old drop', reason: 'no_quote' }], readBy: 'cloud',
     } as unknown as FittingRec;
-    const r: ReadResult = { lines: [line('new')], dropped: [], readBy: 'cloud', models: [] };
+    const r: ReadResult = { lines: [line('new')], dropped: [], readBy: 'cloud', models: [], next: null };
     const out = useNewLines(f, r, '2026-11-18T10:00:00.000Z');
     expect(out.lines.map((l) => l.id)).toEqual(['mine', 'fixed', 'gone', 'new']);
     expect(out.review.clauses[0]).toMatchObject({ decision: 'work_shown', lineIds: ['mine', 'fixed', 'gone', 'new'] });

@@ -19,6 +19,10 @@ export interface AiHooks {
   startRead(ticketId: string, fittingId: string): void;
   /** Saves a read job that runs when signal returns. */
   queueRead(ticketId: string, fittingId: string): Promise<void>;
+  /** True when the last read stopped at 12 chunks and more remain (S6 "Read the rest", spec 6c step 4). */
+  rest?(fittingId: string): boolean;
+  /** Reads the next 12 chunks onto the draft. */
+  readRest?(ticketId: string, fittingId: string): void;
   /** The reading in progress, if any, for S6. */
   progress(fittingId: string): { part: number; of: number } | null;
   stop(fittingId: string): void;

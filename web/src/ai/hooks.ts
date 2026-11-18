@@ -11,6 +11,8 @@ import type { AiHooks, App } from '../app/app';
 
 const QUEUE_KEY = 'chalk-ticket.readQueue';
 const PRICE_KEY = 'chalk-ticket.priceQueue';
+/** Fittings whose read stopped at 12 chunks: fitting id to the next chunk (spec 6c step 4). This device only. */
+const REST_KEY = 'chalk-ticket.readRest';
 
 export interface Hooks extends AiHooks {
   /** A string key for the last read failure of this fitting, or null. */
@@ -36,6 +38,14 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     proposals.value = next;
   };
   const running = new Map<string, AbortController>();
+  const loadRest = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(REST_KEY) ?? '{}'); } catch { return {}; } };
+  const restOf = signal<Record<string, number>>(loadRest());
+  const setRest = (fid: string, next: number | null) => {
+    const m = { ...restOf.value };
+    if (next === null) delete m[fid]; else m[fid] = next;
+    restOf.value = m;
+    try { localStorage.setItem(REST_KEY, JSON.stringify(m)); } catch { /* storage off: the offer lasts this visit */ }
+  };
   const count429 = (e: unknown) => { if (e instanceof HybridError && e.kind === 'rate_limited') app.usage.count('cloud_429'); };
 
   const setP = (fid: string, v: { part: number; of: number } | null) => {
@@ -51,7 +61,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const readQueue = (): [string, string][] => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]'); } catch { return []; } };
   const writeQueue = (q: [string, string][]) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ } };
 
-  async function run(tid: string, fid: string) {
+  async function run(tid: string, fid: string, from = 0) {
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
     if (!tk || !f || f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
@@ -64,7 +74,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       setE(fid, 's6.waitingCloud');
       return;
     }
-    const again = f.lines.some((l) => l.origin !== 'manual');
+    // "Read the rest" adds to this reading; only a new reading from the start waits as a proposal.
+    const again = from === 0 && f.lines.some((l) => l.origin !== 'manual');
     const ctl = new AbortController();
     running.set(fid, ctl);
     setE(fid, null);
@@ -73,12 +84,13 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       const earlier = app.work.stateLines(tid).map((l) => sentenceFor(l));
       const r = await readNote(router, {
         note: f.noteText, clauses: f.review.clauses, garment: tk.garment, earlier, deviceReady, newId: o.newId,
-        signal: ctl.signal, onProgress: (part, of) => setP(fid, { part, of }),
+        signal: ctl.signal, from, onProgress: (part, of) => setP(fid, { part, of }),
       });
       // Merge onto the newest copy: the person may have added a line while the model read.
       const latest = app.repo.fittings(tid).find((x) => x.id === fid);
       if (latest && latest.status === 'draft' && !ctl.signal.aborted) {
         if (again) setProposal(fid, r); else await app.work.saveFitting(tk, mergeRead(latest, r, now()));
+        setRest(fid, r.next);
       }
       app.usage.count('note_read_end');
     } catch (e) {
@@ -144,6 +156,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
     startRead(tid, fid) { void run(tid, fid); },
+    rest: (fid) => restOf.value[fid] !== undefined,
+    readRest(tid, fid) { void run(tid, fid, restOf.value[fid] ?? 0); },
     async queueRead(tid, fid) {
       const q = readQueue().filter(([, f]) => f !== fid);
       writeQueue([...q, [tid, fid]]);
