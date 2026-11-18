@@ -1,0 +1,913 @@
+{
+ "schemaVersion": 1,
+ "app": "chalk-ticket",
+ "exportedAt": "2026-11-17T16:00:00.000Z",
+ "includesCustomers": true,
+ "shop": {
+  "schemaVersion": 1,
+  "shopId": "01M7R3H1GGTA2QNK0NRPY3S813",
+  "shopName": "Ruiz Alterations",
+  "unit": "cm",
+  "currency": "USD",
+  "taxPct": 8,
+  "rushPct": 25,
+  "deviceOnly": false,
+  "secondReader": true,
+  "shareUsage": true,
+  "printName": false,
+  "deleting": false,
+  "createdAt": "2026-11-17T16:00:00.000Z",
+  "updatedAt": "2026-11-17T16:00:00.000Z"
+ },
+ "tickets": [
+  {
+   "ticket": {
+    "schemaVersion": 1,
+    "id": "01M7R3H1GK85AJXGKHF9HKMVB3",
+    "number": "07GQ",
+    "garment": "trousers",
+    "label": "Navy suit trousers",
+    "dueDate": "2026-11-20",
+    "rush": false,
+    "state": "approved",
+    "fittingCount": 2,
+    "currentVersion": 1,
+    "approvedFittingSeq": 2,
+    "stale": false,
+    "openPins": 0,
+    "remarks": [],
+    "allowances": [],
+    "cutChoices": [
+     {
+      "key": "leg_hem|left|LENGTH",
+      "choice": "cut",
+      "nm": 20000000,
+      "instructionDigest": "71f0384f9e91e7c32a76c45c11c95edeb6bbc3e4d5b6d27153df98419ccd12c3"
+     },
+     {
+      "key": "leg_hem|right|LENGTH",
+      "choice": "cut",
+      "nm": 10000000,
+      "instructionDigest": "79319d5f763d2ec53f0b381f146ea684a8fe938ab140bb5f3ae6569f9a7e6778"
+     }
+    ],
+    "customerRef": "01M7R3H1GJJFC5V9W76V7AQSC2",
+    "createdAt": "2026-11-17T16:00:00.000Z",
+    "updatedAt": "2026-11-17T16:00:00.000Z",
+    "createdOn": "web",
+    "currentVersionId": "01M7R3H1GSHDBDPGD2SHJ021RK"
+   },
+   "fittings": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GKGNDVF3TZFGRJNAYW",
+     "seq": 1,
+     "noteText": "Shorten left leg 2 cm. Take in waist 1.5 cm.",
+     "readBy": "manual",
+     "status": "confirmed",
+     "lines": [
+      {
+       "id": "01M7R3H1GN2WZZPH2NAPPJQ7F1",
+       "part": "leg_hem",
+       "op": "shorten",
+       "side": "left",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Shorten left leg 2 cm",
+       "quoteStart": 0,
+       "quoteEnd": 21,
+       "amount": 2,
+       "inputText": "2",
+       "valueConfirmed": true,
+       "nm": 20000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "confirmed",
+       "origin": "manual"
+      },
+      {
+       "id": "01M7R3H1GN54WFEGBHD797KANB",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Take in waist 1.5 cm",
+       "quoteStart": 23,
+       "quoteEnd": 43,
+       "amount": 1.5,
+       "inputText": "1.5",
+       "valueConfirmed": true,
+       "nm": 15000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "confirmed",
+       "origin": "manual"
+      }
+     ],
+     "remarks": [],
+     "dropped": [],
+     "removedKeys": [],
+     "asymOk": [],
+     "secondReader": {
+      "status": "waiting",
+      "diffs": []
+     },
+     "review": {
+      "noteDigest": "831acffc173f315ee1dcd09130aafbc0f9abe267fcede83ce2323d0b9815d1e5",
+      "clauses": [
+       {
+        "id": "01M7R3H1GMM2SWR8QKVFT4TN1K",
+        "start": 0,
+        "end": 22,
+        "decision": "work_shown",
+        "lineIds": [
+         "01M7R3H1GN2WZZPH2NAPPJQ7F1"
+        ]
+       },
+       {
+        "id": "01M7R3H1GMMZD8D2J8427FPNNP",
+        "start": 23,
+        "end": 44,
+        "decision": "work_shown",
+        "lineIds": [
+         "01M7R3H1GN54WFEGBHD797KANB"
+        ]
+       }
+      ]
+     },
+     "createdOn": "web",
+     "createdAt": "2026-11-17T16:00:00.000Z",
+     "updatedAt": "2026-11-17T16:00:00.000Z",
+     "confirmedAt": "2026-11-17T16:00:00.000Z"
+    },
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GQ7E7P8KD0FA7T595N",
+     "seq": 2,
+     "basedOn": "01M7R3H1GKGNDVF3TZFGRJNAYW",
+     "noteText": "Shorten right leg 1 cm.",
+     "readBy": "manual",
+     "status": "confirmed",
+     "lines": [
+      {
+       "id": "01M7R3H1GQ6KXRQRQTEDEKP54F",
+       "part": "leg_hem",
+       "op": "shorten",
+       "side": "right",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Shorten right leg 1 cm",
+       "quoteStart": 0,
+       "quoteEnd": 22,
+       "amount": 1,
+       "inputText": "1",
+       "valueConfirmed": true,
+       "nm": 10000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "confirmed",
+       "origin": "manual"
+      }
+     ],
+     "remarks": [],
+     "dropped": [],
+     "removedKeys": [],
+     "asymOk": [],
+     "secondReader": {
+      "status": "waiting",
+      "diffs": []
+     },
+     "review": {
+      "noteDigest": "e82cb18f9e1a357a5898ed587abf60ad2cd0db219444bd9c57569e5bfc8782f0",
+      "clauses": [
+       {
+        "id": "01M7R3H1GQJP60AB4Q5BA54JAD",
+        "start": 0,
+        "end": 23,
+        "decision": "work_shown",
+        "lineIds": [
+         "01M7R3H1GQ6KXRQRQTEDEKP54F"
+        ]
+       }
+      ]
+     },
+     "createdOn": "web",
+     "createdAt": "2026-11-17T16:00:00.000Z",
+     "updatedAt": "2026-11-17T16:00:00.000Z",
+     "confirmedAt": "2026-11-17T16:00:00.000Z"
+    }
+   ],
+   "versions": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GSHDBDPGD2SHJ021RK",
+     "n": 1,
+     "fittingId": "01M7R3H1GQ7E7P8KD0FA7T595N",
+     "fittingSeq": 2,
+     "lines": [
+      {
+       "key": "waist|none|WIDTH",
+       "part": "waist",
+       "side": "none",
+       "op": "take_in",
+       "kind": "change",
+       "unit": "cm",
+       "nm": 15000000,
+       "cut": "na",
+       "priceMinor": 2000,
+       "priceRowId": "01M7R3H1GJH4Z7DR8JY8XKBN1J",
+       "sentence": "Take in the waist by 1.5 cm.",
+       "sourceLineId": "01M7R3H1GN54WFEGBHD797KANB"
+      },
+      {
+       "key": "leg_hem|left|LENGTH",
+       "part": "leg_hem",
+       "side": "left",
+       "op": "shorten",
+       "kind": "change",
+       "unit": "cm",
+       "nm": 20000000,
+       "cut": "cut",
+       "priceMinor": 1500,
+       "priceRowId": "01M7R3H1GJFADENX8QS17C5YT4",
+       "sentence": "Shorten the left leg hem by 2 cm.",
+       "sourceLineId": "01M7R3H1GN2WZZPH2NAPPJQ7F1"
+      },
+      {
+       "key": "leg_hem|right|LENGTH",
+       "part": "leg_hem",
+       "side": "right",
+       "op": "shorten",
+       "kind": "change",
+       "unit": "cm",
+       "nm": 10000000,
+       "cut": "cut",
+       "priceMinor": 1500,
+       "priceRowId": "01M7R3H1GJFADENX8QS17C5YT4",
+       "sentence": "Shorten the right leg hem by 1 cm.",
+       "sourceLineId": "01M7R3H1GQ6KXRQRQTEDEKP54F"
+      }
+     ],
+     "remarks": [],
+     "currency": "USD",
+     "taxPct": 8,
+     "rushPct": 25,
+     "subtotalMinor": 5000,
+     "rushMinor": 0,
+     "taxMinor": 400,
+     "totalMinor": 5400,
+     "customerAgreedAt": "2026-11-17T16:00:00.000Z",
+     "secondReader": "waiting",
+     "code": "8CCB",
+     "ticketSnapshot": {
+      "number": "07GQ",
+      "garment": "trousers",
+      "label": "Navy suit trousers",
+      "dueDate": "2026-11-20",
+      "rush": false,
+      "shopName": "Ruiz Alterations"
+     },
+     "approvalDigest": "08d626fe9990a1724a08880928991a5a4246b5b470fa673f9dd086e5f726220a",
+     "approvedAt": "2026-11-17T16:00:00.000Z",
+     "approvedOn": "web"
+    }
+   ]
+  },
+  {
+   "ticket": {
+    "schemaVersion": 1,
+    "id": "01M7R3H1GT1HCS74CXQJNYZ8VV",
+    "number": "Y4CM",
+    "garment": "skirt",
+    "label": "Grey pencil skirt",
+    "dueDate": "2026-11-19",
+    "rush": true,
+    "state": "fitted",
+    "fittingCount": 2,
+    "currentVersion": 1,
+    "approvedFittingSeq": 1,
+    "stale": true,
+    "openPins": 0,
+    "remarks": [],
+    "allowances": [],
+    "cutChoices": [],
+    "createdAt": "2026-11-17T16:00:00.000Z",
+    "updatedAt": "2026-11-17T16:00:00.000Z",
+    "createdOn": "web",
+    "currentVersionId": "01M7R3H1GTVJP3Z3VB41RB31AS"
+   },
+   "fittings": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GTJS50F275HE4AVH76",
+     "seq": 1,
+     "noteText": "Take in waist 1 cm.",
+     "readBy": "manual",
+     "status": "confirmed",
+     "lines": [
+      {
+       "id": "01M7R3H1GTWQMDHC5TN0M7B8VR",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Take in waist 1 cm",
+       "quoteStart": 0,
+       "quoteEnd": 18,
+       "amount": 1,
+       "inputText": "1",
+       "valueConfirmed": true,
+       "nm": 10000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "confirmed",
+       "origin": "manual"
+      }
+     ],
+     "remarks": [],
+     "dropped": [],
+     "removedKeys": [],
+     "asymOk": [],
+     "secondReader": {
+      "status": "waiting",
+      "diffs": []
+     },
+     "review": {
+      "noteDigest": "a73812db1447a4f99984dcfad0b8d6cf419ef9520207ca297e9a5fbfe297c24e",
+      "clauses": [
+       {
+        "id": "01M7R3H1GTX2WH65BZTVQYJG9S",
+        "start": 0,
+        "end": 19,
+        "decision": "work_shown",
+        "lineIds": [
+         "01M7R3H1GTWQMDHC5TN0M7B8VR"
+        ]
+       }
+      ]
+     },
+     "createdOn": "web",
+     "createdAt": "2026-11-17T16:00:00.000Z",
+     "updatedAt": "2026-11-17T16:00:00.000Z",
+     "confirmedAt": "2026-11-17T16:00:00.000Z"
+    },
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GV55EBFF82G2K37WC9",
+     "seq": 2,
+     "basedOn": "01M7R3H1GTJS50F275HE4AVH76",
+     "noteText": "Take in waist 0.5 cm more.",
+     "readBy": "manual",
+     "status": "confirmed",
+     "lines": [
+      {
+       "id": "01M7R3H1GVPRSBSMJJ6HCCAZMK",
+       "part": "waist",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "additional",
+       "quote": "Take in waist 0.5 cm more",
+       "quoteStart": 0,
+       "quoteEnd": 25,
+       "amount": 0.5,
+       "inputText": "0.5",
+       "valueConfirmed": true,
+       "nm": 5000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "confirmed",
+       "origin": "manual"
+      }
+     ],
+     "remarks": [],
+     "dropped": [],
+     "removedKeys": [],
+     "asymOk": [],
+     "secondReader": {
+      "status": "waiting",
+      "diffs": []
+     },
+     "review": {
+      "noteDigest": "64dacdf7ea38d9120df7ed33f18bad97c991f393ee2067d7cd551790d7b32e08",
+      "clauses": [
+       {
+        "id": "01M7R3H1GV8RHWRNEK8258WC4F",
+        "start": 0,
+        "end": 26,
+        "decision": "work_shown",
+        "lineIds": [
+         "01M7R3H1GVPRSBSMJJ6HCCAZMK"
+        ]
+       }
+      ]
+     },
+     "createdOn": "web",
+     "createdAt": "2026-11-17T16:00:00.000Z",
+     "updatedAt": "2026-11-17T16:00:00.000Z",
+     "confirmedAt": "2026-11-17T16:00:00.000Z"
+    }
+   ],
+   "versions": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GTVJP3Z3VB41RB31AS",
+     "n": 1,
+     "fittingId": "01M7R3H1GTJS50F275HE4AVH76",
+     "fittingSeq": 1,
+     "lines": [
+      {
+       "key": "waist|none|WIDTH",
+       "part": "waist",
+       "side": "none",
+       "op": "take_in",
+       "kind": "change",
+       "unit": "cm",
+       "nm": 10000000,
+       "cut": "na",
+       "priceMinor": 2000,
+       "priceRowId": "01M7R3H1GJH4Z7DR8JY8XKBN1J",
+       "sentence": "Take in the waist by 1 cm.",
+       "sourceLineId": "01M7R3H1GTWQMDHC5TN0M7B8VR"
+      }
+     ],
+     "remarks": [],
+     "currency": "USD",
+     "taxPct": 8,
+     "rushPct": 25,
+     "subtotalMinor": 2000,
+     "rushMinor": 500,
+     "taxMinor": 200,
+     "totalMinor": 2700,
+     "secondReader": "waiting",
+     "code": "B991",
+     "ticketSnapshot": {
+      "number": "Y4CM",
+      "garment": "skirt",
+      "label": "Grey pencil skirt",
+      "dueDate": "2026-11-19",
+      "rush": true,
+      "shopName": "Ruiz Alterations"
+     },
+     "approvalDigest": "5a523035c4029c031405e03b61920d4b284fc2f65c2dc2d7962b2ce378ca0fbc",
+     "approvedAt": "2026-11-17T16:00:00.000Z",
+     "approvedOn": "web"
+    }
+   ]
+  },
+  {
+   "ticket": {
+    "schemaVersion": 1,
+    "id": "01M7R3H1GVYVB9XPQWGCRKH6QA",
+    "number": "V18H",
+    "garment": "dress",
+    "label": "Green wedding guest dress",
+    "dueDate": "2026-11-24",
+    "rush": false,
+    "state": "draft",
+    "fittingCount": 0,
+    "currentVersion": 0,
+    "approvedFittingSeq": 0,
+    "stale": false,
+    "openPins": 0,
+    "remarks": [],
+    "allowances": [],
+    "cutChoices": [],
+    "createdAt": "2026-11-17T16:00:00.000Z",
+    "updatedAt": "2026-11-17T16:00:00.000Z",
+    "createdOn": "web"
+   },
+   "fittings": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GVSN6HDT7KHYRC9PGM",
+     "seq": 1,
+     "noteText": "Shorten hem 4 cm. Take in the straps 1 cm. Customer wants it for Saturday.",
+     "readBy": "none",
+     "status": "draft",
+     "lines": [
+      {
+       "id": "01M7R3H1GVCGQWYVCGYRTEXTCD",
+       "part": "hem",
+       "op": "shorten",
+       "side": "none",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Shorten hem 4 cm",
+       "quoteStart": 0,
+       "quoteEnd": 16,
+       "amount": 4,
+       "inputText": "4",
+       "valueConfirmed": true,
+       "nm": 40000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "proposed",
+       "origin": "manual"
+      },
+      {
+       "id": "01M7R3H1GV0WTBJMYY7EJRPE41",
+       "part": "strap",
+       "op": "take_in",
+       "side": "none",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Take in the straps 1 cm",
+       "quoteStart": 18,
+       "quoteEnd": 41,
+       "amount": 1,
+       "inputText": "1",
+       "valueConfirmed": true,
+       "nm": 10000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "proposed",
+       "origin": "manual"
+      }
+     ],
+     "remarks": [],
+     "dropped": [],
+     "removedKeys": [],
+     "asymOk": [],
+     "secondReader": {
+      "status": "waiting",
+      "diffs": []
+     },
+     "review": {
+      "noteDigest": "d4ffa99db9742aeac98fa7ffdee081bf31777d6f1e059250bc85485eeb7f3709",
+      "clauses": [
+       {
+        "id": "01M7R3H1GVJT1X9RCXASZ4M30W",
+        "start": 0,
+        "end": 17,
+        "decision": "pending",
+        "lineIds": [
+         "01M7R3H1GVCGQWYVCGYRTEXTCD"
+        ]
+       },
+       {
+        "id": "01M7R3H1GVTJKR6WD7GBBMB3ER",
+        "start": 18,
+        "end": 42,
+        "decision": "pending",
+        "lineIds": [
+         "01M7R3H1GV0WTBJMYY7EJRPE41"
+        ]
+       },
+       {
+        "id": "01M7R3H1GV9TF2SYP7T3CK2AA9",
+        "start": 43,
+        "end": 74,
+        "decision": "pending",
+        "lineIds": []
+       }
+      ]
+     },
+     "createdOn": "web",
+     "createdAt": "2026-11-17T16:00:00.000Z",
+     "updatedAt": "2026-11-17T16:00:00.000Z"
+    }
+   ],
+   "versions": []
+  },
+  {
+   "ticket": {
+    "schemaVersion": 1,
+    "id": "01M7R3H1GV1GGA7JMDA8VAGWFC",
+    "number": "RZ5D",
+    "garment": "jacket",
+    "label": "Black blazer",
+    "dueDate": "2026-11-16",
+    "rush": false,
+    "state": "ready",
+    "fittingCount": 1,
+    "currentVersion": 1,
+    "approvedFittingSeq": 1,
+    "stale": false,
+    "openPins": 0,
+    "remarks": [],
+    "allowances": [],
+    "cutChoices": [
+     {
+      "key": "sleeve_hem|left|LENGTH",
+      "choice": "turn_up",
+      "nm": 20000000,
+      "instructionDigest": "2ca574ea40e2f91bd487c14835c99895af09b1bc254e6318278758db2c89c759"
+     },
+     {
+      "key": "sleeve_hem|right|LENGTH",
+      "choice": "turn_up",
+      "nm": 20000000,
+      "instructionDigest": "716af02499d50146135d5280c9c56ba2a510f6408e1e34abc8603c77584a6f0e"
+     }
+    ],
+    "createdAt": "2026-11-17T16:00:00.000Z",
+    "updatedAt": "2026-11-17T16:00:00.000Z",
+    "createdOn": "web",
+    "currentVersionId": "01M7R3H1GWYPMDF8GAJ011Z0BB"
+   },
+   "fittings": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GV0YEDCCV1C7R8D1K5",
+     "seq": 1,
+     "noteText": "Shorten sleeves 2 cm.",
+     "readBy": "manual",
+     "status": "confirmed",
+     "lines": [
+      {
+       "id": "01M7R3H1GVZVR76PNR13R81EG5",
+       "part": "sleeve_hem",
+       "op": "shorten",
+       "side": "both",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Shorten sleeves 2 cm",
+       "quoteStart": 0,
+       "quoteEnd": 20,
+       "amount": 2,
+       "inputText": "2",
+       "valueConfirmed": true,
+       "nm": 20000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "confirmed",
+       "origin": "manual"
+      }
+     ],
+     "remarks": [],
+     "dropped": [],
+     "removedKeys": [],
+     "asymOk": [],
+     "secondReader": {
+      "status": "waiting",
+      "diffs": []
+     },
+     "review": {
+      "noteDigest": "d549a2a8ff6a420b4ce21ef0fd9ecd7542d55ddb2084891c905015ad977fea4c",
+      "clauses": [
+       {
+        "id": "01M7R3H1GVQ43K7Q4XRVTKKXWS",
+        "start": 0,
+        "end": 21,
+        "decision": "work_shown",
+        "lineIds": [
+         "01M7R3H1GVZVR76PNR13R81EG5"
+        ]
+       }
+      ]
+     },
+     "createdOn": "web",
+     "createdAt": "2026-11-17T16:00:00.000Z",
+     "updatedAt": "2026-11-17T16:00:00.000Z",
+     "confirmedAt": "2026-11-17T16:00:00.000Z"
+    }
+   ],
+   "versions": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GWYPMDF8GAJ011Z0BB",
+     "n": 1,
+     "fittingId": "01M7R3H1GV0YEDCCV1C7R8D1K5",
+     "fittingSeq": 1,
+     "lines": [
+      {
+       "key": "sleeve_hem|left|LENGTH,sleeve_hem|right|LENGTH",
+       "part": "sleeve_hem",
+       "side": "both",
+       "op": "shorten",
+       "kind": "change",
+       "unit": "cm",
+       "nm": 20000000,
+       "cut": "turn_up",
+       "priceMinor": 0,
+       "sentence": "Shorten both sleeve lengths by 2 cm.",
+       "sourceLineId": "01M7R3H1GVZVR76PNR13R81EG5"
+      }
+     ],
+     "remarks": [],
+     "currency": "USD",
+     "taxPct": 8,
+     "rushPct": 25,
+     "subtotalMinor": 0,
+     "rushMinor": 0,
+     "taxMinor": 0,
+     "totalMinor": 0,
+     "customerAgreedAt": "2026-11-17T16:00:00.000Z",
+     "secondReader": "waiting",
+     "code": "238F",
+     "ticketSnapshot": {
+      "number": "RZ5D",
+      "garment": "jacket",
+      "label": "Black blazer",
+      "dueDate": "2026-11-16",
+      "rush": false,
+      "shopName": "Ruiz Alterations"
+     },
+     "approvalDigest": "d871eee274c574d41a430002d03dbe7a9579f411993a86ddf30ff0c35f98822c",
+     "approvedAt": "2026-11-17T16:00:00.000Z",
+     "approvedOn": "web"
+    }
+   ]
+  },
+  {
+   "ticket": {
+    "schemaVersion": 1,
+    "id": "01M7R3H1GWZZAJYVW98TARNQRR",
+    "number": "NW29",
+    "garment": "jeans",
+    "label": "Blue jeans",
+    "dueDate": "2026-11-10",
+    "rush": false,
+    "state": "picked_up",
+    "fittingCount": 1,
+    "currentVersion": 1,
+    "approvedFittingSeq": 1,
+    "stale": false,
+    "openPins": 0,
+    "remarks": [
+     "Paid by card"
+    ],
+    "allowances": [],
+    "cutChoices": [
+     {
+      "key": "leg_hem|left|LENGTH",
+      "choice": "cut",
+      "nm": 30000000,
+      "instructionDigest": "84759c8a2b2e41239b554941c50910d32625f5bf298d1692956b2b58babacd4a"
+     },
+     {
+      "key": "leg_hem|right|LENGTH",
+      "choice": "cut",
+      "nm": 30000000,
+      "instructionDigest": "24ddb36538422032f71c124f08c6a40af2f50263cd8d3d98d339c16f6b3abdc4"
+     }
+    ],
+    "createdAt": "2026-11-17T16:00:00.000Z",
+    "updatedAt": "2026-11-17T16:00:00.000Z",
+    "createdOn": "web",
+    "currentVersionId": "01M7R3H1GXKRBQ82KMPBPKJFV3",
+    "pickedUpAt": "2026-11-17T16:00:00.000Z",
+    "paidMinor": 4000
+   },
+   "fittings": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GW9HGEC8VJA68N04FN",
+     "seq": 1,
+     "noteText": "Shorten both legs 3 cm.",
+     "readBy": "manual",
+     "status": "confirmed",
+     "lines": [
+      {
+       "id": "01M7R3H1GWJA3N7QG4YSYWWJH1",
+       "part": "leg_hem",
+       "op": "shorten",
+       "side": "both",
+       "unit": "cm",
+       "basis": "unstated",
+       "quote": "Shorten both legs 3 cm",
+       "quoteStart": 0,
+       "quoteEnd": 22,
+       "amount": 3,
+       "inputText": "3",
+       "valueConfirmed": true,
+       "nm": 30000000,
+       "unitConfirmed": true,
+       "partConfirmed": true,
+       "status": "confirmed",
+       "origin": "manual"
+      }
+     ],
+     "remarks": [],
+     "dropped": [],
+     "removedKeys": [],
+     "asymOk": [],
+     "secondReader": {
+      "status": "waiting",
+      "diffs": []
+     },
+     "review": {
+      "noteDigest": "b977a42fa836e1d9c3d2704823c9bbad82fb2a88063ed178568e826872bccd97",
+      "clauses": [
+       {
+        "id": "01M7R3H1GWT6NSNH8ZBWQH7EWY",
+        "start": 0,
+        "end": 23,
+        "decision": "work_shown",
+        "lineIds": [
+         "01M7R3H1GWJA3N7QG4YSYWWJH1"
+        ]
+       }
+      ]
+     },
+     "createdOn": "web",
+     "createdAt": "2026-11-17T16:00:00.000Z",
+     "updatedAt": "2026-11-17T16:00:00.000Z",
+     "confirmedAt": "2026-11-17T16:00:00.000Z"
+    }
+   ],
+   "versions": [
+    {
+     "schemaVersion": 1,
+     "id": "01M7R3H1GXKRBQ82KMPBPKJFV3",
+     "n": 1,
+     "fittingId": "01M7R3H1GW9HGEC8VJA68N04FN",
+     "fittingSeq": 1,
+     "lines": [
+      {
+       "key": "leg_hem|left|LENGTH,leg_hem|right|LENGTH",
+       "part": "leg_hem",
+       "side": "both",
+       "op": "shorten",
+       "kind": "change",
+       "unit": "cm",
+       "nm": 30000000,
+       "cut": "cut",
+       "priceMinor": 0,
+       "sentence": "Shorten both leg hems by 3 cm.",
+       "sourceLineId": "01M7R3H1GWJA3N7QG4YSYWWJH1"
+      }
+     ],
+     "remarks": [],
+     "currency": "USD",
+     "taxPct": 8,
+     "rushPct": 25,
+     "subtotalMinor": 0,
+     "rushMinor": 0,
+     "taxMinor": 0,
+     "totalMinor": 0,
+     "customerAgreedAt": "2026-11-17T16:00:00.000Z",
+     "secondReader": "waiting",
+     "code": "B7A7",
+     "ticketSnapshot": {
+      "number": "NW29",
+      "garment": "jeans",
+      "label": "Blue jeans",
+      "dueDate": "2026-11-10",
+      "rush": false,
+      "shopName": "Ruiz Alterations"
+     },
+     "approvalDigest": "d09078ead2f069c586c14d14a528022fb3c3c059ed712e98b95427dad225b2e4",
+     "approvedAt": "2026-11-17T16:00:00.000Z",
+     "approvedOn": "web"
+    }
+   ]
+  }
+ ],
+ "priceRows": [
+  {
+   "schemaVersion": 1,
+   "id": "01M7R3H1GJFADENX8QS17C5YT4",
+   "label": "Hem, each leg",
+   "garment": "trousers",
+   "part": "leg_hem",
+   "op": "shorten",
+   "priceMinor": 1500,
+   "currency": "USD",
+   "chargeScope": "each_side",
+   "origin": "manual",
+   "createdAt": "2026-11-17T16:00:00.000Z",
+   "updatedAt": "2026-11-17T16:00:00.000Z"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "01M7R3H1GJH4Z7DR8JY8XKBN1J",
+   "label": "Take in waist",
+   "garment": "any",
+   "part": "waist",
+   "op": "take_in",
+   "priceMinor": 2000,
+   "currency": "USD",
+   "chargeScope": "whole_garment",
+   "origin": "manual",
+   "createdAt": "2026-11-17T16:00:00.000Z",
+   "updatedAt": "2026-11-17T16:00:00.000Z"
+  },
+  {
+   "schemaVersion": 1,
+   "id": "01M7R3H1GJTTY3GYF6ZKC9R14E",
+   "label": "Dress hem",
+   "garment": "dress",
+   "part": "hem",
+   "op": "shorten",
+   "priceMinor": 3000,
+   "currency": "USD",
+   "chargeScope": "whole_garment",
+   "origin": "manual",
+   "createdAt": "2026-11-17T16:00:00.000Z",
+   "updatedAt": "2026-11-17T16:00:00.000Z"
+  }
+ ],
+ "customers": [
+  {
+   "id": "01M7R3H1GJJFC5V9W76V7AQSC2",
+   "name": "Ana Ruiz",
+   "phone": "555 0100",
+   "createdAt": "2026-11-17T16:00:00.000Z",
+   "updatedAt": "2026-11-17T16:00:00.000Z"
+  }
+ ]
+}

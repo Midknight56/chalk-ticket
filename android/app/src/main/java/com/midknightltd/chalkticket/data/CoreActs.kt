@@ -426,26 +426,18 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
 
 // ---- data: backup, clear, delete ----
 
-fun Core.backupJson(includeCustomers: Boolean): String {
-    val w = workspace.value
-    val o = buildJsonObject {
-        put("app", "chalk-ticket"); put("schemaVersion", 1); put("savedAt", now())
-        put("workspace", StoreJson.encodeToJsonElement(Workspace.serializer(), w.copy(unsynced = emptySet(), drafts = emptyMap(), lastSent = null)))
-        if (includeCustomers) put("customers", StoreJson.encodeToJsonElement(CustomerBook.serializer(), customers.value))
-    }
-    return o.toString()
-}
+/** The backup file in the shared schema shape (BackupFile.kt). */
+fun Core.backupJson(includeCustomers: Boolean): String =
+    BackupFile.write(workspace.value, customers.value.customers.values, includeCustomers, now()).toString()
 
 data class BackupPreview(val tickets: Int, val newerHere: Int, val mismatch: Boolean, val customers: Int)
 
 fun Core.previewBackup(text: String): BackupPreview? = runCatching {
-    val o = StoreJson.parseToJsonElement(text).jsonObject
-    if ((o["app"] as? JsonPrimitive)?.content != "chalk-ticket") return null
-    val w = StoreJson.decodeFromJsonElement(Workspace.serializer(), o.getValue("workspace"))
+    val r = BackupFile.read(text) ?: return null
+    val w = r.workspace
     val here = workspace.value.tickets
     val mismatch = w.fittings.any { (tid, fs) -> fs.any { f -> workspace.value.fittings[tid]?.firstOrNull { it.id == f.id }?.let { it != f.copy(updatedAt = it.updatedAt) && it.noteText != f.noteText } == true } }
-    BackupPreview(w.tickets.size, w.tickets.count { (id, t) -> here[id]?.let { it.updatedAt > t.updatedAt } == true }, mismatch,
-        (o["customers"] as? JsonObject)?.let { StoreJson.decodeFromJsonElement(CustomerBook.serializer(), it).customers.size } ?: 0)
+    BackupPreview(w.tickets.size, w.tickets.count { (id, t) -> here[id]?.let { it.updatedAt > t.updatedAt } == true }, mismatch, r.customers?.size ?: 0)
 }.getOrNull()
 
 /** Adds records by id; a record that is already here stays as it is (section 4g). */
@@ -474,8 +466,8 @@ fun Core.mergeOpenedBackup(text: String): MergeCounts? {
 }
 
 fun Core.mergeBackup(text: String): MergeCounts? {
-    val o = runCatching { StoreJson.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
-    val w = runCatching { StoreJson.decodeFromJsonElement(Workspace.serializer(), o.getValue("workspace")) }.getOrNull() ?: return null
+    val read = BackupFile.read(text) ?: return null
+    val w = read.workspace
     var added = 0; var same = 0; var conflict = 0
     val dirty = mutableListOf<String>()
     val ok = saveRaw({ cur ->
@@ -510,16 +502,15 @@ fun Core.mergeBackup(text: String): MergeCounts? {
         cur.copy(shop = cur.shop ?: w.shop, tickets = tickets, fittings = fittings, versions = versions, priceRows = prices.values.toList(), unsynced = cur.unsynced + dirty)
     })
     if (!ok) return null
-    (o["customers"] as? JsonObject)?.let { c ->
-        val book = runCatching { StoreJson.decodeFromJsonElement(CustomerBook.serializer(), c) }.getOrNull() ?: return@let
+    read.customers?.let { list ->
         saveBookRaw { cur ->
             val all = cur.customers.toMutableMap()
-            for ((id, cu) in book.customers) { val old = all[id]; if (old == null || cu.updatedAt > old.updatedAt) all[id] = cu }
+            for (cu in list) { val old = all[cu.id]; if (old == null || cu.updatedAt > old.updatedAt) all[cu.id] = cu }
             cur.copy(customers = all)
         }
     }
-    // The file is read whole by one schema, so a record that does not fit fails the whole file above (no partial merge).
-    return MergeCounts(added, same, conflict, invalid = 0)
+    // A record that does not fit its schema is skipped and counted (as web's mergeBackup).
+    return MergeCounts(added, same, conflict, invalid = read.invalid)
 }
 
 /** "Clear this device": removes the device copy only. The account keeps its records. */

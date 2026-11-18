@@ -420,6 +420,7 @@
   "err.load": "Your saved work on this device could not be read. Nothing was changed.",
   "err.serviceQuota": "Account sync is busy. Work is saved on this device.",
   "err.quota": "Waiting for the cloud",
+  "err.appCheck": "This copy of the app could not be checked. Update the app.",
   "err.offlineFirstVisit": "Open this page once with signal to use it offline.",
   "update.afterSave": "Update after saving",
   "pin.R2": "How much?",
