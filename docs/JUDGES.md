@@ -37,7 +37,7 @@ key.
    Press **Print**.
 8. Back on the ticket, press **New fitting**. Type `Waist now 1 in total.` and read it. It shows two pins: one
    for the changed unit, "Last time: 2 cm. Now: 1 in", and "Check what should be done.", because the sentence does
-   not say take in. **OWED: confirm on the live build.** **Compare** shows what changed between fittings.
+   not say take in. **Compare** shows what changed between fittings.
 
 ## What each AI path shows
 
