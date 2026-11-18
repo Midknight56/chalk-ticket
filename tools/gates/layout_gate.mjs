@@ -12,11 +12,9 @@
 // Exit: 0 pass, 1 fail, 2 setup error, 3 not run (a game is up, or free memory under the floor).
 // Headless only. Audio muted. Starts and stops its own preview server when the routes file names one.
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve, isAbsolute } from 'node:path';
-import { createRequire } from 'node:module';
-import { spawn, execFileSync } from 'node:child_process';
-import { freemem } from 'node:os';
+import { join, resolve } from 'node:path';
 import { holdIfGameUp } from './_common.mjs';
+import { waitForMemory, packagesDir, loadChromium, runStep, startServer, stopServer, slug, withDeadline } from './_browser.mjs';
 
 const argv = process.argv.slice(2);
 const flags = {};
@@ -47,52 +45,56 @@ async function main() {
   const outDir = resolve(root, cfg.outDir ?? 'test-results/layout');
 
   // Memory floor: a browser test starts only with this much free memory (8 GB by default).
-  const floorGb = Number(flags['min-free-gb'] ?? cfg.minFreeGb ?? 8);
-  const waitMin = Number(flags['wait-mem'] ?? 10);
-  const deadline = Date.now() + waitMin * 60_000;
-  while (freemem() / 2 ** 30 < floorGb) {
-    if (Date.now() >= deadline) {
-      console.log(`layout_gate: NOT RUN: free memory ${(freemem() / 2 ** 30).toFixed(1)} GB is under the ${floorGb} GB floor`);
-      process.exitCode = 3;
-      return;
-    }
-    console.log(`layout_gate: waiting for memory (${(freemem() / 2 ** 30).toFixed(1)} GB free, need ${floorGb} GB)`);
-    await new Promise((r) => setTimeout(r, 15_000));
-  }
+  const notRun = await waitForMemory('layout_gate', Number(flags['min-free-gb'] ?? cfg.minFreeGb ?? 8), Number(flags['wait-mem'] ?? 10));
+  if (notRun) { console.log(notRun); process.exitCode = 3; return; }
 
   // Playwright comes from the app's web folder (pinned there), or the folder the routes file names.
-  const from = process.env.LAYOUT_PLAYWRIGHT_FROM ?? cfg.playwrightFrom ?? 'web';
-  const fromDir = isAbsolute(from) ? from : join(root, from);
-  let chromium;
-  try {
-    chromium = createRequire(join(fromDir, 'package.json'))('@playwright/test').chromium;
-  } catch (e) {
-    return setupError(`@playwright/test not found from ${fromDir} (add "@playwright/test": "1.65.1" to its devDependencies and run npm install; then "npx playwright install --only-shell chromium")`);
-  }
+  const { chromium, error } = loadChromium(packagesDir(root, cfg));
+  if (error) return setupError(error);
 
   let server = null;
   const baseUrl = (cfg.serve?.url ?? cfg.baseUrl ?? '').replace(/\/$/, '');
   if (!baseUrl) return setupError('the routes file needs "baseUrl" or "serve": {"command", "url"}');
   try {
-    if (cfg.serve?.command) server = await startServer(cfg.serve.command, baseUrl, resolve(root, cfg.serve.cwd ?? '.'));
+    if (cfg.serve?.command) server = await startServer(cfg.serve.command, baseUrl, resolve(root, cfg.serve.cwd ?? '.'), Number(cfg.notFoundMs ?? 15_000));
     const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
     const problems = [];
     let screens = 0;
+    // A screen gets screenTimeoutMs in all (a page.evaluate has no time limit of its own). While one is slow, a
+    // "still on" line prints every stallMs, so a slow run is never silent. When the first giveUpAfter screens all
+    // fail, the setup is wrong (no build, wrong URL): the gate stops instead of failing every screen one by one.
+    const screenMs = Number(cfg.screenTimeoutMs ?? 60_000);
+    const stallMs = Number(cfg.stallMs ?? 20_000);
+    const giveUpAfter = Number(cfg.giveUpAfter ?? 5);
+    let failedInARow = 0;
+    let gaveUp = null;
     try {
       for (const size of sizes) {
+        if (gaveUp) break;
         const context = await browser.newContext({
           viewport: { width: size.width, height: size.height },
           isMobile: !!size.mobile, hasTouch: !!size.mobile, deviceScaleFactor: 1, reducedMotion: 'reduce',
         });
         for (const route of routes) {
+          if (gaveUp) break;
           const page = await context.newPage();
           screens++;
           const where = `${route.name} @ ${size.name} ${size.width}x${size.height}`;
+          const started = Date.now();
+          let step = 'open';
+          const stall = setInterval(() => console.log(`layout_gate: still on ${where} (${Math.round((Date.now() - started) / 1000)} s, at ${step})`), stallMs);
+          let measured = false;
           try {
+            await withDeadline((async () => {
+            step = 'open';
             await page.goto(baseUrl + route.path, { waitUntil: 'load', timeout: 30_000 });
+            step = 'waitFor';
             if (route.waitFor ?? cfg.waitFor) await page.waitForSelector(route.waitFor ?? cfg.waitFor, { timeout: 15_000 });
-            for (const step of route.steps ?? []) await runStep(page, step);
+            step = 'steps';
+            for (const one of route.steps ?? []) await runStep(page, one);
+            step = 'fonts';
             await page.evaluate(() => document.fonts?.ready);
+            step = 'measure';
             await page.waitForTimeout(route.settleMs ?? cfg.settleMs ?? 300);
             const found = await page.evaluate(measure, { rules: RULES, ignore: [...(cfg.ignore ?? []), ...(route.ignore ?? [])] });
             if (found.length) {
@@ -109,17 +111,23 @@ async function main() {
               await page.screenshot({ path: shot, fullPage: true });
               problems.push(`${where}: picture ${shot}`);
             }
+            measured = true;
+            })(), screenMs);
           } catch (e) {
-            problems.push(`${where}: could not measure (${String(e.message).split('\n')[0]})`);
+            problems.push(`${where}: could not measure (${String(e.message).split('\n')[0]}${step === 'measure' ? '' : `, at ${step}`})`);
           } finally {
-            await page.close();
+            clearInterval(stall);
+            await withDeadline(page.close(), 5_000).catch(() => {});
           }
+          failedInARow = measured ? -Infinity : failedInARow + 1;
+          if (failedInARow >= giveUpAfter) gaveUp = `the first ${giveUpAfter} screens could not be measured, so the setup is wrong (no build at the URL? a waitFor that never shows?); stopped after ${screens} of ${routes.length * sizes.length}`;
         }
         await context.close();
       }
     } finally {
       await browser.close();
     }
+    if (gaveUp) problems.push(gaveUp);
     if (problems.length) {
       const n = problems.filter((p) => !p.includes(': picture ')).length;
       console.log(`layout_gate: FAIL (${n})`);
@@ -133,38 +141,6 @@ async function main() {
     if (server) stopServer(server);
   }
 }
-
-async function runStep(page, step) {
-  if (step.click) await page.click(step.click);
-  else if (step.fill) await page.fill(step.fill[0], step.fill[1]);
-  else if (step.press) await page.keyboard.press(step.press);
-  else if (step.waitFor) await page.waitForSelector(step.waitFor, { timeout: 15_000 });
-  else if (step.wait) await page.waitForTimeout(step.wait);
-  else if (step.eval) await page.evaluate(step.eval);
-}
-
-async function startServer(command, url, cwd) {
-  const child = spawn(command, { cwd, shell: true, windowsHide: true, stdio: 'ignore' });
-  const until = Date.now() + 90_000;
-  while (Date.now() < until) {
-    if (child.exitCode !== null) throw new Error(`server command exited with ${child.exitCode}: ${command}`);
-    try { const r = await fetch(url); if (r.status < 500) return child; } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  stopServer(child);
-  throw new Error(`server did not answer at ${url} within 90 s`);
-}
-
-function stopServer(child) {
-  if (child.exitCode !== null) return;
-  if (process.platform === 'win32') {
-    try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already gone */ }
-  } else {
-    child.kill('SIGTERM');
-  }
-}
-
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // Runs inside the page. Returns [{ id, control, problem }].
 function measure({ rules, ignore }) {
