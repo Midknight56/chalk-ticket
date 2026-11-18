@@ -83,7 +83,7 @@ struct ReadServiceTests {
     await app.read.wait(f.id)
     #expect(fake.requests.isEmpty)
     #expect(saved(app, t, f).lines.isEmpty)
-    #expect(app.read.errors[f.id] == "s6.empty")
+    #expect(app.read.errors[f.id] == "s6.readFailed")
   }
 
   @Test func deviceModelOnlyOnTheSheetKeepsLaterNotesOnTheDevice() async {
@@ -144,7 +144,7 @@ struct ReadServiceTests {
     app.read.start(t.id, f.id)
     await app.read.wait(f.id)
     #expect(saved(app, t, f).lines.isEmpty)
-    #expect(app.read.errors[f.id] == "s6.empty")
+    #expect(app.read.errors[f.id] == "s6.readFailed")
   }
 
   @Test func theWholeNoteReadUsesTheReadChainAndTheSecondReaderSkipsItsModel() {

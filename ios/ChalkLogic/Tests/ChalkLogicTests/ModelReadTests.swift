@@ -66,6 +66,9 @@ struct ModelReadTests {
     #expect(ModelRead.errorKey("rate_limited") == "err.quota")
     #expect(ModelRead.errorKey("server_busy") == "err.quota")
     #expect(ModelRead.errorKey("offline") == "s6.waitingCloud")
-    #expect(ModelRead.errorKey("bad_output") == "s6.empty")
+    // A failed read never shows as "Nothing was read": every kind but quota and offline says the read failed.
+    for kind in ["bad_output", "unauthenticated", "timeout", "other", "app_check", "declined", ""] {
+      #expect(ModelRead.errorKey(kind) == "s6.readFailed", "\(kind)")
+    }
   }
 }
