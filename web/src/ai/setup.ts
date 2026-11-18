@@ -10,6 +10,7 @@ import { FEATURES } from './read';
 import { PRICE_FEATURES } from './prices';
 import { COPY_FEATURES } from './copy';
 import { createAiHooks, type Hooks } from './hooks';
+import { createSheetAsk } from './sheet';
 import type { App, GateView } from '../app/app';
 import { ledgerViewOf } from './ledger';
 import { ledgerView } from '../screens/S14Ledger';
@@ -73,19 +74,7 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   try { store = createLocalStorageStore('chalk-ticket.preview'); } catch { store = createMemoryStore(); }
   const preview = createPreview({
     store,
-    ask: (d) => new Promise<PreviewDecision>((resolve) => {
-      app.usage.count('preview_shown');
-      app.consent.value = {
-        text: d.text,
-        answer: (x) => {
-          app.consent.value = null;
-          if (x === 'send') app.lastPayload.value = { text: d.text, at: new Date().toISOString() };
-          if (x === 'not_now') app.usage.count('preview_refused');
-          if (x === 'private') { app.usage.count('private_on'); void app.work.updateShop({ deviceOnly: true }); }
-          resolve(x);
-        },
-      };
-    }),
+    ask: createSheetAsk(app),
   });
   let ledgerKv;
   try { ledgerKv = createLocalStorageStore('chalk-ticket.ledger'); } catch { ledgerKv = createMemoryStore(); }

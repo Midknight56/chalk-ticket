@@ -107,7 +107,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       const sr = await secondRead(router, { f, garment: tk.garment, earlier, firstModel, newId: o.newId, now: now() });
       const latest = app.repo.fittings(tid).find((x) => x.id === fid)!;
       if (JSON.stringify(sr) !== JSON.stringify(latest.secondReader)) await app.work.saveFitting(tk, { ...latest, secondReader: sr });
-      if (sr.status === 'failed') app.usage.count('second_read_fail'); else app.usage.count('second_read_end');
+      // 4h: end only for a finished reading; a reading left waiting (quota, signal, consent) is neither (as Android).
+      if (sr.status === 'failed') app.usage.count('second_read_fail');
+      else if (sr.status === 'agreed' || sr.status === 'differs') app.usage.count('second_read_end');
     } catch (e) { app.usage.count('second_read_fail'); count429(e); } finally { second.delete(fid); }
   }
 
