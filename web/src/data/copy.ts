@@ -9,7 +9,7 @@ import { amountText } from '@shared/logic/units';
 
 export type Lang = 'en' | 'es' | 'fr';
 export interface CopyLine { part: string; side: string; op: string; kind: string; nm?: number; unit?: 'cm' | 'in'; cut?: string; sentence: string }
-interface Dict { fields: Record<string, string>; parts: Record<string, string>; ops: Record<string, string>; sides: Record<string, string>; fixed: Record<string, string> }
+interface Dict { fields: Record<string, string>; parts: Record<string, string>; ops: Record<string, string>; sides: Record<string, string>; fixed: Record<string, string>; reviewed?: boolean }
 
 const EN: Dict = {
   fields: { part: 'Part', action: 'Work', side: 'Side', amount: 'Amount', change: 'Change', finished: 'Finished' },

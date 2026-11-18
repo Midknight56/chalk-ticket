@@ -37,4 +37,15 @@ describe('S18 customer copy', { timeout: 20_000 }, () => {
     expect(table.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
     expect(table.closest('[class*="soft"]')).toBeNull(); // the fixed instructions are not shrunk or greyed
   });
+  it('Spanish and French are labelled "Check this translation." until a language review (spec 16.A6, line 3383)', async () => {
+    await open({ status: 'ok', device: false, sentences: ['Uno.', 'Dos.', 'Tres.'] });
+    expect(screen.queryByText('Check this translation.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Español' }));
+    await waitFor(() => expect(screen.getByText('Check this translation.')).toBeTruthy());
+    expect(screen.getByTestId('copy').textContent).toContain('Revise esta traducción.');
+    fireEvent.click(screen.getByRole('button', { name: 'Français' }));
+    await waitFor(() => expect(screen.getByTestId('copy').textContent).toContain('Vérifiez cette traduction.'));
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await waitFor(() => expect(screen.queryByText('Check this translation.')).toBeNull());
+  });
 });

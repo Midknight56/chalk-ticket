@@ -55,7 +55,7 @@ private fun Pill(text: String, bg: Color, fg: Color, edge: Color, modifier: Modi
  * fixed lines. English from the shared English files, Spanish and French from strings.es.json and strings.fr.json,
  * the same as web's data/copy.ts DICT.
  */
-class CopyDict(val fields: Map<String, String>, val parts: Map<String, String>, val ops: Map<String, String>, val sides: Map<String, String>, val fixed: Map<String, String>) {
+class CopyDict(val fields: Map<String, String>, val parts: Map<String, String>, val ops: Map<String, String>, val sides: Map<String, String>, val fixed: Map<String, String>, val reviewed: Boolean = true) {
     data class Row(val part: String, val op: String, val side: String, val amount: String, val warning: String?)
 
     /** One table row per line; the warning is the tailor's cut choice for a shortened line ("cut" or "turn_up"). */
@@ -78,7 +78,8 @@ class CopyDict(val fields: Map<String, String>, val parts: Map<String, String>, 
 
         fun of(lang: String): CopyDict = if (lang == "en") en else {
             val j = Shared.json("rules/strings.$lang.json")
-            CopyDict(words(j["fields"]?.jsonObject), words(j["parts"]?.jsonObject), words(j["ops"]?.jsonObject), words(j["sides"]?.jsonObject), words(j["fixed"]?.jsonObject))
+            CopyDict(words(j["fields"]?.jsonObject), words(j["parts"]?.jsonObject), words(j["ops"]?.jsonObject), words(j["sides"]?.jsonObject), words(j["fixed"]?.jsonObject),
+                reviewed = j["reviewed"]?.jsonPrimitive?.content == "true")
         }
 
         private val en by lazy {

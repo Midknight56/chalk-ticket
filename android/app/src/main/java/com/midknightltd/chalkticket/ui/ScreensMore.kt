@@ -612,6 +612,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
         val r = result
         if (lang != "en" && r is CopyResult.Ready) r.sentences.forEach { appendLine(it) }
         else english.forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
+        CopyDict.of(lang).let { d -> if (!d.reviewed) d.fixed["checkTranslation"]?.let { appendLine(it) } }
     }
     // Design batch: a plain receipt with one main action, Share, full width at the bottom (spec S18 controls
     // "Print", "Share"; Print stays as a plain button under the receipt).
@@ -623,6 +624,8 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             for (l in langs) ChoiceChip(S("lang.$l"), lang == l, { lang = l }, tag = "lang:$l")
         }
         val d = CopyDict.of(lang)
+        // 16.A6: the Spanish and French dictionaries carry "Check this translation." until a language review.
+        if (!d.reviewed) Text(S("s18.checkTranslation"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("check-translation"))
         PaperCard(tag = "copy") {
             // The receipt head: title, number and ready date, then a dashed rule (web .receipt-head).
             Column(Modifier.fillMaxWidth().testTag("receipt-head").drawBehind {
@@ -636,6 +639,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             // Spec 16.A6: the fixed instructions are a code built table in the chosen language; a model explanation
             // only sits under it, and a failed one never hides these rows.
             CopyTable(d, d.rows(english) { k -> t.cutChoices.firstOrNull { it.key == k }?.choice })
+            if (!d.reviewed) d.fixed["checkTranslation"]?.let { Text(it, style = Type.small) }
             val r = result
             val name = S("lang.$lang")
             when {

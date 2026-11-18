@@ -30,12 +30,15 @@ export function S18CustomerCopy({ id }: { id: string }) {
   const cur = lang === 'en' ? undefined : made[lang];
   const langName = lang === 'es' ? 'Spanish' : 'French';
   const rows = copyRows(lines, lang);
+  // 16.A6: the Spanish and French dictionaries carry "Check this translation." until a language review sets reviewed.
+  const unchecked = lang !== 'en' && !d.reviewed;
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
   // The copy as the customer reads it: header, then one row per line with its warning.
   const shareText = [
     d.fixed.title,
     `${d.fixed.number} ${tk.number} · ${d.fixed.ready} ${dueText(tk.dueDate)}`,
     ...rows.flatMap((r) => [[r.part, r.op, r.side, r.amount].filter(Boolean).join(' '), ...(r.warning ? [r.warning] : [])]),
+    ...(unchecked ? [d.fixed.checkTranslation] : []),
   ].join('\n');
   return (
     <>
@@ -44,6 +47,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
         <div class="chips no-print" role="group">
           {LANGS.map(([k, name]) => <button key={k} type="button" class="chip" aria-pressed={lang === k} lang={k} onClick={() => setLang(k)}>{name}</button>)}
         </div>
+        {unchecked && <p class="err no-print" lang="en" data-testid="check-translation">{t('s18.checkTranslation')}</p>}
         <article class="card receipt" lang={lang} data-testid="copy">
           <header class="receipt-head stack hair">
             <h2>{d.fixed.title}</h2>
@@ -61,6 +65,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
               ))}</tbody>
             </table>
           </div>
+          {unchecked && <p class="help">{d.fixed.checkTranslation}</p>}
           {cur && cur !== 'writing' && cur.status === 'ok' ? (
             <div class="stack snug" data-testid="copy-explained">{cur.sentences.map((s, i) => <p key={i}>{s}</p>)}</div>
           ) : lang !== 'en' && <div class="stack soft" lang="en">{lines.map((l, i) => <p key={i} class="help">{l.sentence}</p>)}</div>}
