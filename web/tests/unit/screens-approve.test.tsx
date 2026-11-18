@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import { boot } from './helpers';
 import { seed } from '../../src/dev/seed';
+import { t } from '../../src/strings';
 
 const DIFF = { id: '01JDZZZZZZZZZZZZZZZZZZZZZ1', kind: 'meaning', key: 'waist', text: 'meaning', quote: 'Take in waist 0.5 cm more', kept: false };
 
@@ -43,5 +44,20 @@ describe('S9 second reader', { timeout: 20_000 }, () => {
   it('the same model is named as a repeat reading, not a second reader', async () => {
     await differs({ sameModel: true });
     expect(screen.getByText('Repeat reading with the same model.')).toBeTruthy();
+  });
+});
+
+describe('S9 equal readings (16.A3)', { timeout: 20_000 }, () => {
+  it('two equal complete readings say "Second reader matches these lines."', async () => {
+    let tid = '';
+    await boot('/queue', async (work, repo) => {
+      const s = await seed({ work, repo });
+      const tk = repo.ticket(s.outOfDate.id)!;
+      const last = repo.fittings(tk.id).filter((f) => f.status === 'confirmed').pop()!;
+      await work.saveFitting(tk, { ...last, secondReader: { status: 'agreed', model: 'gemini-4-hydrogen', at: '2026-11-17T16:00:00.000Z', diffs: [] } });
+      tid = tk.id;
+    });
+    window.location.hash = `/t/${tid}/approve`;
+    await waitFor(() => expect(screen.getByTestId('second-reader').textContent).toContain(t('s9.sr.matches')));
   });
 });
