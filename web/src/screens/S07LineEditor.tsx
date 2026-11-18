@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Sheet } from '../ui/parts';
-import { parseAmountField } from '@shared/logic/units';
+import { nmOf, parseAmountField, showNm } from '@shared/logic/units';
 import garments from '@shared/rules/garments.json';
 import parts from '@shared/rules/parts.json';
 import ops from '@shared/rules/ops.json';
@@ -31,6 +31,13 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
   const [cloth, setCloth] = useState(old ? String(old.amount) : '');
   const [clothUnit, setClothUnit] = useState<'cm' | 'in'>(old?.unit ?? shopUnit);
   const [errs, setErrs] = useState<Record<string, string>>({});
+  // Spec amounts: a value that is not a whole number of nm shows its rounded value and needs "Use this value".
+  // The tap is kept for this exact amount and unit; a model line that was not confirmed starts without it.
+  const [ackFor, setAckFor] = useState(l && l.valueConfirmed !== false && l.unit !== 'none' ? `${l.inputText ?? l.amount}|${l.unit}` : '');
+  const typed = amount.trim() ? parseAmountField(amount) : null;
+  const conv = typed && typed.ok && unit ? nmOf(typed.value, unit) : null;
+  const rounded = conv && !conv.exact ? conv.nm : undefined;
+  const acked = rounded === undefined || ackFor === `${amount.trim()}|${unit}`;
 
   const list = [...new Set([...(G[tk.garment]?.parts ?? Object.keys(PART)), 'other'])];
   const sided = part ? PART[part]?.sided : 'may';
@@ -48,7 +55,7 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
     else { const r = parseAmountField(amount); if (!r.ok) e.amount = t('s7.err.number'); else ok = true; }
     if (ok && !unit) e.unit = t('s7.err.unit');
     setErrs(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length || !acked) return;
     const parsed = ok ? parseAmountField(amount) : null;
     const value = parsed && parsed.ok ? parsed.value.num / parsed.value.den : undefined;
     let next = a.work.putLine(f, {
@@ -102,6 +109,12 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
         <div class="chips">{units.map((u) => <button key={u} type="button" class="chip" aria-pressed={unit === u} onClick={() => setUnit(u)}>{u}</button>)}</div>
         {errs.unit && <span class="err">{errs.unit}</span>}
       </fieldset>
+      {rounded !== undefined && unit && (
+        <div class="notice row" role="status" data-testid="rounded">
+          <span>{t('sentence.about')}{showNm(rounded, unit).text} {unit}</span>
+          <button type="button" class="chip" aria-pressed={acked} onClick={() => setAckFor(`${amount.trim()}|${unit}`)}>{t('s7.useValue')}</button>
+        </div>
+      )}
       <label class="field">{t('s7.basis')}
         <select aria-label={t('s7.basis')} value={basis} onChange={(e) => setBasis((e.target as HTMLSelectElement).value as Line['basis'])}>
           <option value="unstated">{t('s7.basis.total')}</option>
@@ -120,8 +133,8 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
       <div class="row end">
         <button type="button" class="btn" onClick={onClose}>{t('common.cancel')}</button>
         {/* 16.A15 S7: a line with no note source can put its instruction in the note, linked. */}
-        {!quote && <button type="button" class="btn" onClick={() => void save(true)}>{t('s7.addToNote')}</button>}
-        <button type="button" class="btn main" onClick={() => void save()}>{t('common.save')}</button>
+        {!quote && <button type="button" class="btn" disabled={!acked} onClick={() => void save(true)}>{t('s7.addToNote')}</button>}
+        <button type="button" class="btn main" disabled={!acked} onClick={() => void save()}>{t('common.save')}</button>
       </div>
     </Sheet>
   );
