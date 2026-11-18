@@ -177,9 +177,10 @@ export function countedDelete(usage: Usage, steps: () => Promise<void>): () => P
 }
 
 /** Print or PDF: the browser's print, counted (4h). */
-export function printPage(a: App) {
+/** True when the print dialog opened. A browser cannot tell whether paper came out (spec 16.A15 "Print cancel"). */
+export function printPage(a: App): boolean {
   a.usage.count('print_start');
-  try { window.print(); a.usage.count('print_end'); } catch { a.usage.count('print_fail'); }
+  try { window.print(); a.usage.count('print_end'); return true; } catch { a.usage.count('print_fail'); return false; }
 }
 
 export function useApp(): App {

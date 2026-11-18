@@ -153,6 +153,9 @@ class Core(env0: Env) {
 
     private val writeError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = writeError.asStateFlow()
+    private val fullFlow = MutableStateFlow(false)
+    /** A write found the device full (spec 16.A15): edits since then live only in memory, and every screen says so. */
+    val storageFull: StateFlow<Boolean> = fullFlow.asStateFlow()
 
     private val readsFlow = MutableStateFlow<Map<String, ReadProgress>>(emptyMap())
     val reads: StateFlow<Map<String, ReadProgress>> = readsFlow.asStateFlow()
@@ -324,8 +327,15 @@ class Core(env0: Env) {
                 writeError.value = null
                 true
             } catch (e: Exception) {
-                writeError.value = e.message ?: "write failed"
-                false
+                if (noSpace(e)) {
+                    // Spec 16.A15 "Storage quota": keep the edit in memory (a backup still holds it) and say so.
+                    ws.value = next
+                    fullFlow.value = true
+                    true
+                } else {
+                    writeError.value = e.message ?: "write failed"
+                    false
+                }
             }
         }
         if (ok && dirty.isNotEmpty()) env.scope.launch { syncNow() }
@@ -880,6 +890,10 @@ class Core(env0: Env) {
 object RunTrace {
     @Volatile var sink: ((String) -> Unit)? = null
 }
+
+/** The device is full: Android's IOException carries "ENOSPC (No space left on device)". */
+internal fun noSpace(e: Throwable): Boolean =
+    generateSequence(e) { it.cause }.take(6).any { it is java.io.IOException && it.message.orEmpty().let { m -> "ENOSPC" in m || "No space left" in m } }
 
 /** A model result reduced to what the screens need. */
 sealed interface Mapped<out T> {

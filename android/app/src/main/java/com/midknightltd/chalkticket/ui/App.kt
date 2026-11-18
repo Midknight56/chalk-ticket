@@ -37,6 +37,11 @@ fun ChalkApp(core: Core, start: Route? = null) {
         Box(Modifier.fillMaxSize().background(Tokens.paper)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 BackHandler(nav.systemBackTarget != null) { nav.systemBack() }
+                // Spec 16.A15: the device is full. Shown above every screen, with the way to the backup.
+                val full by core.storageFull.collectAsState()
+                if (full) Band(S("err.storage"), Modifier.testTag("storage-full")) {
+                    PaperButton(S("s15.backup"), { nav.go(Route.Settings) })
+                }
                 RouteScreen(core, nav, nav.top)
             }
             sheet?.let { WhatGoesUpSheet(core, it) }

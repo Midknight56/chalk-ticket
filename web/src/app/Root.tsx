@@ -1,4 +1,5 @@
 // Picks the screen for the route. No shop yet means the first run (S1).
+import { t } from '../strings';
 import { useApp, match } from './app';
 import { Nav } from '../ui/Nav';
 import { S00ModelGate } from '../screens/S00ModelGate';
@@ -62,7 +63,15 @@ export function Root() {
   return (
     <div class="shell">
       <Nav path={path} />
-      <main class="main">{body ?? <S02Queue />}</main>
+      <main class="main">
+        {a.repo.storageFull() && (
+          <div class="band err no-print" role="alert">
+            <p>{t('err.storage')}</p>
+            <button type="button" class="btn" onClick={() => a.go('/settings')}>{t('s15.backup')}</button>
+          </div>
+        )}
+        {body ?? <S02Queue />}
+      </main>
       {a.consent.value && (
         <WhatGoesUp text={a.consent.value.text} onSend={() => a.consent.value?.answer('send')}
           onSkip={() => a.consent.value?.answer('not_now')} onDeviceOnly={() => a.consent.value?.answer('private')} />

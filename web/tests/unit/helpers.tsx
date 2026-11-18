@@ -8,9 +8,9 @@ import { Root } from '../../src/app/Root';
 
 export const NOW = () => new Date('2026-11-17T16:00:00.000Z');
 
-export async function boot(path = '/', setup?: (w: Work, repo: Repo) => Promise<void>, o: { shop?: boolean; online?: boolean } = {}) {
+export async function boot(path = '/', setup?: (w: Work, repo: Repo) => Promise<void>, o: { shop?: boolean; online?: boolean; kv?: ReturnType<typeof createMemoryStore> } = {}) {
   window.location.hash = path;
-  const repo = await createRepo(createMemoryStore());
+  const repo = await createRepo(o.kv ?? createMemoryStore());
   let k = 0;
   const work = createWork(repo, { now: NOW, pickNumber: () => (k++ * 7) % 31 });
   if (o.shop !== false) await work.startShop({ unit: 'cm', currency: 'USD' });
