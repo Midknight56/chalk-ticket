@@ -99,7 +99,8 @@ class ForkTest {
         rule.onNodeWithText(S("s20.branch", "n" to 1)).assertExists()
         rule.onNodeWithText(S("s20.branch", "n" to 2)).assertExists()
         rule.onNodeWithText("Shorten left leg 4 cm.").assertExists()
-        rule.onNodeWithText(S("platform.web")).assertExists()
+        assertEquals("Web", S("platform.web"))
+        rule.onNodeWithText("Web").assertExists()
         assertEquals(before, w.core.workspace.value.fittingsOf(k.id).size)
     }
 
