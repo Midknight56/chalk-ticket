@@ -106,7 +106,10 @@ struct NewTicketScreen: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { done(nil, false) } } }
       .sheet(isPresented: $showCustomer) { customerSheet }
-      .onAppear(perform: load)
+      .onAppear {
+        load()
+        if editing == nil { app.usage.count("ticket_new_start") }
+      }
     }
   }
 
@@ -164,6 +167,9 @@ struct NewTicketScreen: View {
     } else {
       ticket = app.makeTicket(number: number, garment: garment, label: label, due: day, rush: rush, customerRef: customerRef)
     }
-    if app.saveTicket(ticket) { done(ticket, goOn) }
+    if app.saveTicket(ticket) {
+      if editing == nil { app.usage.count("ticket_new_end") }
+      done(ticket, goOn)
+    }
   }
 }

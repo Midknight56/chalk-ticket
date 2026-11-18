@@ -80,6 +80,10 @@ extension Launch {
       let t = find(screen == "S10" ? .shirt : .dress)!
       path.append(t.id)
       if let v = app.versions(t.id).last { path.append(Route.paper(ticketId: t.id, versionId: v.id)) }
+    case "S18":
+      let t = find(.shirt)!
+      path.append(t.id)
+      path.append(Route.copy(ticketId: t.id))
     case "S11":
       let t = find(.shirt)!
       path.append(t.id)

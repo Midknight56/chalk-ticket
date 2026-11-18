@@ -16,6 +16,10 @@ struct FirstRunScreen: View {
   ]
 
   var body: some View {
+    tour.onAppear { app.usage.count("tour_start") }
+  }
+
+  private var tour: some View {
     VStack(spacing: Tokens.Space.none) {
       RulerStrip()
       if page < cards.count {
@@ -69,6 +73,7 @@ struct FirstRunScreen: View {
         Button("Start") {
           guard let unit else { return }
           app.startShop(unit: unit, currency: currency)
+          app.usage.count("tour_end")
           onStart()
         }
         .buttonStyle(StitchButtonStyle())

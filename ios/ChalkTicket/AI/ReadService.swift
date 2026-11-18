@@ -111,6 +111,7 @@ final class ReadService {
     let deviceReady = app.gate.isReady
     if !deviceReady && (!cloudAllowed || app.shop?.deviceOnly == true) { return }
     errors[fittingId] = nil
+    app.usage.count("note_read_start")
     running[fittingId] = Task { await run(ticket, f, deviceReady: deviceReady) }
   }
 
@@ -135,12 +136,18 @@ final class ReadService {
       // Merge onto the newest copy: the person may have added a line while the model read.
       guard !Task.isCancelled, let latest = app.fittings(ticket.id).first(where: { $0.id == fid }), latest.status == "draft" else { return }
       app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp()))
+      app.usage.count("note_read_end")
     } catch {
       lastFailure = String(describing: error)
       #if DEBUG
       AppModel.log.info("read failed: \(self.lastFailure ?? "", privacy: .public)")
       #endif
-      if !Task.isCancelled { errors[fid] = ModelRead.errorKey((error as? HybridError)?.kind.rawValue ?? "") }
+      if !Task.isCancelled {
+        let kind = (error as? HybridError)?.kind
+        errors[fid] = ModelRead.errorKey(kind?.rawValue ?? "")
+        app.usage.count("note_read_fail")
+        if kind == .rateLimited { app.usage.count("cloud_429") }
+      }
     }
   }
 
@@ -189,6 +196,7 @@ final class ReadService {
   /// The What goes up sheet: Send goes on, Not this time stops, Device model only stops and keeps every later note on
   /// this device.
   private func confirm(_ text: String) async throws {
+    app.usage.count("preview_shown")
     let decision = await withCheckedContinuation { (c: CheckedContinuation<WhatGoesUp.Decision, Never>) in
       ask = Ask(text: text) { [weak self] d in
         self?.ask = nil
@@ -197,7 +205,9 @@ final class ReadService {
     }
     switch decision {
     case .send: return
-    case .notNow: throw HybridError(.declined, "kept for later")
+    case .notNow:
+      app.usage.count("preview_refused")
+      throw HybridError(.declined, "kept for later")
     case .keepPrivate:
       if var shop = app.shop {
         shop.deviceOnly = true

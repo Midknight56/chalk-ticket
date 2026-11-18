@@ -148,6 +148,8 @@ struct ApproveScreen: View {
         }
         Text(secondReaderWords(last)).font(.subheadline).foregroundStyle(Tokens.ink)
         Toggle(T("s9.agreed"), isOn: $agreed).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
+        NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
+          .accessibilityIdentifier("open-copy")
         if let blocked { Text(blocked).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.pinRed) }
         if failed { Notice(text: T("s9.error"), error: true) }
         if !voiceOver {
@@ -265,10 +267,13 @@ struct ApproveScreen: View {
   }
 
   private func approve(_ ticket: Ticket, _ lines: [VersionLine], _ totals: Totals) {
+    app.usage.count("approve_start")
     guard let v = app.approve(ticket, lines: lines, totals: totals, agreedAt: agreed ? Dates.stamp() : nil) else {
+      app.usage.count("approve_fail")
       failed = true
       return
     }
+    app.usage.count("approve_end")
     UINotificationFeedbackGenerator().notificationOccurred(.success)
     path.removeLast()
     path.append(Route.paper(ticketId: ticket.id, versionId: v.id))

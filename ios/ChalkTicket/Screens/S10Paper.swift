@@ -46,6 +46,8 @@ struct PaperScreen: View {
         }
         // The sheet's own out of date band may be scrolled away; the reason sits under the greyed Print too.
         if outOfDate { WhyLine(text: T("s10.outOfDate")) }
+        NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
+          .accessibilityIdentifier("open-copy")
       }
       .padding(Tokens.edge)
     }
@@ -92,14 +94,18 @@ struct PaperScreen: View {
   }
 
   private func printPdf() {
-    guard let pdf else { return }
+    app.usage.count("print_start")
+    guard let pdf else {
+      app.usage.count("print_fail")
+      return
+    }
     let controller = UIPrintInteractionController.shared
     let info = UIPrintInfo.printInfo()
     info.outputType = .grayscale
     info.jobName = pdf.deletingPathExtension().lastPathComponent
     controller.printInfo = info
     controller.printingItem = pdf
-    controller.present(animated: true)
+    controller.present(animated: true) { _, done, error in app.usage.count(done && error == nil ? "print_end" : "print_fail") }
   }
 }
 
@@ -282,7 +288,9 @@ struct PickupScreen: View {
             minor = m
           }
           UINotificationFeedbackGenerator().notificationOccurred(.success)
+          app.usage.count("pickup_start")
           app.setState(ticket, .pickedUp, paidMinor: minor, remark: remark)
+          app.usage.count("pickup_end")
           path = NavigationPath()
         }
         .buttonStyle(StitchButtonStyle())

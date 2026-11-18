@@ -8,6 +8,7 @@ enum Route: Hashable {
   case approve(ticketId: String)
   case paper(ticketId: String, versionId: String)
   case pickup(ticketId: String)
+  case copy(ticketId: String)
 }
 
 extension View {
@@ -22,6 +23,7 @@ extension View {
         case let .approve(t): ApproveScreen(ticketId: t, path: path)
         case let .paper(t, v): PaperScreen(ticketId: t, versionId: v)
         case let .pickup(t): PickupScreen(ticketId: t, path: path)
+        case let .copy(t): CustomerCopyScreen(ticketId: t)
         }
       }
   }

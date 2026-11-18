@@ -50,6 +50,10 @@ struct MoreScreen: View {
 struct SettingsScreen: View {
   @Environment(AppModel.self) private var app
   var showGate: () -> Void
+  @State private var askDelete = false
+  @State private var typing = false
+  @State private var typed = ""
+  @State private var deleteFailed = false
 
   var body: some View {
     if let shop = app.shop {
@@ -75,7 +79,10 @@ struct SettingsScreen: View {
         } header: { header("Models") }
         Section {
           NavigationLink("Customers on this device", value: MoreScreen.Page.customers)
-          Toggle("Share usage counts", isOn: binding(shop, \.shareUsage))
+          Toggle(T("s15.shareUsage"), isOn: binding(shop, \.shareUsage))
+          Button(T("s15.delete"), role: .destructive) { askDelete = true }
+            .accessibilityIdentifier("delete-my-data")
+          if deleteFailed { Notice(text: T("s15.deleteNotDone"), error: true) }
         } header: { header("Data") }
         Section { NavigationLink("About", value: MoreScreen.Page.about) }
       }
@@ -83,7 +90,46 @@ struct SettingsScreen: View {
       .scrollContentBackground(.hidden)
       .background(Tokens.paper)
       .navigationTitle("Settings")
+      .alert(T("s15.deleteAsk1"), isPresented: $askDelete) {
+        Button(T("common.cancel"), role: .cancel) {}
+        Button(T("s15.delete"), role: .destructive) {
+          typed = ""
+          typing = true
+        }
+      }
+      .sheet(isPresented: $typing) { deleteSheet }
     }
+  }
+
+  /// The second confirm, the same as the web: the word DELETE typed.
+  private var deleteSheet: some View {
+    NavigationStack {
+      VStack(alignment: .leading, spacing: Tokens.gap) {
+        TextField(T("s15.deleteAsk2"), text: $typed)
+          .textInputAutocapitalization(.characters)
+          .autocorrectionDisabled()
+          .padding(Tokens.Space.m)
+          .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+          .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+          .accessibilityIdentifier("delete-typed")
+        HStack(spacing: Tokens.gap) {
+          Button(T("common.cancel")) { typing = false }.buttonStyle(StitchButtonStyle(filled: false))
+          Button(T("s15.delete")) {
+            typing = false
+            Task { deleteFailed = !(await app.deleteMyData()) }
+          }
+          .buttonStyle(StitchButtonStyle())
+          .disabled(typed != "DELETE")
+          .accessibilityIdentifier("delete-confirm")
+        }
+        Spacer()
+      }
+      .padding(Tokens.edge)
+      .background(Tokens.paper)
+      .navigationTitle(T("s15.deleteAsk2"))
+      .navigationBarTitleDisplayMode(.inline)
+    }
+    .presentationDetents([.medium])
   }
 
   private func header(_ text: String) -> some View {
@@ -109,6 +155,7 @@ struct SettingsScreen: View {
 
 /// S16. Honest notes, in plain words.
 struct AboutScreen: View {
+  @Environment(AppModel.self) private var app
   private var version: String {
     let info = Bundle.main.infoDictionary
     return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
@@ -117,14 +164,17 @@ struct AboutScreen: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
-        Text("Chalk Ticket \(version)").font(Tokens.heading()).foregroundStyle(Tokens.ink)
-        Text("Made by Midknight Entertainment Ltd.")
-        Text("What the model does: it finds your own words and sorts them. It never sets a measurement.")
-        Text("What code does: units, sides, the order of fittings, prices.")
-        Text("What you do: confirm each line and approve the cut.")
-        Text("Protected by Firebase App Check.")
-        Text("Ticket data syncs to your account. Customer fields stay in this browser or phone unless you export them. Cloud requests are shown before they are sent. Automatic masking can miss personal details.")
-        Text("Cloud model terms: text sent to the free cloud tier may be used by Google to improve its products. Check every request before you send it.")
+        Text(T("app.name")).font(Tokens.heading()).foregroundStyle(Tokens.ink)
+        Text(T("s16.version", ["v": version])).monospacedDigit()
+        Text(T("app.maker"))
+        ForEach(["s16.model", "s16.code", "s16.you", "s16.appCheck", "s16.data", "s16.terms"], id: \.self) { Text(T($0)) }
+        SectionTitle(text: T("s16.usage"))
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+          ForEach(app.usage.names, id: \.self) { Text($0).font(Tokens.small.monospaced()) }
+        }
+        .accessibilityIdentifier("usage-names")
+        SectionTitle(text: T("s16.licences"))
+        Text(T("s16.noLicences"))
       }
       .foregroundStyle(Tokens.ink)
       .padding(Tokens.edge)

@@ -12,13 +12,27 @@ struct ReviewScreen: View {
   @State private var showDropped = false
   @State private var noteOpen = true
   @State private var pointAt: String?
+  /// Each pin counts once while this screen is open (4h pin_shown).
+  @State private var seenPins: Set<String> = []
 
   var body: some View {
     if let ticket = app.ticket(ticketId), let fitting = app.fittings(ticketId).first(where: { $0.id == fittingId }) {
       content(ticket, fitting)
+        .onChange(of: pinKeys(ticket, fitting), initial: true) { _, keys in
+          for k in keys where !seenPins.contains(k) {
+            seenPins.insert(k)
+            app.usage.count("pin_shown")
+          }
+        }
     } else {
       Notice(text: T("s4.error"), error: true).padding(Tokens.edge)
     }
+  }
+
+  private func pinKeys(_ ticket: Ticket, _ fitting: Fitting) -> [String] {
+    guard fitting.status != "confirmed" else { return [] }
+    let p = app.pins(ticket, fitting)
+    return p.lines.flatMap { lid, ps in ps.map { "\(lid)|\($0.rule)" } } + p.fitting.map { "f|\($0.rule)" } + p.clauses.keys.map { "c|\($0)" }
   }
 
   private func content(_ ticket: Ticket, _ fitting: Fitting) -> some View {
@@ -76,7 +90,11 @@ struct ReviewScreen: View {
         } else {
           let why = confirmWhy(fitting, pins: pins, progress: progress, nothing: nothing, scroll: scroll)
           Button(T("s6.confirm")) {
-            if app.confirmFitting(ticket, fitting) { dismiss() }
+            app.usage.count("lines_confirm_start")
+            if app.confirmFitting(ticket, fitting) {
+              app.usage.count("lines_confirm_end")
+              dismiss()
+            }
           }
           .buttonStyle(StitchButtonStyle())
           .disabled(!pins.canConfirm || progress != nil || nothing)
@@ -202,6 +220,7 @@ struct ReviewScreen: View {
   /// One pin answer: the shared answer logic changes the fitting; the tailor only picks.
   private func answer(_ ticket: Ticket, _ fitting: Fitting, _ line: Line, _ pin: Pin, _ code: String) {
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    app.usage.count("pin_answered")
     pointAt = nil
     let clauses = (fitting.review?.clauses ?? []).map { (id: $0.id, start: $0.start, end: $0.end) }
     guard let r = try? Answers(app.rules).apply(fitting: fitting, pin: AnswerPin(rule: pin.rule, vars: pin.vars, lineId: line.id),

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ChalkTicketApp: App {
   @State private var app = AppModel()
+  @Environment(\.scenePhase) private var phase
 
   var body: some Scene {
     WindowGroup {
@@ -11,6 +12,8 @@ struct ChalkTicketApp: App {
         .tint(Tokens.ink)
         .preferredColorScheme(.light)
     }
+    // The usage counts go up when the app goes to the background, as the web does when the page is hidden.
+    .onChange(of: phase) { _, now in if now == .background { Task { await app.usage.flush() } } }
   }
 }
 
@@ -39,7 +42,7 @@ struct RootView: View {
     }
     .background(Tokens.paper)
     .sheet(isPresented: $showGate) { ModelGateScreen() }
-    .sheet(item: Binding(get: { app.read.ask }, set: { if $0 == nil { app.read.ask?.answer(.notNow) } })) { ask in
+    .sheet(item: Binding(get: { app.read.ask ?? app.copy.ask }, set: { if $0 == nil { (app.read.ask ?? app.copy.ask)?.answer(.notNow) } })) { ask in
       WhatGoesUpSheet(ask: ask).interactiveDismissDisabled()
     }
     .onAppear(perform: applyLaunchArguments)

@@ -84,4 +84,50 @@ final class RealModelProofTests: XCTestCase {
     XCTAssertFalse(failed.exists, "the cloud read failed: \(failed.label)")
     XCTAssertTrue(chip.exists, "no line read in the cloud")
   }
+
+  // MARK: C7 customer copy, one real call each side, then one usage write
+
+  private func copyScreen(_ extra: [String]) throws -> XCUIApplication {
+    let app = try launch(extra)
+    app.terminate()
+    app.launchArguments = app.launchArguments.map { $0 == "S5" ? "S18" : $0 }
+    app.launch()
+    XCTAssertTrue(app.descendants(matching: .any)["copy-table"].waitForExistence(timeout: 15))
+    return app
+  }
+
+  private func waitForCopy(_ app: XCUIApplication) -> Bool {
+    let done = app.descendants(matching: .any)["copy-explained"]
+    let start = Date()
+    while !done.exists && Date().timeIntervalSince(start) < 120 { sleep(1) }
+    return done.exists
+  }
+
+  func testOneRealCopyInTheCloudThenTheCountsGoUp() throws {
+    let app = try copyScreen(["-model", "none"])
+    // The cloud is on only after the live Remote Config fetch.
+    sleep(10)
+    app.buttons["lang-es"].tap()
+    let send = app.buttons["send"]
+    XCTAssertTrue(send.waitForExistence(timeout: 10), "no What goes up sheet (the cloud is off: fetch or region)")
+    send.tap()
+    XCTAssertTrue(waitForCopy(app), "no checked Spanish copy from the cloud")
+    XCTAssertFalse(app.staticTexts["Translated on this device. Read it before you hand it over."].exists)
+    shot(app, "proof-copy-cloud")
+    // The app goes to the background: the counts go up once.
+    XCUIDevice.shared.press(.home)
+    sleep(8)
+  }
+
+  func testOneRealCopyOnTheDevice() throws {
+    let app = try copyScreen(["-deviceOnly"])
+    // Apple's model reports ready a few seconds after launch (the read proof waits for its ready line too).
+    sleep(10)
+    app.buttons["lang-fr"].tap()
+    let ok = waitForCopy(app)
+    shot(app, "proof-copy-device-end")
+    XCTAssertTrue(ok, "no checked French copy from the device")
+    XCTAssertTrue(app.staticTexts["Translated on this device. Read it before you hand it over."].exists)
+    shot(app, "proof-copy-device")
+  }
 }

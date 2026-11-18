@@ -18,6 +18,7 @@ final class AppModel {
 
   let rules: Rules
   let maps: GarmentMaps
+  let copyTable: CopyTable
   let units: Units
   let guards: [String: SchemaGuard]
   let workspace: LocalStore
@@ -34,6 +35,9 @@ final class AppModel {
   let fake: FakeBackend?
   #endif
   var read: ReadService!
+  var copy: CopyService!
+  /// Usage counts (PRIVACY.md): names only, no text, id, name or time.
+  var usage: Usage!
 
   var shop: Shop?
   var tickets: [Ticket] = []
@@ -56,6 +60,7 @@ final class AppModel {
     rules = try! Rules(shared: sharedURL)
     Words.shared = rules
     maps = try! GarmentMaps(shared: sharedURL, rules: rules)
+    copyTable = try! CopyTable(rules: rules)
     Drawings.maps = maps
     units = Units(rules)
     guards = (try? SchemaGuard.folder(sharedURL.appending(path: "schemas"))) ?? [:]
@@ -86,13 +91,19 @@ final class AppModel {
     self.defaults = defaults
     firstRunDone = defaults.bool(forKey: Self.firstRunKey)
     reload()
+    usage = Usage(shared: sharedURL) { [weak self] in self?.shop?.shareUsage ?? true }
     read = ReadService(app: self)
+    copy = CopyService(app: self)
     signal.path.onChange = { [weak self] on in Task { @MainActor in self?.read.signalChanged(on) } }
     #if DEBUG
     if Launch.seed { seedForScreens() }
     applyModelFlags()
     #endif
-    if real { connect() }
+    if real {
+      usage.writer = FirestoreUsageWriter(online: { [signal] in signal.isOnline }, shop: { [weak self] in await self?.shop })
+      usage.start()
+      connect()
+    }
   }
 
   /// Signs in and fetches Remote Config; the cloud follows the live config from then on.
@@ -191,8 +202,10 @@ final class AppModel {
   func saveShop(_ updated: Shop) {
     var next = updated
     next.updatedAt = Dates.stamp()
+    let was = shop?.deviceOnly
     do {
       try workspace.put([("shop", next.shopId, next)])
+      if let was, was != next.deviceOnly { usage.count(next.deviceOnly ? "private_on" : "private_off") }
       shop = next
     } catch {
       lastError = "Not saved. \(error)"
@@ -248,6 +261,29 @@ final class AppModel {
   func removeCustomer(_ customer: Customer) {
     try? customerStore.remove("customer", customer.id)
     reload()
+  }
+
+  /// Delete my data (16.A8, the same order as the web): the account's documents first, then every record here. A
+  /// failed account delete keeps the device as it was, so the person can try again.
+  func deleteMyData() async -> Bool {
+    usage.count("delete_start")
+    do {
+      try await usage.writer?.deleteAccount()
+    } catch {
+      usage.count("delete_fail")
+      lastError = "\(error)"
+      return false
+    }
+    try? workspace.clear()
+    try? customerStore.clear()
+    for key in [Self.firstRunKey, ReadService.queueKey] { defaults.removeObject(forKey: key) }
+    read.lastPayload = nil
+    firstRunDone = false
+    signedIn = false
+    reload()
+    revision += 1
+    usage.count("delete_end")
+    return true
   }
 
   func removeAllCustomers() {

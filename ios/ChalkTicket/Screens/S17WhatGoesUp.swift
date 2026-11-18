@@ -28,7 +28,7 @@ struct WhatGoesUpSheet: View {
       .background(Tokens.paper)
       .safeAreaInset(edge: .bottom) {
         VStack(spacing: Tokens.Space.m) {
-          Button(T("s17.send")) { ask.answer(.send) }.buttonStyle(StitchButtonStyle())
+          Button(T("s17.send")) { ask.answer(.send) }.buttonStyle(StitchButtonStyle()).accessibilityIdentifier("send")
           HStack(spacing: Tokens.Space.m) {
             Button(T("s17.notThisTime")) { ask.answer(.notNow) }.buttonStyle(StitchButtonStyle(filled: false))
             Button(T("s0.deviceOnly")) { ask.answer(.keepPrivate) }.buttonStyle(StitchButtonStyle(filled: false))

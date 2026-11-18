@@ -32,6 +32,10 @@ extension Launch {
 extension AppModel {
   func applyModelFlags() {
     if Launch.has("-noSignal") { signal.forcedOffline = true }
+    if Launch.has("-deviceOnly"), var s = shop {
+      s.deviceOnly = true
+      saveShop(s)
+    }
     guard Launch.has("-fakeModel"), let fake else { return }
     remote.set(KitConfig.cloudEnabledKey, "true")
     config.markFetched()
@@ -44,12 +48,50 @@ extension AppModel {
       // One step per call: the stand in keeps to the row limit, so no answer is refused and asked again.
       fake.push(step)
     }
+    copy.beforeCall = { [copyTable] prompt, device in
+      var step: FakeBackend.Step = .answer(Demo.copy(prompt, copyTable), source: device ? .onDevice : .inCloud)
+      if slow { step = .slow(.seconds(60), step) }
+      fake.push(step)
+    }
   }
 }
 
 /// A plain stand in for the model: one line for each piece of the note that holds a number, with the part, the
 /// operation and the side guessed from a few words.
+/// Debug proof notes in the app's own Documents folder: failure kinds and counts only, never text or a token.
+enum ProofNote {
+  static func add(_ line: String) {
+    guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+    let url = dir.appending(path: "proof.log")
+    let data = Data("\(Dates.stamp()) \(line)\n".utf8)
+    if let h = try? FileHandle(forWritingTo: url) {
+      h.seekToEndOfFile()
+      h.write(data)
+      try? h.close()
+    } else {
+      try? data.write(to: url)
+    }
+  }
+}
+
 enum Demo {
+  /// A stand in copy: each numbered sentence with the part and work words swapped for the language's fixed words, so
+  /// every number and unit stays and the copy check passes.
+  static func copy(_ prompt: String, _ table: CopyTable) -> String {
+    let lang: CopyLang = prompt.contains("into French") ? .fr : .es
+    let en = table.dict(.en), to = table.dict(lang)
+    let body = prompt.components(separatedBy: "Sentences:\n").last ?? ""
+    let sentences = body.split(separator: "\n").map { line -> String in
+      var s = String(line).replacingOccurrences(of: #"^\d+\.\s*"#, with: "", options: .regularExpression)
+      for (k, word) in en.ops.merging(en.parts, uniquingKeysWith: { a, _ in a }) where !word.isEmpty {
+        if let other = to.ops[k] ?? to.parts[k] { s = s.replacingOccurrences(of: word, with: other, options: .caseInsensitive) }
+      }
+      return s
+    }
+    let data = try! JSONSerialization.data(withJSONObject: ["sentences": sentences])
+    return String(decoding: data, as: UTF8.self)
+  }
+
   static func answer(_ prompt: String, most: Int) -> String {
     guard let a = prompt.range(of: "<<<\n"), let b = prompt.range(of: "\n>>>", options: .backwards) else { return #"{"lines":[]}"# }
     let note = String(prompt[a.upperBound..<b.lowerBound])

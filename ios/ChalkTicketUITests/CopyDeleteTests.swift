@@ -1,0 +1,77 @@
+import XCTest
+
+/// S18 customer copy on the scripted model, and Delete my data with its two confirms.
+@MainActor
+final class CopyDeleteTests: XCTestCase {
+  override func setUp() { continueAfterFailure = false }
+
+  private func launch(_ screen: String, _ extra: [String] = []) -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchArguments = ["-seed", "-screen", screen] + extra
+    app.launch()
+    XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
+    return app
+  }
+
+  private func shot(_ app: XCUIApplication, _ name: String) {
+    let a = XCTAttachment(screenshot: app.screenshot())
+    a.name = name
+    a.lifetime = .keepAlways
+    add(a)
+  }
+
+  private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) {
+    for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp() }
+  }
+
+  func testTheCopyOpensFromThePaperAndShowsTheSpanishCopy() {
+    let app = launch("S10", ["-fakeModel", "-model", "none"])
+    let open = app.buttons["open-copy"]
+    XCTAssertTrue(open.waitForExistence(timeout: 10))
+    scrollTo(app, open)
+    open.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["copy-table"].waitForExistence(timeout: 10))
+    shot(app, "S18-english")
+    app.buttons["lang-es"].tap()
+    let send = app.buttons["send"]
+    XCTAssertTrue(send.waitForExistence(timeout: 10), "no What goes up sheet before the cloud call")
+    send.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["copy-explained"].waitForExistence(timeout: 15))
+    shot(app, "S18-spanish")
+  }
+
+  func testDeleteMyDataAsksTwiceThenShowsTheFirstRun() {
+    let app = launch("S15")
+    let delete = app.buttons["delete-my-data"]
+    XCTAssertTrue(delete.waitForExistence(timeout: 10))
+    scrollTo(app, delete)
+    shot(app, "S15-delete")
+    delete.tap()
+    let alert = app.alerts.firstMatch
+    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    shot(app, "S15-delete-ask1")
+    alert.buttons["Delete my data"].tap()
+    let field = app.textFields["delete-typed"]
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    let confirm = app.buttons["delete-confirm"]
+    XCTAssertFalse(confirm.isEnabled)
+    field.tap()
+    field.typeText("DELETE")
+    XCTAssertTrue(confirm.isEnabled)
+    shot(app, "S15-delete-ask2")
+    confirm.tap()
+    XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 10), "the first run tour did not come back")
+    XCTAssertFalse(app.tabBars.firstMatch.exists)
+    shot(app, "S01-after-delete")
+  }
+
+  func testAboutListsTheUsageNames() {
+    let app = launch("S16")
+    let names = app.descendants(matching: .any)["usage-names"]
+    XCTAssertTrue(names.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["tour_start"].exists)
+    scrollTo(app, app.staticTexts["preview_refused"])
+    XCTAssertTrue(app.staticTexts["preview_refused"].exists)
+    shot(app, "S16-usage")
+  }
+}
