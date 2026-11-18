@@ -57,8 +57,37 @@ fun Core.totalsFor(ticketId: String, lines: List<SheetLine>) = workspace.value.t
     Price.totals(lines.sumOf { it.priceMinor }, TotalsOptions(t.rush, s?.rushPct ?: 0.0, s?.taxPct ?: 0.0))
 }
 
+private fun limit(name: String): Int = com.midknightltd.chalkticket.logic.Shared.json("rules/limits.json").getValue(name)
+    .let { (it as kotlinx.serialization.json.JsonPrimitive).content.toInt() }
+
+/** True when the ticket summary counts fittings this device does not hold yet (16.A15 S4/S6). */
+fun Core.notCached(ticketId: String): Boolean {
+    val t = workspace.value.tickets[ticketId] ?: return false
+    return workspace.value.fittingsOf(ticketId).count { it.confirmed } < t.fittingCount
+}
+
+/** At 20 confirmed fittings the next fitting goes on a linked ticket (16.A2 Draft fitting). */
+fun Core.fittingsFull(ticketId: String): Boolean = workspace.value.fittingsOf(ticketId).count { it.confirmed } >= limit("fittingsPerTicket")
+
+/** Rule R17: an open ticket made later than another open ticket with the same number. */
+fun Core.needsRenumber(ticketId: String): Boolean = com.midknightltd.chalkticket.logic.TicketNumber.duplicateNumbers(
+    workspace.value.tickets.values.map { com.midknightltd.chalkticket.logic.TicketRef(it.id, it.number, it.createdAt, it.state) },
+).contains(ticketId)
+
+/** "Renumber" (R17, 6i): a new number not on any ticket here; the next version's paper carries it. */
+fun Core.renumber(ticketId: String): Boolean = updateTicket(ticketId) { it.copy(number = newNumber()) }
+
+/**
+ * New fitting after work starts (16.A2), "No work done": a revision on this ticket. The old work order goes stale
+ * and the ticket is fitted again, so the new fitting can be approved.
+ */
+fun Core.reviseAfterWork(ticketId: String): Boolean = updateTicket(ticketId) { it.copy(state = "fitted", stale = true) }
+
 /** Why "Hold to approve" is off, or null when it is on. */
 fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
+    // 16.A15: the summary in the cache is no proof its fittings are here; at 50 versions the work goes on a linked ticket.
+    if (notCached(ticketId)) return com.midknightltd.chalkticket.ui.S("s4.notCached")
+    if (workspace.value.versionsOf(ticketId).size >= limit("versionsPerTicket")) return com.midknightltd.chalkticket.ui.S("s4.linkedFull")
     val lines = sheetLines(ticketId)
     lines.firstOrNull { it.isShorten && cuts[it.key] == null }?.let { l ->
         return com.midknightltd.chalkticket.ui.S("s9.blocked.cut", "where" to Sentences.whereOf(l.line.part.name, l.line.side.name))

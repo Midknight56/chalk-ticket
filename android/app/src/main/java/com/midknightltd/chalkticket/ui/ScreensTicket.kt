@@ -47,6 +47,11 @@ import com.midknightltd.chalkticket.data.Core
 import com.midknightltd.chalkticket.data.Reader
 import com.midknightltd.chalkticket.data.StoredFitting
 import com.midknightltd.chalkticket.data.cancelTicket
+import com.midknightltd.chalkticket.data.fittingsFull
+import com.midknightltd.chalkticket.data.needsRenumber
+import com.midknightltd.chalkticket.data.notCached
+import com.midknightltd.chalkticket.data.renumber
+import com.midknightltd.chalkticket.data.reviseAfterWork
 import com.midknightltd.chalkticket.data.outOfDate
 import com.midknightltd.chalkticket.data.sheetLines
 import com.midknightltd.chalkticket.data.startAnother
@@ -76,6 +81,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     }
     var menu by remember { mutableStateOf(false) }
     var askCancel by remember { mutableStateOf(false) }
+    var askWork by remember { mutableStateOf(false) }
     val closed = t.state == "picked_up" || t.state == "cancelled"
     val fittings = w.fittingsOf(id)
     val versions = w.versionsOf(id)
@@ -84,7 +90,11 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     val totals = core.totalsFor(id, lines)
     val stale = core.outOfDate(id)
     val newest = fittings.lastOrNull()
-    val canApprove = newest != null && newest.confirmed && t.openPins == 0 && !closed && state.lines.isNotEmpty()
+    val notCached = core.notCached(id)
+    val draftOpen = newest != null && !newest.confirmed
+    val full = !draftOpen && core.fittingsFull(id)
+    val canApprove = newest != null && newest.confirmed && t.openPins == 0 && !closed && state.lines.isNotEmpty() && !notCached
+    fun linked() { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }
     Screen(t.number, barState(core, nav), onBack = { nav.back() }, tag = "S4",
         menu = {
             Box {
@@ -93,6 +103,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
                     DropdownMenuItem(text = { Text(S("s4.menu.editGarment")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
                     DropdownMenuItem(text = { Text(S("s4.menu.customer")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
                     if (!closed) DropdownMenuItem(text = { Text(S("s4.menu.cancel"), color = Tokens.pinRed) }, onClick = { menu = false; askCancel = true })
+                    if (core.needsRenumber(id)) DropdownMenuItem(text = { Text(S("s4.menu.renumber")) }, onClick = { menu = false; core.renumber(id) })
                 }
             }
         },
@@ -101,8 +112,14 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
                 closed && t.state == "cancelled" && fittings.isEmpty() -> TapeButton(S("s4.openAgain"), { core.updateTicket(id) { it.copy(state = "draft") } }, Modifier.fillMaxWidth())
                 closed -> TapeButton(S("s4.startAnother"), { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }, Modifier.fillMaxWidth())
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                    PaperButton(if (newest != null && !newest.confirmed) S("s4.resume") else S("s4.newFitting"), {
-                        if (newest != null && !newest.confirmed && newest.readBy != "none") nav.go(Route.Review(id, newest.id)) else nav.go(Route.Note(id))
+                    PaperButton(if (draftOpen) S("s4.resume") else if (full) S("s4.linkedFull") else S("s4.newFitting"), {
+                        when {
+                            draftOpen && newest!!.readBy != "none" -> nav.go(Route.Review(id, newest.id))
+                            draftOpen -> nav.go(Route.Note(id))
+                            t.state == "in_work" || t.state == "ready" -> askWork = true
+                            full -> linked()
+                            else -> nav.go(Route.Note(id))
+                        }
                     }, Modifier.weight(1f))
                     TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, Modifier.weight(1f), enabled = canApprove)
                 }
@@ -115,7 +132,8 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
                 core.customerOf(t)?.let { Text(it.name, style = Type.small) }
             }
         }
-        if (stale) Band(S("pin.R13")) { TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, tag = "band:approve") }
+        if (notCached) Band(S("s4.notCached"), red = false)
+        if (stale || t.stale) Band(S("pin.R13")) { TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, tag = "band:approve") }
         GarmentMap(t.garment, state.lines.map { it.part.name to it.side.name }, t.openPins > 0)
         if (fittings.isEmpty()) {
             Text(S("s4.empty"), style = Type.body)
@@ -142,6 +160,14 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
         }
     }
     if (askCancel) AskDialog(S("s4.cancelAsk", "number" to t.number), { askCancel = false; core.cancelTicket(id); nav.back() }, { askCancel = false })
+    // New fitting after work starts (16.A2). A tap outside only closes: neither answer is taken by accident.
+    if (askWork) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askWork = false },
+        containerColor = Tokens.paper,
+        text = { Text(S("s4.workChanged.ask"), style = Type.body) },
+        confirmButton = { TapeButton(S("s4.workChanged.yes"), { askWork = false; linked() }, tag = "work:yes") },
+        dismissButton = { PaperButton(S("s4.workChanged.no"), { askWork = false; if (core.reviseAfterWork(id)) nav.go(Route.Note(id)) }, tag = "work:no") },
+    )
 }
 
 @Composable

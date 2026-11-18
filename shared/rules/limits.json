@@ -1,5 +1,5 @@
 {
-  "$comment": "Spec 6f R11 limits (my pick, no standard; they catch a cm and in slip) and 16.A5 caps. Sizes from 6c, 16.A15.",
+  "$comment": "Spec 6f R11 limits (my pick, no standard; they catch a cm and in slip) and 16.A5 caps. Sizes from 6c, 16.A15 (fittingsPerTicket 20: S4 Draft fitting; versionsPerTicket 50: S9 cap).",
   "r11Nm": { "shorten": 300000000, "lengthen": 100000000, "take_in": 120000000, "let_out": 60000000, "taper": 80000000 },
   "maxNm": 12700000000,
   "maxInputAmount": 500,
@@ -11,6 +11,7 @@
   "wholeShapeMaxLines": 24,
   "quoteMaxChars": 120,
   "fittingsPerTicket": 20,
+  "versionsPerTicket": 50,
   "linesPerFitting": 40,
   "versionLines": 60,
   "priceListMaxChars": 20000,
