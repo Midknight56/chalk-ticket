@@ -106,7 +106,7 @@ struct NewTicketScreen: View {
       .sheet(isPresented: $showCustomer) { customerSheet }
       .onAppear {
         load()
-        if editing == nil { app.usage.count("ticket_new_start") }
+        if editing == nil { app.newTicketShown() }
       }
     }
   }
@@ -165,8 +165,7 @@ struct NewTicketScreen: View {
     } else {
       ticket = app.makeTicket(number: number, garment: garment, label: label, due: day, rush: rush, customerRef: customerRef)
     }
-    if app.saveTicket(ticket) {
-      if editing == nil { app.usage.count("ticket_new_end") }
+    if editing == nil ? app.saveNewTicket(ticket) : app.saveTicket(ticket) {
       done(ticket, goOn)
     }
   }

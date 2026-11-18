@@ -322,6 +322,7 @@ final class AppModel {
       return false
     }
     signedIn = false
+    usage.clear()
     usage.count("delete_end")
     return true
   }

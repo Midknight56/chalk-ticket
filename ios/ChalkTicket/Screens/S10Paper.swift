@@ -94,9 +94,9 @@ struct PaperScreen: View {
   }
 
   private func printPdf() {
-    app.usage.count("print_start")
+    app.printStarted()
     guard let pdf else {
-      app.usage.count("print_fail")
+      app.printDone(false)
       return
     }
     let controller = UIPrintInteractionController.shared
@@ -105,7 +105,7 @@ struct PaperScreen: View {
     info.jobName = pdf.deletingPathExtension().lastPathComponent
     controller.printInfo = info
     controller.printingItem = pdf
-    controller.present(animated: true) { _, done, error in app.usage.count(done && error == nil ? "print_end" : "print_fail") }
+    controller.present(animated: true) { _, done, error in app.printDone(done && error == nil) }
   }
 }
 
@@ -288,9 +288,7 @@ struct PickupScreen: View {
             minor = m
           }
           UINotificationFeedbackGenerator().notificationOccurred(.success)
-          app.usage.count("pickup_start")
-          app.setState(ticket, .pickedUp, paidMinor: minor, remark: remark)
-          app.usage.count("pickup_end")
+          app.pickUp(ticket, paidMinor: minor, remark: remark)
           path = NavigationPath()
         }
         .buttonStyle(StitchButtonStyle())

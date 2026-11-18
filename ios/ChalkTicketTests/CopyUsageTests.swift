@@ -191,7 +191,8 @@ struct CopyUsageTests {
     #expect(w.deleted == 1)
     #expect(app.shop == nil && app.tickets.isEmpty && app.customers.isEmpty && !app.firstRunDone)
     #expect(app.workspace.records.isEmpty && app.customerStore.records.isEmpty)
-    #expect(app.usage.pending["delete_start"] == 1 && app.usage.pending["delete_end"] == 1)
+    // The counts from before the delete go with it (8.2), delete_start too; only delete_end waits.
+    #expect(app.usage.pending["delete_start"] == nil && app.usage.pending["delete_end"] == 1)
   }
 
   @Test func aFailedAccountDeleteKeepsTheDeviceAndCountsTheFail() async {
@@ -203,6 +204,6 @@ struct CopyUsageTests {
     app.usage.writer = Broken()
     #expect(await !app.deleteMyData())
     #expect(app.shop != nil)
-    #expect(app.usage.pending["delete_fail"] == 1)
+    #expect(app.usage.pending["delete_start"] == 1 && app.usage.pending["delete_fail"] == 1)
   }
 }

@@ -80,7 +80,7 @@ struct CustomerCopyScreen: View {
   /// Print counts print_start, then print_end or print_fail, as the web does.
   @MainActor
   private func printCopy(_ card: CopyCard) {
-    app.usage.count("print_start")
+    app.printStarted()
     let renderer = ImageRenderer(content: card.frame(width: Tokens.Size.pdfWidth).padding(Tokens.Space.pdfMargin).background(Tokens.sheet))
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("Customer copy \(card.number).pdf")
     var ok = false
@@ -94,7 +94,7 @@ struct CustomerCopyScreen: View {
       ok = true
     }
     guard ok else {
-      app.usage.count("print_fail")
+      app.printDone(false)
       return
     }
     let controller = UIPrintInteractionController.shared
@@ -103,7 +103,7 @@ struct CustomerCopyScreen: View {
     info.jobName = url.deletingPathExtension().lastPathComponent
     controller.printInfo = info
     controller.printingItem = url
-    controller.present(animated: true) { _, done, error in app.usage.count(done && error == nil ? "print_end" : "print_fail") }
+    controller.present(animated: true) { _, done, error in app.printDone(done && error == nil) }
   }
 }
 

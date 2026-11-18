@@ -287,13 +287,10 @@ struct ApproveScreen: View {
   }
 
   private func approve(_ ticket: Ticket, _ lines: [VersionLine], _ totals: Totals) {
-    app.usage.count("approve_start")
-    guard let v = app.approve(ticket, lines: lines, totals: totals, agreedAt: agreed ? Dates.stamp() : nil) else {
-      app.usage.count("approve_fail")
+    guard let v = app.approveCounted(ticket, lines: lines, totals: totals, agreedAt: agreed ? Dates.stamp() : nil) else {
       failed = true
       return
     }
-    app.usage.count("approve_end")
     UINotificationFeedbackGenerator().notificationOccurred(.success)
     path.removeLast()
     path.append(Route.paper(ticketId: ticket.id, versionId: v.id))

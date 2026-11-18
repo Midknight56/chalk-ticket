@@ -21,7 +21,7 @@ struct ReviewScreen: View {
         .onChange(of: pinKeys(ticket, fitting), initial: true) { _, keys in
           for k in keys where !seenPins.contains(k) {
             seenPins.insert(k)
-            app.usage.count("pin_shown")
+            app.pinShown()
           }
         }
     } else {
@@ -90,9 +90,7 @@ struct ReviewScreen: View {
         } else {
           let why = confirmWhy(fitting, pins: pins, progress: progress, nothing: nothing, scroll: scroll)
           Button(T("s6.confirm")) {
-            app.usage.count("lines_confirm_start")
-            if app.confirmAndCheck(ticket, fitting) {
-              app.usage.count("lines_confirm_end")
+            if app.confirmLines(ticket, fitting) {
               dismiss()
             }
           }
@@ -226,7 +224,7 @@ struct ReviewScreen: View {
   /// One pin answer: the shared answer logic changes the fitting; the tailor only picks.
   private func answer(_ ticket: Ticket, _ fitting: Fitting, _ line: Line, _ pin: Pin, _ code: String) {
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    app.usage.count("pin_answered")
+    app.pinAnswered()
     pointAt = nil
     let clauses = (fitting.review?.clauses ?? []).map { (id: $0.id, start: $0.start, end: $0.end) }
     guard let r = try? Answers(app.rules).apply(fitting: fitting, pin: AnswerPin(rule: pin.rule, vars: pin.vars, lineId: line.id),

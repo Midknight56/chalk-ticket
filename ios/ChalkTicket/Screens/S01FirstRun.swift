@@ -16,7 +16,7 @@ struct FirstRunScreen: View {
   ]
 
   var body: some View {
-    tour.onAppear { app.usage.count("tour_start") }
+    tour.onAppear { app.tourShown() }
   }
 
   private var tour: some View {
@@ -72,8 +72,7 @@ struct FirstRunScreen: View {
         if let error = app.lastError { Notice(text: T("s1.error"), error: true).accessibilityHint(error) }
         Button(T("s1.start")) {
           guard let unit else { return }
-          app.startShop(unit: unit, currency: currency)
-          app.usage.count("tour_end")
+          app.finishTour(unit: unit, currency: currency)
           onStart()
         }
         .buttonStyle(StitchButtonStyle())

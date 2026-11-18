@@ -40,7 +40,8 @@ struct DeleteLeavesNothingTests {
     #expect(appKeys() == [])
     #expect(app.tickets.isEmpty && app.customers.isEmpty && app.shop == nil)
     #expect(cache.cleared == 1)
-    #expect(app.usage.pending["delete_end"] == 1)
+    // 8.2: the counts from before the delete are gone; only delete_end waits.
+    #expect(app.usage.pending == ["delete_end": 1])
   }
 }
 

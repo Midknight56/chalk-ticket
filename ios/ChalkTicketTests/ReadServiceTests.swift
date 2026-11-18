@@ -131,6 +131,7 @@ struct ReadServiceTests {
     #expect(fake.requests.isEmpty)
     #expect(saved(app, t, f).lines.isEmpty)
     #expect(app.read.errors[f.id] == "s6.readFailed")
+    #expect(app.usage.pending["preview_refused"] == 1)
   }
 
   @Test func deviceModelOnlyOnTheSheetKeepsLaterNotesOnTheDevice() async {
@@ -170,6 +171,7 @@ struct ReadServiceTests {
     await app.read.wait(f.id)
     #expect(app.read.errors[f.id] == "err.quota", "\(String(describing: app.read.lastFailure)) \(fake.requests.count)")
     #expect(T(app.read.errors[f.id]!) == "Waiting for the cloud")
+    #expect(app.usage.pending["note_read_fail"] == 1 && app.usage.pending["cloud_429"] == 1)
     #expect(saved(app, t, f).lines.isEmpty)
   }
 

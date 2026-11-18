@@ -148,6 +148,7 @@ struct PriceImportTests {
     fake.push(.fail(.appCheck))
     await app.prices.signalChanged(true)
     #expect(app.prices.found == nil && app.prices.queued.count == 1 && app.prices.queued.first?.blocked == true)
+    #expect(app.usage.pending["prices_import_fail"] == 1)
     let id = try #require(app.prices.queued.first?.id)
     #expect(await app.ledgerPage().blocked == [LedgerPage.Blocked(feature: "prices", id: id)])
     let calls = fake.requests.count

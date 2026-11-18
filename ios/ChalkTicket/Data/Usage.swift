@@ -49,6 +49,9 @@ final class Usage {
     return true
   }
 
+  /// Delete my data: the counts waiting from before go with the rest (8.2).
+  func clear() { pending = [:] }
+
   func flush() async {
     guard enabled() else {
       pending = [:]
