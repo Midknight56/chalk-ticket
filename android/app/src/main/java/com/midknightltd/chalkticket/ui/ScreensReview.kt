@@ -74,7 +74,9 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
             }
         }
     }
-    Screen(S("s6.title"), barState(core, nav), onBack = { nav.back() }, tag = "S6",
+    // The model chip on this screen names where these lines came from, not what the phone could use.
+    val bar = barState(core, nav).let { b -> readSourceWords(live.map { it.origin.name }.toSet())?.let { b.copy(model = it) } ?: b }
+    Screen(S("s6.title"), bar, onBack = { nav.back() }, tag = "S6",
         footer = if (f.confirmed) null else ({
             Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
             if (f.dropped.isNotEmpty()) LinkButton(S("s6.droppedTitle") + " (${f.dropped.size})", { showDropped = !showDropped })

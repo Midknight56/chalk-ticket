@@ -78,6 +78,17 @@ object CaptureKit {
         // No raw date on screen: every date reads like "Tue 17 Nov".
         fun allText(n: SemanticsNode): List<String> = listOfNotNull(textOf(n)) + n.children.flatMap { allText(it) }
         for (t in allText(root)) if (Regex("""\b\d{4}-\d{2}-\d{2}""").containsMatchIn(t)) out += "raw date on screen: \"$t\""
+        // No cut text: a line that ends in an ellipsis, or text that does not fit its box, loses words.
+        fun allNodes(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { allNodes(it) }
+        for (n in allNodes(root)) {
+            val get = n.config.getOrNull(SemanticsActions.GetTextLayoutResult) ?: continue
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            get.action?.invoke(results)
+            for (r in results) {
+                val cut = r.multiParagraph.didExceedMaxLines || (0 until r.lineCount).any { r.isLineEllipsized(it) }
+                if (cut) out += "cut text: \"${r.layoutInput.text}\""
+            }
+        }
         return out.distinct()
     }
 

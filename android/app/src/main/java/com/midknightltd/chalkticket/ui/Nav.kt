@@ -58,6 +58,16 @@ class Nav(start: Route) {
     )
 }
 
+/** Where the lines of one read came from, in the shared chip words; null for a read not made yet. */
+fun readSourceWords(origins: Set<String>): String? {
+    val words = listOfNotNull(
+        S("chip.source.device").takeIf { "device" in origins },
+        S("chip.source.cloud").takeIf { "cloud" in origins },
+        S("chip.source.manual").takeIf { "manual" in origins },
+    )
+    return words.takeIf { it.isNotEmpty() }?.joinToString(" + ")
+}
+
 /** The two top bar chips, worked out from the store, the account and the model gate. */
 @Composable
 fun barState(core: Core, nav: Nav): BarState {

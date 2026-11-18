@@ -26,6 +26,9 @@ class BadLayoutTest {
     @Test fun eachBrokenRuleIsNamed() {
         RuntimeEnvironment.setQualifiers("w360dp-h640dp-xxhdpi")
         rule.setContent {
+            Box(Modifier.padding(start = 40.dp, top = 200.dp).width(20.dp)) {
+                Text("Not saved to your account yet", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
             Row(Modifier.padding(start = 4.dp, top = 40.dp)) {
                 Box(Modifier.size(80.dp, 30.dp).clickable {}.testTag("short")) { Text("Short") }
                 Box(Modifier.padding(start = 4.dp).size(80.dp, 48.dp).clickable {}.testTag("close")) { Text("Close", Modifier.width(78.dp)) }
@@ -38,5 +41,6 @@ class BadLayoutTest {
         assertTrue(p.any { it.startsWith("short: 4 / ") }, p.toString())
         assertTrue(p.any { it.startsWith("close: text") }, p.toString())
         assertTrue(p.any { it.contains("apart on one row") }, p.toString())
+        assertTrue(p.any { it.startsWith("cut text") }, p.toString())
     }
 }

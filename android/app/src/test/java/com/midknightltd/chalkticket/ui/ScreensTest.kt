@@ -2,6 +2,9 @@ package com.midknightltd.chalkticket.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.debug.FakeDeviceControl
@@ -84,6 +87,12 @@ class ScreensTest(private val phone: Phone) {
         w.core.upsertLine(id, f.id, Seed.line(w.core, note, "Take in waist 3 cm", com.midknightltd.chalkticket.logic.Part.waist, com.midknightltd.chalkticket.logic.Op.take_in,
             com.midknightltd.chalkticket.logic.Side.none, 3, clauses = listOf(c.last().id)))
         shoot("S6-review-pins", w, Route.Review(id, f.id))
+    }
+    @Test fun s6ChipNamesTheSourceOfThisRead() = shop().let { w ->
+        val id = Seed.ticket(w.core)
+        shoot("S6-review-source", w, Route.Review(id, Seed.readFitting(w.core, id, false)))
+        rule.onNodeWithTag("chip:model").assertTextEquals(S("chip.source.device") + " + " + S("chip.source.cloud"))
+        kotlin.test.assertTrue(rule.onAllNodesWithText(S("chip.model.cloudOnly")).fetchSemanticsNodes().isEmpty())
     }
     @Test fun s6ReviewConfirmed() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S6-review-confirmed", w, Route.Review(id, Seed.readFitting(w.core, id, true))) }
     @Test fun s7LineEditor() = shop().let { w -> val id = Seed.ticket(w.core); shoot("S7-line-editor", w, Route.LineEdit(id, Seed.readFitting(w.core, id, false))) }

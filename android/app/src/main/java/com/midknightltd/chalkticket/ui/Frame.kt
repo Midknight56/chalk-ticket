@@ -52,17 +52,19 @@ fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composab
                     contentAlignment = Alignment.Center,
                 ) { Text("‹", style = Type.title) }
             }
-            Text(title, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack == null) Tokens.tight else Tokens.none))
+            Text(title, style = Type.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack == null) Tokens.tight else Tokens.none))
             menu?.invoke()
         }
         // The two status chips get their own row, so the screen name never loses its room on a small phone.
-        Row(
+        // A chip that does not fit beside the other goes to the next row, so no chip is ever cut short.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = Tokens.edge),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.small),
         ) {
-            BarChip(bar.sync, null, tag = "chip:sync", tone = if (bar.syncWarn) Tokens.thread else Tokens.leaf, modifier = Modifier.weight(1f, fill = false))
-            BarChip(bar.model, bar.onModel, tag = "chip:model", modifier = Modifier.weight(1f, fill = false))
+            BarChip(bar.sync, null, tag = "chip:sync", tone = if (bar.syncWarn) Tokens.thread else Tokens.leaf)
+            BarChip(bar.model, bar.onModel, tag = "chip:model")
         }
         RulerStrip()
     }
