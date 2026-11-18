@@ -30,8 +30,8 @@ object Tokens {
     val tapePressed by lazy { c("mainPressed") }
     val onTape by lazy { c("onMain") }
     val pinRed by lazy { c("red") }
-    /** The red at 14% on paper, the wash behind a boxed sentence. */
-    val pinRedSoft by lazy { pinRed.copy(alpha = 0.14f) }
+    /** The red at 8% on paper, the wash behind a boxed sentence and a red band. At 14% red text on it measured 4.17 (WCAG 1.4.3 asks 4.5); at 8% it is 4.58 on paper and 4.91 on card (ThemeContrastTest). */
+    val pinRedSoft by lazy { pinRed.copy(alpha = 0.08f) }
     val thread by lazy { c("blue") }
     val threadSoft by lazy { c("blueBg") }
     val leaf by lazy { c("leaf") }
