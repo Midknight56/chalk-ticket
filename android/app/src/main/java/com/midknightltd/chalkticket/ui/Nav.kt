@@ -31,6 +31,7 @@ sealed interface Route {
     data object About : Route
     data object Sent : Route
     data class Copy(val id: String) : Route
+    data class Choose(val id: String) : Route
     data object Customers : Route
     data object More : Route
 }

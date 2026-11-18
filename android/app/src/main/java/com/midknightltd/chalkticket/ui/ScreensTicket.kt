@@ -49,6 +49,7 @@ import com.midknightltd.chalkticket.data.StoredFitting
 import com.midknightltd.chalkticket.data.cancelTicket
 import com.midknightltd.chalkticket.data.fittingsFull
 import com.midknightltd.chalkticket.data.needsRenumber
+import com.midknightltd.chalkticket.data.forkOf
 import com.midknightltd.chalkticket.data.notCached
 import com.midknightltd.chalkticket.data.renumber
 import com.midknightltd.chalkticket.data.reviseAfterWork
@@ -91,9 +92,10 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     val stale = core.outOfDate(id)
     val newest = fittings.lastOrNull()
     val notCached = core.notCached(id)
+    val forked = core.forkOf(id).forked
     val draftOpen = newest != null && !newest.confirmed
     val full = !draftOpen && core.fittingsFull(id)
-    val canApprove = newest != null && newest.confirmed && t.openPins == 0 && !closed && state.lines.isNotEmpty() && !notCached
+    val canApprove = newest != null && newest.confirmed && t.openPins == 0 && !closed && state.lines.isNotEmpty() && !notCached && !forked
     fun linked() { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }
     Screen(t.number, barState(core, nav), onBack = { nav.back() }, tag = "S4",
         menu = {
@@ -133,6 +135,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
             }
         }
         if (notCached) Band(S("s4.notCached"), red = false)
+        if (forked) Band(S("s4.fork")) { TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, tag = "s4:choose") }
         if (stale || t.stale) Band(S("pin.R13")) { TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, tag = "band:approve") }
         GarmentMap(t.garment, state.lines.map { it.part.name to it.side.name }, t.openPins > 0)
         if (fittings.isEmpty()) {

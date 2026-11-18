@@ -66,6 +66,7 @@ fun RouteScreen(core: Core, nav: Nav, r: Route) {
         Route.About -> AboutScreen(core, nav)
         Route.Sent -> SentScreen(core, nav)
         is Route.Copy -> CopyScreen(core, nav, r.id)
+        is Route.Choose -> ChooseScreen(core, nav, r.id)
         Route.Customers -> CustomersScreen(core, nav)
         Route.More -> MoreScreen(core, nav)
     }
