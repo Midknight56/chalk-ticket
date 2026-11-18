@@ -92,9 +92,12 @@ class AccountShopFlowTest {
         val now = w.core.workspace.value
         assertEquals(listOf("Account coat", "Guest A in the account", "Guest B"), now.tickets.values.map { it.label }.sorted())
         assertEquals(setOf("01JACCOUNTFITTING00000000A", mine.id), now.fittings.getValue(ids[0]).map { it.id }.toSet())
-        assertTrue("ticket/${ids[1]}" in now.unsynced)
-        assertTrue("fitting/${ids[0]}/${mine.id}" in now.unsynced)
+        // Marked to go up, or already sent by the background sync under the account's user id.
+        fun up(key: String, path: String) = key in w.core.workspace.value.unsynced || "shops/uid-account/$path" in w.account.written
+        assertTrue(up("ticket/${ids[1]}", "tickets/${ids[1]}"))
+        assertTrue(up("fitting/${ids[0]}/${mine.id}", "tickets/${ids[0]}/fittings/${mine.id}"))
         assertTrue("ticket/01JACCOUNTCOAT000000000000" !in now.unsynced)
+        assertTrue(w.account.written.keys.none { it.startsWith("shops/uid-test/") && "01JACCOUNTCOAT" in it })
         assertEquals(1, w.store.archives.size)
     }
 

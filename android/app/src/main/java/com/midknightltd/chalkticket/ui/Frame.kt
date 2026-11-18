@@ -56,9 +56,10 @@ fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composab
         }
         // The two status chips get their own row, so the screen name never loses its room on a small phone.
         // A chip that does not fit beside the other goes to the next row, so no chip is ever cut short.
+        // With a menu button above, the chips keep 12 dp below it, so the model chip is never pressed by mistake.
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge),
+            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = if (menu != null) Tokens.gap else Tokens.none),
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
             verticalArrangement = Arrangement.spacedBy(Tokens.small),
         ) {

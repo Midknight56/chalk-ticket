@@ -34,6 +34,7 @@ class ScreensTest(private val phone: Phone) {
 
     @Before fun setUp() {
         TestShared.install()
+        Faces.load(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().assets) // measured with the fonts the phone shows
         RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
     }
 
