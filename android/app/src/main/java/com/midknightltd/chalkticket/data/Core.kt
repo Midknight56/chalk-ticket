@@ -162,9 +162,14 @@ class Core(val env: Env) {
     val usage = Usage(enabled = { ws.value.shop?.shareUsage != false }, strict = env.strictEvents)
     private var lastUsageFlushMs = 0L
 
+    /** True once the shop record is in the account: there is a shop and it is not waiting to sync. */
+    private fun shopInAccount(): Boolean = ws.value.let { it.shop != null && "shop" !in it.unsynced }
+
     /** Sends the waiting counts to shops/{uid}/usage/{month}: at most once a minute unless [force]. */
-    suspend fun flushUsage(force: Boolean = false) {
+    suspend fun flushUsage(force: Boolean = false, shopSent: Boolean = shopInAccount()) {
         val signed = env.account.state.value as? SignInState.SignedIn ?: return
+        // The rules take usage only once shops/{uid} exists, and Firestore drops a refused write: the counts wait.
+        if (!shopSent) return
         val now = env.clock.nowMs()
         if (!force && now - lastUsageFlushMs < 60_000) return
         lastUsageFlushMs = now
@@ -333,7 +338,7 @@ class Core(val env: Env) {
             }
         }
         problemsFlow.value = problems
-        flushUsage()
+        flushUsage(shopSent = w.shop != null && ("shop" !in w.unsynced || "shop" in done))
         if (done.isNotEmpty()) synchronized(wsLock) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)
             runCatching { env.store.saveWorkspace(next) }
