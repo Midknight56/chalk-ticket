@@ -177,7 +177,7 @@ fun Core.secondReaderState(ticketId: String): SecondReader {
     val status = (f.secondReader?.get("status") as? JsonPrimitive)?.content
     val same = (f.secondReader?.get("sameModel") as? JsonPrimitive)?.content == "true"
     return when (status) {
-        "agreed" -> SecondReader("agreed", if (same) S("s9.sr.sameModel") else S("s9.sr.agrees"))
+        "agreed" -> SecondReader("agreed", if (same) S("s9.sr.sameModel") else S("s9.sr.matches"))
         "differs" -> SecondReader("differs", S("s9.sr.differs", "n" to ((f.secondReader?.get("diffs") as? JsonArray)?.size ?: 1)))
         "failed" -> SecondReader("failed", S("s9.sr.failed"))
         "waiting" -> SecondReader("waiting", S("s9.sr.waiting"))
