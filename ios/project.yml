@@ -35,6 +35,11 @@ targets:
         CODE_SIGNING_ALLOWED: YES
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
+    postBuildScripts:
+      # The Firebase config goes into the built app only, from the private kit repo; never into this repo.
+      - name: Firebase config
+        script: sh "$SRCROOT/Kit/tools/copy-firebase-config.sh" chalk-ticket
+        basedOnDependencyAnalysis: false
     dependencies:
       - package: HybridKit
         product: HybridKit
