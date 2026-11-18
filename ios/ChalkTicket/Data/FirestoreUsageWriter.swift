@@ -41,19 +41,9 @@ final class FirestoreUsageWriter: UsageWriter, @unchecked Sendable {
     #endif
   }
 
-  /// The same steps as the web: the deletion marker, every usage month, the shop, the marker done, then sign out. With
-  /// no account or no signal only the device is cleared, as on the web.
+  /// The account is already empty (`AppModel.deleteAccountCopy` deletes every collection, the usage months too): only
+  /// this writer's memory of the shop it sent goes.
   func deleteAccount() async throws {
-    guard let uid = FirebaseBase.uid else { return }
-    if online() {
-      let db = Firestore.firestore()
-      let marker = db.document("accountDeletions/\(uid)")
-      try await marker.setData(["schemaVersion": 1, "state": "deleting", "startedAt": Timestamp()])
-      for month in try await db.collection("shops/\(uid)/usage").getDocuments().documents { try await month.reference.delete() }
-      try await db.document("shops/\(uid)").delete()
-      try await marker.updateData(["state": "deleted", "finishedAt": Timestamp()])
-    }
-    try? Auth.auth().signOut()
     lock.withLock { shopSentFor = nil }
   }
 

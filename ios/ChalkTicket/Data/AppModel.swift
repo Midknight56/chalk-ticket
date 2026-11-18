@@ -55,10 +55,20 @@ final class AppModel {
   var lastError: String?
   /// Bumped on every store write, so screens that read fittings, versions or prices redraw.
   var revision = 0
+  /// The account the records sync to (`shops/{uid}`): Firestore in the real app, a test account in tests, else nil.
+  @ObservationIgnored var account: (any ChalkAccount)?
+  /// Workspace keys saved here and not yet in the account (kept in unsynced.json beside the workspace).
+  var unsynced: Set<String> = []
+  /// Records that fail their schema: they are not sent (key: problems).
+  var syncProblems: [String: [String]] = [:]
+  /// Sync runs one after another on this chain.
+  @ObservationIgnored var syncTask: Task<Void, Never>?
+  /// True while Delete my data runs: no sync starts.
+  @ObservationIgnored var deleting = false
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard,
        availability: (@Sendable () -> DeviceAvailability)? = nil,
-       backend: (any ModelBackend)? = nil) {
+       backend: (any ModelBackend)? = nil, account: (any ChalkAccount)? = nil) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     #if DEBUG
     let availability = Launch.availability ?? availability
@@ -100,6 +110,9 @@ final class AppModel {
     ledger = Ledger(store: DefaultsLedgerStore(defaults))
     firstRunDone = defaults.bool(forKey: Self.firstRunKey)
     reload()
+    unsynced = loadUnsynced()
+    self.account = account
+    if account == nil, real { self.account = FirestoreChalkAccount() }
     usage = Usage(shared: sharedURL) { [weak self] in self?.shop?.shareUsage ?? true }
     read = ReadService(app: self)
     copy = CopyService(app: self)
@@ -110,8 +123,11 @@ final class AppModel {
         self?.read.signalChanged(on)
         await self?.prices.signalChanged(on)
         await self?.second.signalChanged(on)
+        // Sync when the signal returns (CH-IOS-GAPS 1.3).
+        if on { await self?.syncNow() }
       }
     }
+    workspace.onSaved = { [weak self] keys in self?.markUnsynced(keys) }
     #if DEBUG
     if Launch.seed { seedForScreens() }
     applyModelFlags()
@@ -139,6 +155,8 @@ final class AppModel {
       if fetched { config.markFetched() }
       signedIn = FirebaseBase.uid != nil
       refreshGate()
+      // Sync at start (CH-IOS-GAPS 1.3).
+      await syncNow()
       #if DEBUG
       Self.log.info("connect: signed in \(self.signedIn), fetched \(fetched), sign in error \(FirebaseBase.lastSignInError ?? "none", privacy: .public), cloud_enabled \(self.config.string("cloud_enabled") ?? "nil", privacy: .public), cloud on \(self.config.isCloudOn)")
       #endif
@@ -304,6 +322,14 @@ final class AppModel {
   func deleteMyData() async -> Bool {
     usage.count("delete_start")
     do {
+      if account != nil {
+        // Nothing new goes up while the account empties; a sync already running finishes first.
+        deleting = true
+        await syncTask?.value
+        let done = await deleteAccountCopy()
+        deleting = false
+        guard done else { throw DeleteStopped() }
+      }
       try await usage.writer?.deleteAccount()
     } catch {
       usage.count("delete_fail")
@@ -330,6 +356,8 @@ final class AppModel {
   /// Every record and every waiting job on this device, as Delete my data and Clear this device both leave it.
   func wipeDevice() {
     try? workspace.clear()
+    saveUnsynced([])
+    syncProblems = [:]
     try? customerStore.clear()
     for key in [Self.firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, SecondReadService.queueKey, DefaultsLedgerStore.key] {
       defaults.removeObject(forKey: key)
@@ -340,6 +368,9 @@ final class AppModel {
     reload()
     revision += 1
   }
+
+  /// The account delete stopped (no signal, a refused or failed step): the device copy stays.
+  struct DeleteStopped: Error {}
 
   func removeAllCustomers() {
     try? customerStore.clear()

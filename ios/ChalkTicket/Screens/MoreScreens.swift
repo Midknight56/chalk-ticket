@@ -110,9 +110,17 @@ struct SettingsScreen: View {
           if let message { Notice(text: message).accessibilityIdentifier("data-message") }
           Button(T("s15.clear"), role: .destructive) { askClear = true }.accessibilityIdentifier("clear-device")
           Toggle(T("s15.shareUsage"), isOn: binding(shop, \.shareUsage))
+          // Off with no signal, as Android (CH-IOS-GAPS 2.8).
           Button(T("s15.delete"), role: .destructive) { askDelete = true }
             .accessibilityIdentifier("delete-my-data")
-          if deleteFailed { Notice(text: T("s15.deleteNotDone"), error: true) }
+            .disabled(!app.signal.isOnline)
+          if deleteFailed {
+            Notice(text: T("s15.deleteNotDone"), error: true)
+            // The retry skips the saved steps (CH-IOS-GAPS 2.9).
+            Button(T("common.tryAgain")) { Task { deleteFailed = !(await app.deleteMyData()) } }
+              .disabled(!app.signal.isOnline)
+              .accessibilityIdentifier("delete-retry")
+          }
         } header: { header(T("s15.data")) }
         Section { NavigationLink(T("s15.about"), value: MoreScreen.Page.about) }
       }
