@@ -12,7 +12,7 @@ import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
 import { createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
 import { eraseAccount, usageFields } from '../data/cloudDocs';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from '../data/types';
-import { countedDelete, type App } from './app';
+import { countedDelete, wipeThisDevice, type App } from './app';
 
 export interface WebEnv {
   VITE_FB_API_KEY?: string; VITE_FB_AUTH_DOMAIN?: string; VITE_FB_PROJECT_ID?: string; VITE_FB_STORAGE_BUCKET?: string;
@@ -159,7 +159,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
         put: (v) => { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* the next try starts over */ } },
       });
     }
-    await app.repo.clear();
+    await wipeThisDevice(app.repo);
     await signOut(kit.auth).catch(() => undefined);
     app.sync.value = { kind: 'notYet' };
   }
