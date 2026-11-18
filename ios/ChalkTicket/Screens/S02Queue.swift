@@ -10,6 +10,8 @@ struct QueueScreen: View {
   @State private var newTicket = false
   @State private var path = NavigationPath()
   @State private var cancelling: Ticket?
+  @State private var loaded = QueuePage.size
+  @State private var all = false
 
   enum Filter: String, CaseIterable {
     case toRead, toApprove, toSew, ready, all
@@ -27,11 +29,9 @@ struct QueueScreen: View {
     }
   }
 
-  private var shown: [Ticket] {
-    let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-    return app.tickets.filter { filter.holds($0.state) }
-      .filter { q.isEmpty || $0.number.lowercased().contains(q) || $0.label.lowercased().contains(q) }
-  }
+  private var page: QueuePage { QueuePage(tickets: app.tickets, holds: filter.holds, search: search, shown: loaded, all: all) }
+  private var shown: [Ticket] { page.list }
+  private var typed: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -56,11 +56,12 @@ struct QueueScreen: View {
               .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
               .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
               .accessibilityLabel(T("s2.search"))
+              .onChange(of: search) { all = false }
             Button(T("s2.new")) { newTicket = true }.buttonStyle(StitchButtonStyle())
             if app.tickets.isEmpty {
               emptyState
-            } else if shown.isEmpty, !search.isEmpty {
-              // Search reads only the tickets saved on this device, as Android says with no signal.
+            } else if typed, all, !app.signal.isOnline {
+              // Search all with no signal reads only the tickets saved on this device.
               Notice(text: T("s2.searchOffline"))
             }
             ForEach(shown) { ticket in
@@ -70,6 +71,17 @@ struct QueueScreen: View {
                   if ticket.state == .inWork { Button(T("s2.markReady")) { var t = ticket; t.state = .ready; app.saveTicket(t) } }
                   Button(T("s2.cancelTicket"), role: .destructive) { cancelling = ticket }
                 }
+            }
+            if page.more {
+              Button(T("s2.loadMore")) { loaded += QueuePage.size }
+                .buttonStyle(StitchButtonStyle(filled: false)).accessibilityIdentifier("s2:loadMore")
+            }
+            if typed, !all {
+              Button(T("s2.searchAll")) {
+                all = true
+                Task { await app.searchAccount(search) }
+              }
+              .buttonStyle(StitchButtonStyle(filled: false)).accessibilityIdentifier("s2:searchAll")
             }
           }
           .padding(Tokens.edge)

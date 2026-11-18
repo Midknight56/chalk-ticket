@@ -20,7 +20,7 @@ enum BackupOpen: Equatable {
 }
 
 /// A record from the file, written to the store as it came after its schema check.
-private struct RawRecord: Encodable {
+struct RawRecord: Encodable {
   let value: JSONValue
 
   func encode(to encoder: any Encoder) throws {

@@ -14,6 +14,20 @@ nonisolated protocol ChalkAccount: Sendable {
   func delete(_ path: String) async -> Bool
   func listIds(_ collection: String) async -> [String]?
   func deleteUser() async -> Bool
+  /// "Search all tickets" with signal: the account's tickets that match, with their fittings and versions (Android
+  /// `searchTickets`). Nil when the read fails.
+  func searchTickets(_ search: String) async -> ShopFound?
+}
+
+nonisolated extension ChalkAccount {
+  func searchTickets(_ search: String) async -> ShopFound? { nil }
+}
+
+/// Matching tickets from the account, each with its fittings and versions by ticket id.
+nonisolated struct ShopFound: Sendable {
+  var tickets: [JSONValue]
+  var fittings: [String: [JSONValue]]
+  var versions: [String: [JSONValue]]
 }
 
 /// Top level keys the rules want as a Firestore timestamp, not as text (Android `CloudShape.TIME_KEYS`).
@@ -59,6 +73,46 @@ nonisolated final class FirestoreChalkAccount: ChalkAccount, @unchecked Sendable
       return true
     } catch {
       return false
+    }
+  }
+
+  func searchTickets(_ search: String) async -> ShopFound? {
+    guard let uid = FirebaseBase.uid else { return nil }
+    let db = Firestore.firestore()
+    let base = "shops/\(uid)/tickets"
+    do {
+      func docs(_ path: String) async throws -> [JSONValue] {
+        try await db.collection(path).getDocuments(source: .server).documents.map { Self.fromCloud($0.data()) }
+      }
+      let tickets = try await docs(base).filter { t in
+        guard case let .object(o) = t else { return false }
+        return AppModel.ticketMatches(number: o["number"]?.stringValue ?? "", label: o["label"]?.stringValue ?? "",
+                                      garment: o["garment"]?.stringValue ?? "", search)
+      }
+      var found = ShopFound(tickets: tickets, fittings: [:], versions: [:])
+      for t in tickets {
+        guard let id = t["id"]?.stringValue else { continue }
+        found.fittings[id] = try await docs("\(base)/\(id)/fittings")
+        found.versions[id] = try await docs("\(base)/\(id)/versions")
+      }
+      return found
+    } catch {
+      return nil
+    }
+  }
+
+  /// A Firestore value as the app stores it: a Timestamp becomes the app's time text.
+  static func fromCloud(_ v: Any) -> JSONValue {
+    switch v {
+    case let t as Timestamp:
+      let f = ISO8601DateFormatter()
+      f.formatOptions = [.withInternetDateTime]
+      return .string(f.string(from: t.dateValue()))
+    case let s as String: return .string(s)
+    case let n as NSNumber: return CFGetTypeID(n) == CFBooleanGetTypeID() ? .bool(n.boolValue) : .number(n.doubleValue)
+    case let a as [Any]: return .array(a.map(fromCloud))
+    case let o as [String: Any]: return .object(o.mapValues(fromCloud))
+    default: return .null
     }
   }
 
