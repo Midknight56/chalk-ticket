@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midknightltd.chalkticket.data.Core
+import com.midknightltd.chalkticket.data.forkOf
 import com.midknightltd.chalkticket.data.approve
 import com.midknightltd.chalkticket.data.approveBlocker
 import com.midknightltd.chalkticket.data.outOfDate
@@ -254,20 +255,23 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
     var error by remember { mutableStateOf<String?>(null) }
     if (t == null || v == null) { nav.back(); return }
     val stale = core.outOfDate(id) || w.versionsOf(id).first().id != v.id
+    val forked = core.forkOf(id).forked // 16.A9: a fork blocks Start work, Mark ready and printing the current ticket
     Screen(S("s10.title"), barState(core, nav), onBack = { nav.back() }, tag = "S10",
         footer = {
             if (error != null) Band(error!!) { PaperButton(S("common.tryAgain"), { error = null }) }
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("common.print"), { if (!TicketPaper.print(context, core, t, v)) error = S("s10.error") }, Modifier.weight(1f), enabled = !stale)
+                PaperButton(S("common.print"), { if (!TicketPaper.print(context, core, t, v)) error = S("s10.error") }, Modifier.weight(1f), enabled = !stale && !forked)
                 PaperButton(S("common.share"), { if (!TicketPaper.share(context, core, t, v)) error = S("s10.error") }, Modifier.weight(1f))
             }
             when {
+                forked -> TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, Modifier.fillMaxWidth(), tag = "s10:choose")
                 stale -> TapeButton(S("s10.approveAgain"), { nav.replace(Route.Approve(id)) }, Modifier.fillMaxWidth())
                 t.state == "approved" -> TapeButton(S("s10.startWork"), { core.setState(id, "in_work") }, Modifier.fillMaxWidth())
                 t.state == "in_work" -> TapeButton(S("s10.markReady"), { core.setState(id, "ready") }, Modifier.fillMaxWidth())
                 t.state == "ready" -> TapeButton(S("s10.pickedUp"), { nav.go(Route.Pickup(id)) }, Modifier.fillMaxWidth())
             }
         }) {
+        if (forked) Band(S("s4.fork"))
         if (stale) Band(S("s10.outOfDate"))
         Column(
             Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.outline, Tokens.ink).padding(Tokens.edge).testTag("paper"),

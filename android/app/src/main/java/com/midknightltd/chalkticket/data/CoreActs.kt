@@ -87,6 +87,7 @@ fun Core.reviseAfterWork(ticketId: String): Boolean = updateTicket(ticketId) { i
 fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
     // 16.A15: the summary in the cache is no proof its fittings are here; at 50 versions the work goes on a linked ticket.
     if (notCached(ticketId)) return com.midknightltd.chalkticket.ui.S("s4.notCached")
+    if (forkOf(ticketId).forked) return com.midknightltd.chalkticket.ui.S("s4.fork") // 16.A9: a fork blocks approval
     if (workspace.value.versionsOf(ticketId).size >= limit("versionsPerTicket")) return com.midknightltd.chalkticket.ui.S("s4.linkedFull")
     val lines = sheetLines(ticketId)
     lines.firstOrNull { it.isShorten && cuts[it.key] == null }?.let { l ->
