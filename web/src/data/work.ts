@@ -162,6 +162,26 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       const clauses = f.review.clauses.map((c) => (start >= 0 && start < c.end && c.start < end && c.decision === 'pending' ? { ...c, lineIds: [...c.lineIds, line.id] } : c));
       return { ...f, lines, review: { ...f.review, clauses } };
     },
+    /**
+     * "Add the instruction to the note" (16.A15 S7): a line with no note source gets its code built sentence at the
+     * end of the note, as a new clause linked to the line. The earlier clauses and their marks stay as they are.
+     */
+    addToNote(f: FittingRec, lineId: string): FittingRec {
+      const l = f.lines.find((x) => x.id === lineId);
+      if (!l || l.quoteStart >= 0) return f;
+      const sentence = sentenceFor({ part: l.part, side: l.side, op: l.op, kind: 'change', nm: l.nm, unit: l.unit });
+      const sep = f.noteText && !/\s$/.test(f.noteText) ? ' ' : '';
+      const start = f.noteText.length + sep.length;
+      const end = start + sentence.length;
+      if (end > limits.noteMaxChars) return f;
+      const noteText = f.noteText + sep + sentence;
+      const clause = { id: id(), start, end, decision: 'pending' as const, lineIds: [l.id] };
+      const line = { ...l, quote: sentence, quoteStart: start, quoteEnd: end, sourceClauseIds: [clause.id] };
+      return {
+        ...f, noteText, lines: f.lines.map((x) => (x.id === l.id ? line : x)),
+        review: { noteDigest: sha256Hex(noteText), clauses: [...f.review.clauses, clause] },
+      };
+    },
     removeLine(f: FittingRec, lineId: string): FittingRec {
       return { ...f, lines: f.lines.map((l) => (l.id === lineId ? { ...l, status: 'rejected' as const } : l)) };
     },
