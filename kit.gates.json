@@ -12,7 +12,6 @@
   "rcTemplate": "firebase/remoteconfig.template.json",
   "publicText": [
     "README.md",
-    "NOTICE",
     "docs"
   ],
   "publicTextAllow": [

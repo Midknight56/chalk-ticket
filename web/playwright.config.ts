@@ -40,6 +40,8 @@ export default defineConfig({
       env: {
         VITE_FB_API_KEY: 'demo-key', VITE_FB_PROJECT_ID: 'demo-chalk-ticket', VITE_FB_APP_ID: '1:1:web:1',
         VITE_FB_AUTH_DOMAIN: 'demo-chalk-ticket.firebaseapp.com', VITE_APPCHECK_DEBUG_TOKEN: '', VITE_USE_EMULATORS: '1',
+        // The scripted model (window.__fakeModel): an e2e run never reaches a real model.
+        VITE_TEST_MODEL: '1',
       },
     },
   ],
