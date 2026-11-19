@@ -143,8 +143,12 @@ class Core(env0: Env) {
     // shop. The app starts on an empty view, says the load failed, and every write is refused until it can be read.
     private val loadedWs = runCatching { env0.store.loadWorkspace() }
     private val loadedBook = runCatching { env0.store.loadCustomers() }
-    val loadFailed: Boolean = loadedWs.isFailure || loadedBook.isFailure
-    val env: Env = if (loadFailed) env0.withStore(ReadOnlyStore(env0.store)) else env0
+    private val failedFlow = MutableStateFlow(loadedWs.isFailure || loadedBook.isFailure)
+    /** The saved work could not be read: every write is refused until [retryLoad] reads it (spec S2 Error, line 137). */
+    val loadFailed: Boolean get() = failedFlow.value
+    val loadState: StateFlow<Boolean> = failedFlow.asStateFlow()
+    private val guard: ReadOnlyStore? = if (failedFlow.value) ReadOnlyStore(env0.store) else null
+    val env: Env = if (guard != null) env0.withStore(guard) else env0
 
     private val ws = MutableStateFlow(loadedWs.getOrElse { Workspace() })
     val workspace: StateFlow<Workspace> = ws.asStateFlow()
@@ -346,6 +350,31 @@ class Core(env0: Env) {
      * never put back an older copy (a ticket saved while the sync wrote its result was lost without it).
      */
     private val wsLock = Any()
+
+    /**
+     * S2 "Try again" after a load error (spec line 137): reads the saved work again. Only when both files read does the
+     * app open them and allow writes; until then nothing is written over them.
+     */
+    fun retryLoad(): Boolean {
+        if (!failedFlow.value) return true
+        val w = runCatching { env.store.loadWorkspace() }.getOrNull() ?: return false
+        val b = runCatching { env.store.loadCustomers() }.getOrNull() ?: return false
+        synchronized(wsLock) { ws.value = w; book.value = b }
+        guard?.open = true
+        failedFlow.value = false
+        return true
+    }
+
+    /**
+     * S2 pull down (spec line 136): re-reads the tickets saved on this device; it never blocks. Each save writes the store
+     * first, so the store holds every edit, except while the device is full or a write failed: then nothing is re-read.
+     */
+    fun rereadCache(): Boolean {
+        if (failedFlow.value || fullFlow.value || writeError.value != null) return false
+        val w = runCatching { env.store.loadWorkspace() }.getOrNull() ?: return false
+        synchronized(wsLock) { if (w != ws.value) ws.value = w }
+        return true
+    }
 
     private fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
         val ok = synchronized(wsLock) {
