@@ -22,6 +22,23 @@ extension AppModel {
     return saveTicket(t) ? self.ticket(t.id) : nil
   }
 
+  /// The approved version's snapshot no longer matches the ticket's number, garment, label, due date or rush.
+  func detailsChanged(_ t: Ticket) -> Bool {
+    guard let id = t.currentVersionId, let s = versions(t.id).first(where: { $0.id == id })?.ticketSnapshot else { return false }
+    return s.number != t.number || s.garment != t.garment.rawValue || s.label != t.label || s.dueDate != t.dueDate || s.rush != t.rush
+  }
+
+  /// R-10 (16.A17), as web work.afterDetails and Android Core.afterDetails: details changed after approval. The version
+  /// keeps its snapshot; an approved ticket or one in work goes out of date and back to fitted, so the current work
+  /// needs a new approval. A ready, picked up or cancelled ticket keeps its state (its work is done).
+  func afterDetails(_ old: Ticket?, _ next: Ticket) -> Ticket {
+    guard let old, !next.stale, old.state == .approved || old.state == .inWork, detailsChanged(next) else { return next }
+    var t = next
+    t.stale = true
+    t.state = .fitted
+    return t
+  }
+
   /// A new fitting on a ticket in work or ready first asks "Has the earlier work changed the garment?" (16.A2).
   func asksIfWorkChanged(_ ticket: Ticket) -> Bool { ticket.state == .inWork || ticket.state == .ready }
 

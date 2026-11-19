@@ -22,7 +22,7 @@ struct PaperScreen: View {
   }
 
   private func content(_ ticket: Ticket, _ version: Version) -> some View {
-    let outOfDate = ticket.stale || version.id != ticket.currentVersionId
+    let outOfDate = app.paperOutOfDate(ticket, version)
     let sheet = PaperSheet(version: version, outOfDate: outOfDate, checkedAt: checkedAt,
                            customerName: includeName ? app.customer(ticket.customerRef)?.name : nil)
     return ScrollView {

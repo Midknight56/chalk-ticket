@@ -298,7 +298,7 @@ final class AppModel {
 
   @discardableResult
   func saveTicket(_ ticket: Ticket) -> Bool {
-    var next = ticket
+    var next = afterDetails(self.ticket(ticket.id), ticket)
     next.updatedAt = Dates.stamp()
     do {
       try workspace.put([("ticket", next.id, next)])

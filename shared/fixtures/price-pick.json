@@ -1,0 +1,20 @@
+{
+  "about": "R-34 (spec C 16.A6): a price quote that is not one plain price needs the tailor's pick, so its Keep starts off (not preselected). Read by web shared/logic/pricePick.test.ts and Android logic/PricePickTest.kt.",
+  "cases": [
+    { "quote": "Hem 2 legs 18", "pick": true },
+    { "quote": "Hem from 18", "pick": true },
+    { "quote": "Hem 18 to 25", "pick": true },
+    { "quote": "Hem 2 legs $18", "pick": true },
+    { "quote": "Hem trousers from $18", "pick": true },
+    { "quote": "Hem trousers $18 to 25", "pick": true },
+    { "quote": "Hem trousers $18 to $25", "pick": true },
+    { "quote": "Hem trousers $18", "pick": false },
+    { "quote": "Hem trousers 18 USD", "pick": false }
+  ],
+  "rows": [
+    { "block": "Hem 2 legs $18", "row": { "label": "Hem", "garment": "trousers", "part": "leg_hem", "op": "shorten", "price": 18, "quote": "Hem 2 legs $18" }, "check": true },
+    { "block": "Hem from $18", "row": { "label": "Hem", "garment": "trousers", "part": "leg_hem", "op": "shorten", "price": 18, "quote": "Hem from $18" }, "check": true },
+    { "block": "Hem $18 to 25", "row": { "label": "Hem", "garment": "trousers", "part": "leg_hem", "op": "shorten", "price": 18, "quote": "Hem $18 to 25" }, "check": true },
+    { "block": "Hem trousers $18", "row": { "label": "Hem", "garment": "trousers", "part": "leg_hem", "op": "shorten", "price": 18, "quote": "Hem trousers $18" }, "check": false }
+  ]
+}

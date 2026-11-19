@@ -1,0 +1,340 @@
+{
+  "$comment": "R-45: the golden data with 60 lines, each with its own row number, for the paper size check (web tools/ticket-paper-check.mjs) and the 60 row tests (shared/logic/template.test.ts, Android TicketHtmlTest.kt).",
+  "lang": "en",
+  "title": "Chalk Ticket 1042",
+  "number": "1042",
+  "garment": "Trousers",
+  "label": "Navy <suit> & co",
+  "rush": "Rush",
+  "dueLabel": "Due",
+  "due": "Fri 21 Nov",
+  "customer": "Ada Lovelace",
+  "colPart": "Part",
+  "colRight": "Right",
+  "colLeft": "Left",
+  "rows": [
+    {
+      "part": "Leg hem",
+      "right": "Shorten 2.5 cm row 01",
+      "left": "",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 02"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 03",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 04",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 05",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 06"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 07",
+      "left": "",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 08"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 09",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 10",
+      "left": ""
+    },
+    {
+      "part": "Waist",
+      "right": "",
+      "left": "Let out 0.5 cm row 11",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 12"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 13",
+      "left": "",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 14"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 15",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 16",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 17",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 18"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 19",
+      "left": "",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 20"
+    },
+    {
+      "part": "Sleeve hem",
+      "both": "Take in 1.5 cm row 21",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 22",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 23",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 24"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 25",
+      "left": "",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 26"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 27",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 28",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 29",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 30"
+    },
+    {
+      "part": "Side seam",
+      "right": "Shorten 2.5 cm row 31",
+      "left": "",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 32"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 33",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 34",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 35",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 36"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 37",
+      "left": "",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 38"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 39",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 40",
+      "left": ""
+    },
+    {
+      "part": "Back seam",
+      "right": "",
+      "left": "Let out 0.5 cm row 41",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 42"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 43",
+      "left": "",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 44"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 45",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 46",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 47",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 48"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 49",
+      "left": "",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 50"
+    },
+    {
+      "part": "Shoulder",
+      "both": "Take in 1.5 cm row 51",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 52",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 53",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 54"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 55",
+      "left": "",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 56"
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 57",
+      "cut": "CUT"
+    },
+    {
+      "part": "",
+      "right": "Shorten 2.5 cm row 58",
+      "left": ""
+    },
+    {
+      "part": "",
+      "right": "",
+      "left": "Let out 0.5 cm row 59",
+      "turn": "DO NOT CUT. TURN UP."
+    },
+    {
+      "part": "",
+      "both": "Take in 1.5 cm row 60"
+    }
+  ],
+  "notesTitle": "Notes",
+  "notes": [
+    "Keep the original hem.",
+    "Rush for Friday."
+  ],
+  "total": "Total: $45.00",
+  "version": "v2 · 3F9A",
+  "versionId": "01JD0000000000000000000042",
+  "approved": "Approved Wed 19 Nov, 10:30 AM",
+  "agreement": "Customer agreement not recorded.",
+  "secondReader": "Second reader: agrees",
+  "lastChecked": "Last checked on this device: Wed 19 Nov, 10:31 AM",
+  "offline": "Other devices may have changes. Check the current ticket before cutting."
+}
