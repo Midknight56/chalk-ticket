@@ -39,4 +39,11 @@ describe('C12 ticket template fill', () => {
     const want = readFileSync(resolve(shared, 'fixtures/ticket/filled.html'), 'utf8');
     expect(fillTemplate(tpl, data)).toBe(want);
   });
+  it('R-45: 60 lines fill 60 rows, each line once', () => {
+    const tpl = readFileSync(resolve(shared, 'ticket-template/ticket.html'), 'utf8');
+    const data = JSON.parse(readFileSync(resolve(shared, 'fixtures/ticket/long-60.json'), 'utf8'));
+    const html = fillTemplate(tpl, data);
+    expect(html.match(/<tr><td class="part">/g)?.length).toBe(60);
+    for (let i = 1; i <= 60; i++) expect(html.split(`row ${String(i).padStart(2, '0')}<`).length - 1, `row ${i}`).toBe(1);
+  });
 });

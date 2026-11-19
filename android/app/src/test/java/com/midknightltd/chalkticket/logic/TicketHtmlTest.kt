@@ -62,4 +62,12 @@ class TicketHtmlTest {
         val data = Json.parseToJsonElement(File(shared, "fixtures/ticket/data.json").readText()).jsonObject
         assertEquals(File(shared, "fixtures/ticket/filled.html").readText(), TicketHtml.fill(tpl, data))
     }
+
+    @Test fun sixtyLinesFillSixtyRowsEachLineOnce() { // R-45, as web shared/logic/template.test.ts
+        val tpl = File(shared, "ticket-template/ticket.html").readText()
+        val data = Json.parseToJsonElement(File(shared, "fixtures/ticket/long-60.json").readText()).jsonObject
+        val html = TicketHtml.fill(tpl, data)
+        assertEquals(60, Regex("""<tr><td class="part">""").findAll(html).count())
+        for (i in 1..60) assertEquals(1, html.split("row ${i.toString().padStart(2, '0')}<").size - 1, "row $i")
+    }
 }
