@@ -33,7 +33,7 @@ struct PaperScreen: View {
         }
         if pdfFailed {
           Notice(text: T("s10.error"), error: true)
-          Button(T("common.tryAgain")) { makePdf(sheet) }.buttonStyle(StitchButtonStyle(filled: false))
+          Button(T("common.tryAgain")) { makePdf(ticket, version) }.buttonStyle(StitchButtonStyle(filled: false))
         }
         if outOfDate {
           NavigationLink(T("s10.approveAgain"), value: Route.approve(ticketId: ticket.id)).buttonStyle(StitchButtonStyle())
@@ -44,12 +44,12 @@ struct PaperScreen: View {
           Toggle(T("s10.includeName"), isOn: $includeName)
             .frame(minHeight: Tokens.touch)
             .accessibilityIdentifier("include-name")
-            .onChange(of: includeName) { _, _ in makePdf(sheet) }
+            .onChange(of: includeName) { _, _ in makePdf(ticket, version) }
         }
         HStack(spacing: Tokens.gap) {
-          Button(T("common.print")) { printPdf() }
+          Button(T("common.print")) { printPage(ticket, version) }
             .buttonStyle(StitchButtonStyle(filled: false))
-            .disabled(outOfDate || pdf == nil)
+            .disabled(outOfDate)
             .accessibilityIdentifier("print")
           if let pdf {
             ShareLink(item: pdf) { Text(T("s10.pdf")) }.buttonStyle(StitchButtonStyle(filled: false)).disabled(outOfDate)
@@ -67,7 +67,7 @@ struct PaperScreen: View {
     .navigationBarTitleDisplayMode(.inline)
     .onAppear {
       checkedAt = Date()
-      makePdf(sheet)
+      makePdf(ticket, version)
     }
   }
 
@@ -85,38 +85,29 @@ struct PaperScreen: View {
     }
   }
 
-  /// A PDF of the same sheet, sized to its content at a phone width, written to the caches folder for share and print.
+  /// The shared job ticket page (C12) as A6 PDF pages in the caches folder, for Share.
   @MainActor
-  private func makePdf(_ sheet: PaperSheet) {
-    let renderer = ImageRenderer(content: sheet.frame(width: Tokens.Size.pdfWidth).padding(Tokens.Space.pdfMargin).background(Tokens.sheet))
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("Ticket \(sheet.version.ticketSnapshot.number) v\(sheet.version.n).pdf")
-    var ok = false
-    renderer.render { size, draw in
-      var box = CGRect(origin: .zero, size: size)
-      guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
-      ctx.beginPDFPage(nil)
-      draw(ctx)
-      ctx.endPDFPage()
-      ctx.closePDF()
-      ok = true
+  private func makePdf(_ ticket: Ticket, _ version: Version) {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("Ticket \(version.ticketSnapshot.number) v\(version.n).pdf")
+    guard let html = app.ticketHtml(ticket, version, includeName: includeName, checked: checkedAt) else {
+      pdf = nil
+      pdfFailed = true
+      return
     }
-    pdf = ok ? url : nil
-    pdfFailed = !ok
+    TicketPrint.pdf(html, to: url) { made in
+      pdf = made
+      pdfFailed = made == nil
+    }
   }
 
-  private func printPdf() {
+  /// Print, counted (4h): the filled shared page goes to the print system.
+  private func printPage(_ ticket: Ticket, _ version: Version) {
     app.printStarted()
-    guard let pdf else {
+    guard let html = app.ticketHtml(ticket, version, includeName: includeName, checked: checkedAt) else {
       app.printDone(false)
       return
     }
-    let controller = UIPrintInteractionController.shared
-    let info = UIPrintInfo.printInfo()
-    info.outputType = .grayscale
-    info.jobName = pdf.deletingPathExtension().lastPathComponent
-    controller.printInfo = info
-    controller.printingItem = pdf
-    controller.present(animated: true) { _, done, error in app.printDone(done && error == nil) }
+    TicketPrint.sendToPrinter("\(T("app.name")) \(version.ticketSnapshot.number)", html) { app.printDone($0) }
   }
 }
 

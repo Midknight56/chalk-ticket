@@ -1,0 +1,30 @@
+{
+  "$comment": "C12 golden data: the one JSON object every platform builds for the job ticket page. filled.html is ticket.html filled from it.",
+  "lang": "en",
+  "title": "Chalk Ticket 1042",
+  "number": "1042",
+  "garment": "Trousers",
+  "label": "Navy <suit> & co",
+  "rush": "Rush",
+  "dueLabel": "Due",
+  "due": "Fri 21 Nov",
+  "customer": "Ada Lovelace",
+  "colPart": "Part",
+  "colRight": "Right",
+  "colLeft": "Left",
+  "rows": [
+    { "part": "Leg hem", "right": "Shorten 2.5 cm", "left": "", "cut": "CUT" },
+    { "part": "", "right": "", "left": "Shorten 3 cm", "turn": "DO NOT CUT. TURN UP." },
+    { "part": "Waist", "both": "Take in 2 cm" }
+  ],
+  "notesTitle": "Notes",
+  "notes": ["Keep the original hem.", "Rush for Friday."],
+  "total": "Total: $45.00",
+  "version": "v2 · 3F9A",
+  "versionId": "01JD0000000000000000000042",
+  "approved": "Approved Wed 19 Nov, 10:30 AM",
+  "agreement": "Customer agreement not recorded.",
+  "secondReader": "Second reader: agrees",
+  "lastChecked": "Last checked on this device: Wed 19 Nov, 10:31 AM",
+  "offline": "Other devices may have changes. Check the current ticket before cutting."
+}
