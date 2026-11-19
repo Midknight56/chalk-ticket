@@ -5,7 +5,7 @@ import type { StateLine } from '@shared/logic/state';
 import type { EarlierLine } from '@shared/logic/earlier';
 import { readNote, mergeRead, secondRead, useNewLines, handVersion, type ReadResult } from './read';
 import { importPriceList, type PriceImport } from './prices';
-import { makeCopy } from './copy';
+import { createCopyMemory, makeCopy } from './copy';
 import { mask } from '@shared/logic/mask';
 import { currencyDigits } from '@shared/logic/price';
 import type { AiHooks, App, Superseded } from '../app/app';
@@ -183,6 +183,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   };
   const queuePrices = (text: string) => { try { localStorage.setItem(PRICE_KEY, mask(text.slice(0, 20000))); } catch { /* storage off */ } };
 
+  const copyMemory = createCopyMemory(); // R-32: a copy cut off by signal goes on from its first batch not done
   const hooks: Hooks = {
     readPrices, queuePrices,
     async makeCopy(sentences, lang) {
@@ -191,6 +192,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       // on the device (it knows the signal).
       if (!app.online.value && gate.current().kind !== 'available') { app.usage.count('copy_fail'); return { status: 'needsSignal' }; }
       const r = await makeCopy(router, sentences, lang, {
+        memory: copyMemory,
         deviceOnly: !!app.repo.shop()?.deviceOnly || !app.cloudAllowed.value, deviceReady: gate.current().kind === 'available',
       });
       if (r.status === 'ok') app.usage.count('copy_end'); else app.usage.count('copy_fail');
