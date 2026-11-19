@@ -152,6 +152,15 @@ class Core(env0: Env) {
     private val book = MutableStateFlow(loadedBook.getOrElse { CustomerBook() })
     val customers: StateFlow<CustomerBook> = book.asStateFlow()
 
+    private val badFlow = MutableStateFlow<List<BadRecord>>(emptyList())
+    /** Account records that failed their schema (spec C 3655), for the "Cannot open this record" view. */
+    val badRecords: StateFlow<List<BadRecord>> = badFlow.asStateFlow()
+
+    /** Adds records from an account read that failed their schema; one per path, the newest kept. */
+    fun noteBadRecords(add: List<BadRecord>) {
+        if (add.isNotEmpty()) badFlow.update { old -> (old.filter { o -> add.none { it.path == o.path } } + add) }
+    }
+
     private val writeError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = writeError.asStateFlow()
     private val fullFlow = MutableStateFlow(false)

@@ -236,6 +236,9 @@ fun QueueScreen(core: Core, nav: Nav) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (f in listOf("toRead", "toApprove", "toSew", "ready", "all")) ChoiceChip(S("s2.filter.$f"), filter == f, { filter = f }, tag = f)
         }
+        // Spec C 3655: an account record that failed its schema never joins the list; it waits in its own view.
+        val bad by core.badRecords.collectAsState()
+        if (bad.isNotEmpty()) Band(S("err.cannotOpen")) { LinkButton(S("s15.open"), { nav.go(Route.BadRecords) }, tag = "bad-records") }
         InkField(search, { search = it; all = false }, S("s2.search"))
         if (search.isNotBlank() && all && !online) Text(S("s2.searchOffline"), style = Type.small)
         if (w.openTickets.isEmpty()) {

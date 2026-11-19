@@ -13,6 +13,8 @@ data class ShopTree(
     val fittings: Map<String, List<StoredFitting>>,
     val versions: Map<String, List<Version>>,
     val priceRows: List<PriceRowRec>,
+    /** Records that failed their schema (spec C 3655): never merged, shown in "Cannot open this record". */
+    val bad: List<BadRecord> = emptyList(),
 )
 
 /** A queue or account search match: number or label (any case), or the garment id. */
@@ -26,6 +28,7 @@ fun Core.searchAccount(search: String) {
     if (!online || search.isBlank()) return
     env.scope.launch {
         val tree = env.account.searchTickets(search.trim()) ?: return@launch
+        noteBadRecords(tree.bad)
         saveRaw({ ws ->
             val missing = tree.tickets.filter { it.id !in ws.tickets }
             ws.copy(
@@ -95,6 +98,7 @@ class LinkFlow(private val core: Core) {
         v.value = LinkView.Busy
         val cred = credential
         val tree = cred?.let { core.env.account.peekShop(it) }
+        tree?.let { core.noteBadRecords(it.bad) }
         val ok = cred != null && tree != null && core.archiveWorkspace() &&
             core.switchAccount(cred) { old -> if (move) moved(old, tree) else opened(old, tree) }
         if (!ok) {

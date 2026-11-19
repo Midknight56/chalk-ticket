@@ -34,6 +34,8 @@ sealed interface Route {
     data class Choose(val id: String) : Route
     data object Customers : Route
     data object More : Route
+    /** Spec C 3655: account records that failed their schema, each with Export. */
+    data object BadRecords : Route
 }
 
 class Nav(start: Route) {

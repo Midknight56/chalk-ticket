@@ -80,5 +80,6 @@ fun RouteScreen(core: Core, nav: Nav, r: Route) {
         is Route.Choose -> ChooseScreen(core, nav, r.id)
         Route.Customers -> CustomersScreen(core, nav)
         Route.More -> MoreScreen(core, nav)
+        Route.BadRecords -> BadRecordsScreen(core, nav)
     }
 }
