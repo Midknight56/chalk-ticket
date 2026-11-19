@@ -7,11 +7,11 @@ import { timeText } from '../ui/format';
 
 export const bytesOf = (text: string) => new TextEncoder().encode(text).length;
 
-function Body({ text, repair }: { text: string; repair?: string | undefined }) {
+function Body({ text, repair, fallback }: { text: string; repair?: string | undefined; fallback?: boolean | undefined }) {
   const n = bytesOf(text);
   return (
     <>
-      <p>{t('s17.intro')}</p>
+      <p>{t(fallback ? 's17.introFallback' : 's17.intro')}</p>
       <pre class="payload mono" data-testid="payload">{text}</pre>
       <p>{t('s17.size', { n })}</p>
       {repair && <>
@@ -27,14 +27,14 @@ function Body({ text, repair }: { text: string; repair?: string | undefined }) {
 }
 
 /** The sending form: Send, Not this time, Device model only. Consent is bound to this exact text (16.A7). */
-export function WhatGoesUp({ text, repair, onSend, onSkip, onDeviceOnly }: { text: string; repair?: string | undefined; onSend: () => void; onSkip: () => void; onDeviceOnly: () => void }) {
+export function WhatGoesUp({ text, repair, fallback, onSend, onSkip, onDeviceOnly }: { text: string; repair?: string | undefined; fallback?: boolean | undefined; onSend: () => void; onSkip: () => void; onDeviceOnly: () => void }) {
   return (
     <Sheet title={t('s17.title')} onClose={onSkip}>
-      <Body text={text} repair={repair} />
+      <Body text={text} repair={repair} fallback={fallback} />
       <div class="row end">
         <button type="button" class="btn" onClick={onDeviceOnly}>{t('s0.deviceOnly')}</button>
         <button type="button" class="btn" onClick={onSkip}>{t('s17.notThisTime')}</button>
-        <button type="button" class="btn main" onClick={onSend}>{t('s17.send')}</button>
+        <button type="button" class="btn main" onClick={onSend}>{t(fallback ? 's17.sendIfNeeded' : 's17.send')}</button>
       </div>
     </Sheet>
   );
