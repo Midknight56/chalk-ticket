@@ -45,6 +45,34 @@ final class CopyDeleteTests: XCTestCase {
     shot(app, "S18-spanish")
   }
 
+  /// The shared English words, read from the repo's own table, so this follows any change to the shared value.
+  private func shared(_ key: String) -> String {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../shared/rules/strings.en.json")
+    let table = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any]
+    return table?[key] as? String ?? "missing \(key)"
+  }
+
+  /// 22.2 (spec 16.A6, line 3418): only the explanation can fail. The fixed translated table stays and the line says so.
+  func testAFailedExplanationKeepsTheTranslatedTable() {
+    let app = launch("S10", ["-fakeModel", "-model", "none", "-copyFail"])
+    let open = app.buttons["open-copy"]
+    XCTAssertTrue(open.waitForExistence(timeout: 10))
+    scrollTo(app, open)
+    open.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["copy-table"].waitForExistence(timeout: 10))
+    app.buttons["lang-es"].tap()
+    let send = app.buttons["send"]
+    XCTAssertTrue(send.waitForExistence(timeout: 10))
+    send.tap()
+    let failed = app.staticTexts["copy-failed"]
+    XCTAssertTrue(failed.waitForExistence(timeout: 15), "no failed line")
+    XCTAssertEqual(failed.label, shared("s18.failed").replacingOccurrences(of: "{language}", with: "Spanish"))
+    XCTAssertFalse(failed.label.contains("{"), "a slot was left unfilled")
+    XCTAssertTrue(app.descendants(matching: .any)["copy-table"].exists, "the fixed translated table went away")
+    XCTAssertEqual(app.staticTexts["copy-check"].label, "Revise esta traducción.")
+    shot(app, "S18-explain-failed")
+  }
+
   func testDeleteMyDataAsksTwiceThenShowsTheFirstRun() {
     let app = launch("S15")
     let delete = app.buttons["delete-my-data"]

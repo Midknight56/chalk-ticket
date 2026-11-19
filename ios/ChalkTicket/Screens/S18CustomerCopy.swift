@@ -177,7 +177,9 @@ struct CopyCard: View {
         .font(Tokens.small).foregroundStyle(Tokens.ink)
         .accessibilityIdentifier("copy-writing")
       case .done(.failed):
-        Text(T("s18.failed", ["language": langName])).font(Tokens.small).foregroundStyle(Tokens.pinRed)
+        // Spec 16.A6 (line 3418): only the explanation can fail. The fixed translated table above stays at full size.
+        // The language stays passed, so the line reads right before and after the shared words drop {language}.
+        Text(T("s18.failed", ["language": langName])).font(Tokens.small).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("copy-failed")
       case .done(.needsSignal):
         Text(T("s18.needsSignal")).font(Tokens.small).foregroundStyle(Tokens.inkSoft)
       default:

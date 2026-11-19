@@ -41,6 +41,8 @@ extension AppModel {
     config.markFetched()
     let fail = Launch.value("-readFail") == "quota"
     let slow = Launch.has("-slowRead")
+    // Every copy answer changes a number, so the copy check refuses it and only the explanation fails.
+    let copyFail = Launch.has("-copyFail")
     read.beforeCall = { prompt, whole in
       let side: AnswerSource = whole ? .inCloud : .onDevice
       var step: FakeBackend.Step = fail ? .http(429, "Resource exhausted") : .answer(Demo.answer(prompt, most: whole ? 24 : 2), source: side)
@@ -49,7 +51,8 @@ extension AppModel {
       fake.push(step)
     }
     copy.beforeCall = { [copyTable] prompt, device in
-      var step: FakeBackend.Step = .answer(Demo.copy(prompt, copyTable), source: device ? .onDevice : .inCloud)
+      let text = copyFail ? Demo.copy(prompt, copyTable).replacingOccurrences(of: "1", with: "99") : Demo.copy(prompt, copyTable)
+      var step: FakeBackend.Step = .answer(text, source: device ? .onDevice : .inCloud)
       if slow { step = .slow(.seconds(60), step) }
       fake.push(step)
     }
