@@ -102,16 +102,24 @@ export function pathFor(s: Seeded, screen: string): string {
   return map[screen] ?? '/queue';
 }
 
+/** The extra waist row of the "approve, price tie" route (16.A5). */
+const TIE_ROW = 'Waist, quick';
+
 export function installSeed(app: App) {
   // __chalkSeed('review') seeds and opens that screen; __chalkSeed('', { empty: true, path: '/prices' }) opens an empty shop.
   (globalThis as { __chalkSeed?: unknown }).__chalkSeed = async (screen = 'queue', o: { empty?: boolean; path?: string } = {}) => {
     if (!app.repo.shop()) await app.work.startShop({ unit: 'cm', currency: 'USD' });
     if (o.empty) { app.go(o.path ?? '/queue', true); return null; }
     const s = await seed(app);
+    // The gate keeps storage between routes: the tie row belongs to "approve, price tie" only, or it blocks every
+    // later approval with a price pick.
+    if (screen !== 'approveTie') {
+      for (const r of app.repo.priceRows()) if (r.label === TIE_ROW) await app.repo.deletePriceRow(r.id);
+    }
     if (screen === 'approveTie') {
       // 16.A5: a second waist row as specific as "Take in waist", so S9 shows the price pick chips (the layout gate measures them).
-      if (!app.repo.priceRows().some((r) => r.label === 'Waist, quick')) {
-        await app.work.savePrice({ label: 'Waist, quick', garment: 'any', part: 'waist', op: 'take_in', priceMinor: 1800, chargeScope: 'whole_garment' });
+      if (!app.repo.priceRows().some((r) => r.label === TIE_ROW)) {
+        await app.work.savePrice({ label: TIE_ROW, garment: 'any', part: 'waist', op: 'take_in', priceMinor: 1800, chargeScope: 'whole_garment' });
       }
       app.go(pathFor(s, 'approve'), true);
       return s;
