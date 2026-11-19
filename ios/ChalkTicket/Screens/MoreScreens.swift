@@ -175,8 +175,7 @@ struct SettingsScreen: View {
   @ViewBuilder
   private func openedRow(_ data: Data, _ result: BackupOpen) -> some View {
     switch result {
-    case .tooBig: Notice(text: T("s15.backupTooBig"), error: true)
-    case .mismatch: Notice(text: T("s15.backupMismatch"), error: true)
+    case .tooBig, .notOurs: Notice(text: T(result.refusalKey ?? ""), error: true).accessibilityIdentifier("backup-refused")
     case let .ready(p):
       VStack(alignment: .leading, spacing: Tokens.Space.m) {
         Text(T("s15.backupSummary", ["n": "\(p.tickets)", "newer": "\(p.newerHere)"]))

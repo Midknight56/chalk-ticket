@@ -16,7 +16,17 @@ struct BackupPreview: Equatable {
 enum BackupOpen: Equatable {
   case ready(BackupPreview)
   case tooBig
-  case mismatch
+  /// Another app's file, an unknown schema version, or not JSON.
+  case notOurs
+
+  /// The S15 words when the file cannot be merged (spec 4g; Android backupRefusalKey). Nil when it can.
+  var refusalKey: String? {
+    switch self {
+    case .ready: nil
+    case .tooBig: "s15.backupTooBig"
+    case .notOurs: "s15.backupNotOurs"
+    }
+  }
 }
 
 /// A record from the file, written to the store as it came after its schema check.
@@ -99,9 +109,9 @@ extension AppModel {
       }.count
       result = .ready(BackupPreview(tickets: theirs.count, newerHere: newer))
     } else {
-      result = .mismatch
+      result = .notOurs
     }
-    if result == .tooBig || result == .mismatch { usage.count("backup_open_fail") }
+    if result == .tooBig || result == .notOurs { usage.count("backup_open_fail") }
     return result
   }
 
