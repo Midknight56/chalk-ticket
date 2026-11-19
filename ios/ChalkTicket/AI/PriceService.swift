@@ -33,12 +33,19 @@ struct QueuedList: Codable, Equatable {
 /// One found row on S13, with its Keep switch.
 struct FoundRow: Equatable {
   var row: PriceCandidate
-  var keep = true
+  var keep: Bool
   var label: String { row.label }
+
+  /// 16.A6: a row whose price needs the tailor's pick starts with Keep off.
+  init(row: PriceCandidate, keep: Bool? = nil) {
+    self.row = row
+    self.keep = keep ?? !row.pins.contains(.check)
+  }
 }
 
 enum PriceImport: Equatable {
-  case rows([FoundRow], dropped: Int)
+  /// `lines`: every nonempty line of the list as it went up, for the review (16.A6).
+  case rows([FoundRow], dropped: Int, lines: [ImportLine])
   case queued
   case notSent
   case failed
@@ -65,6 +72,8 @@ final class PriceService {
   var ask: Ask? { app.asks.pending.first { $0.owner == "prices" } }
   /// Rows of a list that waited for signal and has now been read: S13 shows them for review.
   var found: [FoundRow]?
+  /// The lines of those lists, for the review (16.A6).
+  var foundLines: [ImportLine] = []
   /// The line under the rows: part of the list failed, or the rest waits for the cloud.
   var note: String?
 
@@ -165,7 +174,9 @@ final class PriceService {
       return (.failed, blocked)
     }
     app.usage.count("prices_import_end")
-    return (.rows(rows.map { FoundRow(row: $0) }, dropped: dropped), blocked)
+    // 16.A6: the review shows every nonempty line of what went up.
+    let lines = PriceList.importLines(Mask.mask(String(text.prefix(Self.maxText))), rows: rows.map { (id: $0.id, quote: $0.quote) })
+    return (.rows(rows.map { FoundRow(row: $0) }, dropped: dropped, lines: lines), blocked)
   }
 
   private func fit(_ key: String, _ value: String, _ fallback: String) -> String {
@@ -222,7 +233,10 @@ final class PriceService {
       again.id = list.id ?? ULID.make()
       queued.append(again)
     }
-    if case let .rows(rows, _) = r.result { found = (found ?? []) + rows }
+    if case let .rows(rows, _, lines) = r.result {
+      found = (found ?? []) + rows
+      foundLines += lines
+    }
   }
 
   /// A waiting list is read when signal returns, while the app is open, only with its own Send and an open cloud.

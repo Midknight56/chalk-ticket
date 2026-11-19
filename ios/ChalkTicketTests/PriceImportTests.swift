@@ -40,7 +40,7 @@ struct PriceImportTests {
     let a = answering(app, .send)
     let r = await app.prices.importList(Self.list)
     a.cancel()
-    guard case let .rows(rows, dropped) = r else { Issue.record("no rows: \(r)"); return }
+    guard case let .rows(rows, dropped, _) = r else { Issue.record("no rows: \(r)"); return }
     #expect(rows.map(\.label) == ["Hem trousers", "Dress hem"] && dropped == 1)
     #expect(fake.requests.count == 1)
     #expect(fake.requests[0].prompt.contains("[phone]") && !fake.requests[0].prompt.contains("555 0199"))
@@ -70,7 +70,7 @@ struct PriceImportTests {
     let (app, fake) = rig()
     fake.push(.answer(Self.answer, source: .inCloud, model: "m"))
     let a = answering(app, .send)
-    guard case var .rows(rows, _) = await app.prices.importList(Self.list) else { a.cancel(); Issue.record("no rows"); return }
+    guard case var .rows(rows, _, _) = await app.prices.importList(Self.list) else { a.cancel(); Issue.record("no rows"); return }
     a.cancel()
     rows[1].keep = false
     #expect(app.prices.save(rows) == 1)
@@ -166,5 +166,24 @@ struct PriceImportTests {
     await app.prices.signalChanged(true)
     #expect(fake.requests.isEmpty)
     #expect(app.prices.found == nil)
+  }
+
+  /// 22.3 (spec 16.A6, lines 3380 to 3382): the review holds every nonempty line of what went up, in order, and a row
+  /// whose price is not plain starts with Keep off.
+  @Test func theReviewShowsEveryLineAndAPriceToPickStartsOff() async {
+    let (app, fake) = rig()
+    fake.push(.answer(Self.answer, source: .inCloud, model: "m"))
+    let a = answering(app, .send)
+    let r = await app.prices.importList(Self.list)
+    a.cancel()
+    guard case let .rows(rows, _, lines) = r else { Issue.record("no rows: \(r)"); return }
+    #expect(lines == [
+      // A line with a number and no found row is not imported, the same as the shared rule.
+      .notImported("ALTERATIONS 2026"),
+      .row("Hem trousers ........ $15", rowIds: [rows[0].row.id]),
+      .row("Dress hem 30.00", rowIds: [rows[1].row.id]),
+      .heading("Call [phone]"),
+    ])
+    #expect(rows.map(\.keep) == [true, false], "Dress hem 30.00 has no price sign, so its price needs a pick")
   }
 }
