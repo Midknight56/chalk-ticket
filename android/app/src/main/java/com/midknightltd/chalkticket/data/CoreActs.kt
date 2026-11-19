@@ -339,6 +339,15 @@ private val COPY_WAIT_KINDS = setOf(
     FailureKind.CLOUD_OFF,
 )
 
+/**
+ * R-32: the batches of a customer copy already written and checked, kept in memory while the copy waits for signal,
+ * so the next try goes on from the first batch not done. Keyed per Core by ticket, language and the English sheet's
+ * digest, so a changed sheet starts again.
+ */
+private class CopyProgress(val sentences: List<String>, val usedDevice: Boolean)
+private val copyProgress = java.util.WeakHashMap<Core, MutableMap<String, CopyProgress>>()
+private fun Core.copyProgressFor(): MutableMap<String, CopyProgress> = synchronized(copyProgress) { copyProgress.getOrPut(this) { java.util.concurrent.ConcurrentHashMap() } }
+
 /** The fixed sentences of the approval sheet in another language, written by a model and checked by code (spec 5g). */
 suspend fun Core.copyIn(ticketId: String, language: String): CopyResult {
     usage.count("copy_start")
@@ -353,10 +362,15 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
     val langName = mapOf("es" to "Spanish", "fr" to "French")[language] ?: return CopyResult.Failed
     if (!gate.isReady && (cloudState() != CloudState.ON || !online)) return CopyResult.NeedsSignal
 
-    val out = mutableListOf<String>()
+    val progressKey = "$ticketId|$language|${Digest.sha256Hex(english.joinToString("\n"))}"
+    val saved = copyProgressFor()[progressKey]
+    val out = saved?.sentences.orEmpty().toMutableList()
     var device = shop?.deviceOnly == true || cloudState() != CloudState.ON || !online
-    var usedDevice = false
-    var rest = english.toList()
+    var usedDevice = saved?.usedDevice ?: false
+    var rest = english.drop(out.size)
+    // Waiting for signal keeps the checked batches for the next try; any other end forgets them.
+    fun waitForSignal(): CopyResult { copyProgressFor()[progressKey] = CopyProgress(out.toList(), usedDevice); return CopyResult.NeedsSignal }
+    fun failed(): CopyResult { copyProgressFor().remove(progressKey); return CopyResult.Failed }
 
     while (rest.isNotEmpty()) {
         val chunkSize = if (device) 1 else 6
@@ -370,7 +384,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                     device = true
                     continue
                 }
-                return CopyResult.NeedsSignal
+                return waitForSignal()
             }
         }
 
@@ -409,7 +423,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                     continue
                 }
                 // An answer came from cloud or device, but check failed: no device fallback after a cloud answer
-                return CopyResult.Failed
+                return failed()
             }
             is RunResult.Failed -> {
                 val wait = r.failure.kind in COPY_WAIT_KINDS
@@ -417,10 +431,11 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                     device = true
                     continue
                 }
-                return if (wait) CopyResult.NeedsSignal else CopyResult.Failed
+                return if (wait) waitForSignal() else failed()
             }
         }
     }
+    copyProgressFor().remove(progressKey)
     return CopyResult.Ready(out, if (usedDevice) Side.DEVICE else Side.CLOUD)
 }
 
