@@ -39,4 +39,19 @@ describe('C12 ticket template fill', () => {
     const want = readFileSync(resolve(shared, 'fixtures/ticket/filled.html'), 'utf8');
     expect(fillTemplate(tpl, data)).toBe(want);
   });
+  it('R-45: 60 lines fill 60 rows, each line once', () => {
+    const tpl = readFileSync(resolve(shared, 'ticket-template/ticket.html'), 'utf8');
+    const data = JSON.parse(readFileSync(resolve(shared, 'fixtures/ticket/long-60.json'), 'utf8'));
+    const html = fillTemplate(tpl, data);
+    expect(html.match(/<div class="row"><span class="c part">/g)?.length).toBe(60);
+    for (let i = 1; i <= 60; i++) expect(html.split(`row ${String(i).padStart(2, '0')}<`).length - 1, `row ${i}`).toBe(1);
+  });
+  it('28.7: each line of work is one block that a page break never cuts, not a table row', () => {
+    const tpl = readFileSync(resolve(shared, 'ticket-template/ticket.html'), 'utf8');
+    expect(tpl).not.toMatch(/<(table|tr|td|th)\b/);
+    const rule = tpl.match(/\n\.row \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/break-inside: avoid;/);
+    expect(rule).toMatch(/page-break-inside: avoid;/);
+    expect(tpl).toMatch(/\{\{#rows\}\}<div class="row">.*<\/div>\n\{\{\/rows\}\}/);
+  });
 });

@@ -20,6 +20,7 @@ import com.midknightltd.chalkticket.logic.Line
 import com.midknightltd.chalkticket.logic.LineOrigin
 import com.midknightltd.chalkticket.logic.LineStatus
 import com.midknightltd.chalkticket.logic.Mask
+import com.midknightltd.chalkticket.logic.PlanRead
 import com.midknightltd.chalkticket.logic.Shared
 import com.midknightltd.chalkticket.logic.State
 import com.midknightltd.chalkticket.logic.StateLogic
@@ -530,8 +531,24 @@ class Core(env0: Env) {
 
     fun updateTicket(id: String, change: (Ticket) -> Ticket): Boolean {
         val old = ws.value.tickets[id] ?: return false
-        val next = change(old).copy(updatedAt = now())
+        val next = afterDetails(old, change(old)).copy(updatedAt = now())
         return save({ it.copy(tickets = it.tickets + (id to next)) }, "ticket/$id")
+    }
+
+    /** The approved version's snapshot no longer matches the ticket's number, garment, label, due date or rush. */
+    fun detailsChanged(t: Ticket): Boolean {
+        val v = t.currentVersionId?.let { vid -> ws.value.versionsOf(t.id).firstOrNull { it.id == vid } } ?: return false
+        val s = v.ticketSnapshot
+        return s.number != t.number || s.garment != t.garment || s.label != t.label || s.dueDate != t.dueDate || s.rush != t.rush
+    }
+
+    /**
+     * R-10 (16.A17), as web work.afterDetails: details changed after approval. The version keeps its snapshot; an
+     * approved ticket or one in work goes out of date and back to fitted, so the current work needs a new approval.
+     */
+    private fun afterDetails(old: Ticket, next: Ticket): Ticket {
+        if (next.stale || (old.state != "approved" && old.state != "in_work") || !detailsChanged(next)) return next
+        return next.copy(stale = true, state = "fitted")
     }
 
     fun customerOf(t: Ticket): Customer? = t.customerRef?.let { book.value.customers[it] }
@@ -818,33 +835,39 @@ class Core(env0: Env) {
 
     private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false, from: Int = 0, cloudOnly: Boolean = false) {
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
-        var cloud = cloudState() == CloudState.ON
+        val cloudOn = cloudState() == CloudState.ON
         val ready = gate.isReady && !cloudOnly
-        if (cloud) {
-            // The exact text the read sends: small chunks with the device model ready, the whole note in the cloud.
-            val payload = Payload(Features.READ, promptFor(ticketId, f.noteText, small = ready))
-            if (env.prefs.getString("consent.read.${Digest.sha256Hex(payload.text)}") == null) {
-                when (whatGoesUp.ask(payload, alwaysAsk = true)) {
-                    Decision.SEND -> env.prefs.putString("consent.read.${Digest.sha256Hex(payload.text)}", now())
-                    Decision.PRIVATE -> { updateShop { it.copy(deviceOnly = true) }; cloud = false }
-                    else -> cloud = false
-                }
-                if (cloud) save({ it.copy(lastSent = SentRecord(Features.READ, payload.text, payload.totalBytes, now())) })
+        // Spec 5c planRead (T-22): the What goes up answer first, when the cloud is on and this note has no yes yet.
+        var preview = PlanRead.Preview.NONE
+        // The exact text the read sends: small chunks with the device model ready, the whole note in the cloud.
+        val payload = Payload(Features.READ, promptFor(ticketId, f.noteText, small = ready))
+        val consentKey = "consent.read.${Digest.sha256Hex(payload.text)}"
+        if (cloudOn && env.prefs.getString(consentKey) == null) {
+            preview = when (whatGoesUp.ask(payload, alwaysAsk = true)) {
+                Decision.SEND -> PlanRead.Preview.SEND
+                Decision.PRIVATE -> PlanRead.Preview.DEVICE_ONLY
+                else -> PlanRead.Preview.NOT_NOW
             }
         }
+        val plan = PlanRead.plan(if (ready) PlanRead.Gate.READY else PlanRead.Gate.MISSING, cloudOn, online, preview)
+        if (plan.storeConsent) {
+            env.prefs.putString(consentKey, now())
+            save({ it.copy(lastSent = SentRecord(Features.READ, payload.text, payload.totalBytes, now())) })
+        }
+        if (plan.setDeviceOnly) updateShop { it.copy(deviceOnly = true) }
         when {
-            ready -> {
+            plan.kind == PlanRead.Kind.CALL && plan.shape == PlanRead.Shape.SMALL -> {
                 // Spec 6c step 4: chunks of one or two sentences, at most 12 in one go; the rest waits for "Read the rest".
                 val all = Chunk.smallChunks(f.noteText)
                 val start = from.coerceIn(0, all.size)
                 val parts = all.drop(start).take(chunksPerRead)
-                readParts(ticketId, fittingId, parts, small = true, force = if (cloud) null else Side.DEVICE, again = again,
+                readParts(ticketId, fittingId, parts, small = true, force = if (plan.mode == PlanRead.ReadMode.PREFER_ON_DEVICE) null else Side.DEVICE, again = again,
                     rest = (start + parts.size).takeIf { it < all.size })
             }
-            cloud && online -> readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, again = again)
+            plan.kind == PlanRead.Kind.CALL -> readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, again = again)
             // A second reading with no signal waits for a tap: the queued read only fills an empty draft.
-            again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = cloud)) }
-            cloud && !online -> {
+            again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = plan.kind == PlanRead.Kind.QUEUE)) }
+            plan.kind == PlanRead.Kind.QUEUE -> {
                 queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true, sourceVersion = handVersion(f))
                     .also { keepJobReceipt(it.id, Payload(Features.READ, promptFor(ticketId, f.noteText, small = false))) }
                 readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = true)) }

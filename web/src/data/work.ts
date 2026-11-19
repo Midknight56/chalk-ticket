@@ -161,7 +161,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
     /** Rule R17: an open ticket made later than another open ticket with the same number. */
     needsRenumber: (tk: Ticket) => duplicateNumbers(repo.tickets()).has(tk.id),
     /** "Renumber" (R17, 6i): a new number not on any ticket here; the next version's paper carries it. */
-    async renumber(tk: Ticket): Promise<Ticket> { return save({ ...tk, number: work.freeNumber() }); },
+    async renumber(tk: Ticket): Promise<Ticket> { return save(work.afterDetails(tk, { ...tk, number: work.freeNumber() })); },
     /**
      * New fitting after work starts (16.A2), "No work done": a revision on this ticket. The old work order goes stale
      * and the ticket is fitted again, so the new fitting can be approved.
@@ -187,7 +187,23 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       return save({ ...cur, allowances: [...rest, al].slice(0, 20) });
     },
     async editTicket(tk: Ticket, patch: Partial<Pick<Ticket, 'garment' | 'label' | 'dueDate' | 'rush'>>): Promise<Ticket> {
-      return save({ ...tk, ...patch, label: (patch.label ?? tk.label).slice(0, 60) });
+      return save(work.afterDetails(tk, { ...tk, ...patch, label: (patch.label ?? tk.label).slice(0, 60) }));
+    },
+    /** The approved version's snapshot no longer matches the ticket's number, garment, label, due date or rush. */
+    detailsChanged(tk: Ticket): boolean {
+      const v = tk.currentVersionId ? repo.versions(tk.id).find((x) => x.id === tk.currentVersionId) : undefined;
+      if (!v) return false;
+      const s = v.ticketSnapshot;
+      return s.number !== tk.number || s.garment !== tk.garment || s.label !== tk.label || s.dueDate !== tk.dueDate || s.rush !== tk.rush;
+    },
+    /**
+     * R-10 (16.A17): details changed after approval. The version keeps its snapshot; an approved ticket or one in work
+     * goes out of date and back to fitted, so the current work needs a new approval. A ready, picked up or cancelled
+     * ticket keeps its state (its work is done).
+     */
+    afterDetails(old: Ticket, next: Ticket): Ticket {
+      if (next.stale || (old.state !== 'approved' && old.state !== 'in_work') || !work.detailsChanged(next)) return next;
+      return { ...next, stale: true, state: 'fitted' };
     },
 
     /** A draft fitting with the masked note cut into clauses. Not saved. */
@@ -409,7 +425,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
     async savePrice(p: Omit<PriceRow, 'schemaVersion' | 'id' | 'currency' | 'origin' | 'createdAt' | 'updatedAt'> & { id?: string; origin?: PriceRow['origin'] }): Promise<PriceRow> {
       const old = p.id ? repo.priceRows().find((r) => r.id === p.id) : undefined;
       const row: PriceRow = {
-        schemaVersion: 1, id: old?.id ?? id(), label: p.label.slice(0, 60), garment: p.garment, part: p.part, op: p.op,
+        schemaVersion: 1, id: old?.id ?? p.id ?? id(), label: p.label.slice(0, 60), garment: p.garment, part: p.part, op: p.op,
         priceMinor: p.priceMinor, currency: shop().currency, chargeScope: p.chargeScope, origin: old?.origin ?? p.origin ?? 'manual',
         ...(p.quote ? { quote: p.quote } : {}), createdAt: old?.createdAt ?? stamp(), updatedAt: stamp(),
       };

@@ -5,10 +5,14 @@ import type { StateLine } from '@shared/logic/state';
 import type { EarlierLine } from '@shared/logic/earlier';
 import { readNote, mergeRead, secondRead, useNewLines, handVersion, type ReadResult } from './read';
 import { importPriceList, type PriceImport } from './prices';
-import { makeCopy } from './copy';
+import { createCopyMemory, makeCopy } from './copy';
 import { mask } from '@shared/logic/mask';
+import { planRead, type GateState } from '@shared/logic/planRead';
 import { currencyDigits } from '@shared/logic/price';
 import type { AiHooks, App, Superseded } from '../app/app';
+
+/** The kit's gate kinds as the spec 5c gate states. */
+const gateState = (k: string): GateState => (k === 'available' ? 'ready' : k === 'downloadable' ? 'can_download' : k === 'downloading' ? 'downloading' : 'missing');
 
 const QUEUE_KEY = 'chalk-ticket.readQueue';
 const PRICE_KEY = 'chalk-ticket.priceQueue';
@@ -95,11 +99,15 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     // edited by hand still reads once; its answer is offered apart ("Review returned lines") and never lands on it.
     if (queued !== undefined && f.status !== 'draft') { supersede(tid, fid, false); return; }
     if (f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
-    const deviceReady = !cloud && gate.current().kind === 'available';
-    if (!deviceReady && (!app.cloudAllowed.value || app.repo.shop()?.deviceOnly)) return;
+    // Spec 5c planRead (T-22). "Use the cloud for this note" plans as if no device model were here. The What goes up
+    // answer is taken by the router at the call itself, so the plan here has no sheet yet.
+    const g = cloud ? 'missing' : gateState(gate.current().kind);
+    const plan = planRead({ gate: g, cloud: app.cloudAllowed.value && !app.repo.shop()?.deviceOnly, online: app.online.value, preview: 'none' });
+    if (plan.kind === 'hand') return;
+    const deviceReady = plan.kind === 'call' && plan.shape === 'small';
     // No signal and no device model: the read waits for signal now. A cloud call would first wait about 40 s for an
     // App Check token (reCAPTCHA cannot load offline) and only then fail.
-    if (!deviceReady && !app.online.value) {
+    if (plan.kind === 'queue') {
       writeQueue([...readQueue().filter(([, x]) => x !== fid), [tid, fid, queued ?? handVersion(f)]]);
       setE(fid, 's6.waitingCloud');
       return;
@@ -114,7 +122,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       const earlier = app.work.stateLines(tid).map(earlierOf);
       const r = await readNote(router, {
         note: f.noteText, clauses: f.review.clauses, garment: tk.garment, earlier, unit: shopUnit(), deviceReady, newId: o.newId,
-        signal: ctl.signal, from, onProgress: (part, of) => setP(fid, { part, of }),
+        signal: ctl.signal, from, onProgress: (part, of) => setP(fid, { part, of }), ...(plan.kind === 'call' ? { mode: plan.mode } : {}),
       });
       // Merge onto the newest copy: the person may have added a line while the model read.
       const latest = app.repo.fittings(tid).find((x) => x.id === fid);
@@ -183,6 +191,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   };
   const queuePrices = (text: string) => { try { localStorage.setItem(PRICE_KEY, mask(text.slice(0, 20000))); } catch { /* storage off */ } };
 
+  const copyMemory = createCopyMemory(); // R-32: a copy cut off by signal goes on from its first batch not done
   const hooks: Hooks = {
     readPrices, queuePrices,
     async makeCopy(sentences, lang) {
@@ -191,6 +200,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       // on the device (it knows the signal).
       if (!app.online.value && gate.current().kind !== 'available') { app.usage.count('copy_fail'); return { status: 'needsSignal' }; }
       const r = await makeCopy(router, sentences, lang, {
+        memory: copyMemory,
         deviceOnly: !!app.repo.shop()?.deviceOnly || !app.cloudAllowed.value, deviceReady: gate.current().kind === 'available',
       });
       if (r.status === 'ok') app.usage.count('copy_end'); else app.usage.count('copy_fail');

@@ -1,8 +1,8 @@
 // S1. First run: three cards, then the unit and the money, then Start.
 import { useEffect, useState } from 'preact/hooks';
-import { useApp } from '../app/app';
+import { useApp, deletedNotice, clearDeleted } from '../app/app';
 import { t } from '../strings';
-import { Ruler } from '../ui/parts';
+import { Ruler, useTopFit } from '../ui/parts';
 import { CURRENCIES, deviceCurrency } from '../ui/currency';
 
 // Web says "this device": the app may run on a computer (clarity check, 17 Nov).
@@ -10,6 +10,7 @@ const CARDS = ['s1.card1.web', 's1.card2', 's1.card3'];
 
 export function S01FirstRun() {
   const a = useApp();
+  const top = useTopFit();
   const [step, setStep] = useState(0);
   const [unit, setUnit] = useState<'cm' | 'in' | null>(null);
   const [currency, setCurrency] = useState(deviceCurrency());
@@ -22,6 +23,7 @@ export function S01FirstRun() {
     setBusy(true);
     try {
       await a.work.startShop({ unit, currency });
+      clearDeleted();
       a.usage.count('tour_end');
       a.go('/model?first=1', true);
     } catch {
@@ -31,8 +33,9 @@ export function S01FirstRun() {
 
   return (
     <>
-      <header class="top"><div class="top-row"><h1>{t('app.name')}</h1></div><Ruler /></header>
+      <header class="top" ref={top}><div class="top-row"><h1>{t('app.name')}</h1></div><Ruler /></header>
       <div class="page">
+        {deletedNotice.value && <p class="band no-print" role="status">{t('s15.deleted')}</p>}
         {step < CARDS.length ? (
           <div class="stack">
             <div class="first-cards">

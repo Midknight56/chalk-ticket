@@ -85,7 +85,7 @@ export interface App {
   lastPayload: Signal<{ text: string; at: string } | null>;
   /** The What goes up sheet waiting for an answer (16.A7): consent is bound to this exact text. */
   /** [repair]: the repair template a cloud read may send after the same text (spec line 3439), shown on the sheet. */
-  consent: Signal<{ text: string; repair?: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>;
+  consent: Signal<{ text: string; repair?: string; fallback?: boolean; canRemember?: boolean; answer(x: 'send' | 'not_now' | 'private', dontShow?: boolean): void } | null>;
   /** Usage counts (4h): names only, held here, written by Firebase once signed in. */
   usage: Usage;
   /** "Delete my data": every record here, and the account's copy once sync runs (16.A8). */
@@ -128,7 +128,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     async signOut() { /* no Firebase in this build */ },
     cloudModels: signal<string[]>([]),
     lastPayload: signal<{ text: string; at: string } | null>(null),
-    consent: signal<{ text: string; repair?: string; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
+    consent: signal<{ text: string; repair?: string; fallback?: boolean; canRemember?: boolean; answer(x: 'send' | 'not_now' | 'private', dontShow?: boolean): void } | null>(null),
     usage: createUsage({ enabled: () => repo.shop()?.shareUsage !== false, strict: import.meta.env.MODE !== 'production' }),
     async deleteAll() { await countedDelete(a.usage, () => wipeThisDevice(repo))(); },
     go(path, replace = false) {
@@ -157,6 +157,19 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
 
 /** Every key the app keeps in this browser's local storage starts with this. */
 export const STORAGE_PREFIX = 'chalk-ticket';
+/** C11 (spec 4232): set after Delete my data finished, so the first screen says so until a new shop starts. */
+export const DELETED_KEY = 'chalk-ticket.deleted';
+function readDeleted(): boolean { try { return globalThis.localStorage?.getItem(DELETED_KEY) === '1'; } catch { return false; } }
+/** The first screen watches this, so the words show even when the wipe brought that screen up first. */
+export const deletedNotice = signal(readDeleted());
+export function noteDeleted(): void {
+  try { globalThis.localStorage?.setItem(DELETED_KEY, '1'); } catch { /* private mode: the words still show this time */ }
+  deletedNotice.value = true;
+}
+export function clearDeleted(): void {
+  try { globalThis.localStorage?.removeItem(DELETED_KEY); } catch { /* nothing to clear */ }
+  deletedNotice.value = false;
+}
 
 /**
  * Delete my data, the device part: every record (IndexedDB), then every key of the app in local storage (the waiting
@@ -188,7 +201,9 @@ export function countedDelete(usage: Usage, steps: () => Promise<void>): () => P
 /** True when the print dialog opened. A browser cannot tell whether paper came out (spec 16.A15 "Print cancel"). */
 export function printPage(a: App): boolean {
   a.usage.count('print_start');
-  try { window.print(); a.usage.count('print_end'); return true; } catch { a.usage.count('print_fail'); return false; }
+  // R-50 (spec 4179): window.print() returns the same way after a print and after a cancel, so web never counts
+  // print_end (printed); Android counts it from the print job's own outcome.
+  try { window.print(); return true; } catch { a.usage.count('print_fail'); return false; }
 }
 
 export function useApp(): App {

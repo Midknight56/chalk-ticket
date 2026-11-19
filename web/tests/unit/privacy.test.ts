@@ -39,7 +39,11 @@ describe('usage counts and privacy', () => {
     const named = calls().map((c) => /^'([a-z0-9_]+)'$/.exec(c.arg)?.[1] ?? `NOT A NAME: ${c.arg} in ${c.f}`);
     const rows = new Set(tableRows());
     expect(named.filter((n) => !rows.has(n))).toEqual([]);
-    expect([...rows].filter((n) => !named.includes(n))).toEqual([]);
+    // R-50 (spec 4179, 16.A15 "Print cancel"): a browser cannot tell a printed page from a cancelled dialog, so web
+    // never counts print_end. Android counts it from the print job's outcome. counts-screens.test.tsx checks it stays 0.
+    const notOnWeb = new Set(['print_end']);
+    expect([...rows].filter((n) => !named.includes(n) && !notOnWeb.has(n))).toEqual([]);
+    expect(named.filter((n) => notOnWeb.has(n))).toEqual([]);
   });
 
   it('a count takes only a fixed name: no parameter, no text, no id, no name of a person', async () => {

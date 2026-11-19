@@ -19,7 +19,7 @@ async function fill(repo: Repo, n: number, currency = 'USD') {
 }
 
 const found = (n: number) => ({
-  rows: Array.from({ length: n }, (_, i) => ({ id: `cand${i}`, label: `New ${i}`, garment: 'trousers' as const, part: 'leg_hem' as const, op: 'shorten' as const, priceMinor: 1500, quote: `Hem ${i}`, pins: [] })),
+  rows: Array.from({ length: n }, (_, i) => ({ id: `01JCAND${String(i).padStart(19, '0')}`, label: `New ${i}`, garment: 'trousers' as const, part: 'leg_hem' as const, op: 'shorten' as const, priceMinor: 1500, quote: `Hem ${i}`, pins: [] })),
   dropped: 0, failedBlocks: 0, waiting: false,
 });
 const press = async (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); await new Promise((r) => setTimeout(r, 20)); });

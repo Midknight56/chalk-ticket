@@ -20,15 +20,29 @@ export type CopyResult = { status: 'ok'; sentences: string[]; device: boolean } 
 
 const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'cloud_off', 'declined']);
 
-export async function makeCopy(router: Router, sentences: string[], lang: CopyLang, o: { deviceOnly: boolean; deviceReady: boolean; consentGiven?: boolean }): Promise<CopyResult> {
-  const out: string[] = [];
+/**
+ * R-32 (spec 4161): the checked batches of a copy that stopped for signal, by language and English sheet, kept in
+ * memory so the next try goes on from the first batch not done. Ready or a failure forgets them.
+ */
+export type CopyMemory = Map<string, { sentences: string[]; device: boolean }>;
+export const createCopyMemory = (): CopyMemory => new Map();
+
+export async function makeCopy(router: Router, sentences: string[], lang: CopyLang, o: { deviceOnly: boolean; deviceReady: boolean; consentGiven?: boolean; memory?: CopyMemory }): Promise<CopyResult> {
+  const key = `${lang}\u0000${sentences.join('\u0000')}`;
+  const kept = o.memory?.get(key);
+  const out: string[] = kept ? [...kept.sentences] : [];
   let device = o.deviceOnly;
-  let usedDevice = false;
-  let rest = sentences.slice();
+  let usedDevice = kept?.device ?? false;
+  let rest = sentences.slice(out.length);
+  const end = (r: CopyResult): CopyResult => {
+    if (r.status === 'needsSignal' && out.length) o.memory?.set(key, { sentences: [...out], device: usedDevice });
+    else o.memory?.delete(key);
+    return r;
+  };
   while (rest.length) {
     const chunk = rest.slice(0, device ? 1 : 6);
     const r = await router.runChecked<{ sentences: string[] }>('c7_copy', { prompt: copyPrompt(chunk, lang) }, {
-      check: (v) => { const c = checkCopy(chunk, v?.sentences ?? []); return c.ok ? { ok: true } : { ok: false, reason: c.reason }; },
+      check: (v) => { const c = checkCopy(chunk, v?.sentences ?? [], lang); return c.ok ? { ok: true } : { ok: false, reason: c.reason }; },
       // The device model answers in the copy's language (Chrome expectedOutputs); the prompt also says it for the cloud.
       opts: { outputLanguage: lang, ...(device ? { mode: 'ONLY_ON_DEVICE' as const } : { deviceAfterCloud: false }), ...(o.consentGiven ? { consentGiven: true } : {}) },
     });
@@ -40,8 +54,8 @@ export async function makeCopy(router: Router, sentences: string[], lang: CopyLa
     }
     // Every cloud model refused or no signal: once more on the device, one sentence a call, when it is ready.
     if (!device && r.failure && WAIT.has(r.failure) && o.deviceReady) { device = true; continue; }
-    return r.failure && WAIT.has(r.failure) ? { status: 'needsSignal' } : { status: 'failed' };
+    return end(r.failure && WAIT.has(r.failure) ? { status: 'needsSignal' } : { status: 'failed' });
   }
-  return { status: 'ok', sentences: out, device: usedDevice };
+  return end({ status: 'ok', sentences: out, device: usedDevice });
 }
 

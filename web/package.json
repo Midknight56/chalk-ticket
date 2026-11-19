@@ -12,9 +12,11 @@
     "test:shared": "vitest run --project shared",
     "test:rules": "node tools/test-rules.mjs",
     "e2e": "node ../tools/gates/game_guard.mjs e2e && playwright test",
+    "reach320": "node tests/e2e/reach-320.mjs",
     "schemas": "node ../tools/build_schemas.mjs --check",
     "build:test": "vite build --mode testbuild",
     "offline:check": "node tools/offline-check.mjs",
+    "paper:check": "node ../tools/gates/game_guard.mjs paper && node tools/ticket-paper-check.mjs",
     "preview:test": "vite preview --mode testbuild --host 127.0.0.1"
   },
   "dependencies": {

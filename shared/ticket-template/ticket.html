@@ -16,11 +16,17 @@ body { font: 11pt/1.3 Georgia, "Times New Roman", serif; padding: 4mm; }
 .garment { font-size: 13pt; font-weight: 700; margin: 0; }
 .due { margin: 1mm 0 0; }
 .customer { margin: 1mm 0 0; }
-table { width: 100%; border-collapse: collapse; margin: 3mm 0; }
-th { text-align: left; font-size: 9pt; font-weight: 700; border-bottom: 0.4mm solid #000000; padding: 1mm 1mm 1mm 0; }
-td { vertical-align: top; padding: 1.2mm 1mm 1.2mm 0; border-bottom: 0.2mm solid #000000; }
-td.part { font-weight: 700; }
-td.amt { font-family: "Courier New", Courier, monospace; }
+/* Each line of work is one block that a page break never cuts (not a table row: the iPhone print step cuts those).
+   Its cells sit side by side in fixed shares of the width, so the columns line up from row to row. */
+.rows { margin: 3mm 0; }
+.row { display: block; break-inside: avoid; page-break-inside: avoid; border-bottom: 0.2mm solid #000000; padding: 1.2mm 0; }
+.row.head { font-size: 9pt; font-weight: 700; border-bottom: 0.4mm solid #000000; padding: 1mm 0; }
+.c { display: inline-block; vertical-align: top; padding-right: 1mm; overflow-wrap: break-word; }
+.c.part { width: 26%; font-weight: 700; }
+.c.amt { width: 25%; }
+.row:not(.head) .c.amt { font-family: "Courier New", Courier, monospace; }
+.c.both { width: 50%; }
+.c.mark { width: 24%; padding-right: 0; }
 .cut { display: inline-block; background: #000000; color: #FFFFFF; font-weight: 700; padding: 0.4mm 1.5mm; }
 .turn { font-weight: 700; }
 h2 { font-size: 10pt; margin: 3mm 0 1mm; }
@@ -29,7 +35,10 @@ ul { margin: 0; padding-left: 5mm; }
 .foot .id { font-size: 7pt; overflow-wrap: anywhere; }
 .total { font-size: 13pt; font-weight: 700; margin: 2mm 0; }
 .warn { font-weight: 700; border: 0.4mm solid #000000; padding: 1mm; }
-@media (max-width: 90mm) { body { font-size: 10pt; padding: 1mm; } .number { font-size: 32pt; } }
+@media (max-width: 90mm) { body { font-size: 10pt; padding: 1mm; } .number { font-size: 32pt; }
+  /* A roll is narrow: the part name gets its own line above its lines of work, so no word is split. */
+  .c.part { width: 100%; } .c.part:empty, .row.head .c.part { display: none; }
+  .c.amt { width: 37%; } .c.both { width: 74%; } }
 </style>
 </head>
 <body>
@@ -37,12 +46,10 @@ ul { margin: 0; padding-left: 5mm; }
 <p class="garment">{{garment}}{{#label}} · {{label}}{{/label}}{{#rush}} · {{rush}}{{/rush}}</p>
 <p class="due">{{dueLabel}}: <strong>{{due}}</strong></p>
 {{#customer}}<p class="customer">{{customer}}</p>
-{{/customer}}<table>
-<thead><tr><th>{{colPart}}</th><th>{{colRight}}</th><th>{{colLeft}}</th><th></th></tr></thead>
-<tbody>
-{{#rows}}<tr><td class="part">{{part}}</td>{{#both}}<td class="amt" colspan="2">{{both}}</td>{{/both}}{{^both}}<td class="amt">{{right}}</td><td class="amt">{{left}}</td>{{/both}}<td>{{#cut}}<span class="cut">{{cut}}</span>{{/cut}}{{#turn}}<span class="turn">{{turn}}</span>{{/turn}}</td></tr>
-{{/rows}}</tbody>
-</table>
+{{/customer}}<div class="rows">
+<div class="row head"><span class="c part">{{colPart}}</span><span class="c amt">{{colRight}}</span><span class="c amt">{{colLeft}}</span><span class="c mark"></span></div>
+{{#rows}}<div class="row"><span class="c part">{{part}}</span>{{#both}}<span class="c amt both">{{both}}</span>{{/both}}{{^both}}<span class="c amt">{{right}}</span><span class="c amt">{{left}}</span>{{/both}}<span class="c mark">{{#cut}}<span class="cut">{{cut}}</span>{{/cut}}{{#turn}}<span class="turn">{{turn}}</span>{{/turn}}</span></div>
+{{/rows}}</div>
 {{#notesTitle}}<h2>{{notesTitle}}</h2>
 <ul>
 {{#notes}}<li>{{.}}</li>

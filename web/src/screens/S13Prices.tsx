@@ -1,5 +1,5 @@
 // S13. Prices: the shop's own price list, typed once or pasted.
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Ask, Empty, Sheet, TopBar } from '../ui/parts';
@@ -83,6 +83,7 @@ export function S13Prices() {
   const [edit, setEdit] = useState<PriceRow | 'new' | null>(null);
   const [paste, setPaste] = useState(false);
   const [text, setText] = useState('');
+  const saving = useRef(false);
   const [found, setFound] = useState<PriceImport | null>(() => { const f = a.ai.value?.takeFoundPrices?.() ?? null; return f; });
   const [keep, setKeep] = useState<Record<string, boolean>>(() => Object.fromEntries((found?.rows ?? []).map((x) => [x.id, !x.pins.includes('check')])));
   const [busy, setBusy] = useState(false);
@@ -112,10 +113,18 @@ export function S13Prices() {
     } catch { setNote(t('s13.partFailed')); } finally { setBusy(false); }
   }
   async function saveFound() {
+    // R-35 (spec 4164): a second tap while this save runs adds nothing.
+    if (saving.current) return;
     const kept = found!.rows.filter((r) => keep[r.id]);
+    // R-35: a row keeps its import row's id, so the same review saved again (a resumed import) is skipped, not added.
+    const have = new Set(a.repo.priceRows().map((r) => r.id));
+    const add = kept.filter((r) => !have.has(r.id));
     // 16.A15 S13: at most 2000 rows; past that nothing is saved and the draft stays.
-    if (a.repo.priceRows().length + kept.length > limits.priceRowsMax) { setCapHit(true); return; }
-    for (const r of kept) await a.work.savePrice({ label: r.label, garment: r.garment, part: r.part, op: r.op, priceMinor: r.priceMinor, chargeScope: 'whole_garment', quote: r.quote, origin: 'cloud' });
+    if (a.repo.priceRows().length + add.length > limits.priceRowsMax) { setCapHit(true); return; }
+    saving.current = true;
+    try {
+      for (const r of add) await a.work.savePrice({ id: r.id, label: r.label, garment: r.garment, part: r.part, op: r.op, priceMinor: r.priceMinor, chargeScope: 'whole_garment', quote: r.quote, origin: 'cloud' });
+    } finally { saving.current = false; }
     setNote(t('s13.done', { added: kept.length, dropped: found!.dropped + found!.rows.length - kept.length }));
     setFound(null);
   }

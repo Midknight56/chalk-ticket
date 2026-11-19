@@ -1,4 +1,5 @@
 // S2. Queue: every open ticket by due date, filters, search, and New ticket.
+import { badRecords } from '../data/badRecords';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
@@ -53,6 +54,11 @@ export function S02Queue() {
     list = a.work.queue(filter, q).filter((x) => all || loaded.has(x.id));
     more = !q.trim() && every.length > shown;
   } catch { if (!failed) setFailed(true); }
+  // A4 (spec 136): reads the tickets saved on this device again; it never blocks the screen.
+  async function refresh() {
+    try { await a.repo.reload(); } catch { /* the list stays as it was */ }
+    a.rev.value++;
+  }
   async function searchAll() {
     setAll(true);
     if (!a.online.value || !a.searchAccount) return;
@@ -75,6 +81,12 @@ export function S02Queue() {
     <>
       <TopBar title={t('s2.title')} />
       <div class="page">
+        {badRecords.value.length > 0 && (
+          <div class="band err no-print" role="status">
+            <span>{t('err.cannotOpen')}</span>
+            <button type="button" class="btn" onClick={() => a.go('/bad-records')}>{t('s15.open')}</button>
+          </div>
+        )}
         {failed ? (
           <Empty><p>{t('s2.error')}</p><button type="button" class="btn main" onClick={() => setFailed(false)}>{t('common.tryAgain')}</button></Empty>
         ) : !any ? (
@@ -86,6 +98,7 @@ export function S02Queue() {
             </svg>
             <p>{t('s2.empty')}</p>
             <button type="button" class="btn main" onClick={() => a.go('/new')}>{t('s2.new')}</button>
+            <button type="button" class="btn" onClick={() => void refresh()}>{t('s2.refresh')}</button>
           </Empty>
         ) : (
           <>
@@ -103,7 +116,7 @@ export function S02Queue() {
             {more && <button type="button" class="btn" onClick={() => setShown(shown + PAGE)}>{t('s2.loadMore')}</button>}
             {q.trim() && !all && <button type="button" class="btn" onClick={() => void searchAll()}>{t('s2.searchAll')}</button>}
             {q.trim() && all && !a.online.value && <p class="hint" role="status">{t('s2.searchOffline')}</p>}
-            <button type="button" class="btn" onClick={() => { a.rev.value++; }}>{t('s2.refresh')}</button>
+            <button type="button" class="btn" onClick={() => void refresh()}>{t('s2.refresh')}</button>
           </>
         )}
       </div>

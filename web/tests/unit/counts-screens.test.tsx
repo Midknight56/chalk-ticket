@@ -38,12 +38,17 @@ describe('S9 Approve counts', () => {
 });
 
 describe('S10 Print counts', () => {
-  it('Print counts start and end; a print that throws counts fail', async () => {
+  // R-50 (spec 4179, 16.A15 "Print cancel"): window.print() returns the same way when the person prints and when they
+  // cancel, so web never counts print_end (printed). It counts the dialog opening (print_start) and says only "Print
+  // dialog opened". Android counts print_end from the print job's own outcome.
+  it('Print counts start, never end (a browser cannot tell a cancel); a print that throws counts fail', async () => {
     const b = await seeded((s) => `/t/${s.approved.id}/v/${s.versionId}`);
-    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined); // the person cancels the dialog
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: t('common.print') })); });
     expectCounted(b.app, 'print_start');
-    expectCounted(b.app, 'print_end');
+    expectCounted(b.app, 'print_end', 0);
+    expect(screen.getByText(t('s10.printOpened'))).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bprinted\b/i);
     print.mockImplementation(() => { throw new Error('no printer'); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: t('common.print') })); });
     expectCounted(b.app, 'print_start', 2);

@@ -1,4 +1,5 @@
 // Picks the screen for the route. No shop yet means the first run (S1).
+import { BadRecords } from '../screens/BadRecords';
 import { t } from '../strings';
 import { useApp, match } from './app';
 import { Nav } from '../ui/Nav';
@@ -50,6 +51,7 @@ const ROUTES: [string, Screen][] = [
   ['/customers', S19Customers],
   ['/model', S00ModelGate],
   ['/more', More],
+  ['/bad-records', BadRecords],
 ];
 
 export function Root() {
@@ -87,7 +89,7 @@ export function Root() {
         {body ?? <S02Queue />}
       </main>
       {a.consent.value && (
-        <WhatGoesUp text={a.consent.value.text} repair={a.consent.value.repair} onSend={() => a.consent.value?.answer('send')}
+        <WhatGoesUp text={a.consent.value.text} repair={a.consent.value.repair} fallback={a.consent.value.fallback} canRemember={a.consent.value.canRemember} onSend={(dontShow) => a.consent.value?.answer('send', dontShow)}
           onSkip={() => a.consent.value?.answer('not_now')} onDeviceOnly={() => a.consent.value?.answer('private')} />
       )}
     </div>

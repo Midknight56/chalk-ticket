@@ -2,14 +2,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Ask, Empty, TopBar } from '../ui/parts';
+import { Ask, Empty, TopBar, useTopFit } from '../ui/parts';
 import limits from '@shared/rules/limits.json';
+import { needsManualReview } from '@shared/logic/chunk';
 
 const MAX = limits.noteMaxChars;
 type Who = 'device' | 'cloud' | 'deviceOnly' | 'deviceOnlyWait' | 'none';
 
 export function S05Note({ id, fid }: { id: string; fid: string }) {
   const a = useApp();
+  const top = useTopFit();
   const tk = a.repo.ticket(id);
   const f = tk ? a.repo.fittings(id).find((x) => x.id === fid) : undefined;
   const [text, setText] = useState(f?.noteText ?? '');
@@ -89,7 +91,7 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
 
   return (
     <>
-      <header class="top">
+      <header class="top" ref={top}>
         <div class="top-row">
           <button type="button" class="btn" onClick={back}>{t('common.back')}</button>
           <h1>{title}</h1>
@@ -103,6 +105,7 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
         <textarea ref={box} class="input" aria-label={title} placeholder={t('s5.hint')} value={text} rows={8}
           onInput={(e) => onType((e.target as HTMLTextAreaElement).value)} />
         <div class="row"><span class="soft grow">{t('s5.count', { n: text.length })}</span>{over && <span class="err">{t('s5.tooLong')}</span>}</div>
+        {needsManualReview(text) && <p class="band" role="status" data-testid="manual-review">{t('s6.manualReview')}</p>}
         <p class="help">{t('s5.privacy')}</p>
         {whoLine}
         <div class="row end">

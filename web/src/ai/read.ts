@@ -12,6 +12,7 @@ import readTxt from '@shared/prompts/read.txt?raw';
 import repairTxt from '@shared/prompts/repair.txt?raw';
 import limits from '@shared/rules/limits.json';
 import type { FittingRec, SecondReaderRec } from '../data/types';
+import { runTrace } from '../app/runTrace';
 
 export const FEATURES: FeatureSpec[] = [
   // C1: small parts, the device first.
@@ -45,6 +46,8 @@ export interface ReadInput {
   consentGiven?: boolean;
   /** "Read the rest": the first small chunk to read (spec 6c step 4). */
   from?: number;
+  /** The mode planRead gave for the small shape (spec 5c): ONLY_ON_DEVICE when the cloud is off for this read. */
+  mode?: 'PREFER_ON_DEVICE' | 'ONLY_ON_DEVICE' | 'ONLY_IN_CLOUD';
 }
 export interface ReadResult {
   lines: Line[]; dropped: Dropped[]; readBy: 'device' | 'cloud' | 'mixed'; models: string[];
@@ -67,7 +70,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
     i.onProgress?.(n + 1, chunks.length);
     const chunk = chunks[n];
     const prompt = readPrompt(i.garment, earlierText(i.earlier, chunk.text, whole ? EARLIER_CAP.whole : EARLIER_CAP.small, i.unit), chunk.text);
-    const base = { ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}) };
+    const base = { ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}), ...(!whole && i.mode === 'ONLY_ON_DEVICE' ? { mode: i.mode } : {}) };
     // The same side again, with no second sheet: the person already said yes to this read, and a repair adds only
     // the model's own quotes.
     const again = (side: string | null | undefined) => ({ ...base, consentGiven: true, mode: side === 'device' ? 'ONLY_ON_DEVICE' as const : 'ONLY_IN_CLOUD' as const });
@@ -78,6 +81,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
       r = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt }, base);
     } catch (e) {
       if (!(e instanceof HybridError) || e.kind !== 'bad_output') throw e;
+      runTrace.log(`bad_output source=${e.source ?? 'none'} model=${e.modelName ?? 'none'} feature=${whole ? 'c4_read_whole' : 'c1_read'}`);
       // Spec 5c: an answer that is not JSON (or breaks the schema) is asked once more. A second bad answer leaves
       // the chunk with no line, so R6 boxes its sentences, and the read goes on.
       try {
