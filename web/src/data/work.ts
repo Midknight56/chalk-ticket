@@ -409,7 +409,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
     async savePrice(p: Omit<PriceRow, 'schemaVersion' | 'id' | 'currency' | 'origin' | 'createdAt' | 'updatedAt'> & { id?: string; origin?: PriceRow['origin'] }): Promise<PriceRow> {
       const old = p.id ? repo.priceRows().find((r) => r.id === p.id) : undefined;
       const row: PriceRow = {
-        schemaVersion: 1, id: old?.id ?? id(), label: p.label.slice(0, 60), garment: p.garment, part: p.part, op: p.op,
+        schemaVersion: 1, id: old?.id ?? p.id ?? id(), label: p.label.slice(0, 60), garment: p.garment, part: p.part, op: p.op,
         priceMinor: p.priceMinor, currency: shop().currency, chargeScope: p.chargeScope, origin: old?.origin ?? p.origin ?? 'manual',
         ...(p.quote ? { quote: p.quote } : {}), createdAt: old?.createdAt ?? stamp(), updatedAt: stamp(),
       };
