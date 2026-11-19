@@ -388,6 +388,7 @@ class Core(env0: Env) {
     suspend fun syncNow() = syncLock.withLock {
         if (deleting) return@withLock
         val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
+        if (!adoptOwner(signed.uid)) return@withLock
         val w = ws.value
         val done = mutableSetOf<String>()
         val problems = mutableMapOf<String, List<String>>()
@@ -909,9 +910,10 @@ class Core(env0: Env) {
      */
     internal suspend fun switchAccount(credential: Any, next: (Workspace) -> Workspace): Boolean {
         val ok = syncLock.withLock {
-            env.account.signInWith(credential) ?: return@withLock false
+            val uid = env.account.signInWith(credential) ?: return@withLock false
             synchronized(wsLock) {
-                val n = next(ws.value)
+                // The chosen records now belong to this account (R-23), so the next sync does not park them.
+                val n = next(ws.value).copy(ownerUid = uid)
                 try {
                     env.store.saveWorkspace(n)
                     ws.value = n
@@ -927,6 +929,51 @@ class Core(env0: Env) {
         return ok
     }
     internal fun saveBookRaw(change: (CustomerBook) -> CustomerBook): Boolean = saveBook(change)
+
+    /**
+     * Acceptance row R-23: the records on this device belong to one signed in user. When another user is signed in,
+     * the owner's workspace and customer book are kept as archive/owner-<uid>.json and the screens start empty; when
+     * that user signs in again, they come back. Records nobody owned yet (first sign in, or an older build) are taken
+     * by the user now signed in. False when a file could not be written: then nothing changes and nothing syncs.
+     */
+    internal fun adoptOwner(uid: String): Boolean = synchronized(wsLock) {
+        val cur = ws.value
+        val owner = cur.ownerUid
+        if (owner == uid) return@synchronized true
+        try {
+            if (owner != null) env.store.archive(ownerPark(owner), StoreJson.encodeToString(OwnerPark.serializer(), OwnerPark(cur, book.value)))
+            val back = env.store.readArchive(ownerPark(uid))?.let { runCatching { StoreJson.decodeFromString(OwnerPark.serializer(), it) }.getOrNull() }
+            // Records nobody owned are kept whole as a file before a returning user's records take their place.
+            if (owner == null && back != null && (cur.shop != null || cur.tickets.isNotEmpty())) check(archiveWorkspace()) { "could not keep the records" }
+            val nextWs = when {
+                back != null -> back.workspace
+                owner == null -> cur
+                else -> Workspace(tourDone = cur.tourDone)
+            }.copy(ownerUid = uid)
+            val nextBook = back?.customers ?: if (owner == null) book.value else CustomerBook()
+            env.store.saveWorkspace(nextWs)
+            env.store.saveCustomers(nextBook)
+            ws.value = nextWs
+            book.value = nextBook
+            if (back != null) env.store.removeArchive(ownerPark(uid))
+            writeError.value = null
+            true
+        } catch (e: Exception) {
+            writeError.value = e.message ?: "write failed"
+            false
+        }
+    }
+
+    init {
+        // R-23: when a different user is signed in (sign out, then another sign in), sync at once, which parks the
+        // records of the user before, so nothing of theirs stays on screen.
+        env.scope.launch {
+            env.account.state.collect { s ->
+                val owner = ws.value.ownerUid
+                if (s is SignInState.SignedIn && owner != null && s.uid != owner) syncNow()
+            }
+        }
+    }
     internal fun setRead(ticketId: String, p: ReadProgress?) = readsFlow.update { if (p == null) it - ticketId else it + (ticketId to p) }
 }
 

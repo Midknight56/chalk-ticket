@@ -18,6 +18,8 @@ data class Workspace(
     /** Record paths (shops/{uid}/...) written on this device and not yet acknowledged by the account. */
     val unsynced: Set<String> = emptySet(),
     val tourDone: Boolean = false,
+    /** The signed in user these records belong to (R-23). Another user's sign in parks them (Core.adoptOwner). */
+    val ownerUid: String? = null,
 ) {
     fun ticket(id: String): Ticket? = tickets[id]
     fun fittingsOf(id: String): List<StoredFitting> = fittings[id].orEmpty().sortedBy { it.seq }
@@ -49,6 +51,9 @@ interface DeviceStore {
     /** Keeps a copy of this device's workspace as a file (archive/), for "Open it" on another account's shop. */
     fun archive(name: String, text: String)
     fun clear()
+    /** A file kept by [archive], or null when there is none. */
+    fun readArchive(name: String): String?
+    fun removeArchive(name: String)
 }
 
 class FileStore(private val dir: File) : DeviceStore {
@@ -60,6 +65,8 @@ class FileStore(private val dir: File) : DeviceStore {
     override fun loadCustomers(): CustomerBook = load(customerFile) { StoreJson.decodeFromString(CustomerBook.serializer(), it) } ?: CustomerBook()
     override fun saveCustomers(c: CustomerBook) = write(customerFile, StoreJson.encodeToString(CustomerBook.serializer(), c))
     override fun archive(name: String, text: String) = write(File(dir, "archive/$name"), text)
+    override fun readArchive(name: String): String? = File(dir, "archive/$name").takeIf { it.exists() }?.readText(Charsets.UTF_8)
+    override fun removeArchive(name: String) { File(dir, "archive/$name").delete() }
 
     override fun clear() {
         workspaceFile.delete()
@@ -99,6 +106,8 @@ class ReadOnlyStore(private val real: DeviceStore) : DeviceStore {
     override fun saveCustomers(c: CustomerBook) = error("not saved: the saved work could not be read")
     override fun archive(name: String, text: String) = error("not saved: the saved work could not be read")
     override fun clear() = error("not cleared: the saved work could not be read")
+    override fun readArchive(name: String): String? = real.readArchive(name)
+    override fun removeArchive(name: String) = error("not removed: the saved work could not be read")
 }
 
 /** For tests and captures: keeps everything in memory. */
@@ -125,4 +134,13 @@ class MemoryStore(var workspace: Workspace = Workspace(), var customers: Custome
         workspace = Workspace()
         customers = CustomerBook()
     }
+    override fun readArchive(name: String): String? = archives[name]
+    override fun removeArchive(name: String) { check(!failWrites) { "write failed" }; archives.remove(name) }
 }
+
+/** What one signed in user's records are kept as while another user is signed in (R-23, Core.adoptOwner). */
+@kotlinx.serialization.Serializable
+data class OwnerPark(val workspace: Workspace, val customers: CustomerBook)
+
+/** The file name of a user's kept records. Only letters, digits, - and _ of the user id are used. */
+internal fun ownerPark(uid: String): String = "owner-" + uid.filter { it.isLetterOrDigit() || it == '-' || it == '_' } + ".json"
