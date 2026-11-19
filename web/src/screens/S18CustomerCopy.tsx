@@ -36,7 +36,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
   // The copy as the customer reads it: header, then one row per line with its warning.
   const shareText = [
     d.fixed.title,
-    `${d.fixed.number} ${tk.number} · ${d.fixed.ready} ${dueText(tk.dueDate)}`,
+    t('s18.head', { number: d.fixed.number, ticket: tk.number, ready: d.fixed.ready, due: dueText(tk.dueDate) }),
     ...rows.flatMap((r) => [[r.part, r.op, r.side, r.amount].filter(Boolean).join(' '), ...(r.warning ? [r.warning] : [])]),
     ...(unchecked ? [d.fixed.checkTranslation] : []),
   ].join('\n');

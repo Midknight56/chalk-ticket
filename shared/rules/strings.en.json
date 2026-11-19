@@ -409,6 +409,7 @@
   "s18.needsSignal": "The explanation needs signal. The instructions are ready.",
   "s18.failed": "The explanation is not ready. The instructions are ready.",
   "s18.checkTranslation": "Check this translation.",
+  "s18.head": "{number} {ticket} · {ready} {due}",
   "lang.en": "English",
   "lang.es": "Español",
   "lang.fr": "Français",

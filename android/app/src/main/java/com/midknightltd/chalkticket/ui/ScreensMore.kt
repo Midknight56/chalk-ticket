@@ -633,7 +633,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                     strokeWidth = Tokens.outline.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
             }.padding(bottom = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.tight)) {
                 Text(d.fixed["title"] ?: "", style = Type.heading)
-                Text("${d.fixed["number"] ?: ""} ${t.number} · ${d.fixed["ready"] ?: ""} ${dayText(t.dueDate)}", style = Type.body)
+                Text(S("s18.head", "number" to (d.fixed["number"] ?: ""), "ticket" to t.number, "ready" to (d.fixed["ready"] ?: ""), "due" to dayText(t.dueDate)), style = Type.body)
             }
             if (!approved) Text(d.fixed["notApproved"] ?: "", style = Type.label.copy(color = Tokens.pinRed))
             // Spec 16.A6: the fixed instructions are a code built table in the chosen language; a model explanation
