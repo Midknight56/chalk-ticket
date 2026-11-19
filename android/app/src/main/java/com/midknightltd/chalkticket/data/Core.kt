@@ -211,6 +211,8 @@ class Core(env0: Env) {
         signal = env.signal,
         cloud = CloudSwitch { cloudState() == CloudState.ON },
         clock = env.clock,
+        // Spec 5c, Android ErrorCode.BUSY: wait 2 s, 4 s, 8 s and try again, then the busy words.
+        deviceBusyWaitsMs = listOf(2_000L, 4_000L, 8_000L),
         listener = RunListener { r ->
             if (r.failure == FailureKind.RATE_LIMITED) usage.count("cloud_429")
             ledger.onRun(r)
