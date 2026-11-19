@@ -16,7 +16,8 @@ export function makeBackup(repo: Repo, includeCustomers: boolean, now: string): 
   if (!shop) throw new Error('no shop');
   return {
     schemaVersion: 1, app: 'chalk-ticket', exportedAt: now, includesCustomers: includeCustomers, shop,
-    tickets: repo.tickets().map((ticket) => ({ ticket, fittings: repo.fittings(ticket.id), versions: repo.versions(ticket.id) })),
+    // R-18 (spec 4147): a standard backup holds no customer link either, only the work.
+    tickets: repo.tickets().map((ticket) => ({ ticket: includeCustomers ? ticket : withoutLink(ticket), fittings: repo.fittings(ticket.id), versions: repo.versions(ticket.id) })),
     priceRows: repo.priceRows(), customers: includeCustomers ? repo.customers() : [],
   };
 }
@@ -40,15 +41,22 @@ export function summary(repo: Repo, b: Backup): { n: number; newer: number } {
 
 const ok = (schema: string, v: unknown) => guard.check(schema, v).ok;
 
+function withoutLink(t: Ticket): Ticket {
+  const { customerRef: _drop, ...rest } = t;
+  return rest;
+}
+
 export async function mergeBackup(repo: Repo, b: Backup): Promise<MergeCounts> {
   const c: MergeCounts = { added: 0, same: 0, conflict: 0, invalid: 0 };
   if (!repo.shop() && ok('shop.schema.json', b.shop)) await repo.saveShop(b.shop);
   for (const x of b.tickets) {
     if (!ok('ticket.schema.json', x.ticket)) { c.invalid++; continue; }
     const mine = repo.ticket(x.ticket.id);
-    if (!mine) { await repo.saveTicket(x.ticket); c.added++; }
-    else if (JSON.stringify(mine) === JSON.stringify(x.ticket)) c.same++;
-    else if (x.ticket.updatedAt > mine.updatedAt) { await repo.saveTicket(x.ticket); c.added++; }
+    // R-18: a file with no customers has no links, so this device keeps its own link on that ticket.
+    const theirs: Ticket = !b.includesCustomers && mine?.customerRef ? { ...withoutLink(x.ticket), customerRef: mine.customerRef } : x.ticket;
+    if (!mine) { await repo.saveTicket(theirs); c.added++; }
+    else if (b.includesCustomers ? JSON.stringify(mine) === JSON.stringify(x.ticket) : JSON.stringify(withoutLink(mine)) === JSON.stringify(withoutLink(x.ticket))) c.same++;
+    else if (theirs.updatedAt > mine.updatedAt) { await repo.saveTicket(theirs); c.added++; }
     else c.conflict++;
     for (const f of x.fittings ?? []) {
       if (!ok('fitting.schema.json', f)) { c.invalid++; continue; }
