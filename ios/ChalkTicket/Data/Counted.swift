@@ -58,9 +58,16 @@ extension AppModel {
     usage.count("pickup_end")
   }
 
-  /// S10 and S18 Print: start, then end when the print sheet finished, or fail.
+  /// S10 and S18 Print: start, then end when the print sheet sent or queued the page, or fail. A cancel counts nothing
+  /// more (R-50).
   func printStarted() { usage.count("print_start") }
-  func printDone(_ ok: Bool) { usage.count(ok ? "print_end" : "print_fail") }
+  func printDone(_ outcome: PrintOutcome) {
+    switch outcome {
+    case .printed: usage.count("print_end")
+    case .failed: usage.count("print_fail")
+    case .cancelled: break
+    }
+  }
 
   /// S6: a pin shows the first time, and the tailor answers one.
   func pinShown() { usage.count("pin_shown") }

@@ -102,12 +102,7 @@ struct PaperScreen: View {
 
   /// Print, counted (4h): the filled shared page goes to the print system.
   private func printPage(_ ticket: Ticket, _ version: Version) {
-    app.printStarted()
-    guard let html = app.ticketHtml(ticket, version, includeName: includeName, checked: checkedAt) else {
-      app.printDone(false)
-      return
-    }
-    TicketPrint.sendToPrinter("\(T("app.name")) \(version.ticketSnapshot.number)", html) { app.printDone($0) }
+    app.printTicket(ticket, version, includeName: includeName, checked: checkedAt)
   }
 }
 

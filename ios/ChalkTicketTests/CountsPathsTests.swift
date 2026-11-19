@@ -92,8 +92,8 @@ struct CountsPathsTests {
   @Test func printAndPinsAreCounted() {
     let a = app()
     a.printStarted()
-    a.printDone(true)
-    a.printDone(false)
+    a.printDone(.printed)
+    a.printDone(.failed)
     a.pinShown()
     a.pinAnswered()
     #expect(a.usage.pending["print_start"] == 1 && a.usage.pending["print_end"] == 1 && a.usage.pending["print_fail"] == 1)

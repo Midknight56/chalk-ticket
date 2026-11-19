@@ -64,6 +64,8 @@ final class ReadService {
   var ask: Ask? { app.asks.pending.first { $0.owner == "read" } }
   /// The last failure's kind and detail, for the log and tests.
   @ObservationIgnored var lastFailure: String?
+  /// Tests listen to this service's error log lines here (RunTrace).
+  @ObservationIgnored var trace: ((String) -> Void)?
   static let lastSentKey = "chalk-ticket.lastSent"
   /// The wait after a 429 that names none.
   static let quotaWait: TimeInterval = 60
@@ -291,7 +293,11 @@ final class ReadService {
   /// Spec 5c: an answer that breaks on decode is asked once more. A refusal never is (spec line 3815).
   private func askChunk(_ prompt: String, cloud: Bool, whole: Bool, file: String) async -> ChunkAnswer {
     let first = await callChunk(prompt, cloud: cloud, whole: whole, file: file)
-    if case .failed(.badOutput, _) = first { return await callChunk(prompt, cloud: cloud, whole: whole, file: file) }
+    if case .failed(.badOutput, _) = first {
+      // A known fallback: the broken answer is logged, then asked once more.
+      RunTrace.add("bad_output \(cloud || whole ? "cloud" : "device")", trace)
+      return await callChunk(prompt, cloud: cloud, whole: whole, file: file)
+    }
     return first
   }
 
