@@ -16,8 +16,8 @@ export type SyncChip = { kind: 'allSaved' } | { kind: 'waiting'; n: number } | {
 
 /** The model calls, set up after start (section 5). Null until then: the app works by hand. */
 export interface AiHooks {
-  /** Starts reading a saved draft fitting; lines arrive in the store. */
-  startRead(ticketId: string, fittingId: string): void;
+  /** Starts reading a saved draft fitting; lines arrive in the store. `cloud`: "Use the cloud for this note" (5c). */
+  startRead(ticketId: string, fittingId: string, opts?: { cloud?: boolean }): void;
   /** Saves a read job that runs when signal returns. */
   queueRead(ticketId: string, fittingId: string): Promise<void>;
   /** True when the last read stopped at 12 chunks and more remain (S6 "Read the rest", spec 6c step 4). */

@@ -151,6 +151,25 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                 <span class="grow">{t('s6.signalLost', { n: f.review.clauses.filter((c) => !c.lineIds.length).length })}</span>
                 {!locked && <button type="button" class="btn" onClick={() => ai.startRead(id, fid)}>{t('common.tryAgain')}</button>}
               </div>
+            ) : ai?.error?.(fid) === 'err.deviceQuota' ? (
+              // Spec 5c: the phone has read all it can for now. The cloud for this note (not in Device model only), or by hand.
+              <div class="notice stack" role="alert" data-testid="read-error">
+                <span>{t('err.deviceQuota')}</span>
+                {!locked && (
+                  <div class="row">
+                    {a.cloudAllowed.value && !a.repo.shop()?.deviceOnly && (
+                      <button type="button" class="btn" onClick={() => ai.startRead(id, fid, { cloud: true })}>{t('s6.useCloud')}</button>
+                    )}
+                    <button type="button" class="btn" onClick={() => setEditor({})}>{t('s5.byHand')}</button>
+                  </div>
+                )}
+              </div>
+            ) : ai?.error?.(fid) === 'err.deviceMissing' ? (
+              // Spec 5c: the model is gone. "Open" goes to S0.
+              <div class="notice row" role="alert" data-testid="read-error">
+                <span class="grow">{t('err.deviceMissing')}</span>
+                <button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button>
+              </div>
             ) : ai?.error?.(fid) && <p class="notice" role="alert" data-testid="read-error">{t(ai.error(fid)!)}</p>}
             {!locked && f.review.clauses.filter((c) => boxed.has(c.id)).map((c) => (
               <div key={c.id} class="card boxed" data-testid="boxed">

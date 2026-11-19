@@ -29,6 +29,11 @@ export function errorKey(e: unknown): string {
   if (kind === 'rate_limited' || kind === 'server_busy') return 'err.quota';
   if (kind === 'offline') return 's6.waitingCloud';
   if (kind === 'app_check') return 'err.appCheck';
+  // Spec 5c "Other failures": each says its own sentence.
+  if (kind === 'timeout') return 'err.timeout';
+  if (kind === 'device_busy') return 'err.deviceBusy';
+  if (kind === 'device_quota') return 'err.deviceQuota';
+  if (kind === 'device_missing') return 'err.deviceMissing';
   return 's6.readFailed';
 }
 
@@ -78,15 +83,18 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     setSuperseded([...supersededList.value.filter((x) => x.fittingId !== fittingId), { ticketId, fittingId, at: now(), returned }]);
   const writeQueue = (q: Queued[]) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ } };
 
-  /** `queued`: the draft's handVersion when this read was queued; a read that waited for signal passes it. */
-  async function run(tid: string, fid: string, from = 0, queued?: string) {
+  /**
+   * `cloud`: "Use the cloud for this note" (spec 5c) skips the device model for this read. `queued`: the draft's
+   * handVersion when this read was queued; a read that waited for signal passes it.
+   */
+  async function run(tid: string, fid: string, from = 0, cloud = false, queued?: string) {
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
     if (!tk || !f) return;
     // Spec C 3747: the tailor edited or confirmed the draft while the read waited. It is superseded and sends nothing.
     if (queued !== undefined && (f.status !== 'draft' || handVersion(f) !== queued)) { supersede(tid, fid, false); return; }
     if (f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
-    const deviceReady = gate.current().kind === 'available';
+    const deviceReady = !cloud && gate.current().kind === 'available';
     if (!deviceReady && (!app.cloudAllowed.value || app.repo.shop()?.deviceOnly)) return;
     // No signal and no device model: the read waits for signal now. A cloud call would first wait about 40 s for an
     // App Check token (reCAPTCHA cannot load offline) and only then fail.
@@ -187,7 +195,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     },
     takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
-    startRead(tid, fid) { void run(tid, fid); },
+    startRead(tid, fid, opts) { void run(tid, fid, 0, !!opts?.cloud); },
     rest: (fid) => restOf.value[fid] !== undefined,
     readRest(tid, fid) { void run(tid, fid, restOf.value[fid] ?? 0); },
     async queueRead(tid, fid) {
@@ -221,7 +229,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     if (!on) return;
     const q = readQueue();
     writeQueue([]);
-    for (const [tid, fid, v] of q) void run(tid, fid, 0, v ?? undefined);
+    for (const [tid, fid, v] of q) void run(tid, fid, 0, false, v ?? undefined);
     // A price list that waited for signal.
     let waiting: string | null = null;
     try { waiting = localStorage.getItem(PRICE_KEY); } catch { /* storage off */ }
