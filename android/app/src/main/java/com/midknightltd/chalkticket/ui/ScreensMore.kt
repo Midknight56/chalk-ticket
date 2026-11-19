@@ -579,6 +579,25 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
 
 // ---- S18. Customer copy ----
 
+/** The text the copy shares: the fixed words and the due date in the copy's language, then the sentences. */
+internal fun copyShareText(core: Core, id: String, lang: String, result: CopyResult? = null): String = buildString {
+    val w = core.workspace.value
+    val t = w.tickets[id] ?: return@buildString
+    val d = CopyDict.of(lang)
+    val approved = w.versionsOf(id).isNotEmpty() && t.state != "fitted"
+    fun cutWarning(key: String): String? = when (t.cutChoices.firstOrNull { it.key == key }?.choice) {
+        "cut" -> d.fixed["cut"]
+        "turn_up" -> d.fixed["turn_up"]
+        else -> null
+    }
+    appendLine("${d.fixed["number"] ?: ""} ${t.number}")
+    appendLine("${d.fixed["ready"] ?: ""} ${d.date(t.dueDate)}")
+    if (!approved) d.fixed["notApproved"]?.let { appendLine(it) }
+    if (lang != "en" && result is CopyResult.Ready) result.sentences.forEach { appendLine(it) }
+    else core.sheetLines(id).forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
+    if (!d.reviewed) d.fixed["checkTranslation"]?.let { appendLine(it) }
+}
+
 @Composable
 fun CopyScreen(core: Core, nav: Nav, id: String) {
     val w by core.workspace.collectAsState()
@@ -605,15 +624,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             loading = false
         }
     }
-    fun pageText(): String = buildString {
-        appendLine("${S("fixed.number")} ${t.number}")
-        appendLine("${S("fixed.ready")} ${dayText(t.dueDate)}")
-        if (!approved) appendLine(S("fixed.notApproved"))
-        val r = result
-        if (lang != "en" && r is CopyResult.Ready) r.sentences.forEach { appendLine(it) }
-        else english.forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
-        CopyDict.of(lang).let { d -> if (!d.reviewed) d.fixed["checkTranslation"]?.let { appendLine(it) } }
-    }
+    fun pageText(): String = copyShareText(core, id, lang, result)
     // Design batch: a plain receipt with one main action, Share, full width at the bottom (spec S18 controls
     // "Print", "Share"; Print stays as a plain button under the receipt).
     Screen(S("s18.title"), barState(core, nav), onBack = { nav.back() }, tag = "S18",
@@ -633,7 +644,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                     strokeWidth = Tokens.outline.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
             }.padding(bottom = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.tight)) {
                 Text(d.fixed["title"] ?: "", style = Type.heading)
-                Text(S("s18.head", "number" to (d.fixed["number"] ?: ""), "ticket" to t.number, "ready" to (d.fixed["ready"] ?: ""), "due" to dayText(t.dueDate)), style = Type.body)
+                Text(S("s18.head", "number" to (d.fixed["number"] ?: ""), "ticket" to t.number, "ready" to (d.fixed["ready"] ?: ""), "due" to d.date(t.dueDate)), style = Type.body)
             }
             if (!approved) Text(d.fixed["notApproved"] ?: "", style = Type.label.copy(color = Tokens.pinRed))
             // Spec 16.A6: the fixed instructions are a code built table in the chosen language; a model explanation

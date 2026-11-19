@@ -21,6 +21,7 @@ import com.midknightltd.chalkticket.logic.Shared
 import com.midknightltd.chalkticket.logic.Side
 import com.midknightltd.chalkticket.logic.Units
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -55,7 +56,18 @@ private fun Pill(text: String, bg: Color, fg: Color, edge: Color, modifier: Modi
  * fixed lines. English from the shared English files, Spanish and French from strings.es.json and strings.fr.json,
  * the same as web's data/copy.ts DICT.
  */
-class CopyDict(val fields: Map<String, String>, val parts: Map<String, String>, val ops: Map<String, String>, val sides: Map<String, String>, val fixed: Map<String, String>, val reviewed: Boolean = true) {
+class CopyDict(val fields: Map<String, String>, val parts: Map<String, String>, val ops: Map<String, String>, val sides: Map<String, String>, val fixed: Map<String, String>, val reviewed: Boolean = true,
+    private val datePattern: String? = null, private val weekdays: List<String> = emptyList(), private val months: List<String> = emptyList()) {
+    /**
+     * The due date in this language: the short weekday, the day and the short month from the language's own lists
+     * ("jue, 19 nov", "jeu. 19 nov."), as web's copyDate and the iPhone. English keeps the app's date.
+     */
+    fun date(iso: String): String {
+        val day = runCatching { java.time.LocalDate.parse(iso.take(10)) }.getOrNull()
+        if (datePattern == null || months.size != 12 || weekdays.size != 7 || day == null) return dayText(iso)
+        return datePattern.replace("{weekday}", weekdays[day.dayOfWeek.value - 1]).replace("{d}", day.dayOfMonth.toString()).replace("{month}", months[day.monthValue - 1])
+    }
+
     data class Row(val part: String, val op: String, val side: String, val amount: String, val warning: String?)
 
     /** One table row per line; the warning is the tailor's cut choice for a shortened line ("cut" or "turn_up"). */
@@ -79,7 +91,9 @@ class CopyDict(val fields: Map<String, String>, val parts: Map<String, String>, 
         fun of(lang: String): CopyDict = if (lang == "en") en else {
             val j = Shared.json("rules/strings.$lang.json")
             CopyDict(words(j["fields"]?.jsonObject), words(j["parts"]?.jsonObject), words(j["ops"]?.jsonObject), words(j["sides"]?.jsonObject), words(j["fixed"]?.jsonObject),
-                reviewed = j["reviewed"]?.jsonPrimitive?.content == "true")
+                reviewed = j["reviewed"]?.jsonPrimitive?.content == "true",
+                datePattern = j["date"]?.jsonPrimitive?.content, weekdays = j["weekdays"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
+                months = j["months"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty())
         }
 
         private val en by lazy {

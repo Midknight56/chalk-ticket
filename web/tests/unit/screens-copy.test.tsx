@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import { boot } from './helpers';
+import { copyDate } from '../../src/data/copy';
 import { seed } from '../../src/dev/seed';
 
 async function open(answer: unknown) {
@@ -47,5 +48,50 @@ describe('S18 customer copy', { timeout: 20_000 }, () => {
     await waitFor(() => expect(screen.getByTestId('copy').textContent).toContain('Vérifiez cette traduction.'));
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     await waitFor(() => expect(screen.queryByText('Check this translation.')).toBeNull());
+  });
+});
+
+// The due date in a Spanish or French copy is in that language: the short weekday, the day and the short month, as the
+// iPhone writes it ("jue, 19 nov", "jeu. 19 nov."). The words come from the language's own lists, so web, Android and
+// iPhone write the same string. The seeded ticket is due 2026-11-20.
+describe('S18 the due date in the copy language', { timeout: 20_000 }, () => {
+  const ENGLISH_DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/;
+  it('copyDate writes the short weekday, the day and the short month in Spanish and French', () => {
+    expect(copyDate('2026-11-19', 'es')).toBe('jue, 19 nov');
+    expect(copyDate('2026-11-19', 'fr')).toBe('jeu. 19 nov.');
+    expect(copyDate('2026-01-05', 'es')).toBe('lun, 5 ene');
+    expect(copyDate('2026-08-01', 'fr')).toBe('sam. 1 août');
+    expect(copyDate('2026-09-07', 'es')).toBe('lun, 7 sept');
+    expect(copyDate('2026-09-07', 'fr')).toBe('lun. 7 sept.');
+  });
+  it('the word lists write what the own date format of the language writes, every day of 2026', () => {
+    const bad: string[] = [];
+    for (let day = 0; day < 365; day++) {
+      const dt = new Date(Date.UTC(2026, 0, 1 + day));
+      const iso = dt.toISOString().slice(0, 10);
+      for (const lang of ['es', 'fr'] as const) {
+        const want = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(dt);
+        if (copyDate(iso, lang) !== want) bad.push(`${lang} ${iso}: ${copyDate(iso, lang)} != ${want}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+  it('the Spanish and French copies and their share text show no English date', async () => {
+    const shared: string[] = [];
+    Object.assign(navigator, { share: async (d: { text: string }) => { shared.push(d.text); } });
+    await open({ status: 'failed' });
+    fireEvent.click(screen.getByRole('button', { name: 'Español' }));
+    await waitFor(() => expect(screen.getByTestId('copy').textContent).toContain('Listo para el vie, 20 nov'));
+    expect(screen.getByTestId('copy').textContent).not.toMatch(ENGLISH_DATE);
+    fireEvent.click(screen.getByRole('button', { name: 'Français' }));
+    await waitFor(() => expect(screen.getByTestId('copy').textContent).toContain('Prêt pour le ven. 20 nov.'));
+    expect(screen.getByTestId('copy').textContent).not.toMatch(ENGLISH_DATE);
+    const share = screen.queryByRole('button', { name: 'Share' });
+    if (share) {
+      fireEvent.click(share);
+      await waitFor(() => expect(shared.length).toBe(1));
+      expect(shared[0]).toContain('Prêt pour le ven. 20 nov.');
+      expect(shared[0]).not.toMatch(ENGLISH_DATE);
+    }
   });
 });

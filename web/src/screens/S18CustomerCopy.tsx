@@ -5,7 +5,7 @@ import { printPage, useApp } from '../app/app';
 import { t } from '../strings';
 import { BottomBar, Empty, TopBar } from '../ui/parts';
 import { dueText } from '../ui/format';
-import { copyRows, DICT, type CopyLine, type Lang } from '../data/copy';
+import { copyDate, copyRows, DICT, type CopyLine, type Lang } from '../data/copy';
 import { sentenceFor } from '@shared/logic/sentences';
 
 const LANGS: [Lang, string][] = [['en', 'English'], ['es', 'Español'], ['fr', 'Français']];
@@ -36,7 +36,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
   // The copy as the customer reads it: header, then one row per line with its warning.
   const shareText = [
     d.fixed.title,
-    t('s18.head', { number: d.fixed.number, ticket: tk.number, ready: d.fixed.ready, due: dueText(tk.dueDate) }),
+    t('s18.head', { number: d.fixed.number, ticket: tk.number, ready: d.fixed.ready, due: copyDate(tk.dueDate, lang) }),
     ...rows.flatMap((r) => [[r.part, r.op, r.side, r.amount].filter(Boolean).join(' '), ...(r.warning ? [r.warning] : [])]),
     ...(unchecked ? [d.fixed.checkTranslation] : []),
   ].join('\n');
@@ -51,7 +51,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
         <article class="card receipt" lang={lang} data-testid="copy">
           <header class="receipt-head stack hair">
             <h2>{d.fixed.title}</h2>
-            <p><span>{d.fixed.number}</span> <span class="mono">{tk.number}</span> · {d.fixed.ready} {dueText(tk.dueDate)}</p>
+            <p><span>{d.fixed.number}</span> <span class="mono">{tk.number}</span> · {d.fixed.ready} {copyDate(tk.dueDate, lang)}</p>
           </header>
           {!v && <p class="err">{d.fixed.notApproved}</p>}
           <div class="table-wrap">
