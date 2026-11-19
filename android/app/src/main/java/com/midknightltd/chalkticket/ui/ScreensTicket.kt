@@ -317,6 +317,8 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
             Text(when (saved) { null -> if (field.text.isEmpty()) "" else S("s5.saving"); true -> S("s5.saved"); false -> S("s5.notSaved") },
                 style = Type.small.copy(color = if (saved == false) Tokens.pinRed else Tokens.inkSoft), modifier = Modifier.testTag("s5:saved"))
         }
+        // R-40: a word over 280 characters is cut by force to read it; the person checks that part by hand.
+        if (needsManualReview(field.text)) Band(S("s6.manualReview"), Modifier.testTag("manual-review"), red = false)
         Text(S("s5.privacy"), style = Type.small)
         when (reader) {
             Reader.DEVICE -> Text(S("s5.who.device"), style = Type.body.copy(color = Tokens.leaf), modifier = Modifier.testTag("s5:who"))
