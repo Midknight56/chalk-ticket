@@ -72,6 +72,8 @@ final class AppModel {
   @ObservationIgnored var syncTask: Task<Void, Never>?
   /// True while Delete my data runs: no sync starts.
   @ObservationIgnored var deleting = false
+  /// The version each Hold to approve press made (T-48): a press that fires twice gives back the same version.
+  @ObservationIgnored var pressVersions: [String: String] = [:]
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard,
        availability: (@Sendable () -> DeviceAvailability)? = nil,
