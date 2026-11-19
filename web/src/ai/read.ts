@@ -12,6 +12,7 @@ import readTxt from '@shared/prompts/read.txt?raw';
 import repairTxt from '@shared/prompts/repair.txt?raw';
 import limits from '@shared/rules/limits.json';
 import type { FittingRec, SecondReaderRec } from '../data/types';
+import { runTrace } from '../app/runTrace';
 
 export const FEATURES: FeatureSpec[] = [
   // C1: small parts, the device first.
@@ -78,6 +79,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
       r = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt }, base);
     } catch (e) {
       if (!(e instanceof HybridError) || e.kind !== 'bad_output') throw e;
+      runTrace.log(`bad_output source=${e.source ?? 'none'} model=${e.modelName ?? 'none'} feature=${whole ? 'c4_read_whole' : 'c1_read'}`);
       // Spec 5c: an answer that is not JSON (or breaks the schema) is asked once more. A second bad answer leaves
       // the chunk with no line, so R6 boxes its sentences, and the read goes on.
       try {
