@@ -1,6 +1,6 @@
 // Cloud queue: jobs that wait for signal, back off on 429, step down the model list, and are claimed with
 // a lease so two devices never run the same job. Each app passes its own numbers (QueuePolicy).
-import { HybridError, classifyError } from './errors';
+import { HybridError, classifyError, tooBigForQuota } from './errors';
 import { newId } from './ids';
 import type { CloudQueue, JobHandler, JobStore, KeyValueStore, QueueStatus, SignalWatcher } from './interfaces';
 import type { FailureKind, Job, Json, QueuePolicy } from './types';
@@ -64,6 +64,11 @@ export function createCloudQueue(o: {
   refreshAuth?: () => Promise<void>;
   /** Called with a finished job, to run the app's plain code check on its result. */
   onFinished?: (job: Job) => void | Promise<void>;
+  /**
+   * The source draft's version now, for a job queued with a sourceVersion. A different value when the answer comes
+   * back marks the job superseded (spec C 3747): its result is kept and onFinished is not called.
+   */
+  sourceVersion?: (job: Job) => string | null | Promise<string | null>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
@@ -79,9 +84,19 @@ export function createCloudQueue(o: {
 
   const payloadIsHere = (j: Job) => !j.payloadRef || j.deviceId === o.deviceId;
   const hasYes = (j: Job) => j.approved === true || o.hasStandingYes(j.feature);
+  const lapsed = (j: Job, t: number) => j.status === 'running' && j.claimUntil !== null && j.claimUntil < t;
   const due = (j: Job, t: number) =>
     ((j.status === 'waiting' || j.status === 'waiting_quota') && (j.nextTryAt === null || j.nextTryAt <= t)) ||
-    (j.status === 'running' && j.claimUntil !== null && j.claimUntil < t);
+    (p.onLapse !== 'hold' && lapsed(j, t));
+
+  // R10: a run that lapsed with no saved answer may have reached the cloud. Hold it as failed and uncertain, so the
+  // app shows it with a Try now; it is never sent again by itself (one resend could commit twice).
+  async function holdLapsed(jobs: Job[], t: number) {
+    if (p.onLapse !== 'hold') return;
+    for (const j of jobs) {
+      if (lapsed(j, t)) await o.store.update(j.id, { status: 'failed', uncertain: true, claimedBy: null, claimUntil: null, nextTryAt: null, updatedAt: t });
+    }
+  }
 
   async function finish(job: Job, patch: Partial<Job>) {
     await o.store.update(job.id, { ...patch, claimedBy: null, claimUntil: null, updatedAt: now() });
@@ -134,12 +149,16 @@ export function createCloudQueue(o: {
         }
       }
       if (!(await stillOurs(job))) return;
+      if (job.sourceVersion !== undefined && o.sourceVersion && (await o.sourceVersion(job)) !== job.sourceVersion) {
+        await finish(job, { status: 'superseded', result, lastError: null });
+        return;
+      }
       const doneJob = { ...job, status: 'done' as const, result, lastError: null };
       await finish(job, { status: 'done', result, lastError: null });
       await o.onFinished?.(doneJob);
     } catch (e) {
       if (!(await stillOurs(job))) return;
-      await onFailure(job, classifyError(e, { online: o.signal.online() }));
+      await onFailure(job, tooBigForQuota(classifyError(e, { online: o.signal.online() }), job.bytes));
     }
   }
 
@@ -192,6 +211,8 @@ export function createCloudQueue(o: {
 
   async function tick(onlyId?: string) {
     if (busy) return;
+    // Held before the signal, cloud and gap checks, so the app can show the job as uncertain offline too (lane A).
+    if (p.onLapse === 'hold') await holdLapsed(await o.store.list(), now());
     if (!o.signal.online() || !o.isCloudOn() || !o.signal.inFront()) return;
     const t = now();
     if (t - lastCallAt < p.minGapMs) { schedule(); return; }
@@ -237,6 +258,8 @@ export function createCloudQueue(o: {
       running: jobs.filter((j) => j.status === 'running').length,
       waitingQuota: jobs.filter((j) => j.status === 'waiting_quota').length,
       failed: jobs.filter((j) => j.status === 'failed').length,
+      uncertain: jobs.filter((j) => j.status === 'failed' && j.uncertain === true).length,
+      superseded: jobs.filter((j) => j.status === 'superseded').length,
       blocked: jobs.filter((j) => j.status === 'blocked').length,
       elsewhere: active.filter((j) => !payloadIsHere(j)).length,
       nextTryAt: times.length ? Math.min(...times) : null,
@@ -256,7 +279,7 @@ export function createCloudQueue(o: {
       const job: Job = {
         id, kind, feature, status: 'waiting', attempts: 0, modelIndex: 0, quotaHits: 0, nextTryAt: null,
         claimedBy: null, claimUntil: null, deviceId: o.deviceId, payload: opt.private ? null : payload, payloadRef,
-        bytes: opt.bytes, ...(opt.approved ? { approved: true } : {}), lastError: null, result: null, createdAt: t, updatedAt: t,
+        bytes: opt.bytes, ...(opt.approved ? { approved: true } : {}), ...(opt.sourceVersion !== undefined ? { sourceVersion: opt.sourceVersion } : {}), lastError: null, result: null, createdAt: t, updatedAt: t,
       };
       await o.store.add(job);
       schedule();
@@ -277,14 +300,20 @@ export function createCloudQueue(o: {
     tick: () => tick(),
     async runNow(id) {
       const j = await o.store.get(id);
-      if (!j || j.status === 'done' || j.status === 'removed' || j.status === 'running') return;
-      await o.store.update(id, { status: 'waiting', nextTryAt: null, ...(j.status === 'failed' ? { attempts: 0, quotaHits: 0 } : {}), updatedAt: now() });
+      if (!j || j.status === 'done' || j.status === 'removed' || j.status === 'running' || j.status === 'superseded') return;
+      await o.store.update(id, { status: 'waiting', nextTryAt: null, ...(j.status === 'failed' ? { attempts: 0, quotaHits: 0 } : {}), ...(j.uncertain ? { uncertain: false } : {}), updatedAt: now() });
       await tick(id);
     },
     async remove(id) {
       const j = await o.store.get(id);
       if (!j) return;
       await finish(j, { status: 'removed' });
+    },
+    async supersede(id) {
+      const j = await o.store.get(id);
+      if (!j || j.status === 'done' || j.status === 'removed') return;
+      // A running call loses its claim, so its late answer is dropped by stillOurs.
+      await o.store.update(id, { status: 'superseded', claimedBy: null, claimUntil: null, nextTryAt: null, updatedAt: now() });
     },
     async edit(id, payload, bytes) {
       const j = await o.store.get(id);

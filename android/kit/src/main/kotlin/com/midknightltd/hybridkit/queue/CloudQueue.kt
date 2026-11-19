@@ -26,7 +26,12 @@ enum class JobStatus(val word: String) {
      * Sign in or App Check still refused after the one refresh (V48). It does not run by itself and steps no model;
      * the app shows it and "Try now" runs it again once access is back.
      */
-    BLOCKED("blocked");
+    BLOCKED("blocked"),
+    /**
+     * The source draft was edited or confirmed before the answer came back (spec C 3747). The result is kept for
+     * "Review returned lines" and never applied; it never runs again. Listed apart from waiting and failed.
+     */
+    SUPERSEDED("superseded");
 
     companion object {
         fun fromWord(word: String?): JobStatus = entries.firstOrNull { it.word == word } ?: WAITING
@@ -58,6 +63,17 @@ data class CloudJob(
     val result: String? = null,
     /** The person pressed Send on the What goes up sheet for this job. Without it the job needs a standing yes. */
     val approved: Boolean = false,
+    /**
+     * A run lapsed with no saved answer (the app died after the call went out). The call may have reached the cloud,
+     * so with `holdLapsed` the job is FAILED and never sent again by itself; Try now (runNow) clears it (spec C R10).
+     * A JobCodec that keeps it must add the field to the app's rules.
+     */
+    val uncertain: Boolean = false,
+    /**
+     * The source draft's version when the job was queued. A different version when the answer comes back makes the job
+     * SUPERSEDED (spec C 3747). Null on old jobs, which are never superseded. A JobCodec that keeps it adds it to the rules.
+     */
+    val sourceVersion: String? = null,
 )
 
 interface JobStore {
@@ -103,6 +119,10 @@ data class QueueCounts(
     val done: Int = 0,
     /** Jobs stopped by sign in or App Check after the one refresh: the app asks the person to sign in again. */
     val blocked: Int = 0,
+    /** FAILED jobs held after a lapsed run (spec C R10): shown with a Try now, never resent by itself. */
+    val uncertain: Int = 0,
+    /** Jobs whose draft was edited or confirmed before the answer came back: listed apart, never applied (spec C). */
+    val superseded: Int = 0,
     val byKind: Map<String, Int> = emptyMap(),
 ) {
     /** True when jobs wait only because the free cloud quota is used up. */
@@ -123,6 +143,11 @@ class CloudQueue(
     /** At most one cloud call per [minGapMs] from this device. */
     private val minGapMs: Long = 4_000,
     private val leaseMs: Long = 600_000,
+    /**
+     * A run whose lease lapsed with no answer saved. False (the default): it is claimed again (spec B V45). True: it
+     * may have reached the cloud, so it is held FAILED with uncertain = true until runNow (spec C R10).
+     */
+    private val holdLapsed: Boolean = false,
     private val sleeper: suspend (Long) -> Unit = { delay(it) },
     /** Delete a job once it is done (the app keeps the answer elsewhere). */
     private val removeWhenDone: Boolean = false,
@@ -140,6 +165,11 @@ class CloudQueue(
      * queue's isCloudOn). Pass the app's cloud state; the default keeps old callers as they were.
      */
     private val isCloudOn: () -> Boolean = { true },
+    /**
+     * The source draft's version now, for a job queued with a sourceVersion. A different value when the answer comes
+     * back makes the job SUPERSEDED with its result kept (spec C 3747). Null: no job is ever superseded this way.
+     */
+    private val sourceVersion: (suspend (CloudJob) -> String?)? = null,
 ) {
     private val handlers = ConcurrentHashMap<String, JobHandler>()
     private val runLock = Mutex()
@@ -160,11 +190,14 @@ class CloudQueue(
         id: String? = null,
         /** The person pressed Send for this job. A new send on the same target carries its own yes, not the old one. */
         approved: Boolean = false,
+        /** The source draft's version now (spec C 3747); see [sourceVersion]. */
+        sourceVersion: String? = null,
     ): CloudJob {
         val now = clock.nowMs()
         val live = target?.let { t ->
             store.all().firstOrNull {
-                it.kind == kind && it.target == t && it.status != JobStatus.DONE && it.status != JobStatus.FAILED
+                it.kind == kind && it.target == t && it.status != JobStatus.DONE && it.status != JobStatus.FAILED &&
+                    it.status != JobStatus.SUPERSEDED
             }
         }
         val job = live?.copy(
@@ -178,6 +211,7 @@ class CloudQueue(
             lastError = null,
             updatedAt = now,
             approved = approved,
+            sourceVersion = sourceVersion,
             // A call already running is for the old words: its claim ends here, so its answer is dropped (V46).
             leaseUntil = 0,
         ) ?: CloudJob(
@@ -191,6 +225,7 @@ class CloudQueue(
             createdAt = now,
             updatedAt = now,
             approved = approved,
+            sourceVersion = sourceVersion,
         )
         store.put(job)
         refreshCounts()
@@ -199,6 +234,13 @@ class CloudQueue(
 
     /** Runs every due job once, oldest first. Returns how many ran. Does nothing when [online] or [isCloudOn] is false. */
     suspend fun runDue(online: Boolean): Int {
+        // Held before the signal and cloud checks, so the app can show the job as uncertain offline too (lane A).
+        if (holdLapsed) runLock.withLock {
+            val now = clock.nowMs()
+            val lapsed = store.all().filter { it.status == JobStatus.RUNNING && it.leaseUntil <= now }
+            lapsed.forEach { store.put(it.copy(status = JobStatus.FAILED, uncertain = true, leaseUntil = 0, nextTryAt = 0, updatedAt = now)) }
+            if (lapsed.isNotEmpty()) refreshCounts()
+        }
         if (!online || !isCloudOn()) return 0
         return runLock.withLock {
             var ran = 0
@@ -224,7 +266,7 @@ class CloudQueue(
                     store.put(job.copy(status = JobStatus.WAITING, leaseUntil = 0))
                     throw e
                 } catch (e: Throwable) {
-                    HandlerResult.Retry(Failures.classify(e))
+                    HandlerResult.Retry(Failures.tooBigForQuota(Failures.classify(e), job.payload?.toByteArray()?.size?.toLong() ?: 0L))
                 }
                 var result = attempt()
                 if (result.isNoAccess() && refreshAuth != null) {
@@ -238,7 +280,9 @@ class CloudQueue(
                 if (current == null || current.status != JobStatus.RUNNING || current.leaseUntil != job.leaseUntil) continue
                 when (result) {
                     is HandlerResult.Done ->
-                        if (removeWhenDone) store.remove(job.id)
+                        if (job.sourceVersion != null && sourceVersion != null && sourceVersion.invoke(job) != job.sourceVersion)
+                            store.put(job.copy(status = JobStatus.SUPERSEDED, result = result.result, lastError = null, leaseUntil = 0, updatedAt = at))
+                        else if (removeWhenDone) store.remove(job.id)
                         else store.put(job.copy(status = JobStatus.DONE, result = result.result, lastError = null, leaseUntil = 0, updatedAt = at))
                     is HandlerResult.Retry ->
                         if (result.isNoAccess()) {
@@ -265,16 +309,25 @@ class CloudQueue(
         if (!job.approved && !hasStandingYes(job.kind)) return false
         return when (job.status) {
             JobStatus.WAITING, JobStatus.WAITING_QUOTA -> job.nextTryAt <= now
-            JobStatus.RUNNING -> job.leaseUntil <= now
-            JobStatus.DONE, JobStatus.FAILED, JobStatus.BLOCKED -> false
+            JobStatus.RUNNING -> !holdLapsed && job.leaseUntil <= now
+            JobStatus.DONE, JobStatus.FAILED, JobStatus.BLOCKED, JobStatus.SUPERSEDED -> false
         }
     }
 
     /** "Run now" / "Try now": makes the job due at once and resets FAILED to WAITING. */
     suspend fun runNow(id: String) {
         val job = store.all().firstOrNull { it.id == id } ?: return
+        if (job.status == JobStatus.SUPERSEDED) return // never replaces manual work
         val now = clock.nowMs()
-        store.put(job.copy(status = JobStatus.WAITING, nextTryAt = now, leaseUntil = 0, updatedAt = now))
+        store.put(job.copy(status = JobStatus.WAITING, nextTryAt = now, leaseUntil = 0, uncertain = false, updatedAt = now))
+        refreshCounts()
+    }
+
+    /** The person edited or confirmed the draft by hand: the job stops for good; a running call's answer is dropped. */
+    suspend fun supersede(id: String) {
+        val job = store.all().firstOrNull { it.id == id } ?: return
+        if (job.status == JobStatus.DONE) return
+        store.put(job.copy(status = JobStatus.SUPERSEDED, leaseUntil = 0, nextTryAt = 0, updatedAt = clock.nowMs()))
         refreshCounts()
     }
 
@@ -300,7 +353,9 @@ class CloudQueue(
             waitingQuota = n(JobStatus.WAITING_QUOTA),
             failed = n(JobStatus.FAILED),
             blocked = n(JobStatus.BLOCKED),
+            uncertain = all.count { it.status == JobStatus.FAILED && it.uncertain },
             done = n(JobStatus.DONE),
+            superseded = n(JobStatus.SUPERSEDED),
             byKind = all.filter { it.status in pendingStatuses }.groupingBy { it.kind }.eachCount(),
         )
         countsFlow.value = counts

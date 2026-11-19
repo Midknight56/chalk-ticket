@@ -126,6 +126,8 @@ export interface RunResult<T = unknown> {
   mode: Mode;
   /** Payload bytes that went up (0 when the device answered). */
   bytesUp: number;
+  /** False when the SDK gave no source: `source` is then 'cloud' and the app shows an unknown source (R40). */
+  sourceReported: boolean;
 }
 
 /** The answer of an app's plain code check. */
@@ -201,7 +203,7 @@ export interface LedgerCounts {
 /** Status of a cloud job. */
 // blocked: sign in or App Check still refused after the one refresh (V48). It does not run by itself and steps no
 // model; the app shows it and Try now runs it again once access is back.
-export type JobStatus = 'waiting' | 'running' | 'waiting_quota' | 'done' | 'failed' | 'removed' | 'blocked';
+export type JobStatus = 'waiting' | 'running' | 'waiting_quota' | 'done' | 'failed' | 'removed' | 'blocked' | 'superseded';
 
 /** One cloud job. Stored in Firestore by the app's JobStore; a private payload stays on the device. */
 export interface Job {
@@ -229,6 +231,16 @@ export interface Job {
   /** The person pressed Send on the What goes up sheet for this job. Without it the job needs a standing yes. */
   approved?: boolean;
   lastError: FailureKind | null;
+  /**
+   * True when a run lapsed with no saved answer (the app died after the call went out): the call may have reached the
+   * cloud, so the job is held as failed and never sent again by itself. Cleared by an explicit retry (R10).
+   */
+  uncertain?: boolean;
+  /**
+   * The source draft's version when the job was queued. If the draft changed before the result came back, the job is
+   * superseded: the result is kept for "Review returned lines" and never applied (spec C 3747). Old jobs have none.
+   */
+  sourceVersion?: string;
   result: Json | null;
   createdAt: number;
   updatedAt: number;
@@ -252,6 +264,11 @@ export interface QueuePolicy {
   minGapMs: number;
   /** How long a claim lasts. */
   leaseMs: number;
+  /**
+   * A run whose claim lapsed with no answer saved. 'reclaim' (the default): another tick claims it again (spec B V45).
+   * 'hold': it may have reached the cloud, so it is held as failed with uncertain: true until an explicit runNow (spec C R10).
+   */
+  onLapse?: 'reclaim' | 'hold';
   /** 503 retries inside one try, with these waits, before it counts as a failure. */
   busyRetriesMs: number[];
 }
