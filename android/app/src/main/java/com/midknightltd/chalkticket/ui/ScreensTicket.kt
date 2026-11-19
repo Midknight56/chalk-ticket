@@ -146,7 +146,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
         }
         if (notCached) Band(S("s4.notCached"), red = false)
         if (forked) Band(S("s4.fork")) { TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, tag = "s4:choose") }
-        if (stale || t.stale) Band(S("pin.R13")) { TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, tag = "band:approve") }
+        if (stale || t.stale) Band(if (core.detailsChanged(t)) S("s4.detailsChanged") else S("pin.R13")) { TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, tag = "band:approve") }
         // As web S04Ticket mapLines: the current state in ink, then each open draft line with a red pin in red (6k).
         val redLines = newest?.takeIf { !it.confirmed }?.let { f ->
             val r = core.pinResult(id, f)
