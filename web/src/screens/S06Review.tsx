@@ -8,6 +8,7 @@ import { Empty, PinIcon, Sheet, SourceChip, TopBar } from '../ui/parts';
 import { pinText, answerLabel } from '../ui/pinText';
 import { LineEditor, type EditorOpen } from './S07LineEditor';
 import { applyAnswer } from '@shared/logic/answer';
+import { needsManualReview } from '@shared/logic/chunk';
 import { amountText } from '@shared/logic/units';
 import { newId } from '@kit/index';
 import parts from '@shared/rules/parts.json';
@@ -131,6 +132,7 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
           <div class="stack">
             <p class="soft">{t('s5.title', { n: f.seq })} · {tk.number}{locked ? ` · ${t('s6.locked')}` : ''}</p>
             <Note f={f} boxed={boxed} flash={flash} />
+            {needsManualReview(f.noteText) && <p class="band" role="status" data-testid="manual-review">{t('s6.manualReview')}</p>}
             {progress && (
               <div class="notice row" role="status"><span class="grow">{t('s6.reading', { i: progress.part, n: progress.of })}</span>
                 <button type="button" class="btn" onClick={() => ai?.stop(fid)}>{t('s6.stop')}</button></div>

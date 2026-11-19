@@ -119,6 +119,11 @@ function clausesOf(note: string, s: Span): Span[] {
   return out;
 }
 
+/** R-40 (spec 4169): true when a word over the clause limit had to be cut by force to read the note. */
+export function needsManualReview(note: string): boolean {
+  return note.trim() !== '' && splitSentences(normalizeNote(note)).some((s) => s.manualReview);
+}
+
 export function splitClauses(note: string): Span[] {
   return splitSentences(note).flatMap((s) => clausesOf(note, s));
 }
