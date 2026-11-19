@@ -157,6 +157,19 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
 
 /** Every key the app keeps in this browser's local storage starts with this. */
 export const STORAGE_PREFIX = 'chalk-ticket';
+/** C11 (spec 4232): set after Delete my data finished, so the first screen says so until a new shop starts. */
+export const DELETED_KEY = 'chalk-ticket.deleted';
+function readDeleted(): boolean { try { return globalThis.localStorage?.getItem(DELETED_KEY) === '1'; } catch { return false; } }
+/** The first screen watches this, so the words show even when the wipe brought that screen up first. */
+export const deletedNotice = signal(readDeleted());
+export function noteDeleted(): void {
+  try { globalThis.localStorage?.setItem(DELETED_KEY, '1'); } catch { /* private mode: the words still show this time */ }
+  deletedNotice.value = true;
+}
+export function clearDeleted(): void {
+  try { globalThis.localStorage?.removeItem(DELETED_KEY); } catch { /* nothing to clear */ }
+  deletedNotice.value = false;
+}
 
 /**
  * Delete my data, the device part: every record (IndexedDB), then every key of the app in local storage (the waiting

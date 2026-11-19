@@ -1,6 +1,6 @@
 // S15. Settings: shop choices, models, what goes up, the account and the data.
 import { useRef, useState } from 'preact/hooks';
-import { useApp } from '../app/app';
+import { useApp, noteDeleted } from '../app/app';
 import { t } from '../strings';
 import { Ask, Sheet, Switch, TopBar } from '../ui/parts';
 import { CURRENCIES } from '../ui/currency';
@@ -29,7 +29,8 @@ export function S15Settings() {
   const runDelete = async () => {
     setAsk(null);
     setDeleteState('working');
-    try { await a.deleteAll(); setDeleteState('idle'); a.go('/', true); } catch { setDeleteState('failed'); }
+    // C11: after the wipe (which removes every app key), the first screen says the data was deleted.
+    try { await a.deleteAll(); noteDeleted(); setDeleteState('idle'); a.go('/', true); } catch { setDeleteState('failed'); }
   };
   const needsSignal = !a.online.value && !!flow;
   const file = useRef<HTMLInputElement>(null);

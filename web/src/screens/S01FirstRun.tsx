@@ -1,6 +1,6 @@
 // S1. First run: three cards, then the unit and the money, then Start.
 import { useEffect, useState } from 'preact/hooks';
-import { useApp } from '../app/app';
+import { useApp, deletedNotice, clearDeleted } from '../app/app';
 import { t } from '../strings';
 import { Ruler } from '../ui/parts';
 import { CURRENCIES, deviceCurrency } from '../ui/currency';
@@ -22,6 +22,7 @@ export function S01FirstRun() {
     setBusy(true);
     try {
       await a.work.startShop({ unit, currency });
+      clearDeleted();
       a.usage.count('tour_end');
       a.go('/model?first=1', true);
     } catch {
@@ -33,6 +34,7 @@ export function S01FirstRun() {
     <>
       <header class="top"><div class="top-row"><h1>{t('app.name')}</h1></div><Ruler /></header>
       <div class="page">
+        {deletedNotice.value && <p class="band no-print" role="status">{t('s15.deleted')}</p>}
         {step < CARDS.length ? (
           <div class="stack">
             <div class="first-cards">
