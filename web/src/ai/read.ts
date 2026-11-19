@@ -45,6 +45,8 @@ export interface ReadInput {
   consentGiven?: boolean;
   /** "Read the rest": the first small chunk to read (spec 6c step 4). */
   from?: number;
+  /** The mode planRead gave for the small shape (spec 5c): ONLY_ON_DEVICE when the cloud is off for this read. */
+  mode?: 'PREFER_ON_DEVICE' | 'ONLY_ON_DEVICE' | 'ONLY_IN_CLOUD';
 }
 export interface ReadResult {
   lines: Line[]; dropped: Dropped[]; readBy: 'device' | 'cloud' | 'mixed'; models: string[];
@@ -67,7 +69,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
     i.onProgress?.(n + 1, chunks.length);
     const chunk = chunks[n];
     const prompt = readPrompt(i.garment, earlierText(i.earlier, chunk.text, whole ? EARLIER_CAP.whole : EARLIER_CAP.small, i.unit), chunk.text);
-    const base = { ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}) };
+    const base = { ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}), ...(!whole && i.mode === 'ONLY_ON_DEVICE' ? { mode: i.mode } : {}) };
     // The same side again, with no second sheet: the person already said yes to this read, and a repair adds only
     // the model's own quotes.
     const again = (side: string | null | undefined) => ({ ...base, consentGiven: true, mode: side === 'device' ? 'ONLY_ON_DEVICE' as const : 'ONLY_IN_CLOUD' as const });
