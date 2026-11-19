@@ -235,7 +235,9 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
         status: old ? (old.status === 'proposed' ? 'proposed' : 'edited') : 'proposed',
         origin: old?.origin ?? 'manual',
       };
-      const lines = old ? f.lines.map((l) => (l.id === old.id ? line : l)) : [...f.lines, line].slice(0, limits.linesPerFitting);
+      // 16.A15 S6: at 40 lines a new line is refused (S6 turns "Add line" off and says so); none is pushed out.
+      if (!old && f.lines.length >= limits.linesPerFitting) return f;
+      const lines = old ? f.lines.map((l) => (l.id === old.id ? line : l)) : [...f.lines, line];
       const clauses = f.review.clauses.map((c) => (start >= 0 && start < c.end && c.start < end && c.decision === 'pending' ? { ...c, lineIds: [...c.lineIds, line.id] } : c));
       return { ...f, lines, review: { ...f.review, clauses } };
     },

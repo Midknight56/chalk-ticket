@@ -117,9 +117,12 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
 
 /** The read goes onto the draft: lines added, each clause it covers linked, dropped quotes kept for the sheet. */
 export function mergeRead(f: FittingRec, r: ReadResult, now: string): FittingRec {
-  const lines = [...f.lines, ...r.lines];
+  // 16.A15 S6: a fitting holds at most 40 lines. Lines past the cap are not added; their clauses stay unread in the note
+  // (boxed), and S6 says "This fitting has 40 lines. Continue in another fitting."
+  const fits = r.lines.slice(0, Math.max(0, limits.linesPerFitting - f.lines.length));
+  const lines = [...f.lines, ...fits];
   const clauses = f.review.clauses.map((c) => {
-    const add = r.lines.filter((l) => l.sourceClauseIds?.includes(c.id)).map((l) => l.id);
+    const add = fits.filter((l) => l.sourceClauseIds?.includes(c.id)).map((l) => l.id);
     return add.length ? { ...c, lineIds: [...c.lineIds, ...add] } : c;
   });
   return {
