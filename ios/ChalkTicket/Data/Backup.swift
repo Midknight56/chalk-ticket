@@ -59,8 +59,14 @@ extension AppModel {
 
   func backupData(includeCustomers: Bool) -> Data? {
     guard let shop = workspace.records.first(where: { $0.key.hasPrefix("shop/") })?.value else { return nil }
-    let tickets: [JSONValue] = records(workspace, "ticket/").map { _, t in
-      let id = t["id"]?.stringValue ?? ""
+    let tickets: [JSONValue] = records(workspace, "ticket/").map { _, record in
+      let id = record["id"]?.stringValue ?? ""
+      // A standard backup holds no customer field or reference (spec C R-18).
+      var t = record
+      if !includeCustomers, case var .object(o) = t {
+        o["customerRef"] = nil
+        t = .object(o)
+      }
       return .object(["ticket": t, "fittings": .array(records(workspace, "fitting/\(id)/").map(\.value)),
                       "versions": .array(records(workspace, "version/\(id)/").map(\.value))])
     }
@@ -132,8 +138,13 @@ extension AppModel {
     func stamp(_ v: JSONValue?) -> String { v?["updatedAt"]?.stringValue ?? "" }
     if shop == nil, let s = o["shop"], let id = s["shopId"]?.stringValue, valid("shop.schema.json", s) { puts.append(("shop", id, RawRecord(value: s))) }
     for x in o["tickets"]?.arrayValue ?? [] {
-      guard let t = x["ticket"], valid("ticket.schema.json", t), let tid = t["id"]?.stringValue else { continue }
+      guard var t = x["ticket"], valid("ticket.schema.json", t), let tid = t["id"]?.stringValue else { continue }
       let mine = workspace.records["ticket/\(tid)"]
+      // A standard backup holds no customer link (R-18): the device keeps its own.
+      if o["includesCustomers"] != .bool(true), t["customerRef"] == nil, let ref = mine?["customerRef"], case var .object(fields) = t {
+        fields["customerRef"] = ref
+        t = .object(fields)
+      }
       if mine == nil || stamp(t) > stamp(mine) {
         puts.append(("ticket", tid, RawRecord(value: t)))
         c.added += 1
