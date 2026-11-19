@@ -358,7 +358,8 @@ fun SettingsScreen(core: Core, nav: Nav) {
     var deleteState by remember { mutableStateOf("idle") }
     fun runDelete() {
         deleteState = "working"
-        scope.launch { if (core.deleteMyData()) { deleteState = "idle"; nav.reset(Route.Tour) } else deleteState = "failed" }
+        // Spec C 4232: every step done; S1 says so until the tour ends (kept on this device, so a restart still says it).
+        scope.launch { if (core.deleteMyData()) { core.env.prefs.putString(DELETED_NOTICE, "1"); deleteState = "idle"; nav.reset(Route.Tour) } else deleteState = "failed" }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) message = if (core.saveBackup({ json -> context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }, includeCustomers)) S("s15.backupSaved") else S("s15.backupFailed")

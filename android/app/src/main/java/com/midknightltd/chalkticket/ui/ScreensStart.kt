@@ -122,6 +122,8 @@ fun TourScreen(core: Core, nav: Nav) {
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
             Text(S("app.name"), style = Type.number)
+            // Spec C 4232: the last words of "Delete my data". It makes no claim about exported copies.
+            if (core.env.prefs.getString(DELETED_NOTICE) != null) Band(S("s15.deleted"), Modifier.testTag("deleted"), red = false)
             if (card < 3) {
                 TourCard(card)
             } else {
@@ -148,6 +150,7 @@ fun TourScreen(core: Core, nav: Nav) {
             } else {
                 TapeButton(S("s1.start"), {
                     if (core.startShop(unit ?: "cm", currency)) {
+                        core.env.prefs.putString(DELETED_NOTICE, null)
                         nav.reset(Route.Queue)
                         nav.go(Route.Gate)
                     } else {
@@ -388,3 +391,5 @@ private fun GarmentTile(g: String, selected: Boolean, modifier: Modifier, onClic
     }
 }
 
+/** Set when "Delete my data" finished every step; S1 shows the final words until the tour ends (spec C 4232). */
+internal const val DELETED_NOTICE = "deleted.notice"
