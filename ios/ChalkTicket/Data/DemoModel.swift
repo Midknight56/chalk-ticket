@@ -78,21 +78,68 @@ enum ProofNote {
 }
 
 enum Demo {
-  /// A stand in copy: each numbered sentence with the part and work words swapped for the language's fixed words, so
-  /// every number and unit stays and the copy check passes.
+  /// A stand in copy: each numbered English sentence read back into its part, work, side and amount, then said again
+  /// with the language's own table words only ("Acortar manga, ambos: 1 cm."). Every number and unit stays, so the copy
+  /// check passes. A sentence it cannot read keeps the old word swap.
   static func copy(_ prompt: String, _ table: CopyTable) -> String {
     let lang: CopyLang = prompt.contains("into French") ? .fr : .es
     let en = table.dict(.en), to = table.dict(lang)
     let body = prompt.components(separatedBy: "Sentences:\n").last ?? ""
     let sentences = body.split(separator: "\n").map { line -> String in
-      var s = String(line).replacingOccurrences(of: #"^\d+\.\s*"#, with: "", options: .regularExpression)
-      for (k, word) in en.ops.merging(en.parts, uniquingKeysWith: { a, _ in a }) where !word.isEmpty {
-        if let other = to.ops[k] ?? to.parts[k] { s = s.replacingOccurrences(of: word, with: other, options: .caseInsensitive) }
-      }
-      return s
+      let s = String(line).replacingOccurrences(of: #"^\d+\.\s*"#, with: "", options: .regularExpression)
+      return said(s, en, to) ?? swapped(s, en, to)
     }
     let data = try! JSONSerialization.data(withJSONObject: ["sentences": sentences])
     return String(decoding: data, as: UTF8.self)
+  }
+
+  /// The longest key whose English word the text starts with (or holds), case blind.
+  private static func key(_ words: [String: String], in text: String, prefix: Bool) -> (key: String, word: String)? {
+    let t = text.lowercased()
+    return words.filter { !$0.value.isEmpty && (prefix ? t.hasPrefix($0.value.lowercased()) : t.contains($0.value.lowercased())) }
+      .max { $0.value.count < $1.value.count }.map { ($0.key, $0.value) }
+  }
+
+  private static func said(_ sentence: String, _ en: CopyDict, _ to: CopyDict) -> String? {
+    var s = sentence.trimmingCharacters(in: .whitespaces)
+    if s.hasSuffix(".") { s.removeLast() }
+    let work: String
+    var place: String
+    var amount = ""
+    if s.hasPrefix("Finished "), let colon = s.firstIndex(of: ":") {
+      work = to.fields["finished"] ?? ""
+      place = String(s[s.index(s.startIndex, offsetBy: 9)..<colon])
+      amount = String(s[s.index(after: colon)...])
+    } else {
+      guard let op = key(en.ops, in: s, prefix: true), let w = to.ops[op.key] else { return nil }
+      work = w
+      place = String(s.dropFirst(op.word.count))
+      if let by = place.range(of: " by ", options: .backwards) {
+        amount = String(place[by.upperBound...])
+        place = String(place[..<by.lowerBound])
+      }
+    }
+    place = place.trimmingCharacters(in: .whitespaces)
+    if place.lowercased().hasPrefix("the ") { place = String(place.dropFirst(4)) }
+    var side = ""
+    for k in ["both", "left", "right"] {
+      let w = (en.sides[k] ?? k).lowercased() + " "
+      if place.lowercased().hasPrefix(w) {
+        side = to.sides[k] ?? ""
+        place = String(place.dropFirst(w.count))
+      }
+    }
+    guard let part = key(en.parts, in: place, prefix: false), let shown = to.parts[part.key], !work.isEmpty else { return nil }
+    amount = amount.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "about ", with: "")
+    return "\(work) \(shown)" + (side.isEmpty ? "" : ", \(side)") + (amount.isEmpty ? "" : ": \(amount)") + "."
+  }
+
+  private static func swapped(_ sentence: String, _ en: CopyDict, _ to: CopyDict) -> String {
+    var s = sentence
+    for (k, word) in en.ops.merging(en.parts, uniquingKeysWith: { a, _ in a }) where !word.isEmpty {
+      if let other = to.ops[k] ?? to.parts[k] { s = s.replacingOccurrences(of: word, with: other, options: .caseInsensitive) }
+    }
+    return s
   }
 
   static func answer(_ prompt: String, most: Int) -> String {
