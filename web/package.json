@@ -16,6 +16,7 @@
     "schemas": "node ../tools/build_schemas.mjs --check",
     "build:test": "vite build --mode testbuild",
     "offline:check": "node tools/offline-check.mjs",
+    "paper:check": "node ../tools/gates/game_guard.mjs paper && node tools/ticket-paper-check.mjs",
     "preview:test": "vite preview --mode testbuild --host 127.0.0.1"
   },
   "dependencies": {
