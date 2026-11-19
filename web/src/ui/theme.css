@@ -101,6 +101,8 @@ button.chip, a.chip { min-height: var(--touch); padding: var(--pad) 14px; font-s
 .chip.red { background: var(--card); color: var(--red); border-color: var(--red); }
 .chips { display: flex; gap: var(--gap); flex-wrap: wrap; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+/* A chip row under a button row in a snug stack (S9 price picks, cut choices): 12 px between the two rows, not 8. */
+.snug > .chips { margin-top: calc(var(--gap) - var(--pad)); }
 
 /* Cards and fields. */
 .card { background: var(--card); border: 2px solid var(--line); border-radius: var(--corner); padding: var(--edge); display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
