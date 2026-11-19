@@ -73,6 +73,27 @@ final class CopyDeleteTests: XCTestCase {
     shot(app, "S18-explain-failed")
   }
 
+  /// 22.5 (spec 16.A7, line 3443): with customers on, the backup warns, and the file is saved only after a yes.
+  func testABackupWithCustomersWarnsAndAsksFirst() {
+    let app = launch("S15")
+    XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
+    let words = shared("s15.backupCustomersWarn")
+    let toggle = app.switches[shared("s15.backupCustomers")]
+    scrollTo(app, toggle)
+    XCTAssertFalse(app.staticTexts["backup-customers-warn"].exists, "a warning with customers off")
+    toggle.switches.firstMatch.tap()
+    let warn = app.staticTexts["backup-customers-warn"]
+    XCTAssertTrue(warn.waitForExistence(timeout: 5))
+    XCTAssertEqual(warn.label, words)
+    app.buttons["backup-save"].tap()
+    let alert = app.alerts.firstMatch
+    XCTAssertTrue(alert.waitForExistence(timeout: 5), "the file saver opened with no yes")
+    XCTAssertTrue(alert.staticTexts[words].exists)
+    shot(app, "S15-backup-customers-ask")
+    alert.buttons[shared("common.cancel")].tap()
+    XCTAssertFalse(app.navigationBars["Save"].waitForExistence(timeout: 2), "Cancel still saved")
+  }
+
   func testDeleteMyDataAsksTwiceThenShowsTheFirstRun() {
     let app = launch("S15")
     let delete = app.buttons["delete-my-data"]
