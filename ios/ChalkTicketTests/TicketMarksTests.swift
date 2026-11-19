@@ -48,7 +48,7 @@ struct TicketMarksTests {
                line("c", part: "waist", op: "take_in", cut: "cut"),
                line("d", part: "sleeve", op: "shorten", cut: "na")]
     let html = try #require(app.ticketHtml(t, v, includeName: false, online: true))
-    let rows = html.components(separatedBy: "<tr><td class=\"part\">").dropFirst().map { $0.components(separatedBy: "</tr>")[0] }
+    let rows = html.components(separatedBy: "<div class=\"row\"><span class=\"c part\">").dropFirst().map { $0.components(separatedBy: "</div>")[0] }
     #expect(rows.count == 4)
     let cut = "<span class=\"cut\">CUT</span>", turn = "<span class=\"turn\">DO NOT CUT. TURN UP.</span>"
     #expect(rows.map { $0.contains(cut) } == [true, false, true, false])
@@ -90,7 +90,7 @@ struct TicketMarksTests {
 
   @Test func sixtyLinesFillSixtyRowsEachOnce() throws {
     let html = try Self.longPage()
-    #expect(html.components(separatedBy: "<tr><td class=\"part\">").count - 1 == 60)
+    #expect(html.components(separatedBy: "<div class=\"row\"><span class=\"c part\">").count - 1 == 60)
     for i in 1...60 { #expect(html.components(separatedBy: "\(Self.tag(i))<").count - 1 == 1, "\(Self.tag(i))") }
   }
 
