@@ -103,9 +103,7 @@ const swiftCap = (src, name) => num(src.match(new RegExp(`static let ${name} = (
  * Gaps only the iPhone lane can fix, each with its CH-IOS-GAPS row. The gate names them and does not fail on them; it
  * fails when one is gone, so the entry is taken out with the fix.
  */
-const KNOWN_GAPS = [
-  { gap: 'CH-IOS-GAPS 24.2', fault: 'prices (Swift): PricesAnswer rows size none (maxRows) differs from prices.wire.json maxItems 60' },
-];
+const KNOWN_GAPS = [];
 const unknown = (faults) => faults.filter((f) => !KNOWN_GAPS.some((k) => k.fault === f));
 
 export function check(files) {
