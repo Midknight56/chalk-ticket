@@ -2,7 +2,7 @@
 // per block, in order. Shared code keeps only rows grounded in the block (checkPrices).
 import { HybridError, type FeatureSpec, type Router } from '@kit/index';
 import { mask } from '@shared/logic/mask';
-import { checkPrices, priceBlocks, type PriceCandidate, type WirePrice } from '@shared/logic/priceList';
+import { checkPrices, importLines, priceBlocks, type ImportLine, type PriceCandidate, type WirePrice } from '@shared/logic/priceList';
 import pricesTxt from '@shared/prompts/prices.txt?raw';
 
 export const PRICE_FEATURES: FeatureSpec[] = [
@@ -11,13 +11,14 @@ export const PRICE_FEATURES: FeatureSpec[] = [
 
 export const pricePrompt = (block: string) => pricesTxt.replace('{TEXT}', () => block);
 
-export interface PriceImport { rows: PriceCandidate[]; dropped: number; failedBlocks: number; waiting: boolean }
+export interface PriceImport { rows: PriceCandidate[]; dropped: number; failedBlocks: number; waiting: boolean; lines?: ImportLine[] }
 
 const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'declined', 'cloud_off']);
 
 export async function importPriceList(router: Router, text: string, o: { digits: number; newId: () => string; consentGiven?: boolean }): Promise<PriceImport> {
   const out: PriceImport = { rows: [], dropped: 0, failedBlocks: 0, waiting: false };
-  for (const block of priceBlocks(mask(text.slice(0, 20000)))) {
+  const sent = mask(text.slice(0, 20000));
+  for (const block of priceBlocks(sent)) {
     if (!block.trim()) continue;
     try {
       const r = await router.run<{ rows: WirePrice[] }>('c6_prices', { prompt: pricePrompt(block) }, o.consentGiven ? { consentGiven: true } : {});
@@ -35,5 +36,7 @@ export async function importPriceList(router: Router, text: string, o: { digits:
   for (const r of out.rows) {
     if (!r.pins.includes('twoPrices') && out.rows.some((x) => x !== r && job(x) === job(r) && x.priceMinor !== r.priceMinor)) r.pins.push('twoPrices');
   }
+  // 16.A6: the review shows every nonempty line of what went up.
+  out.lines = importLines(sent, out.rows);
   return out;
 }

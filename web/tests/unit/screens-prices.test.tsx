@@ -26,8 +26,9 @@ describe('S13 price list import', { timeout: 20_000 }, () => {
     expect(screen.getByText('Check price')).toBeTruthy();
     expect(screen.getByText('1 dropped.')).toBeTruthy();
     expect(screen.getByText('Part of the list could not be read.')).toBeTruthy();
+    // 16.A6: the second row needs a price pick, so its Keep starts off.
     const second = screen.getAllByTestId('import-row')[1];
-    fireEvent.click(within(second).getByRole('checkbox'));
+    expect((within(second).getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Save rows' }));
     await waitFor(() => expect(repo.priceRows()).toHaveLength(1));
     expect(repo.priceRows()[0]).toMatchObject({ label: 'Hem trousers', priceMinor: 1500, origin: 'cloud', quote: 'Hem trousers $15' });
