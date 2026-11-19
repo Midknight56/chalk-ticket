@@ -15,11 +15,11 @@ small parts with PREFER_ON_DEVICE. When the device has no model, the whole note 
 sees what goes up. A second reader, a different cloud model, runs ONLY_IN_CLOUD before approval. The price list import
 runs ONLY_IN_CLOUD. The customer copy in Spanish or French runs PREFER_IN_CLOUD, or ONLY_ON_DEVICE when the shop turns
 on "Device model only". Each line shows which side read it, from the SDK's own `inferenceSource` on the web and Android
-and `modelVersion` on iPhone. Plain code checks every line: its quote must be in the note, a line twice is dropped, and
+and `modelVersion` on iPhone. If the SDK does not say which side answered, the chip says "Source not reported" and never guesses. Plain code checks every line: its quote must be in the note, a line twice is dropped, and
 each dropped line is listed with why. App Check guards every cloud call: on 18 Nov a call with no token got HTTP 401
 and a call with a token got HTTP 200. Sign in is quiet and anonymous, Cloud Firestore keeps tickets with no signal,
 and Remote Config holds the model names. Proof: 33 of 33 Firestore rules tests pass, and 29 of them fail against a
-rules file that allows everything; 471 web, 12 browser and 247 Android tests pass.
+rules file that allows everything; 787 web and shared logic, 581 Android and 12 browser tests pass.
 
 **Design:** "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?"
 It is a full shop tool. A work queue, a ticket for each garment, a note for each fitting, a review screen with each
@@ -32,10 +32,10 @@ back in 5.5 to 12.7 seconds and no errors.
 **Potential Impact:** "Does the project make a credible, specific case for solving a real problem for a real audience, and does the solution address it based on what's demonstrated?"
 A wrong cut cannot be undone. In a New Zealand Disputes Tribunal case, a shop cut 6 cm off a new kilt while hemming
 it. The tribunal found "it was the shop's responsibility to make it clear that the hem would be cut", and ordered the
-shop to pay NZ$182.50 ([[2018] NZDT 1481](https://www.justice.govt.nz/assets/ZC-v-NU-Ltd-2018-NZDT-1481-2-August-2018.pdf), 2 August 2018). Fewer hands do the work: the Associated Press reported "fewer
-than 17,000 tailors, custom sewers and dressmakers working in business establishments nationwide" in the United
-States, "a 30% decline from a decade earlier" ([Associated Press via WTOP](https://wtop.com/fashion/2026/04/tailors-and-dressmakers-retire-their-pincushions-as-us-demand-for-skilled-sewers-grows/), 6 April 2026). Chalk Ticket makes every shortening order say cut or
-turn up before approval, and pins a unit that changed since the last fitting.
+shop to pay NZ$182.50 ([[2018] NZDT 1481](https://www.justice.govt.nz/assets/ZC-v-NU-Ltd-2018-NZDT-1481-2-August-2018.pdf), 2 August 2018). Fewer hands do the work: the Associated Press, citing the U.S. Bureau of Labor
+Statistics, reported "fewer than 17,000 tailors, custom sewers and dressmakers working in business establishments
+nationwide", "a 30% decline from a decade earlier" ([Associated Press via WTOP](https://wtop.com/national/2026/04/tailors-and-dressmakers-retire-their-pincushions-as-us-demand-for-skilled-sewers-grows/), 6 April 2026). Chalk Ticket makes every shortening order say cut or
+turn up before approval, and pins a unit that changed since the last fitting. A ticket of 60 lines prints every line on 80 mm shop paper, A6, A5 and Letter.
 
 **Quality of the Idea:** "Is this a creative, non-obvious use of Firebase AI Logic, and does the team show genuine understanding of the problem space?"
 Most hybrid apps put the device first for privacy alone. Here the device is first because the note is written at the
