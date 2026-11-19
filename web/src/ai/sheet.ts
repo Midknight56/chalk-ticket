@@ -3,10 +3,15 @@
 import type { PayloadDescription, PreviewDecision } from '@kit/index';
 import type { App } from '../app/app';
 import repairTxt from '@shared/prompts/repair.txt?raw';
+import { t } from '../strings';
 
-/** Spec line 3439: a read's preview includes the repair content, since a cloud read may send it once (spec 5d). */
+/**
+ * Spec line 3439: a read's preview includes the repair content, since a cloud read may send it once (spec 5d). Its two
+ * slots show as plain words, so the person never sees braces; the real count and quotes go in only if it is sent.
+ */
 export function repairShown(feature: string): string | undefined {
-  return feature === 'c1_read' || feature === 'c4_read_whole' ? repairTxt.trimEnd() : undefined;
+  if (feature !== 'c1_read' && feature !== 'c4_read_whole') return undefined;
+  return repairTxt.trimEnd().replace('{N}', t('s17.repairCount')).replace('{LIST}', t('s17.repairList'));
 }
 
 export function createSheetAsk(app: Pick<App, 'usage' | 'consent' | 'lastPayload' | 'work'>): (d: PayloadDescription) => Promise<PreviewDecision> {
