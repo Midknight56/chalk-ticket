@@ -36,6 +36,8 @@ export interface Repo {
   deleteDraftFitting(ticketId: string, id: string): Promise<void>;
   /** Every key this store holds, for backup and delete. */
   clear(): Promise<void>;
+  /** A4 (spec 136): reads every saved record again (another tab may have saved some). Skipped while the device is full or a write failed. */
+  reload(): Promise<void>;
   subscribe(cb: () => void): () => void;
 }
 
@@ -66,16 +68,27 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
   const tell = () => { for (const s of [...subs]) s(); };
   const under = <T>(m: Map<string, Map<string, T>>, t: string) => { let x = m.get(t); if (!x) m.set(t, (x = new Map())); return x; };
 
-  for (const key of await kv.keys()) {
-    const v = await kv.get<never>(key);
-    if (v == null) continue;
-    const [kind, a, b] = key.split('/');
-    if (kind === 'shop') shop = v;
-    else if (kind === 'ticket') tickets.set(a, v);
-    else if (kind === 'fitting') under(fittings, a).set(b, v);
-    else if (kind === 'version') under(versions, a).set(b, v);
-    else if (kind === 'price') prices.set(a, v);
-    else if (kind === 'customer') customers.set(a, v);
+  async function readAll() {
+    const next = { shop: null as Shop | null, tickets: new Map<string, Ticket>(), fittings: new Map<string, Map<string, FittingRec>>(),
+      versions: new Map<string, Map<string, VersionRec>>(), prices: new Map<string, PriceRow>(), customers: new Map<string, Customer>() };
+    for (const key of await kv.keys()) {
+      const v = await kv.get<never>(key);
+      if (v == null) continue;
+      const [kind, a, b] = key.split('/');
+      if (kind === 'shop') next.shop = v;
+      else if (kind === 'ticket') next.tickets.set(a, v);
+      else if (kind === 'fitting') under(next.fittings, a).set(b, v);
+      else if (kind === 'version') under(next.versions, a).set(b, v);
+      else if (kind === 'price') next.prices.set(a, v);
+      else if (kind === 'customer') next.customers.set(a, v);
+    }
+    return next;
+  }
+  const swap = <K, V>(into: Map<K, V>, from: Map<K, V>) => { into.clear(); for (const [k, v] of from) into.set(k, v); };
+  {
+    const first = await readAll();
+    shop = first.shop; swap(tickets, first.tickets); swap(fittings, first.fittings); swap(versions, first.versions);
+    swap(prices, first.prices); swap(customers, first.customers);
   }
 
   // Spec 16.A15 "Storage quota": a full device keeps the edit in memory (a backup still holds it) and says so.
@@ -137,6 +150,15 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
       for (const v of versions.get(id)?.keys() ?? []) await kv.delete(K.version(id, v));
       await kv.delete(K.ticket(id));
       fittings.delete(id); versions.delete(id); tickets.delete(id); tell();
+    },
+    async reload() {
+      // Every save writes the store first, so it holds every edit; except while full (edits live in memory) or after a
+      // failed write. Then nothing is read back over them.
+      if (full || failed) return;
+      const n = await readAll();
+      shop = n.shop; swap(tickets, n.tickets); swap(fittings, n.fittings); swap(versions, n.versions);
+      swap(prices, n.prices); swap(customers, n.customers);
+      tell();
     },
     async clear() {
       for (const k of await kv.keys()) await kv.delete(k);
