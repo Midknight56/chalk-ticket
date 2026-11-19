@@ -309,4 +309,16 @@ struct ReadServiceTests {
     #expect(saved(app, t, f).lines.map(\.id).count == 2)
     #expect(app.read.proposals[f.id] == nil)
   }
+
+  /// 22.7 (spec 5c line 1411): "Use the cloud for this note" reads this note in the cloud, with no device call.
+  @Test func useTheCloudForThisNoteSkipsTheDevice() async {
+    let (app, fake, t, f) = rig(device: true)
+    fake.push(.answer(Self.wire([Self.waist, Self.leg]), source: .inCloud, model: "m"))
+    app.read.start(t.id, f.id, cloud: true)
+    await answerSheet(app, .send)
+    await app.read.wait(f.id)
+    #expect(fake.requests.count == 1)
+    #expect(fake.requests.first?.route.startsOnDevice == false, "the read went to the device first")
+  }
 }
+

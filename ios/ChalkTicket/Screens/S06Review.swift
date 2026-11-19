@@ -9,6 +9,7 @@ struct ReviewScreen: View {
   var ticketId: String
   var fittingId: String
   @State private var editing: LineDraft?
+  @State private var showModel = false
   @State private var showDropped = false
   @State private var noteOpen = true
   @State private var pointAt: String?
@@ -26,6 +27,30 @@ struct ReviewScreen: View {
         }
     } else {
       Notice(text: T("s4.error"), error: true).padding(Tokens.edge)
+    }
+  }
+
+  /// Spec 5c "Other failures": each read failure says its own sentence. At the phone's limit: the cloud for this note
+  /// (not in Device model only) or lines by hand. The model gone: Open, to the model screen.
+  @ViewBuilder
+  private func readError(_ key: String, _ ticket: Ticket, locked: Bool) -> some View {
+    VStack(alignment: .leading, spacing: Tokens.gap) {
+      Notice(text: T(key), error: true).accessibilityIdentifier("read-error")
+      if key == "err.deviceQuota" && !locked {
+        if app.read.cloudAllowed && app.shop?.deviceOnly != true {
+          Button(T("s6.useCloud")) { app.read.start(ticket.id, fittingId, cloud: true) }
+            .buttonStyle(StitchButtonStyle(filled: false))
+            .accessibilityIdentifier("use-cloud")
+        }
+        Button(T("s5.byHand")) { editing = LineDraft(line: nil, clause: nil) }
+          .buttonStyle(StitchButtonStyle(filled: false))
+          .accessibilityIdentifier("by-hand")
+      }
+      if key == "err.deviceMissing" {
+        Button(T("s15.open")) { showModel = true }
+          .buttonStyle(StitchButtonStyle(filled: false))
+          .accessibilityIdentifier("open-model")
+      }
     }
   }
 
@@ -59,9 +84,7 @@ struct ReviewScreen: View {
           .accessibilityIdentifier("read-progress")
         }
         if readNothing { Notice(text: T("s6.empty")) }
-        if let key = app.read.errors[fittingId] {
-          Notice(text: T(key), error: true).accessibilityIdentifier("read-error")
-        }
+        if let key = app.read.errors[fittingId] { readError(key, ticket, locked: locked) }
         ForEach(fitting.lines, id: \.id) { line in
           LineCard(line: line, pins: pins.lines[line.id] ?? [], locked: locked,
                    answer: { pin, code in answer(ticket, fitting, line, pin, code) },
@@ -122,6 +145,7 @@ struct ReviewScreen: View {
     .navigationTitle(T("s6.title"))
     .navigationBarTitleDisplayMode(.inline)
     .onAppear { if Launch.screen == "S7" && editing == nil { editing = LineDraft(line: fitting.lines.first, clause: nil) } }
+    .sheet(isPresented: $showModel) { ModelGateScreen() }
     .sheet(item: $editing) { draft in
       LineEditor(ticket: ticket, fitting: fitting, draft: draft) { line, addToNote in
         update(ticket, fitting) { f in

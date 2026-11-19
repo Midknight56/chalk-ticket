@@ -119,6 +119,11 @@ public enum ModelRead {
     case "rate_limited", "server_busy": "err.quota"
     case "offline": "s6.waitingCloud"
     case "app_check": "err.appCheck"
+    // Spec 5c "Other failures": each says its own sentence.
+    case "timeout": "err.timeout"
+    case "device_busy": "err.deviceBusy"
+    case "device_quota": "err.deviceQuota"
+    case "device_missing": "err.deviceMissing"
     default: "s6.readFailed"
     }
   }

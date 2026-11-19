@@ -40,12 +40,15 @@ extension AppModel {
     remote.set(KitConfig.cloudEnabledKey, "true")
     config.markFetched()
     let fail = Launch.value("-readFail") == "quota"
+    // A device failure kind by its raw name ("device_quota", "device_missing", "device_busy"), on device calls only.
+    let deviceFail = Launch.value("-readFail").flatMap(FailureKind.init(rawValue:))
     let slow = Launch.has("-slowRead")
     // Every copy answer changes a number, so the copy check refuses it and only the explanation fails.
     let copyFail = Launch.has("-copyFail")
     read.beforeCall = { prompt, whole in
       let side: AnswerSource = whole ? .inCloud : .onDevice
       var step: FakeBackend.Step = fail ? .http(429, "Resource exhausted") : .answer(Demo.answer(prompt, most: whole ? 24 : 2), source: side)
+      if let deviceFail, !whole { step = .fail(deviceFail) }
       if slow { step = .slow(.seconds(60), step) }
       // One step per call: the stand in keeps to the row limit, so no answer is refused and asked again.
       fake.push(step)

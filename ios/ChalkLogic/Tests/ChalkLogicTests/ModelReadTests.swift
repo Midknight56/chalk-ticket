@@ -99,7 +99,7 @@ struct ModelReadTests {
     // Spec 5c: App Check refused asks for an update.
     #expect(ModelRead.errorKey("app_check") == "err.appCheck")
     // A failed read never shows as "Nothing was read": every other kind but quota and offline says the read failed.
-    for kind in ["bad_output", "unauthenticated", "timeout", "other", "declined", ""] {
+    for kind in ["bad_output", "unauthenticated", "other", "declined", ""] {
       #expect(ModelRead.errorKey(kind) == "s6.readFailed", "\(kind)")
     }
   }
@@ -124,5 +124,17 @@ struct ModelReadTests {
     #expect(out.lines.map(\.id) == ["manual", "edited", "removed", "new"])
     #expect(out.review?.clauses.map(\.lineIds) == [["manual", "edited"], ["removed", "new"]])
     #expect(out.dropped?.map(\.quote) == ["new"])
+  }
+}
+
+/// 22.7 (spec 5c "Other failures", lines 1409 to 1414; web fail-words 4460112): each read failure says its own sentence.
+struct FailWordsTests {
+  @Test func eachFailureKindHasItsOwnWords() {
+    #expect(ModelRead.errorKey("timeout") == "err.timeout")
+    #expect(ModelRead.errorKey("device_busy") == "err.deviceBusy")
+    #expect(ModelRead.errorKey("device_quota") == "err.deviceQuota")
+    #expect(ModelRead.errorKey("device_missing") == "err.deviceMissing")
+    #expect(ModelRead.errorKey("rate_limited") == "err.quota")
+    #expect(ModelRead.errorKey("bad_output") == "s6.readFailed")
   }
 }
