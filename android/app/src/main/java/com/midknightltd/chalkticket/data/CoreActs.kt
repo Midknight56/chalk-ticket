@@ -308,7 +308,22 @@ sealed interface CopyCheck {
 private val COPY_NUMS_REGEX = Regex("""\d+(?:[.,]\d+)?""")
 private val COPY_UNITS_REGEX = Regex("""\d\s*(cm|in)(?!\p{L})""")
 
-fun checkCopy(sent: List<String>, got: List<String>): CopyCheck {
+/**
+ * R-33: the side words of a copy language, from the shared tables (rules/strings.<lang>.json "sides"), as patterns that
+ * also take the feminine form (izquierdo, izquierda; droit, droite). Keyed by the English word.
+ */
+private fun copySides(language: String): Map<String, Regex> {
+    val en = Shared.json("rules/strings.en.json")
+    val there = Shared.json("rules/strings.$language.json").getValue("sides").jsonObject
+    return listOf("left", "right").associate { k ->
+        val word = there.getValue(k).jsonPrimitive.content.lowercase()
+        val stem = if (word.length > 4 && (word.endsWith("o") || word.endsWith("a"))) word.dropLast(1) else word
+        en.getValue("side.$k").jsonPrimitive.content.lowercase() to Regex("""(?<!\p{L})""" + Regex.escape(stem) + """\p{L}*""", RegexOption.IGNORE_CASE)
+    }
+}
+
+fun checkCopy(sent: List<String>, got: List<String>, language: String? = null): CopyCheck {
+    val sides = language?.let { copySides(it) }.orEmpty()
     if (got.size != sent.size) return CopyCheck.Failed("count")
     for (i in sent.indices) {
         val g = got[i]
@@ -320,6 +335,11 @@ fun checkCopy(sent: List<String>, got: List<String>): CopyCheck {
         val have = COPY_UNITS_REGEX.findAll(g).map { it.groupValues[1] }.toMutableList()
         for (u in COPY_UNITS_REGEX.findAll(s).map { it.groupValues[1] }) {
             if (!have.remove(u)) return CopyCheck.Failed("unit")
+        }
+        // R-33: each left and right of the English sentence is in the copy, the same number of times, never swapped.
+        for ((enWord, there) in sides) {
+            val want = Regex("""(?<!\p{L})""" + Regex.escape(enWord) + """(?!\p{L})""", RegexOption.IGNORE_CASE).findAll(s).count()
+            if (there.findAll(g).count() != want) return CopyCheck.Failed("side")
         }
     }
     return CopyCheck.Ok
@@ -400,7 +420,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
         when (r) {
             is RunResult.Ok -> {
                 var answer = r.reply.value.sentences
-                var check = checkCopy(chunk, answer)
+                var check = checkCopy(chunk, answer, language)
                 if (check !is CopyCheck.Ok) {
                     val retryPrompt = KitPrompt(prompt).plus(router.retryLine.replace("{rule}", (check as CopyCheck.Failed).reason))
                     val r2 = router.obj(
@@ -410,7 +430,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                         force = r.reply.side,
                     )
                     if (r2 is RunResult.Ok) {
-                        val check2 = checkCopy(chunk, r2.reply.value.sentences)
+                        val check2 = checkCopy(chunk, r2.reply.value.sentences, language)
                         if (check2 is CopyCheck.Ok) {
                             answer = r2.reply.value.sentences
                             check = check2

@@ -81,7 +81,9 @@ class CopyResumeTest {
 
         // One answer per batch of 6, matched on its first numbered sentence; the fourth batch fails once for no signal.
         val batches = english.chunked(6)
-        fun reply(chunk: List<String>) = buildJsonObject { put("sentences", JsonArray(chunk.map { s -> JsonPrimitive("ES $s") })) }.toString()
+        // The stand in copy keeps each number and unit and writes the side in Spanish, as the copy check asks (R-33).
+        fun es(s: String) = "ES " + s.replace("left", "izquierdo").replace("right", "derecho")
+        fun reply(chunk: List<String>) = buildJsonObject { put("sentences", JsonArray(chunk.map { s -> JsonPrimitive(es(s)) })) }.toString()
         batches.forEachIndexed { b, chunk ->
             if (b == 3) w.engine.script(FakeAnswer(Features.COPY, match = "1. ${chunk[0]}\n", error = "offline", times = 1))
             w.engine.script(FakeAnswer(Features.COPY, match = "1. ${chunk[0]}\n", text = reply(chunk)))
@@ -94,7 +96,7 @@ class CopyResumeTest {
 
         val done = core.copyIn(id, "es")
         assertIs<CopyResult.Ready>(done, "the copy finishes once the signal is back")
-        assertEquals(english.map { "ES $it" }, done.sentences, "every line once, in order: none missing, none doubled")
+        assertEquals(english.map { es(it) }, done.sentences, "every line once, in order: none missing, none doubled")
         assertEquals(batches.size - 3, copyCalls() - first, "the copy resumes at the fourth batch; the three done batches are not sent again")
         assertEquals(english, core.sheetLines(id).map { it.sentence }, "the fixed sheet is still the same")
     }
