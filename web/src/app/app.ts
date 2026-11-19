@@ -201,7 +201,9 @@ export function countedDelete(usage: Usage, steps: () => Promise<void>): () => P
 /** True when the print dialog opened. A browser cannot tell whether paper came out (spec 16.A15 "Print cancel"). */
 export function printPage(a: App): boolean {
   a.usage.count('print_start');
-  try { window.print(); a.usage.count('print_end'); return true; } catch { a.usage.count('print_fail'); return false; }
+  // R-50 (spec 4179): window.print() returns the same way after a print and after a cancel, so web never counts
+  // print_end (printed); Android counts it from the print job's own outcome.
+  try { window.print(); return true; } catch { a.usage.count('print_fail'); return false; }
 }
 
 export function useApp(): App {
