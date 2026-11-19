@@ -28,7 +28,7 @@ export async function makeCopy(router: Router, sentences: string[], lang: CopyLa
   while (rest.length) {
     const chunk = rest.slice(0, device ? 1 : 6);
     const r = await router.runChecked<{ sentences: string[] }>('c7_copy', { prompt: copyPrompt(chunk, lang) }, {
-      check: (v) => { const c = checkCopy(chunk, v?.sentences ?? []); return c.ok ? { ok: true } : { ok: false, reason: c.reason }; },
+      check: (v) => { const c = checkCopy(chunk, v?.sentences ?? [], lang); return c.ok ? { ok: true } : { ok: false, reason: c.reason }; },
       // The device model answers in the copy's language (Chrome expectedOutputs); the prompt also says it for the cloud.
       opts: { outputLanguage: lang, ...(device ? { mode: 'ONLY_ON_DEVICE' as const } : { deviceAfterCloud: false }), ...(o.consentGiven ? { consentGiven: true } : {}) },
     });
