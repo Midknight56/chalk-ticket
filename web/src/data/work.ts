@@ -196,7 +196,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       const base = repo.fittings(tk.id).filter((x) => x.status === 'confirmed').pop();
       const f: FittingRec = {
         schemaVersion: 1, id: id(), seq: repo.fittings(tk.id).length + 1, ...(base ? { basedOn: base.id } : {}), noteText: '', readBy: 'none', status: 'draft', lines: [],
-        remarks: [], dropped: [], removedKeys: [], asymOk: [], secondReader: { status: shop().secondReader ? 'waiting' : 'off', diffs: [] },
+        remarks: [], dropped: [], removedKeys: [], asymOk: [], secondReader: { status: shop().secondReader && !shop().deviceOnly ? 'waiting' : 'off', diffs: [] }, // T-37: off with Device model only
         review: { noteDigest: '', clauses: [] }, createdOn: 'web', createdAt: stamp(), updatedAt: stamp(),
       };
       return work.setNote(tk, f, raw);
