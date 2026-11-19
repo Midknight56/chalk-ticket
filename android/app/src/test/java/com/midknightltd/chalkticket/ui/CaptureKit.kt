@@ -101,7 +101,19 @@ object CaptureKit {
             }
         }
         out += a11yProblems(rule, density)
+        out += slotProblems(rule)
         return out.distinct()
+    }
+
+    /** Kit bc8c337: every text, content description and field value on the screen holds no unfilled "{name}" slot. */
+    fun slotProblems(rule: ComposeContentTestRule): List<String> {
+        fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+        val texts = all(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()).flatMap {
+            (it.config.getOrNull(SemanticsProperties.Text)?.map { t -> t.text } ?: emptyList()) +
+                (it.config.getOrNull(SemanticsProperties.ContentDescription) ?: emptyList()) +
+                listOfNotNull(it.config.getOrNull(SemanticsProperties.EditableText)?.text)
+        }
+        return com.midknightltd.hybridkit.a11y.UnfilledSlots.faults(texts, "screen")
     }
 
     /**
