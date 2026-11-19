@@ -77,7 +77,9 @@ abstract class HappyJourney : PathKit() {
         val p = w.core.sheet.value!!.payload
         val appText = S("s17.appText", "n" to p.textBytes + w.core.repairShown(p.feature)!!.toByteArray().size)
         rule.onAllNodesWithText(appText, useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty(), "the bytes count the repair: $appText") }
-        btn("s17.send")
+        // Spec C 1255: the device model is ready, so the cloud only takes a part the device cannot read.
+        assertTrue(hasText(S("s17.introFallback")), "the read sheet says the cloud is a fallback")
+        btn("s17.sendIfNeeded")
         waitFor("the review screen with 3 lines") { has("screen:S6") && tagsStarting("line:").size >= 3 }
         val ticketId = w.core.workspace.value.tickets.keys.single()
         val fit = w.core.workspace.value.fittings[ticketId]!!.single()
@@ -119,7 +121,7 @@ abstract class HappyJourney : PathKit() {
         repeat(2) {
             waitFor("a What goes up sheet (${asked.size + 1} of 2)") { has("screen:S17sheet") }
             asked += w.core.sheet.value!!.payload.feature
-            btn("s17.send")
+            sendSheet()
         }
         assertEquals(listOf("second_read", "read_note"), asked, "the sheets asked for the second reader, then the new read")
         waitFor("fitting 2 read") { has("screen:S6") && w.core.workspace.value.fittings[ticketId]!!.any { it.seq == 2 && it.lines.isNotEmpty() } }
