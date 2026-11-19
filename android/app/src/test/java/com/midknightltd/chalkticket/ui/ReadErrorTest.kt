@@ -16,8 +16,9 @@ class ReadErrorTest {
         assertEquals(S("s6.waitingCloud"), failureText(FailureKind.OFFLINE))
     }
 
+    // A timeout says its own sentence now (spec 5c, FailWordsTest).
     @Test fun anyOtherErrorSaysTheReadFailed() {
-        for (k in listOf(FailureKind.BAD_OUTPUT, FailureKind.FORBIDDEN, FailureKind.TIMEOUT, FailureKind.OTHER, null)) {
+        for (k in listOf(FailureKind.BAD_OUTPUT, FailureKind.FORBIDDEN, FailureKind.OTHER, null)) {
             assertEquals("This note could not be read. Try again, or add lines by hand.", failureText(k), "$k")
         }
     }
