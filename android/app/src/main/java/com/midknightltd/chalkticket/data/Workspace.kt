@@ -51,9 +51,9 @@ interface DeviceStore {
     /** Keeps a copy of this device's workspace as a file (archive/), for "Open it" on another account's shop. */
     fun archive(name: String, text: String)
     fun clear()
-    /** A file kept by [archive], or null when there is none. */
-    fun readArchive(name: String): String?
-    fun removeArchive(name: String)
+    /** A file kept by [archive], or null when there is none. A store that keeps no files reads none. */
+    fun readArchive(name: String): String? = null
+    fun removeArchive(name: String): Unit = error("not removed: this store keeps no files")
 }
 
 class FileStore(private val dir: File) : DeviceStore {
@@ -106,8 +106,6 @@ class ReadOnlyStore(private val real: DeviceStore) : DeviceStore {
     override fun saveCustomers(c: CustomerBook) = error("not saved: the saved work could not be read")
     override fun archive(name: String, text: String) = error("not saved: the saved work could not be read")
     override fun clear() = error("not cleared: the saved work could not be read")
-    override fun readArchive(name: String): String? = real.readArchive(name)
-    override fun removeArchive(name: String) = error("not removed: the saved work could not be read")
 }
 
 /** For tests and captures: keeps everything in memory. */
