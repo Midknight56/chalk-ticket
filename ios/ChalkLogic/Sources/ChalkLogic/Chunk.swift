@@ -7,6 +7,8 @@ public struct TextSpan: Equatable, Sendable {
   public var text: String
   public var start: Int
   public var end: Int
+  /// Cut at the 280 character limit with no comma or space to cut at: the reader shows it for manual review (R-40).
+  public var manualReview: Bool? = nil
 
   public init(text: String, start: Int, end: Int) {
     self.text = text
@@ -70,6 +72,7 @@ public struct Chunker: Sendable {
     let max = rules.limits.clauseMaxChars
     var out: [TextSpan] = []
     var start = s.start
+    var forced = false
     while s.end - start > max {
       var cut = -1
       var i = start + max - 1
@@ -78,11 +81,20 @@ public struct Chunker: Sendable {
         if c == 44 || c == 32 { cut = i; break }
         i -= 1
       }
-      let at = cut > start ? cut + 1 : start + max
-      if let piece = Self.trimSpan(note, start, at) { out.append(piece) }
+      var at = cut > start ? cut + 1 : start + max
+      // Never between the two UTF-16 units of one character (an emoji): step back one unit (R-40).
+      if cut <= start, UTF16.isLeadSurrogate(note.character(at: at - 1)), at < note.length, UTF16.isTrailSurrogate(note.character(at: at)) { at -= 1 }
+      if var piece = Self.trimSpan(note, start, at) {
+        if cut <= start { piece.manualReview = true }
+        out.append(piece)
+      }
+      if cut <= start { forced = true }
       start = at
     }
-    if let rest = Self.trimSpan(note, start, s.end) { out.append(rest) }
+    if var rest = Self.trimSpan(note, start, s.end) {
+      if forced { rest.manualReview = true }
+      out.append(rest)
+    }
     return out
   }
 

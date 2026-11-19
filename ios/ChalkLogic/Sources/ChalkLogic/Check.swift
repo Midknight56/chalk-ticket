@@ -86,7 +86,8 @@ public struct Checker: Sendable {
   static let edges = try! NSRegularExpression(pattern: "^[\\s.,;:!?]+|[\\s.,;:!?]+$")
 
   public static func normQuote(_ q: String) -> String {
-    let t = normWithMap(q).text
+    // The note is NFC (normalizeNote); a model may answer with combining accents (NFD), so the quote is NFC too (R-26).
+    let t = normWithMap(q.precomposedStringWithCanonicalMapping).text
     return edges.stringByReplacingMatches(in: t, range: NSRange(location: 0, length: (t as NSString).length), withTemplate: "")
   }
 
