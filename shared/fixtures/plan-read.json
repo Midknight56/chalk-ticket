@@ -1,0 +1,477 @@
+{
+ "about": "T-22 (spec C 5c, planRead): every row of the read plan. gate: the model gate state; cloud: remote config cloud_enabled and not Device model only; online: the signal check; preview: the What goes up answer (none = no sheet: the cloud is off, or this note already has a consent receipt). Read by web shared/logic/planRead.test.ts and Android logic/PlanReadTest.kt.",
+ "cases": [
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": true,
+   "preview": "send",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "PREFER_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": true,
+   "preview": "not_now",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "ONLY_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": true,
+   "preview": "device_only",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "ONLY_ON_DEVICE",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "PREFER_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": false,
+   "preview": "send",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "PREFER_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": false,
+   "preview": "not_now",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "ONLY_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": false,
+   "preview": "device_only",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "ONLY_ON_DEVICE",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": true,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "PREFER_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": false,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "ONLY_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "ready",
+   "cloud": false,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "call",
+    "shape": "small",
+    "mode": "ONLY_ON_DEVICE",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": true,
+   "preview": "send",
+   "expect": {
+    "kind": "call",
+    "shape": "whole",
+    "mode": "ONLY_IN_CLOUD",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": true,
+   "preview": "not_now",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": true,
+   "preview": "device_only",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "call",
+    "shape": "whole",
+    "mode": "ONLY_IN_CLOUD",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": false,
+   "preview": "send",
+   "expect": {
+    "kind": "queue",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": false,
+   "preview": "not_now",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": false,
+   "preview": "device_only",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": true,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "queue",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": false,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "can_download",
+   "cloud": false,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": true,
+   "preview": "send",
+   "expect": {
+    "kind": "call",
+    "shape": "whole",
+    "mode": "ONLY_IN_CLOUD",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": true,
+   "preview": "not_now",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": true,
+   "preview": "device_only",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "call",
+    "shape": "whole",
+    "mode": "ONLY_IN_CLOUD",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": false,
+   "preview": "send",
+   "expect": {
+    "kind": "queue",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": false,
+   "preview": "not_now",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": false,
+   "preview": "device_only",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": true,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "queue",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": false,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "downloading",
+   "cloud": false,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": true,
+   "preview": "send",
+   "expect": {
+    "kind": "call",
+    "shape": "whole",
+    "mode": "ONLY_IN_CLOUD",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": true,
+   "preview": "not_now",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": true,
+   "preview": "device_only",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "call",
+    "shape": "whole",
+    "mode": "ONLY_IN_CLOUD",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": false,
+   "preview": "send",
+   "expect": {
+    "kind": "queue",
+    "setDeviceOnly": false,
+    "storeConsent": true
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": false,
+   "preview": "not_now",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": false,
+   "preview": "device_only",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": true,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": true,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "queue",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": false,
+   "online": true,
+   "preview": "none",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  },
+  {
+   "gate": "missing",
+   "cloud": false,
+   "online": false,
+   "preview": "none",
+   "expect": {
+    "kind": "hand",
+    "setDeviceOnly": false,
+    "storeConsent": false
+   }
+  }
+ ]
+}
