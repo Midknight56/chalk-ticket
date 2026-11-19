@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+/* The job ticket (spec C S10). One page for web, Android and iPhone. No script: the iPhone print formatter cannot run one.
+   The page follows the printer's paper: A6, A5, Letter or an 80 mm roll. Black on white, clear at arm's length. */
+@page { margin: 5mm; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #FFFFFF; color: #000000; }
+body { font: 11pt/1.3 Georgia, "Times New Roman", serif; padding: 4mm; }
+.mono { font-family: "Courier New", Courier, monospace; }
+.number { font-size: 40pt; line-height: 1; font-weight: 700; margin: 0 0 2mm; letter-spacing: 0.02em; }
+.garment { font-size: 13pt; font-weight: 700; margin: 0; }
+.due { margin: 1mm 0 0; }
+.customer { margin: 1mm 0 0; }
+table { width: 100%; border-collapse: collapse; margin: 3mm 0; }
+th { text-align: left; font-size: 9pt; font-weight: 700; border-bottom: 0.4mm solid #000000; padding: 1mm 1mm 1mm 0; }
+td { vertical-align: top; padding: 1.2mm 1mm 1.2mm 0; border-bottom: 0.2mm solid #000000; }
+td.part { font-weight: 700; }
+td.amt { font-family: "Courier New", Courier, monospace; }
+.cut { display: inline-block; background: #000000; color: #FFFFFF; font-weight: 700; padding: 0.4mm 1.5mm; }
+.turn { font-weight: 700; }
+h2 { font-size: 10pt; margin: 3mm 0 1mm; }
+ul { margin: 0; padding-left: 5mm; }
+.foot p { margin: 0.6mm 0; font-size: 9pt; }
+.foot .id { font-size: 7pt; overflow-wrap: anywhere; }
+.total { font-size: 13pt; font-weight: 700; margin: 2mm 0; }
+.warn { font-weight: 700; border: 0.4mm solid #000000; padding: 1mm; }
+@media (max-width: 90mm) { body { font-size: 10pt; padding: 1mm; } .number { font-size: 32pt; } }
+</style>
+</head>
+<body>
+<p class="number mono">{{number}}</p>
+<p class="garment">{{garment}}{{#label}} · {{label}}{{/label}}{{#rush}} · {{rush}}{{/rush}}</p>
+<p class="due">{{dueLabel}}: <strong>{{due}}</strong></p>
+{{#customer}}<p class="customer">{{customer}}</p>
+{{/customer}}<table>
+<thead><tr><th>{{colPart}}</th><th>{{colRight}}</th><th>{{colLeft}}</th><th></th></tr></thead>
+<tbody>
+{{#rows}}<tr><td class="part">{{part}}</td>{{#both}}<td class="amt" colspan="2">{{both}}</td>{{/both}}{{^both}}<td class="amt">{{right}}</td><td class="amt">{{left}}</td>{{/both}}<td>{{#cut}}<span class="cut">{{cut}}</span>{{/cut}}{{#turn}}<span class="turn">{{turn}}</span>{{/turn}}</td></tr>
+{{/rows}}</tbody>
+</table>
+{{#notesTitle}}<h2>{{notesTitle}}</h2>
+<ul>
+{{#notes}}<li>{{.}}</li>
+{{/notes}}</ul>
+{{/notesTitle}}<p class="total">{{total}}</p>
+<div class="foot">
+<p class="mono">{{version}}</p>
+<p class="mono id">{{versionId}}</p>
+<p>{{approved}}</p>
+{{#agreement}}<p>{{agreement}}</p>
+{{/agreement}}<p>{{secondReader}}</p>
+<p>{{lastChecked}}</p>
+{{#offline}}<p class="warn">{{offline}}</p>
+{{/offline}}{{#offlineApproval}}<p class="warn">{{offlineApproval}}</p>
+{{/offlineApproval}}</div>
+</body>
+</html>

@@ -26,7 +26,7 @@ object TicketPaper {
     private const val W = 298
     private const val H = 420
 
-    fun pdf(context: Context, core: Core, t: Ticket, v: Version): File? = runCatching {
+    fun pdf(context: Context, core: Core, t: Ticket, v: Version, includeName: Boolean = false): File? = runCatching {
         val doc = PdfDocument()
         val ink = Paint().apply { isAntiAlias = true; color = android.graphics.Color.BLACK }
         val big = Paint(ink).apply { textSize = 40f; typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) }
@@ -69,7 +69,7 @@ object TicketPaper {
         if (v.customerAgreedAt == null) line(S("s10.noAgreement"), body)
         line(S("s10.approvedAt", "time" to timeText(v.approvedAt)), body)
         line("${S("s4.total")} ${money(core, v.totalMinor)}", bold)
-        if (core.shop?.printName == true) core.customerOf(t)?.let { line(it.name, body) }
+        if (includeName) core.customerOf(t)?.let { line(it.name, body) } // 16.A4: only after the switch in this step
         doc.finishPage(page)
         val dir = File(context.cacheDir, "tickets").apply { mkdirs() }
         val f = File(dir, "ticket-${v.ticketSnapshot.number}-v${v.n}.pdf")
@@ -94,8 +94,8 @@ object TicketPaper {
         return out
     }
 
-    fun share(context: Context, core: Core, t: Ticket, v: Version): Boolean {
-        val f = pdf(context, core, t, v) ?: return false
+    fun share(context: Context, core: Core, t: Ticket, v: Version, includeName: Boolean = false): Boolean {
+        val f = pdf(context, core, t, v, includeName) ?: return false
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
         val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(send, S("common.share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -103,18 +103,18 @@ object TicketPaper {
     }
 
     /** Print, counted (4h): start, then end when the print system has the job, or fail. */
-    fun print(context: Context, core: Core, t: Ticket, v: Version): Boolean {
+    fun print(context: Context, core: Core, t: Ticket, v: Version, includeName: Boolean = false): Boolean {
         core.usage.count("print_start")
-        val ok = runCatching { sendToPrinter(context, core, t, v) }.getOrDefault(false)
+        val ok = runCatching { sendToPrinter(context, core, t, v, includeName) }.getOrDefault(false)
         if (ok) core.usage.count("print_end") else core.usage.count("print_fail")
         return ok
     }
 
     /** The step that hands the page to the print system. Tests swap it: the test stand-in for Android cannot draw a PDF. */
-    internal var sendToPrinter: (Context, Core, Ticket, Version) -> Boolean = ::printRaw
+    internal var sendToPrinter: (Context, Core, Ticket, Version, Boolean) -> Boolean = ::printRaw
 
-    private fun printRaw(context: Context, core: Core, t: Ticket, v: Version): Boolean {
-        val f = pdf(context, core, t, v) ?: return false
+    private fun printRaw(context: Context, core: Core, t: Ticket, v: Version, includeName: Boolean): Boolean {
+        val f = pdf(context, core, t, v, includeName) ?: return false
         val pm = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return false
         pm.print("${S("app.name")} ${v.ticketSnapshot.number}", object : PrintDocumentAdapter() {
             override fun onLayout(old: PrintAttributes?, new: PrintAttributes?, cancel: CancellationSignal?, cb: LayoutResultCallback, extras: Bundle?) {

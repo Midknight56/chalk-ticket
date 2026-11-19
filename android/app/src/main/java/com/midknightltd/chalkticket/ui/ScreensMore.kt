@@ -410,7 +410,6 @@ fun SettingsScreen(core: Core, nav: Nav) {
         newCurrency?.let { c -> AskDialog(S("s13.newCurrency", "currency" to c), { newCurrency = null; core.updateShop { it.copy(currency = c) } }, { newCurrency = null }) }
         PercentField(S("s15.tax"), shop.taxPct, 30.0) { p -> core.updateShop { it.copy(taxPct = p) } }
         PercentField(S("s15.rushPct"), shop.rushPct, 100.0) { p -> core.updateShop { it.copy(rushPct = p) } }
-        SwitchRow(S("s15.printName"), shop.printName, { on -> core.updateShop { it.copy(printName = on) } })
         HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
         SectionTitle(S("s15.models"))
         NavRow(barState(core, nav).model, { nav.go(Route.Gate) }, value = S("s15.open"))
@@ -606,7 +605,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
 // ---- S18. Customer copy ----
 
 /** The text the copy shares: the fixed words and the due date in the copy's language, then the sentences. */
-internal fun copyShareText(core: Core, id: String, lang: String, result: CopyResult? = null): String = buildString {
+internal fun copyShareText(core: Core, id: String, lang: String, result: CopyResult? = null, includeName: Boolean = false): String = buildString {
     val w = core.workspace.value
     val t = w.tickets[id] ?: return@buildString
     val d = CopyDict.of(lang)
@@ -618,6 +617,8 @@ internal fun copyShareText(core: Core, id: String, lang: String, result: CopyRes
     }
     appendLine("${d.fixed["number"] ?: ""} ${t.number}")
     appendLine("${d.fixed["ready"] ?: ""} ${d.date(t.dueDate)}")
+    // 16.A4: the name only after "Include customer name" in this share step.
+    if (includeName) core.customerOf(t)?.let { appendLine(it.name) }
     if (!approved) d.fixed["notApproved"]?.let { appendLine(it) }
     if (lang != "en" && result is CopyResult.Ready) result.sentences.forEach { appendLine(it) }
     else core.sheetLines(id).forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
@@ -634,6 +635,9 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
     var lang by rememberSaveable { mutableStateOf("en") }
     var result by remember { mutableStateOf<CopyResult?>(null) }
     var loading by remember { mutableStateOf(false) }
+    // 16.A4: off each time the copy opens; shown only when the ticket has a customer.
+    var includeName by remember(id) { mutableStateOf(false) }
+    val customer = core.customerOf(t)
     val english = core.sheetLines(id)
     // The tailor's choice for a shortened line, as web's copy.ts: "cut" or "turned up", nothing before a choice.
     fun cutWarning(key: String): String? = when (t.cutChoices.firstOrNull { it.key == key }?.choice) {
@@ -650,7 +654,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             loading = false
         }
     }
-    fun pageText(): String = copyShareText(core, id, lang, result)
+    fun pageText(): String = copyShareText(core, id, lang, result, includeName)
     // Design batch: a plain receipt with one main action, Share, full width at the bottom (spec S18 controls
     // "Print", "Share"; Print stays as a plain button under the receipt).
     Screen(S("s18.title"), barState(core, nav), onBack = { nav.back() }, tag = "S18",
@@ -671,6 +675,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             }.padding(bottom = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.tight)) {
                 Text(d.fixed["title"] ?: "", style = Type.heading)
                 Text(S("s18.head", "number" to (d.fixed["number"] ?: ""), "ticket" to t.number, "ready" to (d.fixed["ready"] ?: ""), "due" to d.date(t.dueDate)), style = Type.body)
+                if (includeName) customer?.let { Text(it.name, style = Type.body) }
             }
             if (!approved) Text(d.fixed["notApproved"] ?: "", style = Type.label.copy(color = Tokens.pinRed))
             // Spec 16.A6: the fixed instructions are a code built table in the chosen language; a model explanation
@@ -691,6 +696,7 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                 r == CopyResult.Failed -> Text(S("s18.failed"), style = Type.small.copy(color = Tokens.pinRed))
             }
         }
+        if (customer != null) SwitchRow(S("s10.includeName"), includeName, { includeName = it })
         PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.fillMaxWidth())
         scope.hashCode()
     }

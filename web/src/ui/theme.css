@@ -156,7 +156,11 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 @media (prefers-reduced-motion: no-preference) { .slide-in { animation: slide 150ms ease-out; } }
 @keyframes slide { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
+/* C12: the job ticket prints from its own shared page (ticket.html), held in this box; on screen it is never shown. */
+.ticket-print { display: none; }
 @media print {
+  body.printing-ticket .page > :not(.ticket-print) { display: none !important; }
+  body.printing-ticket .ticket-print { display: block !important; }
   .nav, .top, .no-print { display: none !important; }
   body { background: #FFFFFF; color: #000000; }
   .page { padding: 0; }

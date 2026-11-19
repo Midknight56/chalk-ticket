@@ -80,7 +80,7 @@ class CountsScreensTest {
         assertCounted(w, "print_fail")
         val real = TicketPaper.sendToPrinter
         try {
-            TicketPaper.sendToPrinter = { _, _, _, _ -> true } // the print system took the job
+            TicketPaper.sendToPrinter = { _, _, _, _, _ -> true } // the print system took the job
             assertTrue(TicketPaper.print(activity, w.core, t, v))
         } finally {
             TicketPaper.sendToPrinter = real

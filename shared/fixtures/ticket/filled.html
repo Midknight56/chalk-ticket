@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chalk Ticket 1042</title>
+<style>
+/* The job ticket (spec C S10). One page for web, Android and iPhone. No script: the iPhone print formatter cannot run one.
+   The page follows the printer's paper: A6, A5, Letter or an 80 mm roll. Black on white, clear at arm's length. */
+@page { margin: 5mm; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #FFFFFF; color: #000000; }
+body { font: 11pt/1.3 Georgia, "Times New Roman", serif; padding: 4mm; }
+.mono { font-family: "Courier New", Courier, monospace; }
+.number { font-size: 40pt; line-height: 1; font-weight: 700; margin: 0 0 2mm; letter-spacing: 0.02em; }
+.garment { font-size: 13pt; font-weight: 700; margin: 0; }
+.due { margin: 1mm 0 0; }
+.customer { margin: 1mm 0 0; }
+table { width: 100%; border-collapse: collapse; margin: 3mm 0; }
+th { text-align: left; font-size: 9pt; font-weight: 700; border-bottom: 0.4mm solid #000000; padding: 1mm 1mm 1mm 0; }
+td { vertical-align: top; padding: 1.2mm 1mm 1.2mm 0; border-bottom: 0.2mm solid #000000; }
+td.part { font-weight: 700; }
+td.amt { font-family: "Courier New", Courier, monospace; }
+.cut { display: inline-block; background: #000000; color: #FFFFFF; font-weight: 700; padding: 0.4mm 1.5mm; }
+.turn { font-weight: 700; }
+h2 { font-size: 10pt; margin: 3mm 0 1mm; }
+ul { margin: 0; padding-left: 5mm; }
+.foot p { margin: 0.6mm 0; font-size: 9pt; }
+.foot .id { font-size: 7pt; overflow-wrap: anywhere; }
+.total { font-size: 13pt; font-weight: 700; margin: 2mm 0; }
+.warn { font-weight: 700; border: 0.4mm solid #000000; padding: 1mm; }
+@media (max-width: 90mm) { body { font-size: 10pt; padding: 1mm; } .number { font-size: 32pt; } }
+</style>
+</head>
+<body>
+<p class="number mono">1042</p>
+<p class="garment">Trousers · Navy &lt;suit&gt; &amp; co · Rush</p>
+<p class="due">Due: <strong>Fri 21 Nov</strong></p>
+<p class="customer">Ada Lovelace</p>
+<table>
+<thead><tr><th>Part</th><th>Right</th><th>Left</th><th></th></tr></thead>
+<tbody>
+<tr><td class="part">Leg hem</td><td class="amt">Shorten 2.5 cm</td><td class="amt"></td><td><span class="cut">CUT</span></td></tr>
+<tr><td class="part"></td><td class="amt"></td><td class="amt">Shorten 3 cm</td><td><span class="turn">DO NOT CUT. TURN UP.</span></td></tr>
+<tr><td class="part">Waist</td><td class="amt" colspan="2">Take in 2 cm</td><td></td></tr>
+</tbody>
+</table>
+<h2>Notes</h2>
+<ul>
+<li>Keep the original hem.</li>
+<li>Rush for Friday.</li>
+</ul>
+<p class="total">Total: $45.00</p>
+<div class="foot">
+<p class="mono">v2 · 3F9A</p>
+<p class="mono id">01JD0000000000000000000042</p>
+<p>Approved Wed 19 Nov, 10:30 AM</p>
+<p>Customer agreement not recorded.</p>
+<p>Second reader: agrees</p>
+<p>Last checked on this device: Wed 19 Nov, 10:31 AM</p>
+<p class="warn">Other devices may have changes. Check the current ticket before cutting.</p>
+</div>
+</body>
+</html>
