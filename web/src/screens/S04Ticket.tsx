@@ -104,7 +104,7 @@ export function S04Ticket({ id }: { id: string }) {
             <button type="button" class="btn" onClick={() => a.go(`/t/${id}/choose`)}>{t('s20.title')}</button></div>
         )}
         {tk.stale && (
-          <div class="band" role="alert"><span>{t('pin.R13')}</span>
+          <div class="band" role="alert"><span>{a.work.detailsChanged(tk) ? t('s4.detailsChanged') : t('pin.R13')}</span>
             <button type="button" class="btn" onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button></div>
         )}
         <div class="board">

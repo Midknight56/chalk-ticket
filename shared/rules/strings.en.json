@@ -129,6 +129,7 @@
   "s4.cancelAsk": "Cancel ticket {number}?",
   "s4.versionCurrent": "v{n} current",
   "s4.versionOld": "v{n} out of date",
+  "s4.detailsChanged": "The ticket details changed after approval. Approve again.",
   "s4.fittingRow": "Fitting {n}",
   "s4.lineCount": "{n} {n|line|lines}",
   "s4.pinCount": "{n} {n|pin|pins}",

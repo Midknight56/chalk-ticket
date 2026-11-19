@@ -530,8 +530,24 @@ class Core(env0: Env) {
 
     fun updateTicket(id: String, change: (Ticket) -> Ticket): Boolean {
         val old = ws.value.tickets[id] ?: return false
-        val next = change(old).copy(updatedAt = now())
+        val next = afterDetails(old, change(old)).copy(updatedAt = now())
         return save({ it.copy(tickets = it.tickets + (id to next)) }, "ticket/$id")
+    }
+
+    /** The approved version's snapshot no longer matches the ticket's number, garment, label, due date or rush. */
+    fun detailsChanged(t: Ticket): Boolean {
+        val v = t.currentVersionId?.let { vid -> ws.value.versionsOf(t.id).firstOrNull { it.id == vid } } ?: return false
+        val s = v.ticketSnapshot
+        return s.number != t.number || s.garment != t.garment || s.label != t.label || s.dueDate != t.dueDate || s.rush != t.rush
+    }
+
+    /**
+     * R-10 (16.A17), as web work.afterDetails: details changed after approval. The version keeps its snapshot; an
+     * approved ticket or one in work goes out of date and back to fitted, so the current work needs a new approval.
+     */
+    private fun afterDetails(old: Ticket, next: Ticket): Ticket {
+        if (next.stale || (old.state != "approved" && old.state != "in_work") || !detailsChanged(next)) return next
+        return next.copy(stale = true, state = "fitted")
     }
 
     fun customerOf(t: Ticket): Customer? = t.customerRef?.let { book.value.customers[it] }
