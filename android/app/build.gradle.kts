@@ -83,6 +83,9 @@ android {
         getByName("main").assets.srcDir(sharedAssets.get().asFile)
         // The emulator batch proof (androidTestDebug GoldenProofFakeTest) reads the golden notes and model answers.
         getByName("androidTestDebug").assets.srcDir("${rootDir}/../shared/fixtures")
+        // E-A1 and E-A2: one set of journeys (src/pathTest) for Robolectric on the PC and for the emulator.
+        getByName("test").kotlin.srcDir("src/pathTest/java")
+        getByName("androidTest").kotlin.srcDir("src/pathTest/java")
     }
 
     testOptions {
@@ -151,6 +154,7 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.21")
 }
 
 // Batch proof build (-Pproof only): kit proof.gradle.
