@@ -152,6 +152,8 @@ final class LinkFlow {
       return
     }
     handle = nil
+    // The adopted shop is the signed in user's own: no other owner's work to keep aside.
+    if let uid = await app.account?.signIn() { app.defaults.set(uid, forKey: AppModel.ownerKey) }
     app.signedIn = true
     app.usage.count("link_end")
     view = .done

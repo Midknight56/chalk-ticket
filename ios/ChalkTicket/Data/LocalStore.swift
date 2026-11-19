@@ -116,6 +116,13 @@ final class LocalStore {
     records = [:]
   }
 
+  /// Puts back a whole saved set of records (another owner's workspace, R-23). Nothing is marked unsynced.
+  func replaceAll(_ next: [String: JSONValue]) throws {
+    loadError = nil
+    try write(next)
+    records = next
+  }
+
   private func write(_ next: [String: JSONValue]) throws {
     do {
       try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
