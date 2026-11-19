@@ -446,7 +446,9 @@ fun SettingsScreen(core: Core, nav: Nav) {
         SectionTitle(S("s15.data"))
         NavRow(S("s15.customers"), { nav.go(Route.Customers) })
         SwitchRow(S("s15.backupCustomers"), includeCustomers, { includeCustomers = it })
-        NavRow(S("s15.backup"), { save.launch("chalk-ticket-backup.json") })
+        // 16.A7: a file with customers says so, and is saved only after a yes.
+        if (includeCustomers) Text(S("s15.backupCustomersWarn"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("backup-customers-warn"))
+        NavRow(S("s15.backup"), { if (includeCustomers) ask = "backupCustomers" else save.launch("chalk-ticket-backup.json") })
         NavRow(S("s15.openBackup"), { open.launch(arrayOf("application/json")) })
         backupText?.let { text ->
             val p = core.previewBackup(text)
@@ -466,6 +468,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
     }
     when (ask) {
         "signOut" -> AskDialog(S("s15.signOutAsk"), { ask = null; scope.launch { core.env.account.signOut() } }, { ask = null }, yes = S("s15.keepAndSignOut"), no = S("s15.stay"))
+        "backupCustomers" -> AskDialog(S("s15.backupCustomersWarn"), { ask = null; save.launch("chalk-ticket-backup.json") }, { ask = null })
         "clear" -> AskDialog(if (w.unsynced.isNotEmpty()) S("s15.clearAsk") else S("s15.clear") + "?", { ask = null; core.clearDevice(); nav.reset(Route.Tour) }, { ask = null })
         "delete1" -> AskDialog(S("s15.deleteAsk1"), { ask = "delete2" }, { ask = null })
         "delete2" -> androidx.compose.material3.AlertDialog(
