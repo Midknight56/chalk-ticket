@@ -80,7 +80,6 @@ export function S15Settings() {
           </label>
           <label class="field">{t('s15.tax')}<input inputMode="decimal" defaultValue={String(shop.taxPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 30); if (n !== null) void set({ taxPct: n }); }} /></label>
           <label class="field">{t('s15.rushPct')}<input inputMode="decimal" defaultValue={String(shop.rushPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 100); if (n !== null) void set({ rushPct: n }); }} /></label>
-          <Switch label={t('s15.printName')} checked={shop.printName} onChange={(v) => set({ printName: v })} />
         </section>
         <section class="card">
           <h2>{t('s15.models')}</h2>
