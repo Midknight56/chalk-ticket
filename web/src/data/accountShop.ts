@@ -4,6 +4,7 @@
 // tickets" (a count first; then only ticket ids the account does not have are added, and a ticket on both sides keeps
 // every fitting and version by id, as 16.A9). Signing in to the other account leaves the guest sign in for good, so
 // nothing switches until the person picks, and a cancel at the count changes nothing.
+import { noteBad } from './badRecords';
 import { signal } from '@preact/signals';
 import type { Repo } from './repo';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from './types';
@@ -78,18 +79,19 @@ export async function addMissing(repo: Repo, search: string, read: AccountReader
 
 /** Adds the tree's records the device does not have; a ticket summary in both takes the account's copy. */
 async function addTree(repo: Repo, tree: ShopTree) {
-  const keep = async (f: () => Promise<void>) => { try { await f(); } catch { /* a record the store refuses stays out */ } };
-  if (tree.shop) await keep(() => repo.saveShop(tree.shop!));
+  // C9 (spec C 3655): a record the store refuses for its schema stays out and is listed for "Cannot open this record".
+  const keep = async (path: string, value: unknown, f: () => Promise<void>) => { try { await f(); } catch (e) { noteBad(path, value, e); } };
+  if (tree.shop) await keep('shop', tree.shop, () => repo.saveShop(tree.shop!));
   for (const t of tree.tickets) {
-    await keep(() => repo.saveTicket(t));
+    await keep(`ticket/${t.id}`, t, () => repo.saveTicket(t));
     if (!repo.ticket(t.id)) continue;
     const haveF = new Set(repo.fittings(t.id).map((f) => f.id));
-    for (const f of tree.fittings[t.id] ?? []) if (!haveF.has(f.id)) await keep(() => repo.saveFitting(t.id, f));
+    for (const f of tree.fittings[t.id] ?? []) if (!haveF.has(f.id)) await keep(`fitting/${t.id}/${f.id}`, f, () => repo.saveFitting(t.id, f));
     const haveV = new Set(repo.versions(t.id).map((v) => v.id));
-    for (const v of tree.versions[t.id] ?? []) if (!haveV.has(v.id)) await keep(() => repo.addVersion(t.id, v));
+    for (const v of tree.versions[t.id] ?? []) if (!haveV.has(v.id)) await keep(`version/${t.id}/${v.id}`, v, () => repo.addVersion(t.id, v));
   }
   const haveP = new Set(repo.priceRows().map((p) => p.id));
-  for (const p of tree.priceRows) if (!haveP.has(p.id)) await keep(() => repo.savePriceRow(p));
+  for (const p of tree.priceRows) if (!haveP.has(p.id)) await keep(`price/${p.id}`, p, () => repo.savePriceRow(p));
 }
 
 export function createLinkFlow(d: LinkDeps) {

@@ -1,4 +1,5 @@
 // Picks the screen for the route. No shop yet means the first run (S1).
+import { BadRecords } from '../screens/BadRecords';
 import { t } from '../strings';
 import { useApp, match } from './app';
 import { Nav } from '../ui/Nav';
@@ -50,6 +51,7 @@ const ROUTES: [string, Screen][] = [
   ['/customers', S19Customers],
   ['/model', S00ModelGate],
   ['/more', More],
+  ['/bad-records', BadRecords],
 ];
 
 export function Root() {

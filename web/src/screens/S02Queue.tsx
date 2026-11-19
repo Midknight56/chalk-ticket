@@ -1,4 +1,5 @@
 // S2. Queue: every open ticket by due date, filters, search, and New ticket.
+import { badRecords } from '../data/badRecords';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
@@ -75,6 +76,12 @@ export function S02Queue() {
     <>
       <TopBar title={t('s2.title')} />
       <div class="page">
+        {badRecords.value.length > 0 && (
+          <div class="band err no-print" role="status">
+            <span>{t('err.cannotOpen')}</span>
+            <button type="button" class="btn" onClick={() => a.go('/bad-records')}>{t('s15.open')}</button>
+          </div>
+        )}
         {failed ? (
           <Empty><p>{t('s2.error')}</p><button type="button" class="btn main" onClick={() => setFailed(false)}>{t('common.tryAgain')}</button></Empty>
         ) : !any ? (
