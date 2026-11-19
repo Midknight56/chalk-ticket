@@ -38,8 +38,10 @@ extension AppModel {
       signedIn = true
       linkedEmail = email
     }
-    if Launch.has("-deviceOnly"), var s = shop {
-      s.deviceOnly = true
+    // A screen run keeps its data between launches, so the switch follows this launch's flag both ways: a run with
+    // -deviceOnly never leaves Device model only on for the next run.
+    if Launch.has("-deviceOnly") || Launch.scripted, var s = shop, s.deviceOnly != Launch.has("-deviceOnly") {
+      s.deviceOnly = Launch.has("-deviceOnly")
       saveShop(s)
     }
     guard Launch.has("-fakeModel"), let fake else { return }

@@ -176,7 +176,7 @@ struct ApproveScreen: View {
         }
         if failed { Notice(text: T("s9.error"), error: true) }
         if !voiceOver {
-          HoldToApprove(enabled: blocked == nil) { approve(ticket, built, totals) }
+          HoldToApprove(enabled: blocked == nil) { press in approve(press, ticket, built, totals) }
         }
         Button(T("s9.confirmApprove")) { askApprove = true }
           .buttonStyle(StitchButtonStyle(filled: voiceOver))
@@ -188,7 +188,7 @@ struct ApproveScreen: View {
     .navigationTitle(T("s9.title"))
     .navigationBarTitleDisplayMode(.inline)
     .confirmationDialog(T("s9.confirmAsk"), isPresented: $askApprove, titleVisibility: .visible) {
-      Button(T("common.yes")) { approve(ticket, built, totals) }
+      Button(T("common.yes")) { approve(ULID.make(), ticket, built, totals) }
       Button(T("common.no"), role: .cancel) {}
     }
   }
@@ -293,8 +293,8 @@ struct ApproveScreen: View {
     }
   }
 
-  private func approve(_ ticket: Ticket, _ lines: [VersionLine], _ totals: Totals) {
-    guard let v = app.approveCounted(ticket, lines: lines, totals: totals, agreedAt: agreed ? Dates.stamp() : nil) else {
+  private func approve(_ press: String, _ ticket: Ticket, _ lines: [VersionLine], _ totals: Totals) {
+    guard let v = app.approveOnce(press: press, ticket, lines: lines, totals: totals, agreedAt: agreed ? Dates.stamp() : nil) else {
       failed = true
       return
     }
@@ -304,12 +304,15 @@ struct ApproveScreen: View {
   }
 }
 
-/// "Hold to approve": a press held 1.2 seconds draws a chalk stroke across; letting go early cancels.
+/// "Hold to approve": a press held 1.2 seconds draws a chalk stroke across; letting go early cancels. Each press has
+/// its own id, so a press that fires done twice still makes one version (T-48).
 struct HoldToApprove: View {
+  static let seconds = 1.2
   var enabled: Bool
-  var done: () -> Void
+  var done: (_ press: String) -> Void
   @State private var progress: CGFloat = 0
   @State private var pressing = false
+  @State private var press = ULID.make()
 
   var body: some View {
     ZStack(alignment: .leading) {
@@ -326,14 +329,16 @@ struct HoldToApprove: View {
     .frame(height: Tokens.Size.holdBar)
     .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: [6, 4])))
     .opacity(enabled ? 1 : 0.5)
-    .onLongPressGesture(minimumDuration: 1.2, maximumDistance: 30) {
+    .onLongPressGesture(minimumDuration: Self.seconds, maximumDistance: 30) {
       guard enabled else { return }
-      done()
+      done(press)
     } onPressingChanged: { down in
       guard enabled else { return }
+      if down { press = ULID.make() }
       pressing = down
-      withAnimation(down ? .linear(duration: 1.2) : .easeOut(duration: 0.2)) { progress = down ? 1 : 0 }
+      withAnimation(down ? .linear(duration: Self.seconds) : .easeOut(duration: 0.2)) { progress = down ? 1 : 0 }
     }
-    .accessibilityHidden(true)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("hold-approve")
   }
 }

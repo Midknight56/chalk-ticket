@@ -1,0 +1,86 @@
+import UIKit
+import WebKit
+
+/// C12: Print and Share use the one shared job ticket page. Print hands the loaded page's own print formatter to the
+/// print system; Share draws the same page into A6 PDF pages (Android TicketPaper.renderPdf). The page has no script.
+@MainActor
+enum TicketPrint {
+  /// A6 in points (105 x 148 mm), the PDF page. The printer scales it to its paper.
+  static let a6 = CGRect(x: 0, y: 0, width: 298, height: 420)
+  /// The page's own margin (@page 5 mm), in points.
+  static let margin: CGFloat = 14
+
+  /// The step that hands the page to the print system. Tests swap it, as Android's sendToPrinter.
+  static var sendToPrinter: @MainActor (_ name: String, _ html: String, _ done: @escaping (Bool) -> Void) -> Void = { printHtml($0, $1, $2) }
+
+  // A web view must live until its page has loaded and the print system or the PDF has used it.
+  private static var alive: [Loader] = []
+
+  private final class Loader: NSObject, WKNavigationDelegate {
+    let view = WKWebView(frame: CGRect(x: 0, y: 0, width: TicketPrint.a6.width, height: TicketPrint.a6.height))
+    var ready: ((WKWebView?) -> Void)?
+
+    func load(_ html: String, ready: @escaping (WKWebView?) -> Void) {
+      self.ready = ready
+      view.navigationDelegate = self
+      view.loadHTMLString(html, baseURL: nil)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(webView) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { finish(nil) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { finish(nil) }
+
+    private func finish(_ view: WKWebView?) {
+      let r = ready
+      ready = nil
+      r?(view)
+    }
+  }
+
+  private static func load(_ html: String, ready: @escaping (WKWebView?) -> Void) {
+    let l = Loader()
+    alive.append(l)
+    l.load(html) { view in
+      ready(view)
+      alive.removeAll { $0 === l }
+    }
+  }
+
+  private static func printHtml(_ name: String, _ html: String, _ done: @escaping (Bool) -> Void) {
+    load(html) { view in
+      guard let view else { return done(false) }
+      let info = UIPrintInfo.printInfo()
+      info.outputType = .grayscale
+      info.jobName = name
+      let controller = UIPrintInteractionController.shared
+      controller.printInfo = info
+      controller.printFormatter = view.viewPrintFormatter()
+      controller.present(animated: true) { _, completed, error in done(completed && error == nil) }
+    }
+  }
+
+  /// The page as A6 PDF pages, written to `url`. Nil when the page did not load or no page was drawn.
+  static func pdf(_ html: String, to url: URL, done: @escaping (URL?) -> Void) {
+    load(html) { view in
+      guard let view else { return done(nil) }
+      let renderer = UIPrintPageRenderer()
+      renderer.addPrintFormatter(view.viewPrintFormatter(), startingAtPageAt: 0)
+      renderer.setValue(a6, forKey: "paperRect")
+      renderer.setValue(a6.insetBy(dx: margin, dy: margin), forKey: "printableRect")
+      let pages = renderer.numberOfPages
+      guard pages > 0 else { return done(nil) }
+      let data = UIGraphicsPDFRenderer(bounds: a6).pdfData { ctx in
+        for i in 0..<pages {
+          ctx.beginPage()
+          renderer.drawPage(at: i, in: a6)
+        }
+      }
+      do {
+        try data.write(to: url)
+        done(url)
+      } catch {
+        done(nil)
+      }
+    }
+  }
+}

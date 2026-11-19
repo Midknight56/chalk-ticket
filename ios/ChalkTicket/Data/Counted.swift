@@ -43,6 +43,14 @@ extension AppModel {
     return v
   }
 
+  /// S9 Hold to approve: one version per press id, however often the press fires (T-48).
+  func approveOnce(press: String, _ ticket: Ticket, lines: [VersionLine], totals: Totals, agreedAt: String?) -> Version? {
+    if let id = pressVersions[press], let v = versions(ticket.id).first(where: { $0.id == id }) { return v }
+    let v = approveCounted(ticket, lines: lines, totals: totals, agreedAt: agreedAt)
+    if let v { pressVersions[press] = v.id }
+    return v
+  }
+
   /// S10 Picked up.
   func pickUp(_ ticket: Ticket, paidMinor: Int?, remark: String?) {
     usage.count("pickup_start")
