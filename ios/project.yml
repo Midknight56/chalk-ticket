@@ -80,6 +80,7 @@ targets:
         product: HybridKitTesting
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midknightltd.chalkticket.tests
         SWIFT_VERSION: "6.0"
         CODE_SIGNING_ALLOWED: YES
         CODE_SIGN_IDENTITY: "-"
@@ -98,6 +99,7 @@ targets:
         product: HybridKitTesting
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midknightltd.chalkticket.uitests
         SWIFT_VERSION: "6.0"
         CODE_SIGNING_ALLOWED: YES
         CODE_SIGN_IDENTITY: "-"
