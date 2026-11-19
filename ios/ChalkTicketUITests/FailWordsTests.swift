@@ -33,6 +33,7 @@ final class FailWordsTests: XCTestCase {
     XCTAssertTrue(error(app).label.contains("This phone has read all it can for now."))
     XCTAssertTrue(app.buttons["by-hand"].exists)
     XCTAssertFalse(app.buttons["use-cloud"].exists, "Use the cloud shows in Device model only")
+    checkNoSlots(app, "S6 device quota")
     shot(app, "S6-device-quota")
     app.buttons["by-hand"].tap()
     XCTAssertTrue(app.buttons["add-to-note"].waitForExistence(timeout: 5), "Add lines by hand did not open the line editor")
@@ -43,11 +44,13 @@ final class FailWordsTests: XCTestCase {
     XCTAssertTrue(error(app).label.contains("The model is not ready on this device."))
     let open = app.buttons["open-model"]
     XCTAssertTrue(open.exists)
+    checkNoSlots(app, "S6 device missing")
     shot(app, "S6-device-missing")
   }
 
   func testABusyPhoneSaysTryAgainInAMinute() {
     let app = read("device_busy", ["-deviceOnly"])
     XCTAssertTrue(error(app).label.contains("This phone is busy. Try again in a minute."))
+    checkNoSlots(app, "S6 device busy")
   }
 }

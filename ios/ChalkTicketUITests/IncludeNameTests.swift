@@ -36,6 +36,7 @@ final class IncludeNameTests: XCTestCase {
     scrollTo(app, toggle)
     toggle.switches.firstMatch.tap()
     XCTAssertTrue(name.waitForExistence(timeout: 5), "the name is not on the paper with the switch on")
+    checkNoSlots(app, "S10 with name")
     shot(app, "S10-include-name")
   }
 
@@ -51,6 +52,7 @@ final class IncludeNameTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["copy-customer-name"].exists)
     toggle.switches.firstMatch.tap()
     XCTAssertEqual(app.staticTexts["copy-customer-name"].label, "Sam Okafor")
+    checkNoSlots(app, "S18 with name")
     shot(app, "S18-include-name")
   }
 
@@ -60,6 +62,7 @@ final class IncludeNameTests: XCTestCase {
     for _ in 0..<6 { app.swipeUp() }
     XCTAssertTrue(app.buttons["delete-my-data"].exists, "the list did not reach its end")
     XCTAssertFalse(app.switches["Print the name on tickets"].exists, "Settings still holds the name switch")
+    checkNoSlots(app, "S15 end")
   }
 
   /// S18 Share (spec C S18 controls "Print", "Share"; Platform: Same): Share opens the share sheet.

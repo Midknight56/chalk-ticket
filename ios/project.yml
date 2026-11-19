@@ -82,6 +82,8 @@ targets:
       - path: ChalkTicketUITests
     dependencies:
       - target: ChalkTicket
+      - package: HybridKit
+        product: HybridKitTesting
     settings:
       base:
         SWIFT_VERSION: "6.0"
