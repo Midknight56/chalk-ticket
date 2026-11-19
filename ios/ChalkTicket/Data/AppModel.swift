@@ -236,8 +236,12 @@ final class AppModel {
 
   // MARK: Words for the top bar
 
+  /// As Android `barState` and web `sync.ts`: records that wait say how many, unless the account is busy or not signed
+  /// in (the band above the screen says why); nothing waiting is All saved.
   var syncWords: String {
-    if !signedIn || syncBusy { return T("chip.sync.notYet") }
+    let waiting = unsynced.count
+    if waiting > 0 && (syncBusy || !signedIn) { return T("chip.sync.notYet") }
+    if waiting > 0 { return T("chip.sync.waiting", ["n": "\(waiting)"]) }
     return T("chip.sync.allSaved")
   }
 

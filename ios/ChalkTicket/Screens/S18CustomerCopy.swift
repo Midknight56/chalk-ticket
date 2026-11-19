@@ -33,7 +33,7 @@ struct CustomerCopyScreen: View {
 
   private func content(_ ticket: Ticket) -> some View {
     let version = ticket.stale ? nil : app.versions(ticket.id).first { $0.id == ticket.currentVersionId }
-    let (lines, sent) = copyLines(ticket, version)
+    let (lines, sent) = app.copyLines(ticket, version)
     let card = CopyCard(number: ticket.number, due: DueText.short(ticket.dueDate, lang: lang, dict: app.copyTable.dict(lang)), approved: version != nil,
                         rows: app.copyTable.rows(lines, lang), dict: app.copyTable.dict(lang), lang: lang,
                         english: lines.map(\.sentence), state: lang == .en ? nil : made[lang],
@@ -72,24 +72,6 @@ struct CustomerCopyScreen: View {
     .navigationTitle(T("s18.title"))
     .navigationBarTitleDisplayMode(.inline)
     .sheet(item: $sharing) { ShareSheet(url: $0.url) }
-  }
-
-  /// The approved version's lines, or the open state's lines with their code built sentences; and the sentences that
-  /// go to the model (a remark line has none).
-  private func copyLines(_ ticket: Ticket, _ version: Version?) -> ([CopyLine], [String]) {
-    if let version {
-      let lines = version.lines.map {
-        CopyLine(part: $0.part, side: $0.side, op: $0.op, kind: $0.kind, nm: $0.nm, unit: $0.unit, cut: $0.cut, sentence: $0.sentence)
-      }
-      return (lines, version.lines.filter { ($0.remark ?? "").isEmpty }.map(\.sentence))
-    }
-    let s = Sentences(app.rules)
-    let state = app.currentState(ticket.id).lines
-    let lines = state.map {
-      CopyLine(part: $0.part, side: $0.side.rawValue, op: $0.op, kind: $0.kind.rawValue, nm: $0.nm, unit: $0.unit == "none" ? nil : $0.unit,
-               cut: nil, sentence: s.sentence($0))
-    }
-    return (lines, zip(state, lines).filter { ($0.0.remark ?? "").isEmpty }.map(\.1.sentence))
   }
 
   private func choose(_ l: CopyLang, _ sentences: [String]) {
