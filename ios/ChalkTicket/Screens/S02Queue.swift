@@ -167,6 +167,20 @@ enum DueText {
 
   /// The customer copy's ready date in the copy's own language: "jue, 19 nov" and "jeu. 19 nov.". English stays
   /// "Thu 19 Nov".
+  /// The customer copy's due date from the copy file's own shape and lists (weekdays Monday first), the same as web
+  /// `copyDue` and Android. A file with no lists falls back to the language's own short date.
+  static func short(_ day: String, lang: CopyLang, dict: CopyDict) -> String {
+    let p = day.split(separator: "-").compactMap { Int($0) }
+    guard lang != .en, let shape = dict.date, let wd = dict.weekdays, let mo = dict.months, wd.count == 7, mo.count == 12,
+          p.count == 3, (1...12).contains(p[1]) else { return short(day, lang: lang) }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    guard let date = cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else { return short(day, lang: lang) }
+    let weekday = (cal.component(.weekday, from: date) + 5) % 7
+    return shape.replacingOccurrences(of: "{weekday}", with: wd[weekday]).replacingOccurrences(of: "{d}", with: "\(p[2])")
+      .replacingOccurrences(of: "{month}", with: mo[p[1] - 1])
+  }
+
   static func short(_ day: String, lang: CopyLang) -> String {
     guard lang != .en, let date = Dates.date(day) else { return short(day) }
     let f = DateFormatter()

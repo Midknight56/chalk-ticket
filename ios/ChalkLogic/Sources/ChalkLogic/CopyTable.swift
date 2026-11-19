@@ -50,11 +50,15 @@ public struct CopyDict: Decodable, Sendable {
   public var fixed: [String: String]
   /// A person has read the translation (the review receipt). A table without the field counts as not reviewed.
   public var reviewed: Bool = false
+  /// The copy's due date shape ("{weekday}, {d} {month}") and its word lists, weekdays Monday first. English has none.
+  public var date: String? = nil
+  public var weekdays: [String]? = nil
+  public var months: [String]? = nil
 
   /// "Check this translation." in the table's own language while no review receipt exists (spec C line 3383).
   public var checkNote: String? { reviewed ? nil : fixed["checkTranslation"] }
 
-  enum CodingKeys: String, CodingKey { case fields, parts, ops, sides, fixed, reviewed }
+  enum CodingKeys: String, CodingKey { case fields, parts, ops, sides, fixed, reviewed, date, weekdays, months }
 
   public init(fields: [String: String], parts: [String: String], ops: [String: String], sides: [String: String], fixed: [String: String],
               reviewed: Bool) {
@@ -74,6 +78,9 @@ public struct CopyDict: Decodable, Sendable {
     sides = try c.decode([String: String].self, forKey: .sides)
     fixed = try c.decode([String: String].self, forKey: .fixed)
     reviewed = try c.decodeIfPresent(Bool.self, forKey: .reviewed) ?? false
+    date = try c.decodeIfPresent(String.self, forKey: .date)
+    weekdays = try c.decodeIfPresent([String].self, forKey: .weekdays)
+    months = try c.decodeIfPresent([String].self, forKey: .months)
   }
 }
 
