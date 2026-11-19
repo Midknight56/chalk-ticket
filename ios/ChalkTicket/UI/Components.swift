@@ -52,17 +52,38 @@ struct Chip: View {
   }
 }
 
-/// The source chip on every AI answer: leaf for the device, thread blue for the cloud.
+/// The source chip on every AI answer: leaf for the device, thread blue for the cloud, plain ink when the backend did
+/// not report the side (R40: never cloud or device then).
 struct SourceChip: View {
-  enum Side { case device, cloud, hand }
+  enum Side { case device, cloud, hand, unknown }
   var side: Side
 
-  var body: some View {
-    let (text, fg, bg): (String, Color, Color) = switch side {
-    case .device: ("On this device", Tokens.leaf, Tokens.leafWash)
-    case .cloud: ("In the cloud", Tokens.thread, Tokens.threadWash)
-    case .hand: ("By hand", Tokens.ink, Tokens.paper)
+  /// The side of a line from its stored origin.
+  static func side(origin: String?) -> Side {
+    switch origin {
+    case "cloud": .cloud
+    case "device": .device
+    case "unknown": .unknown
+    default: .hand
     }
+  }
+
+  static func text(_ side: Side) -> String {
+    switch side {
+    case .device: T("chip.source.device")
+    case .cloud: T("chip.source.cloud")
+    case .hand: T("chip.source.manual")
+    case .unknown: T("chip.source.unknown")
+    }
+  }
+
+  var body: some View {
+    let (fg, bg): (Color, Color) = switch side {
+    case .device: (Tokens.leaf, Tokens.leafWash)
+    case .cloud: (Tokens.thread, Tokens.threadWash)
+    case .hand, .unknown: (Tokens.ink, Tokens.paper)
+    }
+    let text = Self.text(side)
     Text(text)
       .font(.caption.weight(.semibold))
       .foregroundStyle(fg)

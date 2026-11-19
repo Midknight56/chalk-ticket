@@ -33,7 +33,7 @@ public struct Line: Codable, Equatable, Sendable {
   public var sourceClauseIds: [String]?
   /// proposed, confirmed, edited, rejected.
   public var status: String
-  /// device, cloud, manual.
+  /// device, cloud, manual, or unknown (the backend did not report the side, R40).
   public var origin: String?
 
   public init(id: String, part: String, op: String, side: Side, nm: Int? = nil, unit: String, basis: String,

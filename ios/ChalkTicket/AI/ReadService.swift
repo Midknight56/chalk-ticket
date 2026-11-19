@@ -250,7 +250,7 @@ final class ReadService {
         a = await askChunk(prompt, cloud: true, whole: false, file: file)
       }
       try Task.checkCancellation()
-      guard case .rows(var rows, var source, let modelName) = a else {
+      guard case .rows(var rows, var source, let modelName, var reported) = a else {
         guard case let .failed(kind, detail) = a else { continue }
         // Spec 5c: two broken answers, or a refusal (spec line 3815): the chunk gets no line and the read goes on. The
         // side still counts, so R6 boxes the chunk's sentences.
@@ -261,11 +261,11 @@ final class ReadService {
       }
       if source == .inCloud { lastPayload = prompt }
       if let m = modelName, !models.contains(m) { models.append(m) }
-      func check(_ rows: [ReadRow], _ source: AnswerSource) -> ChalkLogic.CheckResult {
+      func check(_ rows: [ReadRow], _ source: AnswerSource, _ reported: Bool) -> ChalkLogic.CheckResult {
         checker.checkRead(answer: rows.map(\.wire), chunk: (chunk.text, chunk.start), note: note, clauses: clauses,
-                          garment: garment, origin: source == .onDevice ? "device" : "cloud", newId: { ULID.make() })
+                          garment: garment, origin: Self.side(source, reported), newId: { ULID.make() })
       }
-      var c = check(rows, source)
+      var c = check(rows, source, reported)
       // Spec 5d, once per chunk: quotes not in the note get one repair turn on the same side. The repaired answer
       // replaces the first; a repair call that fails keeps the first.
       let failed = c.dropped.filter { $0.reason == "quote_not_in_note" }
@@ -274,16 +274,17 @@ final class ReadService {
           .replacingOccurrences(of: "{LIST}", with: failed.map { "- \"\($0.quote)\"" }.joined(separator: "\n"))
         let onCloud = source == .inCloud
         beforeCall?(repair, onCloud)
-        if case let .rows(again, s2, m2) = await callChunk(repair, cloud: onCloud, whole: whole, file: file) {
+        if case let .rows(again, s2, m2, r2) = await callChunk(repair, cloud: onCloud, whole: whole, file: file) {
           try Task.checkCancellation()
           if s2 == .inCloud { lastPayload = repair }
           if let m2, !models.contains(m2) { models.append(m2) }
           rows = again
           source = s2
-          c = check(rows, source)
+          reported = r2
+          c = check(rows, source, reported)
         }
       }
-      sources.insert(source == .onDevice ? "device" : "cloud")
+      sources.insert(Self.side(source, reported))
       lines += c.lines
       dropped += c.dropped
     }
@@ -292,9 +293,15 @@ final class ReadService {
     return r
   }
 
-  /// One chunk's answer, or why there is none.
+  /// R40: the line origin and read side. An answer whose side the backend did not report is unknown, never cloud
+  /// (web read.ts sideOf, Android Core.kt).
+  nonisolated static func side(_ source: AnswerSource, _ reported: Bool) -> String {
+    !reported ? "unknown" : source == .onDevice ? "device" : "cloud"
+  }
+
+  /// One chunk's answer, or why there is none. The last value is the kit's sourceReported.
   enum ChunkAnswer {
-    case rows([ReadRow], AnswerSource, String?)
+    case rows([ReadRow], AnswerSource, String?, Bool)
     case failed(FailureKind, String)
   }
 
@@ -320,7 +327,7 @@ final class ReadService {
   }
 
   private static func map<T: ReadShape>(_ outcome: RunOutcome<T>) -> ChunkAnswer {
-    if let a = outcome.answer { return .rows(a.value.lines, a.source, a.modelName) }
+    if let a = outcome.answer { return .rows(a.value.lines, a.source, a.modelName, a.sourceReported) }
     if case let .failed(kind, detail) = outcome { return .failed(kind, detail) }
     return .failed(.other, "")
   }

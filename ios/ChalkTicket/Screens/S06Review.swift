@@ -344,7 +344,7 @@ struct LineCard: View {
       }
       if let remark = line.remark { Text(remark).font(.footnote) }
       HStack {
-        SourceChip(side: line.origin == "cloud" ? .cloud : line.origin == "device" ? .device : .hand)
+        SourceChip(side: SourceChip.side(origin: line.origin))
         Spacer()
         if !locked && !rejected {
           Button(T("common.edit"), action: edit).frame(minHeight: Tokens.touch)

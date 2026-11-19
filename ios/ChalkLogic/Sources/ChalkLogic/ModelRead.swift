@@ -53,7 +53,8 @@ public enum ModelRead {
 
   /// device and cloud together read as mixed.
   public static func readBy(_ sources: Set<String>) -> String {
-    sources.count == 2 ? "mixed" : sources.contains("device") ? "device" : "cloud"
+    // R40: unknown only when it is the only side; with another side the read is mixed.
+    sources.count > 1 ? "mixed" : sources.contains("device") ? "device" : sources.contains("unknown") ? "unknown" : "cloud"
   }
 
   /// The read goes onto the draft: lines added, each clause it covers linked, dropped quotes kept for the sheet.
