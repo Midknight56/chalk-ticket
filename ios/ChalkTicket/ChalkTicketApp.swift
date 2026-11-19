@@ -52,7 +52,8 @@ struct RootView: View {
     .onAppear(perform: applyLaunchArguments)
   }
 
-  /// Above every screen: a full device (16.A15) with Save a backup file, and a failed save until a save works.
+  /// Above every screen: a full device (16.A15) with Save a backup file, a busy account (spec C line 4053) with the
+  /// same button, and a failed save until a save works.
   @ViewBuilder private var saveBands: some View {
     if app.storageFull {
       VStack(alignment: .leading, spacing: Tokens.Space.tight) {
@@ -61,6 +62,15 @@ struct RootView: View {
       }
       .padding(.horizontal, Tokens.edge)
       .accessibilityIdentifier("storage-full")
+    }
+    if app.syncBusy {
+      // Spec C line 4053: the account is busy; the work waits on this device and can still be saved as a file.
+      VStack(alignment: .leading, spacing: Tokens.Space.tight) {
+        Notice(text: T("err.serviceQuota"), error: true)
+        Button(T("s15.backup")) { tab = .more }.buttonStyle(StitchButtonStyle(filled: false))
+      }
+      .padding(.horizontal, Tokens.edge)
+      .accessibilityIdentifier("sync-busy")
     }
     if app.saveError != nil {
       Notice(text: T("err.notSaved"), error: true).padding(.horizontal, Tokens.edge).accessibilityIdentifier("save-failed")

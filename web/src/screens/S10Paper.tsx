@@ -18,6 +18,8 @@ function cell(l: VersionLine) {
 }
 
 export function S10Paper({ id, vid }: { id: string; vid: string }) {
+  // Spec 16.A15: only "Print dialog opened", never "printed".
+  const [opened, setOpened] = useState(false);
   const a = useApp();
   const tk = a.repo.ticket(id);
   const v = tk ? a.repo.versions(id).find((x) => x.id === vid) : undefined;
@@ -78,14 +80,15 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
           {a.offlineApprovals.value.includes(v.id) && <p class="err">{t('s10.offlineApproval')}</p>}
         </article>
         <div class="row no-print">
-          <button type="button" class="btn main" disabled={held} onClick={() => printPage(a)}>{t('common.print')}</button>
-          <button type="button" class="btn" disabled={held} onClick={() => printPage(a)}>{t('s10.pdf')}</button>
+          <button type="button" class="btn main" disabled={held} onClick={() => setOpened(printPage(a))}>{t('common.print')}</button>
+          <button type="button" class="btn" disabled={held} onClick={() => setOpened(printPage(a))}>{t('s10.pdf')}</button>
           {canShare && <button type="button" class="btn" onClick={() => navigator.share({ title: `${t('app.name')} ${s.number}`, text: v.lines.map((l) => l.sentence).join('\n') }).catch(() => {})}>{t('common.share')}</button>}
           {next && !held && (
             <button type="button" class="btn" onClick={() => (next[0] === 'pickup' ? a.go(`/t/${id}/pickup`) : a.work.setState(tk, next[0] as 'in_work' | 'ready'))}>{t(next[1])}</button>
           )}
           <button type="button" class="btn" onClick={() => a.go(`/t/${id}/copy`)}>{t('s9.copy')}</button>
         </div>
+        {opened && <p class="help no-print" role="status">{t('s10.printOpened')}</p>}
       </div>
     </>
   );

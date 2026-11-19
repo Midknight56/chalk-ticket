@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 /// Device model only. Consent is bound to this exact text.
 struct WhatGoesUpSheet: View {
   var ask: Ask
+  /// The text and, for a read, the repair template that may follow it (spec line 3439).
+  static func appBytes(_ ask: Ask) -> Int { ask.text.utf8.count + (ask.repair?.utf8.count ?? 0) }
 
   var body: some View {
     let n = ask.text.utf8.count
@@ -21,9 +23,20 @@ struct WhatGoesUpSheet: View {
             .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
             .accessibilityIdentifier("payload")
           Text(T("s17.size", ["n": "\(n)"])).foregroundStyle(Tokens.ink)
+          if let repair = ask.repair {
+            Text(T("s17.repair")).foregroundStyle(Tokens.ink)
+            Text(repair)
+              .font(.footnote.monospaced())
+              .foregroundStyle(Tokens.ink)
+              .padding(Tokens.Space.m)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+              .accessibilityIdentifier("payload-repair")
+            Text(T("s17.repairFill")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+          }
           Text(T("s17.notSent")).font(.footnote).foregroundStyle(Tokens.inkSoft)
           Text(T("s17.check")).font(.footnote).foregroundStyle(Tokens.ink)
-          Text(T("s17.appText", ["n": "\(n)"])).font(.footnote).foregroundStyle(Tokens.ink)
+          Text(T("s17.appText", ["n": "\(Self.appBytes(ask))"])).font(.footnote).foregroundStyle(Tokens.ink)
         }
         .padding(Tokens.edge)
       }

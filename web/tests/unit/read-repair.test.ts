@@ -86,7 +86,7 @@ describe('a refusal (spec line 3815)', () => {
     const gate = { current: () => ({ kind }), refresh: async () => ({ kind }), get: async () => ({ kind }), check: async () => ({ kind }), subscribe: () => () => {} } as never;
     const router = createRouter({ backend, config, gate, features: FEATURES, guard, signal: createManualSignal(true) });
     backend.answer(/./, [{ error: { code: 'response-error', message: 'AI: Response error: Candidate was blocked due to SAFETY (AI/response-error)' } }, { text: JSON.stringify({ lines: [GOOD] }), source: 'cloud' }]);
-    await expect(readNote(router, { note: NOTE, clauses: [], garment: 'trousers', earlier: [], unit: 'cm', deviceReady: false, newId, consentGiven: true })).rejects.toThrow();
+    await expect(readNote(router, { note: NOTE, clauses: [], garment: 'trousers', earlier: [], unit: 'cm', deviceReady: false, newId, consentGiven: true })).rejects.toMatchObject({ kind: 'guardrail' });
     expect(backend.calls).toHaveLength(1);
   });
 });

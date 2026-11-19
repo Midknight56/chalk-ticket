@@ -89,7 +89,13 @@ extension AppModel {
       case .none: done.insert(key)
       case let .bad(p): problems[key] = p
       case let .ok(path, data):
-        if await account.write(path, data) { done.insert(key) }
+        switch await account.send(path, data) {
+        case .sent:
+          done.insert(key)
+          syncBusy = false
+        case .busy: syncBusy = true
+        case .failed: break
+        }
       }
     }
     syncProblems = problems

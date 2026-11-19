@@ -14,6 +14,7 @@
     "e2e": "node ../tools/gates/game_guard.mjs e2e && playwright test",
     "schemas": "node ../tools/build_schemas.mjs --check",
     "build:test": "vite build --mode testbuild",
+    "offline:check": "node tools/offline-check.mjs",
     "preview:test": "vite preview --mode testbuild --host 127.0.0.1"
   },
   "dependencies": {

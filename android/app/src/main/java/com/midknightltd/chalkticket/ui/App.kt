@@ -37,6 +37,17 @@ fun ChalkApp(core: Core, start: Route? = null) {
         Box(Modifier.fillMaxSize().background(Tokens.paper)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 BackHandler(nav.systemBackTarget != null) { nav.systemBack() }
+                // Spec 16.A15: the device is full. Shown above every screen, with the way to the backup.
+                val full by core.storageFull.collectAsState()
+                if (full) Band(S("err.storage"), Modifier.testTag("storage-full")) {
+                    PaperButton(S("s15.backup"), { nav.go(Route.Settings) })
+                }
+                // Spec line 4034: a local save failure is never silent. It shows until a save works.
+                val saveError by core.saveError.collectAsState()
+                if (saveError != null) Band(S("err.notSaved"), Modifier.testTag("save-failed"))
+                // Spec line 4053: the account is busy; the work waits on the device and the export stays open.
+                val syncBusy by core.syncBusy.collectAsState()
+                if (syncBusy) Band(S("err.serviceQuota"), Modifier.testTag("sync-busy")) { PaperButton(S("s15.backup"), { nav.go(Route.Settings) }) }
                 RouteScreen(core, nav, nav.top)
             }
             sheet?.let { WhatGoesUpSheet(core, it) }

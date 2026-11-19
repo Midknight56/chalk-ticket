@@ -7,10 +7,15 @@ import HybridKitFirebase
 /// The account under `shops/{uid}` (Android `data/Account.kt`): the quiet sign in and the writes that copy device
 /// records into it. Paths are full. Lists read the server, never the cache.
 /// Nonisolated, so a test account outside the app target can stand in for it.
+/// How one sync write ended.
+nonisolated enum SyncWrite: Equatable, Sendable { case sent, failed, busy }
+
 nonisolated protocol ChalkAccount: Sendable {
   /// The user id after a quiet sign in, or nil (no signal, sign in refused).
   func signIn() async -> String?
   func write(_ path: String, _ data: JSONValue) async -> Bool
+  /// A sync write that says when the service quota refused it (spec C line 4053).
+  func send(_ path: String, _ data: JSONValue) async -> SyncWrite
   func delete(_ path: String) async -> Bool
   func listIds(_ collection: String) async -> [String]?
   func deleteUser() async -> Bool
@@ -21,6 +26,7 @@ nonisolated protocol ChalkAccount: Sendable {
 
 nonisolated extension ChalkAccount {
   func searchTickets(_ search: String) async -> ShopFound? { nil }
+  func send(_ path: String, _ data: JSONValue) async -> SyncWrite { await write(path, data) ? .sent : .failed }
 }
 
 /// Matching tickets from the account, each with its fittings and versions by ticket id.
@@ -47,6 +53,16 @@ nonisolated final class FirestoreChalkAccount: ChalkAccount, @unchecked Sendable
       return true
     } catch {
       return false
+    }
+  }
+
+  func send(_ path: String, _ data: JSONValue) async -> SyncWrite {
+    do {
+      try await Firestore.firestore().document(path).setData(Self.fields(data))
+      return .sent
+    } catch {
+      let ns = error as NSError
+      return ns.domain == FirestoreErrorDomain && ns.code == FirestoreErrorCode.resourceExhausted.rawValue ? .busy : .failed
     }
   }
 

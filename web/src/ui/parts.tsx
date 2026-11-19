@@ -26,8 +26,12 @@ export function Ruler() {
 
 export function SyncChip() {
   const { sync } = useApp();
-  const s = sync.value;
-  const text = s.kind === 'allSaved' ? t('chip.sync.allSaved') : s.kind === 'waiting' ? t('chip.sync.waiting', { n: s.n }) : t('chip.sync.notYet');
+  return <SyncChipView s={sync.value} />;
+}
+
+export function SyncChipView({ s }: { s: import('../app/app').SyncChip }) {
+  const text = s.kind === 'allSaved' ? t('chip.sync.allSaved') : s.kind === 'waiting' ? t('chip.sync.waiting', { n: s.n })
+    : t('chip.sync.notYet'); // busy: the band above the screen says why (spec line 4053)
   return <span class="chip" data-testid="sync-chip">{text}</span>;
 }
 
