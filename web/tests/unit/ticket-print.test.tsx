@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import { boot } from './helpers';
 import { seed } from '../../src/dev/seed';
 import { t } from '../../src/strings';
-import { ticketData } from '../../src/print/ticketPrint';
+import { ticketData, ticketHtml } from '../../src/print/ticketPrint';
 
 async function paper() {
   let s!: Awaited<ReturnType<typeof seed>>;
@@ -52,6 +52,19 @@ describe('C12 the shared job ticket page on web', { timeout: 20_000 }, () => {
     expect(d.label).toBe(v.ticketSnapshot.label);
     expect(d.due).not.toContain('2030');
     expect(d.customer).toBeUndefined();
+  });
+  it('R-41 HTML in a label, a remark or a read answer prints as text', async () => {
+    const b = await paper();
+    const tk = b.repo.ticket(b.s.approved.id)!;
+    const v0 = b.repo.versions(tk.id).find((x) => x.id === b.vid)!;
+    const odd = { ...v0.lines[0], part: '<i>p</i>' as never, op: '<b onclick=x>op</b>' as never };
+    const v = { ...v0, ticketSnapshot: { ...v0.ticketSnapshot, label: 'Navy <suit> & co' }, remarks: ['<img src=x onerror=y>'], lines: [odd] };
+    const html = ticketHtml(b.app, tk, v, { includeName: false, checked: v.approvedAt });
+    expect(html).toContain('Navy &lt;suit&gt; &amp; co');
+    expect(html).toContain('&lt;img src=x onerror=y&gt;');
+    expect(html).toContain('&lt;b onclick=x&gt;op&lt;/b&gt;');
+    expect(html).toContain('&lt;i&gt;p&lt;/i&gt;');
+    for (const raw of ['<suit>', '<img', '<b onclick', '<i>']) expect(html).not.toContain(raw);
   });
   it('Settings has no print name switch any more', async () => {
     await boot('/settings');
