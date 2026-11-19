@@ -201,7 +201,8 @@ fun Core.removePrice(id: String): Boolean = saveRaw({ w -> w.copy(priceRows = w.
 data class FoundPrice(val row: PriceRowRec, val keep: Boolean, val twoPrices: Boolean, val check: Boolean)
 
 sealed interface ImportResult {
-    data class Rows(val rows: List<FoundPrice>, val dropped: Int, val side: Side) : ImportResult
+    /** [lines]: 16.A6, every nonempty line of the list in the review. */
+    data class Rows(val rows: List<FoundPrice>, val dropped: Int, val side: Side, val lines: List<com.midknightltd.chalkticket.logic.PriceImport.Line> = emptyList()) : ImportResult
     data object Queued : ImportResult
     data object NotSent : ImportResult
     data class Failed(val kind: FailureKind) : ImportResult
@@ -269,9 +270,11 @@ private suspend fun Core.readPriceList(text: String): ImportResult {
             val numbers = Regex("\\d+(?:[.,]\\d+)?")
             ImportResult.Rows(found.map { r2 ->
                 val inQuote = numbers.findAll(r2.quote.orEmpty()).map { it.value.replace(',', '.').toDoubleOrNull() }.toList()
-                val check = inQuote.none { it != null && Math.round(it * Math.pow(10.0, digits.toDouble())) == r2.priceMinor }
-                FoundPrice(r2, keep = true, twoPrices = Triple(r2.garment, r2.part, r2.op) in dupKeys, check = check)
-            }, dropped, m.side)
+                // 16.A6: a price not in its quote, or a quote whose price needs a pick, starts with Keep off.
+                val check = inQuote.none { it != null && Math.round(it * Math.pow(10.0, digits.toDouble())) == r2.priceMinor } ||
+                    com.midknightltd.chalkticket.logic.PriceImport.needsPricePick(r2.quote.orEmpty())
+                FoundPrice(r2, keep = !check, twoPrices = Triple(r2.garment, r2.part, r2.op) in dupKeys, check = check)
+            }, dropped, m.side, com.midknightltd.chalkticket.logic.PriceImport.lines(text, found.map { it.id to it.quote.orEmpty() }))
         }
     }
 }

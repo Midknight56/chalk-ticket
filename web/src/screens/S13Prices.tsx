@@ -59,6 +59,24 @@ function Editor({ row, onClose }: { row?: PriceRow; onClose: () => void }) {
   );
 }
 
+type ReviewItem = { kind: 'heading'; line: string } | { kind: 'notImported'; line: string } | { kind: 'rows'; rows: PriceImport['rows'] };
+
+/** 16.A6: the review in the order of the list; each found row once, at its first line; rows on no line at the end. */
+function importReview(found: PriceImport): ReviewItem[] {
+  const byId = new Map(found.rows.map((r) => [r.id, r]));
+  const shown = new Set<string>();
+  const out: ReviewItem[] = [];
+  for (const l of found.lines ?? []) {
+    if (l.kind === 'heading' || l.kind === 'notImported') { out.push(l.kind === 'heading' ? { kind: 'heading', line: l.line } : { kind: 'notImported', line: l.line }); continue; }
+    const rows = l.rowIds.filter((id) => !shown.has(id) && byId.has(id)).map((id) => byId.get(id)!);
+    rows.forEach((r) => shown.add(r.id));
+    if (rows.length) out.push({ kind: 'rows', rows });
+  }
+  const rest = found.rows.filter((r) => !shown.has(r.id));
+  if (rest.length) out.push({ kind: 'rows', rows: rest });
+  return out;
+}
+
 export function S13Prices() {
   const a = useApp();
   const shop = a.repo.shop()!;
@@ -66,7 +84,7 @@ export function S13Prices() {
   const [paste, setPaste] = useState(false);
   const [text, setText] = useState('');
   const [found, setFound] = useState<PriceImport | null>(() => { const f = a.ai.value?.takeFoundPrices?.() ?? null; return f; });
-  const [keep, setKeep] = useState<Record<string, boolean>>(() => Object.fromEntries((found?.rows ?? []).map((x) => [x.id, true])));
+  const [keep, setKeep] = useState<Record<string, boolean>>(() => Object.fromEntries((found?.rows ?? []).map((x) => [x.id, !x.pins.includes('check')])));
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [capHit, setCapHit] = useState(false);
@@ -87,7 +105,8 @@ export function S13Prices() {
     try {
       const r = await ai.readPrices(text);
       if (r.waiting) ai.queuePrices?.(text);
-      setKeep(Object.fromEntries(r.rows.map((x) => [x.id, true])));
+      // 16.A6: a row whose price needs a pick starts with Keep off.
+      setKeep(Object.fromEntries(r.rows.map((x) => [x.id, !x.pins.includes('check')])));
       setFound(r);
       setPaste(false);
     } catch { setNote(t('s13.partFailed')); } finally { setBusy(false); }
@@ -145,7 +164,14 @@ export function S13Prices() {
       )}
       {found && (
         <Sheet title={t('s13.read')} onClose={() => { setFound(null); setCapHit(false); }}>
-          {found.rows.map((r) => (
+          {importReview(found).map((it, i) => it.kind === 'heading' ? (
+            <p key={`h${i}`} class="soft ruled" data-testid="import-heading">{it.line}</p>
+          ) : it.kind === 'notImported' ? (
+            <div key={`n${i}`} class="row ruled" data-testid="import-skipped">
+              <span class="grow help">"{it.line}"</span>
+              <span class="err">{t('s13.notImported')}</span>
+            </div>
+          ) : it.rows.map((r) => (
             <label key={r.id} class="row ruled" data-testid="import-row">
               <input type="checkbox" checked={!!keep[r.id]} onChange={(e) => setKeep({ ...keep, [r.id]: (e.target as HTMLInputElement).checked })} />
               <span class="grow stack snug">
@@ -155,7 +181,7 @@ export function S13Prices() {
               </span>
               <span class="mono">{money(r.priceMinor, shop.currency)}</span>
             </label>
-          ))}
+          )))}
           {found.dropped > 0 && <p class="help">{t('s13.dropped', { n: found.dropped })}</p>}
           {found.failedBlocks > 0 && <p class="err">{t('s13.partFailed')}</p>}
           {found.waiting && <p class="help">{t('s13.waiting')}</p>}

@@ -28,6 +28,44 @@ export function numbersIn(s: string): number[] {
   return (s.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((m) => Number(m.replace(/,(?=\d{3}(\D|$))/g, '').replace(/,/g, '.')));
 }
 
+// 16.A6: a price sign is a currency symbol or a currency code.
+const SIGN = /[$€£¥₹]/g;
+const CODE = /\b(?:USD|EUR|GBP|CAD|AUD|NZD|JMD|MXN|JPY|INR|CHF)\b/gi;
+
+/**
+ * 16.A6: a quote whose price is not plain needs the tailor's pick, so its Keep starts off: several numbers, a range,
+ * "from", two currencies, or no price sign. A quote holding the number 1 is no proof that 1 is a service price.
+ */
+export function needsPricePick(quote: string): boolean {
+  const signs = new Set(quote.match(SIGN) ?? []);
+  const codes = new Set((quote.match(CODE) ?? []).map((c) => c.toUpperCase()));
+  if (signs.size > 1 || codes.size > 1) return true;
+  if (signs.size + codes.size === 0) return true;
+  return numbersIn(quote).length > 1 || /\d\s*(?:-|–|to)\s*\d/i.test(quote) || /\bfrom\b/i.test(quote);
+}
+
+/** 16.A6: one nonempty line of the pasted list in the review. */
+export type ImportLine = { line: string; kind: 'row'; rowIds: string[] } | { line: string; kind: 'heading' } | { line: string; kind: 'notImported' };
+
+/**
+ * 16.A6: every nonempty input line, in order: a kept row (a found row's quote is on it), a dismissed heading (a line
+ * with no number), or "Not imported.".
+ */
+export function importLines(text: string, rows: { id: string; quote: string }[]): ImportLine[] {
+  const qs = rows.map((r) => ({ id: r.id, q: normQuote(r.quote) })).filter((r) => r.q);
+  const out: ImportLine[] = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const n = normQuote(line);
+    const digit = /\d/.test(line);
+    const ids = qs.filter((r) => n.includes(r.q) || (digit && r.q.includes(n))).map((r) => r.id);
+    if (ids.length) out.push({ line, kind: 'row', rowIds: ids });
+    else out.push(digit ? { line, kind: 'notImported' } : { line, kind: 'heading' });
+  }
+  return out;
+}
+
 export interface WirePrice { label: string; garment: string; part: string; op: string; price: number; quote: string }
 export type PricePin = 'twoPrices' | 'check';
 export interface PriceCandidate {
@@ -56,7 +94,7 @@ export function checkPrices(answer: { rows: WirePrice[] }, o: { block: string; d
     rows.push({
       id: o.newId(), label: shortLabel(w.label ?? '', w.quote), garment: w.garment as PriceCandidate['garment'],
       part: w.part as PriceCandidate['part'], op: w.op as Op, priceMinor, quote: w.quote.trim().slice(0, 280),
-      pins: nums.length > 1 ? ['check'] : [],
+      pins: needsPricePick(w.quote) ? ['check'] : [],
     });
   }
   const job = (r: PriceCandidate) => `${r.garment}|${r.part}|${r.op}`;
