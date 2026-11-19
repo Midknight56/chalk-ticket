@@ -35,7 +35,8 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
   const held = out || forked; // 16.A9: a fork blocks Start work, Mark ready and printing the current ticket
   const customer = includeName && tk.customerRef ? a.repo.customer(tk.customerRef) : undefined;
   // C12: Print and Save as PDF print the one shared ticket page, filled from the snapshot.
-  const print = () => { if (box.current) setOpened(printTicket(a, box.current, ticketHtml(a, tk, v, { includeName, checked }))); };
+  // T-46: an out of date or forked ticket never prints, even from a click event that reaches the off button.
+  const print = () => { if (!held && box.current) setOpened(printTicket(a, box.current, ticketHtml(a, tk, v, { includeName, checked }))); };
   const byPart = new Map<string, VersionLine[]>();
   for (const l of v.lines) byPart.set(l.part, [...(byPart.get(l.part) ?? []), l]);
   const sr = v.secondReader === 'agreed' ? t('s10.sr.agrees') : v.secondReader === 'differs' ? t('s10.sr.differs') : t('s10.sr.notRun');
