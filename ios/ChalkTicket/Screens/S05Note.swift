@@ -145,13 +145,9 @@ struct NoteScreen: View {
   private var whoLine: String { T("s5.who.\(app.read.who)") }
 
   private func save(_ ticket: Ticket?) {
-    guard let ticket, !text.isEmpty else { return }
-    var f = fitting ?? app.newFitting(ticket, note: text)
-    if fitting != nil { app.setNote(&f, text, ticket: ticket) }
-    if app.saveFitting(ticket, f) {
-      fitting = f
-      saved = true
-    }
+    guard let ticket, !text.isEmpty, let f = app.saveNoteDraft(ticket, fitting, text) else { return }
+    fitting = f
+    saved = true
   }
 
   private func discard(_ ticket: Ticket?) {

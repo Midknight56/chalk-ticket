@@ -46,6 +46,9 @@ final class CopyService {
 
   /// This service's question on the What goes up sheet, when one waits.
   var ask: Ask? { app.asks.pending.first { $0.owner == "copy" } }
+  /// R-32: the batches a copy finished before it stopped for no signal, by language and sentences. The next try of the
+  /// same copy starts at the first batch not done; an ok or failed copy forgets them.
+  @ObservationIgnored var progress: [String: (out: [String], device: Bool)] = [:]
   /// Debug runs script the fake model here, just before each call.
   @ObservationIgnored var beforeCall: ((_ prompt: String, _ device: Bool) -> Void)?
 
@@ -78,14 +81,17 @@ final class CopyService {
   private func translate(_ sentences: [String], _ lang: CopyLang) async -> CopyResult {
     let deviceReady = app.gate.isReady
     var device = app.shop?.deviceOnly == true || !app.config.isCloudOn
-    var usedDevice = false
-    var out: [String] = []
-    var rest = sentences[...]
+    let key = lang.rawValue + "\n" + sentences.joined(separator: "\n")
+    let kept = progress.removeValue(forKey: key)
+    var usedDevice = kept?.device ?? false
+    var out = kept?.out ?? []
+    var rest = sentences.dropFirst(out.count)
+    let sides = CopyCheck.sides(app.copyTable, lang)
     while !rest.isEmpty {
       let chunk = Array(rest.prefix(device ? Self.deviceChunk : Self.cloudChunk))
       let text = prompt(chunk, lang)
       let check: @Sendable (any CopyShape) -> HybridKit.CheckResult = { a in
-        CopyCheck.check(chunk, a.sentences).map { .fail(rule: Self.rule($0)) } ?? .pass
+        CopyCheck.check(chunk, a.sentences, sides: sides).map { .fail(rule: Self.rule($0)) } ?? .pass
       }
       var failure: FailureKind?
       if device {
@@ -118,7 +124,9 @@ final class CopyService {
           device = true
           continue
         }
-        return Self.wait.contains(failure) ? .needsSignal : .failed
+        guard Self.wait.contains(failure) else { return .failed }
+        progress[key] = (out, usedDevice)
+        return .needsSignal
       }
       rest = rest.dropFirst(chunk.count)
     }
@@ -131,6 +139,7 @@ final class CopyService {
     case "count": "Give back exactly one translated sentence for each numbered sentence."
     case "numbers": "Keep every number exactly as written."
     case "unit": "Keep cm and in exactly as written."
+    case "side": "Keep every left and right exactly as written."
     default: "Translate every sentence. None may be empty."
     }
   }

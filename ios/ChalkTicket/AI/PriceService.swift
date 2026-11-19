@@ -191,7 +191,12 @@ final class PriceService {
   func save(_ rows: [FoundRow]) -> Int {
     let importId = ULID.make()
     var n = 0
-    for f in rows where f.keep {
+    // R-35: a review saved again (a resumed import, a second tap) adds no row twice: a row already in the list counts
+    // as saved and is not written again.
+    let have = Set(app.priceRows.map(\.id))
+    var seen: Set<String> = []
+    for f in rows where f.keep && seen.insert(f.row.id).inserted {
+      guard !have.contains(f.row.id) else { n += 1; continue }
       var r = PriceRow(id: f.row.id, label: f.row.label, garment: f.row.garment, part: f.row.part, op: f.row.op, priceMinor: f.row.priceMinor,
                        currency: app.shop?.currency, chargeScope: "each_side", origin: "cloud")
       r.quote = f.row.quote

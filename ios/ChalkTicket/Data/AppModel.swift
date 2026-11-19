@@ -381,7 +381,7 @@ final class AppModel {
     saveUnsynced([])
     syncProblems = [:]
     try? customerStore.clear()
-    for key in [Self.firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, SecondReadService.queueKey, DefaultsLedgerStore.key] {
+    for key in [Self.firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, SecondReadService.queueKey, DefaultsLedgerStore.key, Self.ownerKey] {
       defaults.removeObject(forKey: key)
     }
     read.lastSent = nil

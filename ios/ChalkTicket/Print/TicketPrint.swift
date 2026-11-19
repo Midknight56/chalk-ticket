@@ -11,7 +11,7 @@ enum TicketPrint {
   static let margin: CGFloat = 14
 
   /// The step that hands the page to the print system. Tests swap it, as Android's sendToPrinter.
-  static var sendToPrinter: @MainActor (_ name: String, _ html: String, _ done: @escaping (Bool) -> Void) -> Void = { printHtml($0, $1, $2) }
+  static var sendToPrinter: @MainActor (_ name: String, _ html: String, _ done: @escaping (PrintOutcome) -> Void) -> Void = { printHtml($0, $1, $2) }
 
   // A web view must live until its page has loaded and the print system or the PDF has used it.
   private static var alive: [Loader] = []
@@ -46,16 +46,16 @@ enum TicketPrint {
     }
   }
 
-  private static func printHtml(_ name: String, _ html: String, _ done: @escaping (Bool) -> Void) {
+  private static func printHtml(_ name: String, _ html: String, _ done: @escaping (PrintOutcome) -> Void) {
     load(html) { view in
-      guard let view else { return done(false) }
+      guard let view else { return done(.failed) }
       let info = UIPrintInfo.printInfo()
       info.outputType = .grayscale
       info.jobName = name
       let controller = UIPrintInteractionController.shared
       controller.printInfo = info
       controller.printFormatter = view.viewPrintFormatter()
-      controller.present(animated: true) { _, completed, error in done(completed && error == nil) }
+      controller.present(animated: true) { _, completed, error in done(PrintOutcome(completed: completed, error: error)) }
     }
   }
 
@@ -82,5 +82,27 @@ enum TicketPrint {
         done(nil)
       }
     }
+  }
+}
+
+/// How the print sheet ended (R-50): sent or queued, closed by the person, or an error.
+enum PrintOutcome: Equatable {
+  case printed, cancelled, failed
+
+  init(completed: Bool, error: Error?) {
+    self = error != nil ? .failed : completed ? .printed : .cancelled
+  }
+}
+
+extension AppModel {
+  /// S10 Print, counted (4h): the filled shared page goes to the print system. print_start, then print_end when the
+  /// page was sent or queued, print_fail on an error; a cancel counts nothing more (R-50).
+  func printTicket(_ ticket: Ticket, _ version: Version, includeName: Bool, checked: Date) {
+    printStarted()
+    guard let html = ticketHtml(ticket, version, includeName: includeName, checked: checked) else {
+      printDone(.failed)
+      return
+    }
+    TicketPrint.sendToPrinter("\(T("app.name")) \(version.ticketSnapshot.number)", html) { [weak self] in self?.printDone($0) }
   }
 }

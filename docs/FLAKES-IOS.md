@@ -5,6 +5,7 @@ A test that failed once and then passed on reruns. A second failure of the same 
 | Date | Test | Failure | Reruns |
 | --- | --- | --- | --- |
 | 18 Nov 2026 | `ChalkTicketUITests/CopyDeleteTests/testAFailedExplanationKeepsTheTranslatedTable` | `CopyDeleteTests.swift:65`: `send.waitForExistence(timeout: 10)` was false. The What goes up sheet did not show in 10 s, in a run of 187 tests, on the branch before a82661f | Passed alone, then 15 of 15 with `-test-iterations 3` |
+| 19 Nov 2026 | `ChalkTicketTests/AccountSyncTests/theSavedPayloadsAreWhatTheSyncWritesNow` | `AccountSyncTests.swift:298`: the saved ios.json did not match what the sync wrote, in a full run of 256 tests. The change under test did not touch what the sync writes. Not yet proven: under load two records may share a time stamp to the millisecond, or the saves' own syncs may write in another order, so the steady form differs | Passed alone, 9 of 9 in its suite, twice |
 
 ## Found cause
 

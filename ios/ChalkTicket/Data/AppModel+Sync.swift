@@ -80,6 +80,8 @@ extension AppModel {
   private func syncOnce() async {
     guard let account, signal.isOnline, !deleting else { return }
     guard let uid = await account.signIn() else { return }
+    // Another person signed in on this phone: the last owner's work is kept aside first (R-23).
+    guard adoptOwner(uid) else { return }
     signedIn = true
     var done = Set<String>()
     var problems: [String: [String]] = [:]

@@ -102,12 +102,12 @@ struct CustomerCopyScreen: View {
     }
   }
 
-  /// Print counts print_start, then print_end or print_fail, as the web does.
+  /// Print counts print_start, then print_end or print_fail, as the web does; a cancel counts nothing more.
   @MainActor
   private func printCopy(_ card: CopyCard) {
     app.printStarted()
     guard let url = card.pdf() else {
-      app.printDone(false)
+      app.printDone(.failed)
       return
     }
     let controller = UIPrintInteractionController.shared
@@ -116,7 +116,7 @@ struct CustomerCopyScreen: View {
     info.jobName = url.deletingPathExtension().lastPathComponent
     controller.printInfo = info
     controller.printingItem = url
-    controller.present(animated: true) { _, done, error in app.printDone(done && error == nil) }
+    controller.present(animated: true) { _, done, error in app.printDone(PrintOutcome(completed: done, error: error)) }
   }
 }
 

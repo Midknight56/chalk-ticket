@@ -63,7 +63,7 @@ struct CopyUsageTests {
 
   @Test func theWhatGoesUpSheetComesBeforeEachCloudCall() async {
     let (app, fake) = rig(device: false)
-    fake.push(.answer(Self.say(Self.es([Self.en[0]])), source: .inCloud))
+    fake.push(.answer(Self.say(["Raccourcir l'ourlet gauche de 1 cm."]), source: .inCloud))
     let run = Task { await app.copy.makeCopy([Self.en[0]], .fr) }
     for _ in 0..<200 where app.copy.ask == nil { try? await Task.sleep(for: .milliseconds(5)) }
     #expect(fake.requests.isEmpty)
