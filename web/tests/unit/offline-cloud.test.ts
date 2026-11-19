@@ -34,7 +34,8 @@ describe('no signal: a cloud job waits at once', () => {
     await work.saveFitting(tk, f);
     hooks.startRead(tk.id, f.id);
     await vi.waitFor(() => expect(hooks.error(f.id)).toBe('s6.waitingCloud'), { timeout: 1000 });
-    expect(JSON.parse(localStorage.getItem('chalk-ticket.readQueue') ?? '[]')).toEqual([[tk.id, f.id]]);
+    // Each entry keeps the draft's handVersion, so a read the tailor got ahead of is superseded (spec C 3747).
+    expect(JSON.parse(localStorage.getItem('chalk-ticket.readQueue') ?? '[]')).toEqual([[tk.id, f.id, expect.any(String)]]);
     expect(backend.calls).toHaveLength(0);
   });
 

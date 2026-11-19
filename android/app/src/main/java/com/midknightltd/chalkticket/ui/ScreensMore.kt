@@ -306,7 +306,7 @@ fun LedgerScreen(core: Core, nav: Nav) {
             }
         }
         // Waiting jobs open from the count; failed (spec line 1801) and blocked jobs always show, each with its own way back.
-        for (j in jobs.filter { showJobs || it.status == JobStatus.FAILED || it.status == JobStatus.BLOCKED }) PaperCard(tag = "job:${j.id}") {
+        for (j in jobs.filter { (showJobs || it.status == JobStatus.FAILED || it.status == JobStatus.BLOCKED) && it.status != JobStatus.SUPERSEDED }) PaperCard(tag = "job:${j.id}") {
             Text(S(featureKey(kindToFeature(j.kind))), style = Type.label)
             when (j.status) {
                 JobStatus.FAILED -> Text(S("s14.failed"), style = Type.small.copy(color = Tokens.pinRed))
@@ -316,6 +316,19 @@ fun LedgerScreen(core: Core, nav: Nav) {
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 val again = if (j.status == JobStatus.BLOCKED) "s14.tryNow" else "s14.runNow"
                 PaperButton(S(again), { scope.launch { core.queue.runNow(j.id); core.queue.runDue(online); tick++ } }, Modifier.weight(1f), enabled = online, tag = "${again.replace('.', ':')}:${j.id}")
+                PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true, tag = "s14:remove:${j.id}")
+            }
+        }
+        // Spec C 3747 and S14 jobs: reads the tailor's own changes got ahead of, listed on their own (never run again).
+        val proposals by core.proposals.collectAsState()
+        for (j in jobs.filter { it.status == JobStatus.SUPERSEDED }) PaperCard(tag = "superseded:${j.id}") {
+            Text(S(featureKey(kindToFeature(j.kind))), style = Type.label)
+            Text(S("s14.superseded"), style = Type.small)
+            val target = j.target?.split('/')?.takeIf { it.size == 2 }
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                if (j.result != null && target != null && proposals[target[1]] != null) {
+                    PaperButton(S("s14.reviewReturned"), { nav.go(Route.Review(target[0], target[1])) }, Modifier.weight(1f), tag = "s14:review:${j.id}")
+                }
                 PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true, tag = "s14:remove:${j.id}")
             }
         }
@@ -539,7 +552,7 @@ const val CODE_URL = "https://github.com/Midknight56/chalk-ticket"
 private const val LICENCES = "Firebase Android SDK, AndroidX, Jetpack Compose, Kotlin and kotlinx: Apache License 2.0. Zilla Slab, Inter and IBM Plex Mono: SIL Open Font License 1.1."
 
 /** Jobs S14 lists: waiting ones under their count, failed and blocked ones always. */
-private val LISTED = setOf(JobStatus.WAITING, JobStatus.WAITING_QUOTA, JobStatus.FAILED, JobStatus.BLOCKED)
+private val LISTED = setOf(JobStatus.WAITING, JobStatus.WAITING_QUOTA, JobStatus.FAILED, JobStatus.BLOCKED, JobStatus.SUPERSEDED)
 
 // ---- S17. What goes up ----
 
