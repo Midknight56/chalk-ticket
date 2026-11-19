@@ -1,5 +1,9 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,10 +24,15 @@ import com.midknightltd.chalkticket.data.Core
 /** The whole app: one route on top of the stack, and the "What goes up" sheet over it when a request waits. */
 @Composable
 fun ChalkApp(core: Core, start: Route? = null) {
-    // Data safety: the saved work could not be read. Only this message shows, and nothing can be written over it.
-    if (core.loadFailed) {
-        Box(Modifier.fillMaxSize().background(Tokens.paper).safeDrawingPadding().testTag("load-failed"), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            EmptyState(S("err.load"))
+    // Data safety: the saved work could not be read. S2's error shows (spec line 137) with "Try again", and nothing can be
+    // written over the files until they read.
+    val failed by core.loadState.collectAsState()
+    if (failed) {
+        Column(Modifier.fillMaxSize().background(Tokens.paper).safeDrawingPadding().padding(Tokens.edge).testTag("load-failed"),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Text(S("s2.title"), style = Type.title)
+            EmptyState(S("s2.error"))
+            TapeButton(S("common.tryAgain"), { core.retryLoad() }, Modifier.fillMaxWidth())
         }
         return
     }

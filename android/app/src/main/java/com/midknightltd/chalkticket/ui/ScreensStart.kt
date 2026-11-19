@@ -231,6 +231,12 @@ fun QueueScreen(core: Core, nav: Nav) {
     val list = every.filter { t -> search.isBlank() || t.number.contains(search.trim(), true) || t.label.contains(search.trim(), true) }
         .filter { all || it.id in loaded }
     val more = search.isBlank() && every.size > shown
+    val scope = rememberCoroutineScope()
+    // Spec line 136: pull down re-reads the tickets saved on this device and never blocks; with signal a sync follows.
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = false, onRefresh = {
+        core.rereadCache()
+        if (online) scope.launch { runCatching { core.onSignal() } }
+    }, modifier = Modifier.fillMaxSize()) {
     Screen(S("s2.title"), barState(core, nav), tab = Tab.QUEUE, onTab = { nav.tab(it) }, tag = "S2",
         footer = { TapeButton(S("s2.new"), { nav.go(Route.NewTicket()) }, Modifier.fillMaxWidth()) }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
@@ -246,6 +252,7 @@ fun QueueScreen(core: Core, nav: Nav) {
         }
         if (more) PaperButton(S("s2.loadMore"), { shown += QUEUE_PAGE }, Modifier.fillMaxWidth(), tag = "s2:loadMore")
         if (search.isNotBlank() && !all) PaperButton(S("s2.searchAll"), { all = true; core.searchAccount(search) }, Modifier.fillMaxWidth(), tag = "s2:searchAll")
+    }
     }
 }
 

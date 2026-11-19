@@ -93,12 +93,14 @@ class FileStore(private val dir: File) : DeviceStore {
  * never be saved over the real records. The file stays as it is for the next start (or a repair).
  */
 class ReadOnlyStore(private val real: DeviceStore) : DeviceStore {
+    /** Set by Core.retryLoad once the files read again: writes go through from then on. */
+    @Volatile var open = false
     override fun loadWorkspace(): Workspace = real.loadWorkspace()
-    override fun saveWorkspace(w: Workspace) = error("not saved: the saved work could not be read")
+    override fun saveWorkspace(w: Workspace) = if (open) real.saveWorkspace(w) else error("not saved: the saved work could not be read")
     override fun loadCustomers(): CustomerBook = real.loadCustomers()
-    override fun saveCustomers(c: CustomerBook) = error("not saved: the saved work could not be read")
-    override fun archive(name: String, text: String) = error("not saved: the saved work could not be read")
-    override fun clear() = error("not cleared: the saved work could not be read")
+    override fun saveCustomers(c: CustomerBook) = if (open) real.saveCustomers(c) else error("not saved: the saved work could not be read")
+    override fun archive(name: String, text: String) = if (open) real.archive(name, text) else error("not saved: the saved work could not be read")
+    override fun clear() = if (open) real.clear() else error("not cleared: the saved work could not be read")
 }
 
 /** For tests and captures: keeps everything in memory. */
