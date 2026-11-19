@@ -679,3 +679,24 @@ fun CustomersScreen(core: Core, nav: Nav) {
 
 /** The merge line of S15, in the shared words. */
 fun MergeCounts.words(): String = S("s15.backupCounts", "added" to added, "same" to same, "conflict" to conflict, "invalid" to invalid)
+
+/** Shares one record's raw JSON (the export of "Cannot open this record"). Tests swap it. */
+internal var exportRecord: (android.content.Context, String) -> Unit = { context, json ->
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json").putExtra(android.content.Intent.EXTRA_TEXT, json)
+    context.startActivity(android.content.Intent.createChooser(send, S("common.export")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** Spec C 3655: account records that failed their schema. They never reach approval or the ticket page; each can be exported. */
+@Composable
+fun BadRecordsScreen(core: Core, nav: Nav) {
+    val bad by core.badRecords.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Screen(S("err.cannotOpen"), barState(core, nav), onBack = { nav.back() }, tag = "BadRecords") {
+        for (r in bad) PaperCard(tag = "bad:${r.path}") {
+            Text(S("err.cannotOpen"), style = Type.label)
+            Text(r.path, style = Type.monoSmall)
+            Text(r.problems.first(), style = Type.small)
+            PaperButton(S("common.export"), { exportRecord(context, r.json) }, Modifier.fillMaxWidth(), tag = "export:${r.path}")
+        }
+    }
+}

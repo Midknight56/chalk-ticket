@@ -191,19 +191,22 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     override suspend fun signInWith(credential: Any): String? =
         ((credential as? com.google.firebase.auth.AuthCredential)?.let { kit.signInWith(it) } as? SignInState.SignedIn)?.uid
 
-    /** One account's shop, tickets, fittings, versions and prices; a record that does not decode stays out. */
+    /**
+     * One account's shop, tickets, fittings, versions and prices. Each record is checked against its schema (spec C 3655);
+     * one that fails or does not decode stays out and is listed in [ShopTree.bad] for "Cannot open this record".
+     */
     private suspend fun readTree(db: com.google.firebase.firestore.FirebaseFirestore, uid: String, only: ((Ticket) -> Boolean)? = null): ShopTree {
         val base = "shops/$uid"
         fun obj(m: Map<String, Any?>, extra: Map<String, String> = emptyMap()) =
             JsonObject(m.mapValues { fromCloud(it.value) } + extra.mapValues { JsonPrimitive(it.value) })
-        fun <T> dec(s: kotlinx.serialization.KSerializer<T>, o: JsonObject) = runCatching { StoreJson.decodeFromJsonElement(s, o) }.getOrNull()
-        suspend fun docs(path: String) = db.collection(path).get().await().documents.mapNotNull { it.data }
-        val shop = if (only != null) null else db.document(base).get().await().data?.let { dec(Shop.serializer(), obj(it)) }
-        val tickets = docs("$base/tickets").mapNotNull { dec(Ticket.serializer(), obj(it)) }.filter { only?.invoke(it) ?: true }
-        val fittings = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/fittings").mapNotNull { dec(StoredFitting.serializer(), obj(it, mapOf("ticketId" to t.id))) } }
-        val versions = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/versions").mapNotNull { dec(Version.serializer(), obj(it, mapOf("ticketId" to t.id))) } }
-        val prices = if (only != null) emptyList() else docs("$base/priceRows").mapNotNull { dec(PriceRowRec.serializer(), obj(it)) }
-        return ShopTree(shop, tickets, fittings, versions, prices)
+        val bad = mutableListOf<BadRecord>()
+        suspend fun docs(path: String) = db.collection(path).get().await().documents.mapNotNull { d -> d.data?.let { "$path/${d.id}" to it } }
+        val shop = if (only != null) null else db.document(base).get().await().data?.let { RemoteRecords.check("shop", base, obj(it), Shop.serializer(), bad) }
+        val tickets = docs("$base/tickets").mapNotNull { (p, m) -> RemoteRecords.check("ticket", p, obj(m), Ticket.serializer(), bad) }.filter { only?.invoke(it) ?: true }
+        val fittings = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/fittings").mapNotNull { (p, m) -> RemoteRecords.check("fitting", p, obj(m, mapOf("ticketId" to t.id)), StoredFitting.serializer(), bad) } }
+        val versions = tickets.associate { t -> t.id to docs("$base/tickets/${t.id}/versions").mapNotNull { (p, m) -> RemoteRecords.check("version", p, obj(m, mapOf("ticketId" to t.id)), Version.serializer(), bad) } }
+        val prices = if (only != null) emptyList() else docs("$base/priceRows").mapNotNull { (p, m) -> RemoteRecords.check("price", p, obj(m), PriceRowRec.serializer(), bad) }
+        return ShopTree(shop, tickets, fittings, versions, prices, bad)
     }
 
     /** A Firestore value as the device store keeps it: timestamps back to ISO text. */
