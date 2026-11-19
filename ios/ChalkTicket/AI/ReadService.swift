@@ -144,11 +144,12 @@ final class ReadService {
     app.defaults.set(rest, forKey: Self.restKey)
   }
 
-  func start(_ ticketId: String, _ fittingId: String, from: Int = 0) {
+  /// `cloud`: "Use the cloud for this note" (spec 5c), so this read makes no device call.
+  func start(_ ticketId: String, _ fittingId: String, from: Int = 0, cloud: Bool = false) {
     guard running[fittingId] == nil, let ticket = app.ticket(ticketId),
           let f = app.fittings(ticketId).first(where: { $0.id == fittingId }), f.status == "draft",
           !(f.noteText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-    let deviceReady = app.gate.isReady
+    let deviceReady = !cloud && app.gate.isReady
     if !deviceReady && (!cloudAllowed || app.shop?.deviceOnly == true) { return }
     errors[fittingId] = nil
     app.usage.count("note_read_start")
