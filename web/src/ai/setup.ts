@@ -77,7 +77,7 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   try { store = createLocalStorageStore('chalk-ticket.preview'); } catch { store = createMemoryStore(); }
   const preview = createPreview({
     store,
-    ask: createSheetAsk(app),
+    ask: createSheetAsk(app, () => gate.current().kind === 'available'),
     canRemember: canRememberFeature,
     // The signed in uid is part of each receipt, so another account is asked again.
     account: () => o.account?.() ?? null,

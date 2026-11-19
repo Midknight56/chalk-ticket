@@ -14,13 +14,19 @@ export function repairShown(feature: string): string | undefined {
   return repairTxt.trimEnd().replace('{N}', t('s17.repairCount')).replace('{LIST}', t('s17.repairList'));
 }
 
-export function createSheetAsk(app: Pick<App, 'usage' | 'consent' | 'lastPayload' | 'work'>): (d: PayloadDescription) => Promise<PreviewDecision> {
+/**
+ * [deviceReady]: C8 (spec 1255, 1256), a read with the device model ready goes up only for a part the device cannot
+ * read, so its sheet says "If this device cannot read a part..." and "Send if needed".
+ */
+export function createSheetAsk(app: Pick<App, 'usage' | 'consent' | 'lastPayload' | 'work'>, deviceReady: () => boolean = () => false): (d: PayloadDescription) => Promise<PreviewDecision> {
   const show = (d: PayloadDescription) => new Promise<PreviewDecision>((resolve) => {
     app.usage.count('preview_shown');
     const repair = repairShown(d.feature);
+    const fallback = (d.feature === 'c1_read' || d.feature === 'c4_read_whole') && deviceReady();
     app.consent.value = {
       text: d.text,
       ...(repair ? { repair } : {}),
+      ...(fallback ? { fallback } : {}),
       answer: (x) => {
         app.consent.value = null;
         if (x === 'send') app.lastPayload.value = { text: d.text, at: new Date().toISOString() };
