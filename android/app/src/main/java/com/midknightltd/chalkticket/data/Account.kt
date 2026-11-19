@@ -21,6 +21,8 @@ interface Account {
     suspend fun ensure(online: Boolean): SignInState
     /** Writes one record. True once the account has it. */
     suspend fun write(path: String, data: JsonObject): Boolean
+    /** The last write was refused for the account's service quota (Firestore RESOURCE_EXHAUSTED, spec 16.A15). */
+    val lastWriteBusy: Boolean get() = false
     suspend fun delete(path: String): Boolean
     /** Adds usage counts to shops/{uid}/usage/{month} with increment (spec 4h). True once the account has them. */
     suspend fun addCounts(path: String, month: String, incs: Map<String, Int>): Boolean
@@ -58,7 +60,11 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     val refuseChange: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Test hook: these paths are left out of the next listing of their collection (a copy that did not see them yet). */
     val hideOnce: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Test hook: every write is refused for the service quota, as Firestore's RESOURCE_EXHAUSTED. */
+    @Volatile var quotaBusy = false
+    override val lastWriteBusy: Boolean get() = quotaBusy
     override suspend fun write(path: String, data: JsonObject): Boolean {
+        if (quotaBusy) return false
         synchronized(lock) {
             if (!acceptWrites || (path in refuseChange && path in store)) return false
             store[path] = data
@@ -135,10 +141,20 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     override val state: StateFlow<SignInState> get() = kit.signInState
     override suspend fun ensure(online: Boolean): SignInState = kit.ensureSignedIn(online)
 
-    override suspend fun write(path: String, data: JsonObject): Boolean = runCatching {
+    @Volatile private var busy = false
+    override val lastWriteBusy: Boolean get() = busy
+
+    override suspend fun write(path: String, data: JsonObject): Boolean = try {
         kit.firestore.document(path).set(cloudFields(data)).await()
+        busy = false
         true
-    }.getOrDefault(false)
+    } catch (e: Exception) {
+        busy = generateSequence(e as Throwable) { it.cause }.take(6).any {
+            (it is com.google.firebase.firestore.FirebaseFirestoreException && it.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED) ||
+                "RESOURCE_EXHAUSTED" in it.message.orEmpty()
+        }
+        false
+    }
 
     override suspend fun delete(path: String): Boolean = runCatching {
         kit.firestore.document(path).delete().await()

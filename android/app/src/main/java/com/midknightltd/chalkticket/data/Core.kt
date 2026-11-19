@@ -153,6 +153,9 @@ class Core(env0: Env) {
 
     private val writeError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = writeError.asStateFlow()
+    private val fullFlow = MutableStateFlow(false)
+    /** A write found the device full (spec 16.A15): edits since then live only in memory, and every screen says so. */
+    val storageFull: StateFlow<Boolean> = fullFlow.asStateFlow()
 
     private val readsFlow = MutableStateFlow<Map<String, ReadProgress>>(emptyMap())
     val reads: StateFlow<Map<String, ReadProgress>> = readsFlow.asStateFlow()
@@ -324,22 +327,32 @@ class Core(env0: Env) {
                 writeError.value = null
                 true
             } catch (e: Exception) {
-                writeError.value = e.message ?: "write failed"
-                false
+                if (noSpace(e)) {
+                    // Spec 16.A15 "Storage quota": keep the edit in memory (a backup still holds it) and say so.
+                    ws.value = next
+                    fullFlow.value = true
+                    true
+                } else {
+                    writeError.value = e.message ?: "write failed"
+                    false
+                }
             }
         }
         if (ok && dirty.isNotEmpty()) env.scope.launch { syncNow() }
         return ok
     }
 
-    private fun saveBook(change: (CustomerBook) -> CustomerBook): Boolean = try {
+    private fun saveBook(change: (CustomerBook) -> CustomerBook): Boolean {
         val next = change(book.value)
-        env.store.saveCustomers(next)
-        book.value = next
-        true
-    } catch (e: Exception) {
-        writeError.value = e.message ?: "write failed"
-        false
+        return try {
+            env.store.saveCustomers(next)
+            book.value = next
+            writeError.value = null
+            true
+        } catch (e: Exception) {
+            if (noSpace(e)) { book.value = next; fullFlow.value = true; true } // spec 16.A15, as save()
+            else { writeError.value = e.message ?: "write failed"; false }
+        }
     }
 
     fun startShop(unitWord: String, currency: String): Boolean {
@@ -365,6 +378,9 @@ class Core(env0: Env) {
     private val problemsFlow = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     /** Records the schema guard refused, by record key. They stay on the device and out of the account. */
     val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
+    private val busyFlow = MutableStateFlow(false)
+    /** The account refused a write for its service quota (spec 16.A15): work waits on the device until a write goes. */
+    val syncBusy: StateFlow<Boolean> = busyFlow.asStateFlow()
 
     /** True while Delete my data runs: no sync and no usage counts go up, as web stops its writer first. */
     @Volatile internal var deleting = false
@@ -375,16 +391,19 @@ class Core(env0: Env) {
         val w = ws.value
         val done = mutableSetOf<String>()
         val problems = mutableMapOf<String, List<String>>()
+        var busy: Boolean? = null // null: no write was tried this pass
         // Parents before children: shop, tickets, then fittings, versions and prices.
         val order = listOf("shop", "ticket", "fitting", "version", "price")
         for (key in w.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) }) {
             when (val r = cloudRecord(signed.uid, key, w)) {
                 null -> done += key
                 is CloudRecord.Bad -> problems[key] = r.problems
-                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) done += key
+                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) { done += key; if (busy == null) busy = false }
+                    else if (env.account.lastWriteBusy) busy = true
             }
         }
         problemsFlow.value = problems
+        busy?.let { busyFlow.value = it }
         flushUsage(shopSent = w.shop != null && ("shop" !in w.unsynced || "shop" in done))
         if (done.isNotEmpty()) synchronized(wsLock) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)
@@ -909,22 +928,23 @@ object RunTrace {
     @Volatile var sink: ((String) -> Unit)? = null
 }
 
+/** The device is full: Android's IOException carries "ENOSPC (No space left on device)". */
+internal fun noSpace(e: Throwable): Boolean =
+    generateSequence(e) { it.cause }.take(6).any { it is java.io.IOException && it.message.orEmpty().let { m -> "ENOSPC" in m || "No space left" in m } }
+
 /** A model result reduced to what the screens need. */
 sealed interface Mapped<out T> {
     data class Ok<T>(val value: T, val side: Side, val model: String?) : Mapped<T>
     /**
      * [retryAfterMs]: the wait a 429 asked for ("Please retry in 11h24m"), or null.
-     * [refused]: the model stopped for safety, blocked words, personal data, recitation or an unsupported language
-     * (spec line 3815). Such a stop opens manual work: it is never asked again or repaired.
+     * A refusal (safety, blocked words, personal data, recitation, an unsupported language; spec line 3815) comes from
+     * the kit as [FailureKind.GUARDRAIL]. It opens manual work: it is never asked again or repaired.
      */
-    data class Failed(val kind: FailureKind, val retryAfterMs: Long? = null, val refused: Boolean = false) : Mapped<Nothing> {
-        /** Spec 5c: a broken answer (not a refusal) is asked once more. */
-        val askAgain: Boolean get() = kind == FailureKind.BAD_OUTPUT && !refused
+    data class Failed(val kind: FailureKind, val retryAfterMs: Long? = null) : Mapped<Nothing> {
+        /** Spec 5c: a broken answer is asked once more. A refusal is GUARDRAIL, never BAD_OUTPUT, so it is not. */
+        val askAgain: Boolean get() = kind == FailureKind.BAD_OUTPUT
     }
 }
-
-/** Firebase AI's ResponseStoppedException says "Content generation stopped. Reason: <FinishReason>". */
-private val REFUSAL = Regex("""Reason: (SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|LANGUAGE)\b""")
 
 /** A list over the shared cap is a bad answer, as the full schema says (the model schema leaves the cap out). */
 fun <T> Mapped<List<T>>.capped(max: Int): Mapped<List<T>> =
@@ -937,7 +957,6 @@ fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
             "${failure.kind.word} http=${failure.httpStatus} tried=$triedModels | " +
                 generateSequence(failure as Throwable) { it.cause }.take(6).joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message?.take(300)}" },
         )
-        val refused = generateSequence(failure as Throwable) { it.cause }.take(6).any { REFUSAL.containsMatchIn(it.message.orEmpty()) }
-        Mapped.Failed(failure.kind, failure.retryAfterMs, refused)
+        Mapped.Failed(failure.kind, failure.retryAfterMs)
     }
 }

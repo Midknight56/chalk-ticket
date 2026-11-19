@@ -15,6 +15,8 @@ nonisolated final class MemoryChalkAccount: ChalkAccount, @unchecked Sendable {
   private var userGone = false
   var failWrites = false
   var failAfter: Int?
+  /// Every write is refused as Firestore's resource exhausted (the service quota).
+  var quotaBusy = false
   var docs: [String: JSONValue] { lock.withLock { docsValue } }
   var log: [Op] { lock.withLock { logValue } }
   var userDeleted: Bool { lock.withLock { userGone } }
@@ -37,6 +39,11 @@ nonisolated final class MemoryChalkAccount: ChalkAccount, @unchecked Sendable {
       logValue.append(Op(path: path, op: "set", data: data))
       return true
     }
+  }
+
+  func send(_ path: String, _ data: JSONValue) async -> SyncWrite {
+    if lock.withLock({ quotaBusy }) { return .busy }
+    return await write(path, data) ? .sent : .failed
   }
 
   func delete(_ path: String) async -> Bool {
@@ -99,6 +106,23 @@ struct AccountSyncTests {
     if p[2] == "tickets" { return p.count == 4 ? "ticket" : (p[4] == "fittings" ? "fitting" : "version") }
     if p[2] == "priceRows" { return "price" }
     return p[2]
+  }
+
+  /// firestore.rules fitting create: status draft, or confirmedAt a timestamp. The rules replay refused an iPhone fitting
+  /// that said confirmed with no confirmedAt; every confirmed fitting the sync sends carries it as a time key.
+  @Test func aConfirmedFittingGoesUpWithConfirmedAtAsATime() async throws {
+    let acc = MemoryChalkAccount()
+    let a = app(acc)
+    fill(a)
+    await a.syncNow()
+    let fittings = acc.log.filter { kind($0.path) == "fitting" && $0.op != "delete" }
+    #expect(!fittings.isEmpty)
+    for op in fittings {
+      let p = try #require(Self.payload(op.data) as? [String: Any])
+      if p["status"] as? String == "draft" { continue }
+      let at = p["confirmedAt"] as? [String: String]
+      #expect(at?["$timestamp"]?.isEmpty == false, "\(op.path): confirmed with no confirmedAt time")
+    }
   }
 
   @Test func everyRecordGoesUpParentsFirstCutToItsSchema() async throws {

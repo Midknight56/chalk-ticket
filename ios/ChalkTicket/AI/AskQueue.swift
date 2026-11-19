@@ -10,6 +10,8 @@ struct Ask: Identifiable {
   let answer: (WhatGoesUp.Decision) -> Void
   var canRemember = false
   var remember: () -> Void = {}
+  /// Spec line 3439: the repair template a read may send once more after this text (spec 5d). Nil for other features.
+  var repair: String?
 }
 
 /// Every What goes up question of the app (spec 5, S17), in one line: a read and a copy, or two reads, each wait their
@@ -39,7 +41,7 @@ final class AskQueue {
   private(set) var pending: [Ask] = []
   var current: Ask? { pending.first }
 
-  func ask(_ text: String, from owner: String) async -> WhatGoesUp.Decision {
+  func ask(_ text: String, from owner: String, repair: String? = nil) async -> WhatGoesUp.Decision {
     let payload = Self.features[owner].map { CloudPayload(feature: $0, text: text) }
     var canRemember = false
     if let memory, let payload {
@@ -47,7 +49,7 @@ final class AskQueue {
       guard await memory.needsSheet(for: payload) else { return .send }
       canRemember = await memory.canRemember(feature: payload.feature)
     }
-    let d = await show(text, owner: owner, canRemember: canRemember)
+    let d = await show(text, owner: owner, canRemember: canRemember, repair: repair)
     if let memory, let payload, d.decision == .send {
       await memory.approve(payload)
       if d.remember { await memory.setSkipSheet(true, feature: payload.feature) }
@@ -55,7 +57,7 @@ final class AskQueue {
     return d.decision
   }
 
-  private func show(_ text: String, owner: String, canRemember: Bool) async -> (decision: WhatGoesUp.Decision, remember: Bool) {
+  private func show(_ text: String, owner: String, canRemember: Bool, repair: String?) async -> (decision: WhatGoesUp.Decision, remember: Bool) {
     await withCheckedContinuation { c in
       let id = UUID()
       let settle: (WhatGoesUp.Decision, Bool) -> Void = { [weak self] d, remember in
@@ -64,7 +66,7 @@ final class AskQueue {
         c.resume(returning: (d, remember))
       }
       pending.append(Ask(id: id, owner: owner, text: text, answer: { settle($0, false) }, canRemember: canRemember,
-                         remember: { settle(.send, canRemember) }))
+                         remember: { settle(.send, canRemember) }, repair: repair))
     }
   }
 

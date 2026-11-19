@@ -65,6 +65,9 @@ final class AppModel {
   var unsynced: Set<String> = []
   /// Records that fail their schema: they are not sent (key: problems).
   var syncProblems: [String: [String]] = [:]
+  /// The account refused a write for its service quota (spec C line 4053): records wait on the device until a write
+  /// goes through.
+  var syncBusy = false
   /// Sync runs one after another on this chain.
   @ObservationIgnored var syncTask: Task<Void, Never>?
   /// True while Delete my data runs: no sync starts.
@@ -226,7 +229,7 @@ final class AppModel {
   // MARK: Words for the top bar
 
   var syncWords: String {
-    if !signedIn { return T("chip.sync.notYet") }
+    if !signedIn || syncBusy { return T("chip.sync.notYet") }
     return T("chip.sync.allSaved")
   }
 

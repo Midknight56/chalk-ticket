@@ -147,6 +147,9 @@ extension AppModel {
   func saveFitting(_ ticket: Ticket, _ fitting: Fitting) -> Bool {
     var f = fitting
     f.updatedAt = Dates.stamp()
+    // firestore.rules takes a fitting past draft only with confirmedAt; Confirm lines sets it, and any other path that
+    // saves a confirmed fitting gets the save time, so no confirmed fitting can go up without it.
+    if f.status != "draft", f.confirmedAt == nil { f.confirmedAt = f.updatedAt }
     do {
       try workspace.put([("fitting", "\(ticket.id)/\(f.id)", f)])
       revision += 1
