@@ -5,6 +5,9 @@ options:
 packages:
   HybridKit:
     path: Kit
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 10.1.0
   ChalkLogic:
     path: ChalkLogic
 targets:
@@ -35,6 +38,7 @@ targets:
         CODE_SIGNING_ALLOWED: YES
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
+        CODE_SIGN_ENTITLEMENTS: ChalkTicket/ChalkTicket.entitlements
       configs:
         # A release app is stripped: the debug map (object file paths, the empty test module's names) goes to the dSYM.
         Release:
@@ -48,11 +52,16 @@ targets:
       - name: Firebase config
         script: sh "$SRCROOT/Kit/tools/copy-firebase-config.sh" chalk-ticket
         basedOnDependencyAnalysis: false
+      - name: Google sign in return address from the copied config
+        script: sh "$SRCROOT/tools/google-url-scheme.sh"
+        basedOnDependencyAnalysis: false
     dependencies:
       - package: HybridKit
         product: HybridKit
       - package: HybridKit
         product: HybridKitFirebase
+      - package: GoogleSignIn
+        product: GoogleSignIn
       - package: HybridKit
         product: HybridKitTesting
       - package: ChalkLogic

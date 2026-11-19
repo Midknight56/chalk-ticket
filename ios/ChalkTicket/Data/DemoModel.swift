@@ -7,7 +7,8 @@ import HybridKitTesting
 /// Model flags for screen runs, debug builds only. The release build has no scripted model.
 /// `-model device|none` sets the device model, `-fakeModel` turns the cloud on and scripts the reads,
 /// `-noSignal` drops the signal, `-readFail quota` fails each read with a used up quota, `-slowRead` holds each
-/// answer so the progress shows.
+/// answer so the progress shows. `-fakeLinker` puts in a linker that only cancels, so S15 shows its account buttons;
+/// `-signedIn <email>` shows the account as linked to that email.
 extension Launch {
   static func value(_ flag: String) -> String? {
     let args = ProcessInfo.processInfo.arguments
@@ -32,6 +33,11 @@ extension Launch {
 extension AppModel {
   func applyModelFlags() {
     if Launch.has("-noSignal") { signal.forcedOffline = true }
+    if Launch.has("-fakeLinker") { linker = DemoLinker() }
+    if let email = Launch.value("-signedIn") {
+      signedIn = true
+      linkedEmail = email
+    }
     if Launch.has("-deviceOnly"), var s = shop {
       s.deviceOnly = true
       saveShop(s)
@@ -112,5 +118,14 @@ enum Demo {
     let data = (try? JSONSerialization.data(withJSONObject: ["lines": lines])) ?? Data()
     return String(decoding: data, as: UTF8.self)
   }
+}
+
+/// A linker for screen runs: every step cancels, so no Google or Apple page opens.
+final class DemoLinker: AccountLinker {
+  func linkGoogle() async -> LinkAnswer { .cancelled }
+  func linkApple(_ token: AppleToken) async -> LinkAnswer { .cancelled }
+  func peekShop(_ handle: LinkHandle) async -> ShopTree? { nil }
+  func signInWith(_ handle: LinkHandle) async -> Bool { false }
+  func signOut() async {}
 }
 #endif
