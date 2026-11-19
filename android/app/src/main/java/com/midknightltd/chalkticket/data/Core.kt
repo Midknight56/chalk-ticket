@@ -261,6 +261,8 @@ class Core(env0: Env) {
         isCloudOn = { cloudState() == CloudState.ON },
         // Kit ac38d71 (V48): an App Check or sign in refusal refreshes both once; a second one ends the job BLOCKED.
         refreshAuth = env.refreshAuth,
+        // T-33: a job that ran is deleted; its answer is in the fitting. A DONE job would keep the note on the device.
+        removeWhenDone = true,
     )
 
     init {

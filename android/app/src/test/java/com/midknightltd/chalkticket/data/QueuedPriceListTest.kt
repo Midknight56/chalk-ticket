@@ -38,7 +38,7 @@ class QueuedPriceListTest {
 
         val waiting = assertNotNull(w.core.queuedPrices.value, "the rows wait for review on S13")
         assertEquals(listOf("Hem trousers"), waiting.rows.map { it.row.label })
-        assertEquals(listOf(com.midknightltd.hybridkit.queue.JobStatus.DONE), w.env.jobStore.all().filter { it.kind == "price_list" }.map { it.status }, "the job is done, not waiting forever")
+        assertEquals(emptyList(), w.env.jobStore.all().filter { it.kind == "price_list" }.map { it.status }, "the job ran and is deleted, not waiting forever (T-33)")
         assertCounted(w, "prices_import_start")
         assertCounted(w, "prices_import_end")
     }
