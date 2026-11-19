@@ -44,14 +44,15 @@ async function rig() {
 }
 
 describe('a queued read after the draft changed (spec C 3747)', () => {
-  it('a line added by hand while the read waits: the read is superseded, sends nothing and adds no line', async () => {
+  it('a line added by hand while the read waits: it reads once, is superseded, and its lines wait apart from the draft', async () => {
     const { app, backend, hooks, f, latest, byHand } = await rig();
     await byHand();
     app.online.value = true;
     await vi.waitFor(() => expect(hooks.superseded!().map((s) => s.fittingId)).toEqual([f.id]), { timeout: 1000 });
-    expect(backend.calls).toHaveLength(0);
+    expect(backend.calls).toHaveLength(1);
     expect(latest().lines.map((l) => l.origin)).toEqual(['manual']);
-    expect(hooks.superseded!()[0].returned).toBe(false);
+    expect(hooks.proposal!(f.id)).toEqual({ lines: 1 });
+    expect(hooks.superseded!()[0].returned).toBe(true);
     expect(JSON.parse(localStorage.getItem('chalk-ticket.readQueue') ?? '[]')).toEqual([]);
   });
 

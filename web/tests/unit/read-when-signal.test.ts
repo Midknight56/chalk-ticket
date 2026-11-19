@@ -34,14 +34,14 @@ describe('T-33 no signal, then signal back', () => {
     expect(t('s5.readLater')).toBe('Save. Read when signal returns');
   });
 
-  it('one job is saved and a line goes in by hand; signal back runs it once, lines proposed, the job deleted', async () => {
+  it('one job is saved and a line goes in by hand; signal back runs it once, its lines offered apart (spec C 3747), the job gone', async () => {
     const { app, work, repo, backend, hooks } = await rig();
     const tk = await work.newTicket({ garment: 'trousers', label: '', dueDate: '2026-11-20', rush: false });
     let f = work.newFitting(tk, 'Take in waist 2 cm.');
     await work.saveFitting(tk, f);
     hooks.startRead(tk.id, f.id);
     await vi.waitFor(() => expect(hooks.error(f.id)).toBe('s6.waitingCloud'), { timeout: 1000 });
-    expect(queue()).toEqual([[tk.id, f.id]]);
+    expect(queue()).toEqual([[tk.id, f.id, expect.any(String)]]);
     expect(backend.calls).toHaveLength(0);
     // A line by hand while the job waits.
     const c = f.review.clauses[0]!;
@@ -52,12 +52,14 @@ describe('T-33 no signal, then signal back', () => {
     app.online.value = true;
     app.online.value = false;
     app.online.value = true; // signal that flickers runs the job once
-    await vi.waitFor(() => expect(repo.fittings(tk.id).find((x) => x.id === f.id)!.lines.some((l) => l.part === 'waist')).toBe(true), { timeout: 2000 });
+    // Spec C 3747: the draft changed by hand while the read waited, so the answer is offered apart, never on the draft.
+    await vi.waitFor(() => expect(hooks.superseded!().map((s) => s.fittingId)).toEqual([f.id]), { timeout: 2000 });
     await new Promise((r) => setTimeout(r, 100));
     const reads = backend.calls.filter((x) => /Take in waist/.test(JSON.stringify(x)));
     expect(reads).toHaveLength(1);
-    const read = repo.fittings(tk.id).find((x) => x.id === f.id)!.lines.filter((l) => l.part === 'waist');
-    expect(read.map((l) => l.status)).toEqual(['proposed']);
+    expect(repo.fittings(tk.id).find((x) => x.id === f.id)!.lines.some((l) => l.part === 'waist')).toBe(false);
+    expect(hooks.proposal!(f.id)?.lines).toBeGreaterThan(0);
+    expect(hooks.superseded!()[0].returned).toBe(true);
     expect(queue()).toEqual([]);
   });
 });

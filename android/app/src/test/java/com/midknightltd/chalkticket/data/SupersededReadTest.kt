@@ -70,13 +70,14 @@ class SupersededReadTest {
         r.w.core.onSignal()
     }
 
-    @Test fun aLineByHandWhileTheReadWaitsSupersedesItAndNothingGoesUp() = runBlocking {
+    @Test fun aLineByHandWhileTheReadWaitsReadsOnceAndKeepsTheAnswerApart() = runBlocking {
         val r = queued()
         r.byHand()
         signalBack(r)
         assertEquals(JobStatus.SUPERSEDED, r.job().status)
-        assertEquals(0, r.reads(), "nothing went up")
-        assertEquals(listOf(LineOrigin.manual), r.fitting().lines.map { it.origin }, "only the tailor's line")
+        assertEquals(1, r.reads(), "it read once")
+        assertEquals(listOf(LineOrigin.manual), r.fitting().lines.map { it.origin }, "only the tailor's line on the draft")
+        assertEquals(1, r.w.core.proposals.value[r.fid]?.lines?.size, "the answer waits for Use new lines")
     }
 
     @Test fun aDraftConfirmedWhileTheReadWaitsSupersedesIt() = runBlocking {
