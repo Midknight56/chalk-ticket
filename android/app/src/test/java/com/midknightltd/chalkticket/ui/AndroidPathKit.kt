@@ -29,7 +29,7 @@ abstract class AndroidPathKit {
     // Robolectric cannot draw a PDF, so the print system step is a stand-in that counts pages handed to it.
     @Before fun setUpPath() {
         TestShared.install()
-        TicketPaper.sendToPrinter = { _, _, _, _, _ -> printed++; true }
+        TicketPaper.sendToPrinter = { _, _, _, done -> printed++; done(true) }
     }
 
     @After fun tearDownPath() { TicketPaper.sendToPrinter = realPrinter }

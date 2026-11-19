@@ -265,8 +265,8 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
             if (error != null) Band(error!!) { PaperButton(S("common.tryAgain"), { error = null }) }
             if (customer != null) SwitchRow(S("s10.includeName"), includeName, { includeName = it })
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("common.print"), { if (!TicketPaper.print(context, core, t, v, includeName)) error = S("s10.error") }, Modifier.weight(1f), enabled = !stale && !forked)
-                PaperButton(S("common.share"), { if (!TicketPaper.share(context, core, t, v, includeName)) error = S("s10.error") }, Modifier.weight(1f))
+                PaperButton(S("common.print"), { TicketPaper.print(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f), enabled = !stale && !forked)
+                PaperButton(S("common.share"), { TicketPaper.share(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f))
             }
             when {
                 forked -> TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, Modifier.fillMaxWidth(), tag = "s10:choose")
