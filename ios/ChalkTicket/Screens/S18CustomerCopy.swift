@@ -11,6 +11,12 @@ struct CustomerCopyScreen: View {
   @State private var pdf: URL?
   /// 16.A4: the name goes on the copy only when switched on here, off each time this step opens.
   @State private var includeName = false
+  @State private var sharing: SharedFile?
+
+  struct SharedFile: Identifiable {
+    var url: URL
+    var id: String { url.path }
+  }
 
   enum CopyState: Equatable {
     case writing
@@ -50,15 +56,22 @@ struct CustomerCopyScreen: View {
             .frame(minHeight: Tokens.touch)
             .accessibilityIdentifier("include-name")
         }
-        Button(T("common.print")) { printCopy(card) }
-          .buttonStyle(StitchButtonStyle())
-          .accessibilityIdentifier("print-copy")
+        HStack(spacing: Tokens.gap) {
+          Button(T("common.print")) { printCopy(card) }
+            .buttonStyle(StitchButtonStyle())
+            .accessibilityIdentifier("print-copy")
+          // Spec C S18 controls "Print", "Share" (Platform: Same): the same card, as a PDF, through the share sheet.
+          Button(T("common.share")) { sharing = card.pdf().map(SharedFile.init) }
+            .buttonStyle(StitchButtonStyle(filled: false))
+            .accessibilityIdentifier("share-copy")
+        }
       }
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
     .navigationTitle(T("s18.title"))
     .navigationBarTitleDisplayMode(.inline)
+    .sheet(item: $sharing) { ShareSheet(url: $0.url) }
   }
 
   /// The approved version's lines, or the open state's lines with their code built sentences; and the sentences that
@@ -93,19 +106,7 @@ struct CustomerCopyScreen: View {
   @MainActor
   private func printCopy(_ card: CopyCard) {
     app.printStarted()
-    let renderer = ImageRenderer(content: card.frame(width: Tokens.Size.pdfWidth).padding(Tokens.Space.pdfMargin).background(Tokens.sheet))
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("Customer copy \(card.number).pdf")
-    var ok = false
-    renderer.render { size, draw in
-      var box = CGRect(origin: .zero, size: size)
-      guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
-      ctx.beginPDFPage(nil)
-      draw(ctx)
-      ctx.endPDFPage()
-      ctx.closePDF()
-      ok = true
-    }
-    guard ok else {
+    guard let url = card.pdf() else {
       app.printDone(false)
       return
     }
@@ -117,6 +118,33 @@ struct CustomerCopyScreen: View {
     controller.printingItem = url
     controller.present(animated: true) { _, done, error in app.printDone(done && error == nil) }
   }
+}
+
+extension CopyCard {
+  /// The copy as a PDF, the same card as on screen, for Print and Share (16.A4: before approval it says "Not approved.").
+  @MainActor
+  func pdf() -> URL? {
+    let renderer = ImageRenderer(content: frame(width: Tokens.Size.pdfWidth).padding(Tokens.Space.pdfMargin).background(Tokens.sheet))
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("Customer copy \(number).pdf")
+    var ok = false
+    renderer.render { size, draw in
+      var box = CGRect(origin: .zero, size: size)
+      guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
+      ctx.beginPDFPage(nil)
+      draw(ctx)
+      ctx.endPDFPage()
+      ctx.closePDF()
+      ok = true
+    }
+    return ok ? url : nil
+  }
+}
+
+/// The system share sheet for one file.
+struct ShareSheet: UIViewControllerRepresentable {
+  var url: URL
+  func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
+  func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 /// The copy itself, the same on screen and on paper.

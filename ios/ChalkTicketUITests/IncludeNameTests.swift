@@ -61,4 +61,19 @@ final class IncludeNameTests: XCTestCase {
     XCTAssertTrue(app.buttons["delete-my-data"].exists, "the list did not reach its end")
     XCTAssertFalse(app.switches["Print the name on tickets"].exists, "Settings still holds the name switch")
   }
+
+  /// S18 Share (spec C S18 controls "Print", "Share"; Platform: Same): Share opens the share sheet.
+  func testTheCopyHasShare() {
+    let app = launch("S10")
+    let open = app.buttons["open-copy"]
+    XCTAssertTrue(open.waitForExistence(timeout: 10))
+    scrollTo(app, open)
+    open.tap()
+    let share = app.buttons["share-copy"]
+    XCTAssertTrue(share.waitForExistence(timeout: 10), "no Share control on S18")
+    share.tap()
+    XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 10), "Share did not open the share sheet")
+    shot(app, "S18-share")
+  }
 }
+
