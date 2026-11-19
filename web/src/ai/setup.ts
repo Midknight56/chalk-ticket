@@ -74,14 +74,16 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
     ...('languageModel' in o ? { languageModel: o.languageModel as never } : {}),
   });
   let store;
+  let previewRef: { setDontAsk(f: string, on: boolean): Promise<void> } | null = null;
   try { store = createLocalStorageStore('chalk-ticket.preview'); } catch { store = createMemoryStore(); }
   const preview = createPreview({
     store,
-    ask: createSheetAsk(app, () => gate.current().kind === 'available'),
+    ask: createSheetAsk(app, () => gate.current().kind === 'available', (f) => previewRef?.setDontAsk(f, true)),
     canRemember: canRememberFeature,
     // The signed in uid is part of each receipt, so another account is asked again.
     account: () => o.account?.() ?? null,
   });
+  previewRef = preview;
   let ledgerKv;
   try { ledgerKv = createLocalStorageStore('chalk-ticket.ledger'); } catch { ledgerKv = createMemoryStore(); }
   const base0 = createLedger({ store: createKvLedgerStore(ledgerKv) });
