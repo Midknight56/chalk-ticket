@@ -262,7 +262,8 @@ private fun QueueCard(core: Core, nav: Nav, t: com.midknightltd.chalkticket.data
     var menu by remember { mutableStateOf(false) }
     var askCancel by remember { mutableStateOf(false) }
     Box {
-        TicketCard(t, overdue, outOfDate, onLongClick = { menu = true }) { nav.go(Route.Ticket(t.id)) }
+        TicketCard(t, overdue, outOfDate, customer = core.customerOf(t)?.name, amount = current?.let { money(core, it.totalMinor) },
+            onLongClick = { menu = true }) { nav.go(Route.Ticket(t.id)) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (t.state == "in_work" && current != null) DropdownMenuItem(text = { Text(S("s2.markReady")) }, onClick = { menu = false; core.setState(t.id, "ready") })
             if (current != null) DropdownMenuItem(text = { Text(S("common.print")) }, onClick = { menu = false; TicketPaper.print(context, core, t, current) })
@@ -274,17 +275,28 @@ private fun QueueCard(core: Core, nav: Nav, t: com.midknightltd.chalkticket.data
 }
 
 @Composable
-fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun TicketCard(
+    t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean,
+    customer: String? = null, amount: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit,
+) {
+    // Design batch: icon, then number, customer, garment and due date; the price top right with the status under it.
     PaperCard(onClick = onClick, tag = "ticket:${t.number}", onLongClick = onLongClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            GarmentIcon(t.garment)
+        // At a large font size the price and pill go under the words, so the name and garment keep the full width.
+        val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+        @Composable fun Price() = amount?.let { Text(it, style = Type.amountBody.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.testTag("card:amount:${t.number}")) }
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Box(Modifier.align(Alignment.CenterVertically)) { GarmentIcon(t.garment) }
             Column(Modifier.weight(1f)) {
                 Text(t.number, style = Type.amount)
+                customer?.let { Text(it, style = Type.bodyStrong, modifier = Modifier.testTag("card:customer:${t.number}")) }
                 Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body)
+                Text(dayText(t.dueDate), style = Type.label.copy(color = if (overdue) Tokens.pinRed else Tokens.inkSoft))
+                if (big) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.inner), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Price(); StatusPill(t.state)
+                }
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(dayText(t.dueDate), style = Type.label.copy(color = if (overdue) Tokens.pinRed else Tokens.ink))
-                Text(S("state.${t.state}"), style = Type.small)
+            if (!big) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                Price(); StatusPill(t.state)
             }
         }
         if (t.openPins > 0 || outOfDate) {

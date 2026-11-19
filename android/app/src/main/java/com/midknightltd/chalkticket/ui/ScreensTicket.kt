@@ -127,12 +127,15 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
                 }
             }
         }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            Column(Modifier.weight(1f)) {
-                Text("${S("garment.${t.garment}")}${if (t.label.isNotBlank()) " · ${t.label}" else ""}", style = Type.bodyStrong)
-                Text("${S("s3.due")} ${dayText(t.dueDate)} · ${S("state.${t.state}")}${if (t.rush) " · ${S("s3.rush")}" else ""}", style = Type.small)
-                core.customerOf(t)?.let { Text(it.name, style = Type.small) }
+        // Design batch: the state as a pill before the number, then garment, due date and customer, on the paper card.
+        PaperCard(tag = "s4:head") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                StatusPill(t.state)
+                Text(t.number, style = Type.number)
             }
+            Text("${S("garment.${t.garment}")}${if (t.label.isNotBlank()) " · ${t.label}" else ""}", style = Type.body)
+            Text("${S("s3.due")} ${dayText(t.dueDate)}${if (t.rush) " · ${S("s3.rush")}" else ""}", style = Type.body.copy(color = Tokens.inkSoft))
+            core.customerOf(t)?.let { Text(it.name, style = Type.body.copy(color = Tokens.inkSoft)) }
         }
         if (notCached) Band(S("s4.notCached"), red = false)
         if (forked) Band(S("s4.fork")) { TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, tag = "s4:choose") }
@@ -179,7 +182,9 @@ fun PriceRows(core: Core, sub: Long, rush: Long, tax: Long, total: Long, showRus
         MoneyRow(S("s4.subtotal"), money(core, sub))
         if (showRush) MoneyRow(S("s4.rush"), money(core, rush))
         MoneyRow(S("s4.tax"), money(core, tax))
-        MoneyRow(S("s4.total"), money(core, total), strong = true)
+        // Design batch: a rule, then the bold total (web .price-rows tr.total).
+        Box(Modifier.fillMaxWidth().height(Tokens.outline).background(Tokens.line).testTag("price:rule"))
+        Box(Modifier.testTag("price:total")) { MoneyRow(S("s4.total"), money(core, total), strong = true) }
     }
 }
 

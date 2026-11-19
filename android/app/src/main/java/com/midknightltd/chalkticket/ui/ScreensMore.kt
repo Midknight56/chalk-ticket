@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -579,6 +582,25 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
 
 // ---- S18. Customer copy ----
 
+/** The text the copy shares: the fixed words and the due date in the copy's language, then the sentences. */
+internal fun copyShareText(core: Core, id: String, lang: String, result: CopyResult? = null): String = buildString {
+    val w = core.workspace.value
+    val t = w.tickets[id] ?: return@buildString
+    val d = CopyDict.of(lang)
+    val approved = w.versionsOf(id).isNotEmpty() && t.state != "fitted"
+    fun cutWarning(key: String): String? = when (t.cutChoices.firstOrNull { it.key == key }?.choice) {
+        "cut" -> d.fixed["cut"]
+        "turn_up" -> d.fixed["turn_up"]
+        else -> null
+    }
+    appendLine("${d.fixed["number"] ?: ""} ${t.number}")
+    appendLine("${d.fixed["ready"] ?: ""} ${d.date(t.dueDate)}")
+    if (!approved) d.fixed["notApproved"]?.let { appendLine(it) }
+    if (lang != "en" && result is CopyResult.Ready) result.sentences.forEach { appendLine(it) }
+    else core.sheetLines(id).forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
+    if (!d.reviewed) d.fixed["checkTranslation"]?.let { appendLine(it) }
+}
+
 @Composable
 fun CopyScreen(core: Core, nav: Nav, id: String) {
     val w by core.workspace.collectAsState()
@@ -605,42 +627,48 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             loading = false
         }
     }
-    fun pageText(): String = buildString {
-        appendLine("${S("fixed.number")} ${t.number}")
-        appendLine("${S("fixed.ready")} ${dayText(t.dueDate)}")
-        if (!approved) appendLine(S("fixed.notApproved"))
-        val r = result
-        if (lang != "en" && r is CopyResult.Ready) r.sentences.forEach { appendLine(it) }
-        else english.forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
-    }
+    fun pageText(): String = copyShareText(core, id, lang, result)
+    // Design batch: a plain receipt with one main action, Share, full width at the bottom (spec S18 controls
+    // "Print", "Share"; Print stays as a plain button under the receipt).
     Screen(S("s18.title"), barState(core, nav), onBack = { nav.back() }, tag = "S18",
         footer = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("common.share"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.weight(1f))
-                PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.weight(1f))
-            }
+            Box(Modifier.testTag("copy:main")) { TapeButton(S("common.share"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.fillMaxWidth()) }
         }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (l in langs) ChoiceChip(S("lang.$l"), lang == l, { lang = l }, tag = "lang:$l")
         }
-        Column(Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.rule, Tokens.ink).padding(Tokens.edge).testTag("copy"), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            Text(S("fixed.title"), style = Type.heading)
-            Text("${S("fixed.number")} ${t.number} · ${S("fixed.ready")} ${dayText(t.dueDate)}", style = Type.bodyStrong)
-            if (!approved) Text(S("fixed.notApproved"), style = Type.label.copy(color = Tokens.pinRed))
+        val d = CopyDict.of(lang)
+        // 16.A6: the Spanish and French dictionaries carry "Check this translation." until a language review.
+        if (!d.reviewed) Text(S("s18.checkTranslation"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("check-translation"))
+        PaperCard(tag = "copy") {
+            // The receipt head: title, number and ready date, then a dashed rule (web .receipt-head).
+            Column(Modifier.fillMaxWidth().testTag("receipt-head").drawBehind {
+                drawLine(Tokens.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height),
+                    strokeWidth = Tokens.outline.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
+            }.padding(bottom = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.tight)) {
+                Text(d.fixed["title"] ?: "", style = Type.heading)
+                Text(S("s18.head", "number" to (d.fixed["number"] ?: ""), "ticket" to t.number, "ready" to (d.fixed["ready"] ?: ""), "due" to d.date(t.dueDate)), style = Type.body)
+            }
+            if (!approved) Text(d.fixed["notApproved"] ?: "", style = Type.label.copy(color = Tokens.pinRed))
+            // Spec 16.A6: the fixed instructions are a code built table in the chosen language; a model explanation
+            // only sits under it, and a failed one never hides these rows.
+            CopyTable(d, d.rows(english) { k -> t.cutChoices.firstOrNull { it.key == k }?.choice })
+            if (!d.reviewed) d.fixed["checkTranslation"]?.let { Text(it, style = Type.small) }
             val r = result
             val name = S("lang.$lang")
             when {
-                lang == "en" -> english.forEach { l -> Text(l.sentence, style = Type.body); cutWarning(l.key)?.let { Text(it, style = Type.small.copy(color = Tokens.pinRed)) } }
+                lang == "en" -> Unit // the table above is the English copy
                 loading -> Text(S("s18.writing", "language" to name), style = Type.body, modifier = Modifier.testTag("s18:writing"))
                 r is CopyResult.Ready -> {
                     SourceChip(if (r.side == Side.DEVICE) AnswerSide.DEVICE else AnswerSide.CLOUD)
                     if (r.side == Side.DEVICE) Text(S("s18.deviceNote"), style = Type.small)
                     r.sentences.forEachIndexed { i, s -> Text(s, style = Type.body); english.getOrNull(i)?.let { Text(it.sentence, style = Type.small) } }
                 }
-                r == CopyResult.NeedsSignal -> { Text(S("s18.needsSignal"), style = Type.small); english.forEach { Text(it.sentence, style = Type.body) } }
-                r == CopyResult.Failed -> { Text(S("s18.failed", "language" to name), style = Type.small.copy(color = Tokens.pinRed)); english.forEach { Text(it.sentence, style = Type.body) } }
+                r == CopyResult.NeedsSignal -> Text(S("s18.needsSignal"), style = Type.small)
+                r == CopyResult.Failed -> Text(S("s18.failed"), style = Type.small.copy(color = Tokens.pinRed))
             }
         }
+        PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.fillMaxWidth())
         scope.hashCode()
     }
 }
@@ -679,3 +707,35 @@ fun CustomersScreen(core: Core, nav: Nav) {
 
 /** The merge line of S15, in the shared words. */
 fun MergeCounts.words(): String = S("s15.backupCounts", "added" to added, "same" to same, "conflict" to conflict, "invalid" to invalid)
+
+/** The receipt rows (design batch): a head row, a rule, then one ruled row per line with its cut warning in red. */
+@Composable
+private fun CopyTable(d: CopyDict, rows: List<CopyDict.Row>) {
+    @Composable
+    fun androidx.compose.foundation.layout.RowScope.Cells(a: String, b: String, c: String, amt: String, style: androidx.compose.ui.text.TextStyle, mono: androidx.compose.ui.text.TextStyle) {
+        Text(a, style = style, modifier = Modifier.weight(1f))
+        Text(b, style = style, modifier = Modifier.weight(1.2f))
+        Text(c, style = style, modifier = Modifier.weight(0.8f))
+        Text(amt, style = mono, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+    // At a large font size four columns break words, so each row folds: part and side, then the work and amount.
+    val folded = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+    Column(Modifier.fillMaxWidth()) {
+        if (!folded) Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            Cells(d.fields["part"] ?: "", d.fields["action"] ?: "", d.fields["side"] ?: "", d.fields["amount"] ?: "", Type.bodyStrong, Type.bodyStrong)
+        }
+        rows.forEachIndexed { i, r ->
+            if (!folded || i > 0) Box(Modifier.fillMaxWidth().height(Tokens.hair).background(Tokens.line)) // folded: the dashed rule is the first
+            if (folded) Column(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i")) {
+                Text(if (r.side.isBlank()) r.part else "${r.part} · ${r.side}", style = Type.bodyStrong)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    Text(r.op, style = Type.body, modifier = Modifier.weight(1f))
+                    Text(r.amount, style = Type.monoBody)
+                }
+            } else Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i"), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                Cells(r.part, r.op, r.side, r.amount, Type.body, Type.monoBody)
+            }
+            r.warning?.let { Text(it, style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.padding(bottom = Tokens.inner)) }
+        }
+    }
+}
