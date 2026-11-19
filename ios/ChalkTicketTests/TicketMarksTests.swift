@@ -9,7 +9,8 @@ import Testing
 /// CH-IOS-GAPS 28.2, 28.5 and 28.6, as web ticket-print.test.tsx, ticket-page-marks.test.tsx and template.test.ts, and
 /// Android TicketPageTest, TicketMarksTest and TicketHtmlTest. HTML anywhere in the page data prints as text (R-41).
 /// CUT and DO NOT CUT. TURN UP. sit on their own lines, with the number and "v1 · code"; an out of date ticket shows
-/// its band and never reaches the printer (T-46). A 60 line ticket keeps every line on A6 and Letter (R-45).
+/// its band and never reaches the printer (T-46). A 60 line ticket keeps every line whole on one page on A6 and
+/// Letter (R-45, 28.7: the shared page prints each line as one block a page break never cuts).
 @MainActor @Suite(.serialized)
 struct TicketMarksTests {
   let page = TicketPageTests()
@@ -106,12 +107,8 @@ struct TicketMarksTests {
     // Each row number whole on one page: a row cut by a page break puts "row" on one page and its number on the next.
     let pages = (0..<doc.pageCount).map { (doc.page(at: $0)?.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     let missing = (1...60).map(Self.tag).filter { tag in !pages.contains { $0.contains(tag) } }
-    // A6: the iPhone print formatter cuts row 44's cell across a page break, so "row" and "45" land on two pages. CSS
-    // break-inside on tr and td does not change it (tried). CH-IOS-GAPS 28.7 holds the fix for the shared page.
-    withKnownIssue("A6 cuts a row across a page break (28.7)", isIntermittent: true) {
-      #expect(missing.isEmpty, "\(name) pages \(doc.pageCount), missing \(missing)")
-    } when: { name == "a6" }
-    // Every line's words are on the paper, even where a row is cut.
+    #expect(missing.isEmpty, "\(name) pages \(doc.pageCount), missing \(missing)")
+    // Every line's words are on the paper.
     let all = pages.joined(separator: " ")
     #expect((1...60).allSatisfy { all.contains(String(format: "%02d", $0)) })
   }
