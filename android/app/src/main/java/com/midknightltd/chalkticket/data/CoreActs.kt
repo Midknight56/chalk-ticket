@@ -35,7 +35,7 @@ import kotlinx.serialization.json.put
 // ---- approve, the job ticket, pickup ----
 
 /** One line of the approval sheet: its plain sentence, whether it shortens, and its price. */
-data class SheetLine(val line: StateLine, val key: String, val sentence: String, val isShorten: Boolean, val priceMinor: Long, val priced: Boolean)
+data class SheetLine(val line: StateLine, val key: String, val sentence: String, val isShorten: Boolean, val priceMinor: Long, val priced: Boolean, val choices: List<PriceRow> = emptyList())
 
 fun Core.sheetLines(ticketId: String, overrides: Map<String, Long> = emptyMap()): List<SheetLine> {
     val t = workspace.value.tickets[ticketId] ?: return emptyList()
@@ -45,13 +45,15 @@ fun Core.sheetLines(ticketId: String, overrides: Map<String, Long> = emptyMap())
     return state(ticketId).lines.map { l ->
         val key = l.keys.firstOrNull() ?: "${l.part}:${l.side}:${l.op}"
         val match = Price.matchRow(rows, Garment.fromString(t.garment), l.part, l.op)
+        // 16.A5: two equally specific rows are a choice for the tailor; the app never picks one (S9 asks).
         val auto = when (match) {
             is Match.Row -> Price.linePrice(l.side, match.row.priceMinor, match.row.chargeScope)
-            is Match.Choose -> Price.linePrice(l.side, match.rows.first().priceMinor, match.rows.first().chargeScope)
-            Match.None -> 0L
+            is Match.Choose, Match.None -> 0L
         }
         val price = overrides[key] ?: auto
-        SheetLine(l, key, Sentences.sentenceFor(l), l.op == Op.shorten && l.kind == EntryKind.change, price, match != Match.None || key in overrides)
+        val choices = if (match is Match.Choose && key !in overrides) match.rows else emptyList()
+        SheetLine(l, key, Sentences.sentenceFor(l), l.op == Op.shorten && l.kind == EntryKind.change, price,
+            match is Match.Row || key in overrides, choices)
     }
 }
 
@@ -87,7 +89,7 @@ fun Core.renumber(ticketId: String): Boolean = updateTicket(ticketId) { it.copy(
 fun Core.reviseAfterWork(ticketId: String): Boolean = updateTicket(ticketId) { it.copy(state = "fitted", stale = true) }
 
 /** Why "Hold to approve" is off, or null when it is on. */
-fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
+fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>, prices: Map<String, Long> = emptyMap()): String? {
     // 16.A15: the summary in the cache is no proof its fittings are here; at 50 versions the work goes on a linked ticket.
     if (notCached(ticketId)) return com.midknightltd.chalkticket.ui.S("s4.notCached")
     if (forkOf(ticketId).forked) return com.midknightltd.chalkticket.ui.S("s4.fork") // 16.A9: a fork blocks approval
@@ -96,6 +98,7 @@ fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
     lines.firstOrNull { it.isShorten && cuts[it.key] == null }?.let { l ->
         return com.midknightltd.chalkticket.ui.S("s9.blocked.cut", "where" to Sentences.whereOf(l.line.part.name, l.line.side.name))
     }
+    if (sheetLines(ticketId, prices).any { it.choices.isNotEmpty() }) return com.midknightltd.chalkticket.ui.S("s9.chooseRow")
     if ((workspace.value.tickets[ticketId]?.openPins ?: 0) > 0) return com.midknightltd.chalkticket.ui.S("s9.blocked.pins")
     if (secondReaderBlocks(ticketId)) return com.midknightltd.chalkticket.ui.S("s9.sr.keepConfirmed")
     return null
@@ -201,7 +204,8 @@ fun Core.removePrice(id: String): Boolean = saveRaw({ w -> w.copy(priceRows = w.
 data class FoundPrice(val row: PriceRowRec, val keep: Boolean, val twoPrices: Boolean, val check: Boolean)
 
 sealed interface ImportResult {
-    data class Rows(val rows: List<FoundPrice>, val dropped: Int, val side: Side) : ImportResult
+    /** [lines]: 16.A6, every nonempty line of the list in the review. */
+    data class Rows(val rows: List<FoundPrice>, val dropped: Int, val side: Side, val lines: List<com.midknightltd.chalkticket.logic.PriceImport.Line> = emptyList()) : ImportResult
     data object Queued : ImportResult
     data object NotSent : ImportResult
     data class Failed(val kind: FailureKind) : ImportResult
@@ -256,22 +260,19 @@ private suspend fun Core.readPriceList(text: String): ImportResult {
         is Mapped.Failed -> ImportResult.Failed(m.kind)
         is Mapped.Ok -> {
             val digits = Price.currencyDigits(shop?.currency ?: "USD")
-            var dropped = 0
             val t = now()
             val importId = newId()
-            val found = m.value.mapNotNull { p ->
-                val minor = Math.round(p.price * Math.pow(10.0, digits.toDouble()))
-                if (p.quote.isBlank() || !text.contains(p.quote.trim()) || minor <= 0) { dropped++; return@mapNotNull null }
-                PriceRowRec(id = newId(), label = p.label.take(60).ifBlank { p.quote.take(60) }, garment = p.garment, part = p.part, op = p.op,
-                    priceMinor = minor, currency = shop?.currency ?: "USD", quote = p.quote.take(280), importId = importId, origin = "cloud", createdAt = t, updatedAt = t)
+            // T-35: the web rule (shared/logic/priceList.ts checkPrices): a quote not in the text or a price not in its
+            // quote is dropped; the check pin is needsPricePick; two prices needs a different price for the same job.
+            val checked = com.midknightltd.chalkticket.logic.PriceCheck.check(m.value, text, digits)
+            val found = checked.rows.map { k ->
+                k to PriceRowRec(id = newId(), label = k.label, garment = k.line.garment, part = k.line.part, op = k.line.op,
+                    priceMinor = k.priceMinor, currency = shop?.currency ?: "USD", quote = k.quote, importId = importId, origin = "cloud", createdAt = t, updatedAt = t)
             }
-            val dupKeys = found.groupBy { Triple(it.garment, it.part, it.op) }.filter { it.value.size > 1 }.keys
-            val numbers = Regex("\\d+(?:[.,]\\d+)?")
-            ImportResult.Rows(found.map { r2 ->
-                val inQuote = numbers.findAll(r2.quote.orEmpty()).map { it.value.replace(',', '.').toDoubleOrNull() }.toList()
-                val check = inQuote.none { it != null && Math.round(it * Math.pow(10.0, digits.toDouble())) == r2.priceMinor }
-                FoundPrice(r2, keep = true, twoPrices = Triple(r2.garment, r2.part, r2.op) in dupKeys, check = check)
-            }, dropped, m.side)
+            ImportResult.Rows(found.map { (k, r2) ->
+                // 16.A6: a quote whose price needs a pick starts with Keep off.
+                FoundPrice(r2, keep = !k.check, twoPrices = k.twoPrices, check = k.check)
+            }, checked.dropped, m.side, com.midknightltd.chalkticket.logic.PriceImport.lines(text, found.map { (_, r2) -> r2.id to r2.quote.orEmpty() }))
         }
     }
 }
@@ -284,10 +285,17 @@ fun Core.priceRoomFor(n: Int): Boolean = workspace.value.priceRows.size + n <= p
 
 /** Saves the kept rows. 0 when none were kept; -1 when they would pass the cap (nothing saved, the draft stays). */
 fun Core.saveImported(rows: List<FoundPrice>): Int {
-    val keep = rows.filter { it.keep }.map { it.row }
+    val keep = rows.filter { it.keep }.map { it.row }.distinctBy { it.id }
     if (keep.isEmpty()) return 0
-    if (!priceRoomFor(keep.size)) return -1
-    val ok = saveRaw({ w -> w.copy(priceRows = w.priceRows + keep) }, *keep.map { "price/${it.id}" }.toTypedArray())
+    // R-35: a review saved again (a resumed import, a second tap) adds no row twice: a row already in the list is skipped.
+    val have = workspace.value.priceRows.map { it.id }.toSet()
+    val add = keep.filter { it.id !in have }
+    if (add.isEmpty()) return keep.size
+    if (!priceRoomFor(add.size)) return -1
+    val ok = saveRaw({ w ->
+        val now = w.priceRows.map { it.id }.toSet()
+        w.copy(priceRows = w.priceRows + add.filter { it.id !in now })
+    }, *add.map { "price/${it.id}" }.toTypedArray())
     return if (ok) keep.size else 0
 }
 
@@ -307,7 +315,22 @@ sealed interface CopyCheck {
 private val COPY_NUMS_REGEX = Regex("""\d+(?:[.,]\d+)?""")
 private val COPY_UNITS_REGEX = Regex("""\d\s*(cm|in)(?!\p{L})""")
 
-fun checkCopy(sent: List<String>, got: List<String>): CopyCheck {
+/**
+ * R-33: the side words of a copy language, from the shared tables (rules/strings.<lang>.json "sides"), as patterns that
+ * also take the feminine form (izquierdo, izquierda; droit, droite). Keyed by the English word.
+ */
+private fun copySides(language: String): Map<String, Regex> {
+    val en = Shared.json("rules/strings.en.json")
+    val there = Shared.json("rules/strings.$language.json").getValue("sides").jsonObject
+    return listOf("left", "right").associate { k ->
+        val word = there.getValue(k).jsonPrimitive.content.lowercase()
+        val stem = if (word.length > 4 && (word.endsWith("o") || word.endsWith("a"))) word.dropLast(1) else word
+        en.getValue("side.$k").jsonPrimitive.content.lowercase() to Regex("""(?<!\p{L})""" + Regex.escape(stem) + """\p{L}*""", RegexOption.IGNORE_CASE)
+    }
+}
+
+fun checkCopy(sent: List<String>, got: List<String>, language: String? = null): CopyCheck {
+    val sides = language?.let { copySides(it) }.orEmpty()
     if (got.size != sent.size) return CopyCheck.Failed("count")
     for (i in sent.indices) {
         val g = got[i]
@@ -319,6 +342,11 @@ fun checkCopy(sent: List<String>, got: List<String>): CopyCheck {
         val have = COPY_UNITS_REGEX.findAll(g).map { it.groupValues[1] }.toMutableList()
         for (u in COPY_UNITS_REGEX.findAll(s).map { it.groupValues[1] }) {
             if (!have.remove(u)) return CopyCheck.Failed("unit")
+        }
+        // R-33: each left and right of the English sentence is in the copy, the same number of times, never swapped.
+        for ((enWord, there) in sides) {
+            val want = Regex("""(?<!\p{L})""" + Regex.escape(enWord) + """(?!\p{L})""", RegexOption.IGNORE_CASE).findAll(s).count()
+            if (there.findAll(g).count() != want) return CopyCheck.Failed("side")
         }
     }
     return CopyCheck.Ok
@@ -339,6 +367,15 @@ private val COPY_WAIT_KINDS = setOf(
     FailureKind.CLOUD_OFF,
 )
 
+/**
+ * R-32: the batches of a customer copy already written and checked, kept in memory while the copy waits for signal,
+ * so the next try goes on from the first batch not done. Keyed per Core by ticket, language and the English sheet's
+ * digest, so a changed sheet starts again.
+ */
+private class CopyProgress(val sentences: List<String>, val usedDevice: Boolean)
+private val copyProgress = java.util.WeakHashMap<Core, MutableMap<String, CopyProgress>>()
+private fun Core.copyProgressFor(): MutableMap<String, CopyProgress> = synchronized(copyProgress) { copyProgress.getOrPut(this) { java.util.concurrent.ConcurrentHashMap() } }
+
 /** The fixed sentences of the approval sheet in another language, written by a model and checked by code (spec 5g). */
 suspend fun Core.copyIn(ticketId: String, language: String): CopyResult {
     usage.count("copy_start")
@@ -353,10 +390,15 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
     val langName = mapOf("es" to "Spanish", "fr" to "French")[language] ?: return CopyResult.Failed
     if (!gate.isReady && (cloudState() != CloudState.ON || !online)) return CopyResult.NeedsSignal
 
-    val out = mutableListOf<String>()
+    val progressKey = "$ticketId|$language|${Digest.sha256Hex(english.joinToString("\n"))}"
+    val saved = copyProgressFor()[progressKey]
+    val out = saved?.sentences.orEmpty().toMutableList()
     var device = shop?.deviceOnly == true || cloudState() != CloudState.ON || !online
-    var usedDevice = false
-    var rest = english.toList()
+    var usedDevice = saved?.usedDevice ?: false
+    var rest = english.drop(out.size)
+    // Waiting for signal keeps the checked batches for the next try; any other end forgets them.
+    fun waitForSignal(): CopyResult { copyProgressFor()[progressKey] = CopyProgress(out.toList(), usedDevice); return CopyResult.NeedsSignal }
+    fun failed(): CopyResult { copyProgressFor().remove(progressKey); return CopyResult.Failed }
 
     while (rest.isNotEmpty()) {
         val chunkSize = if (device) 1 else 6
@@ -370,7 +412,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                     device = true
                     continue
                 }
-                return CopyResult.NeedsSignal
+                return waitForSignal()
             }
         }
 
@@ -385,7 +427,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
         when (r) {
             is RunResult.Ok -> {
                 var answer = r.reply.value.sentences
-                var check = checkCopy(chunk, answer)
+                var check = checkCopy(chunk, answer, language)
                 if (check !is CopyCheck.Ok) {
                     val retryPrompt = KitPrompt(prompt).plus(router.retryLine.replace("{rule}", (check as CopyCheck.Failed).reason))
                     val r2 = router.obj(
@@ -395,7 +437,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                         force = r.reply.side,
                     )
                     if (r2 is RunResult.Ok) {
-                        val check2 = checkCopy(chunk, r2.reply.value.sentences)
+                        val check2 = checkCopy(chunk, r2.reply.value.sentences, language)
                         if (check2 is CopyCheck.Ok) {
                             answer = r2.reply.value.sentences
                             check = check2
@@ -409,7 +451,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                     continue
                 }
                 // An answer came from cloud or device, but check failed: no device fallback after a cloud answer
-                return CopyResult.Failed
+                return failed()
             }
             is RunResult.Failed -> {
                 val wait = r.failure.kind in COPY_WAIT_KINDS
@@ -417,10 +459,11 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                     device = true
                     continue
                 }
-                return if (wait) CopyResult.NeedsSignal else CopyResult.Failed
+                return if (wait) waitForSignal() else failed()
             }
         }
     }
+    copyProgressFor().remove(progressKey)
     return CopyResult.Ready(out, if (usedDevice) Side.DEVICE else Side.CLOUD)
 }
 
@@ -473,8 +516,10 @@ fun Core.mergeBackup(text: String): MergeCounts? {
     val ok = saveRaw({ cur ->
         added = 0; same = 0; conflict = 0; dirty.clear()
         val tickets = cur.tickets.toMutableMap()
-        for ((id, theirs) in w.tickets) {
+        for ((id, file) in w.tickets) {
             val mine = cur.tickets[id]
+            // A standard backup holds no customer link (R-18): the device keeps its own.
+            val theirs = if (read.customers == null && file.customerRef == null && mine?.customerRef != null) file.copy(customerRef = mine.customerRef) else file
             when {
                 mine == null -> { tickets[id] = theirs; added++; dirty += "ticket/$id" }
                 mine == theirs -> same++

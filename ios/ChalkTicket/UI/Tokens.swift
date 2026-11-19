@@ -48,8 +48,9 @@ enum Tokens {
 
   /// Stroke widths.
   enum Opacity {
-    /// The wash on the place a greyed button points to.
-    static let point: Double = 0.12
+    /// The wash on the place a greyed button points to. At 12% the red pin line on it was 4.30 to 1; at 8% it passes,
+    /// as Android's red wash (ThemeContrastTests).
+    static let point: Double = 0.08
     /// A disabled button, as the web's `.btn:disabled`.
     static let greyed: Double = 0.55
   }

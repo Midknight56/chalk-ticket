@@ -59,6 +59,7 @@ import com.midknightltd.hybridkit.preview.WhatGoesUp
 import com.midknightltd.hybridkit.queue.CloudQueue
 import com.midknightltd.hybridkit.queue.ExponentialBackoff
 import com.midknightltd.hybridkit.queue.HandlerResult
+import com.midknightltd.hybridkit.queue.JobStatus
 import com.midknightltd.hybridkit.queue.JobStore
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -142,14 +143,27 @@ class Core(env0: Env) {
     // shop. The app starts on an empty view, says the load failed, and every write is refused until it can be read.
     private val loadedWs = runCatching { env0.store.loadWorkspace() }
     private val loadedBook = runCatching { env0.store.loadCustomers() }
-    val loadFailed: Boolean = loadedWs.isFailure || loadedBook.isFailure
-    val env: Env = if (loadFailed) env0.withStore(ReadOnlyStore(env0.store)) else env0
+    private val failedFlow = MutableStateFlow(loadedWs.isFailure || loadedBook.isFailure)
+    /** The saved work could not be read: every write is refused until [retryLoad] reads it (spec S2 Error, line 137). */
+    val loadFailed: Boolean get() = failedFlow.value
+    val loadState: StateFlow<Boolean> = failedFlow.asStateFlow()
+    private val guard: ReadOnlyStore? = if (failedFlow.value) ReadOnlyStore(env0.store) else null
+    val env: Env = if (guard != null) env0.withStore(guard) else env0
 
     private val ws = MutableStateFlow(loadedWs.getOrElse { Workspace() })
     val workspace: StateFlow<Workspace> = ws.asStateFlow()
 
     private val book = MutableStateFlow(loadedBook.getOrElse { CustomerBook() })
     val customers: StateFlow<CustomerBook> = book.asStateFlow()
+
+    private val badFlow = MutableStateFlow<List<BadRecord>>(emptyList())
+    /** Account records that failed their schema (spec C 3655), for the "Cannot open this record" view. */
+    val badRecords: StateFlow<List<BadRecord>> = badFlow.asStateFlow()
+
+    /** Adds records from an account read that failed their schema; one per path, the newest kept. */
+    fun noteBadRecords(add: List<BadRecord>) {
+        if (add.isNotEmpty()) badFlow.update { old -> (old.filter { o -> add.none { it.path == o.path } } + add) }
+    }
 
     private val writeError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = writeError.asStateFlow()
@@ -211,6 +225,8 @@ class Core(env0: Env) {
         signal = env.signal,
         cloud = CloudSwitch { cloudState() == CloudState.ON },
         clock = env.clock,
+        // Spec 5c, Android ErrorCode.BUSY: wait 2 s, 4 s, 8 s and try again, then the busy words.
+        deviceBusyWaitsMs = listOf(2_000L, 4_000L, 8_000L),
         listener = RunListener { r ->
             if (r.failure == FailureKind.RATE_LIMITED) usage.count("cloud_429")
             ledger.onRun(r)
@@ -259,7 +275,25 @@ class Core(env0: Env) {
         isCloudOn = { cloudState() == CloudState.ON },
         // Kit ac38d71 (V48): an App Check or sign in refusal refreshes both once; a second one ends the job BLOCKED.
         refreshAuth = env.refreshAuth,
+        // Spec C 3747: a queued read whose draft the tailor changed by hand before the answer came is SUPERSEDED.
+        sourceVersion = { job -> job.target?.let { t -> fittingAt(t)?.let(::handVersion) ?: "gone" } },
+        // T-33: a job that ran is deleted; its answer is in the fitting. A DONE job would keep the note on the device.
+        removeWhenDone = true,
     )
+
+    private fun fittingAt(target: String): StoredFitting? =
+        target.split('/').takeIf { it.size == 2 }?.let { (t, f) -> ws.value.fittings[t]?.firstOrNull { it.id == f } }
+
+    /**
+     * Spec C 3747: the tailor's own work on a draft, as one value: the state, the note and every line made or changed by
+     * hand. The model's untouched lines are left out, so a read that adds them does not change it. As web handVersion.
+     */
+    fun handVersion(f: StoredFitting): String = Digest.sha256Hex(buildString {
+        append(f.status).append('\n').append(f.noteText)
+        for (l in f.lines) if (l.origin == LineOrigin.manual || l.status != LineStatus.proposed) {
+            append('\n').append(listOf(l.id, l.part, l.op, l.side, l.nm, l.unit, l.status, l.origin).joinToString("|"))
+        }
+    })
 
     init {
         // Device answer caps: READ 256 (spec C 5c, OnDeviceConfig maxOutputTokens = 256); COPY 120, as iPhone (spec C 5i gives about 120 out).
@@ -273,7 +307,7 @@ class Core(env0: Env) {
             runSecondRead(t, f, ask = false, jobId = job.id)
         }
         queue.register("price_list") { job, _ -> runQueuedPrices(job.payload.orEmpty(), job.id) }
-        queue.register("read_note") { job, _ -> runQueuedRead(job.id, job.target ?: return@register HandlerResult.Fail("no target"), job.payload.orEmpty()) }
+        queue.register("read_note") { job, _ -> runQueuedRead(job.id, job.target ?: return@register HandlerResult.Fail("no target"), job.sourceVersion) }
     }
 
     /** The first model, then the step down list without repeats. */
@@ -316,6 +350,31 @@ class Core(env0: Env) {
      * never put back an older copy (a ticket saved while the sync wrote its result was lost without it).
      */
     private val wsLock = Any()
+
+    /**
+     * S2 "Try again" after a load error (spec line 137): reads the saved work again. Only when both files read does the
+     * app open them and allow writes; until then nothing is written over them.
+     */
+    fun retryLoad(): Boolean {
+        if (!failedFlow.value) return true
+        val w = runCatching { env.store.loadWorkspace() }.getOrNull() ?: return false
+        val b = runCatching { env.store.loadCustomers() }.getOrNull() ?: return false
+        synchronized(wsLock) { ws.value = w; book.value = b }
+        guard?.open = true
+        failedFlow.value = false
+        return true
+    }
+
+    /**
+     * S2 pull down (spec line 136): re-reads the tickets saved on this device; it never blocks. Each save writes the store
+     * first, so the store holds every edit, except while the device is full or a write failed: then nothing is re-read.
+     */
+    fun rereadCache(): Boolean {
+        if (failedFlow.value || fullFlow.value || writeError.value != null) return false
+        val w = runCatching { env.store.loadWorkspace() }.getOrNull() ?: return false
+        synchronized(wsLock) { if (w != ws.value) ws.value = w }
+        return true
+    }
 
     private fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
         val ok = synchronized(wsLock) {
@@ -388,6 +447,7 @@ class Core(env0: Env) {
     suspend fun syncNow() = syncLock.withLock {
         if (deleting) return@withLock
         val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
+        if (!adoptOwner(signed.uid)) return@withLock
         val w = ws.value
         val done = mutableSetOf<String>()
         val problems = mutableMapOf<String, List<String>>()
@@ -536,7 +596,14 @@ class Core(env0: Env) {
         return save({ w -> w.copy(fittings = w.fittings + (ticketId to (w.fittings[ticketId].orEmpty().map { if (it.id == fittingId) next else it }))) }, "fitting/$ticketId/$fittingId")
     }
 
-    fun upsertLine(ticketId: String, fittingId: String, line: Line): Boolean = updateFitting(ticketId, fittingId) { f ->
+    fun upsertLine(ticketId: String, fittingId: String, line: Line): Boolean {
+        // 16.A15 S6: at 40 lines a new line is refused (S6 turns "Add line" off and says so); none is pushed out.
+        val f0 = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId }
+        if (f0 != null && f0.lines.none { it.id == line.id } && f0.lines.size >= LINES_PER_FITTING) return false
+        return upsertLineRaw(ticketId, fittingId, line)
+    }
+
+    private fun upsertLineRaw(ticketId: String, fittingId: String, line: Line): Boolean = updateFitting(ticketId, fittingId) { f ->
         val exists = f.lines.any { it.id == line.id }
         f.copy(lines = if (exists) f.lines.map { if (it.id == line.id) line else it } else f.lines + line)
     }
@@ -697,10 +764,14 @@ class Core(env0: Env) {
     fun useNewLines(ticketId: String, fittingId: String): Boolean {
         val p = proposalsFlow.value[fittingId] ?: return false
         proposalsFlow.update { it - fittingId }
+        env.scope.launch {
+            env.jobStore.all().filter { it.kind == "read_note" && it.status == JobStatus.SUPERSEDED && it.target == "$ticketId/$fittingId" }
+                .forEach { queue.remove(it.id) }
+        }
         return updateFitting(ticketId, fittingId) { f ->
             val kept = f.lines.filter { it.origin == LineOrigin.manual || it.status != LineStatus.proposed }
             val keep = kept.map { it.id }.toSet()
-            val add = p.lines
+            val add = fitLines(kept, p.lines).drop(kept.size) // 16.A15 S6: only what fits under the 40 line cap
             val clauses = f.review?.clauses.orEmpty().map { c ->
                 c.copy(lineIds = c.lineIds.filter { it in keep } + add.filter { c.id in it.sourceClauseIds.orEmpty() }.map { it.id })
             }
@@ -717,9 +788,15 @@ class Core(env0: Env) {
         }
     }
 
-    /** Spec line 3439: the What goes up sheet for a read shows the repair template a cloud read may send (spec 5d). */
+    /**
+     * Spec line 3439: the What goes up sheet for a read shows the repair template a cloud read may send (spec 5d). Its
+     * two slots show as plain words, so the person never sees braces; the real count and quotes go in only if it is sent.
+     */
     fun repairShown(feature: String): String? =
-        if (feature == Features.READ) Shared.text("prompts/repair.txt").trimEnd() else null
+        if (feature != Features.READ) null
+        else Shared.text("prompts/repair.txt").trimEnd()
+            .replace("{N}", com.midknightltd.chalkticket.ui.S("s17.repairCount"))
+            .replace("{LIST}", com.midknightltd.chalkticket.ui.S("s17.repairList"))
 
     fun stopReading(ticketId: String) {
         readJobs.remove(ticketId)?.cancel()
@@ -728,10 +805,21 @@ class Core(env0: Env) {
 
     fun addByHand(ticketId: String, rawNote: String): StoredFitting? = newFitting(ticketId, rawNote, readBy = "manual")
 
-    private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false, from: Int = 0) {
+    /**
+     * "Use the cloud for this note" (spec 5c): the phone has read all it can for now, so this note goes to the cloud
+     * whole, through the What goes up sheet as any cloud read. Not in Device model only, and not where the cloud is off.
+     */
+    fun readInCloud(ticketId: String, fittingId: String) {
+        if (cloudState() != CloudState.ON) return
+        usage.count("note_read_start")
+        readJobs[ticketId]?.cancel()
+        readJobs[ticketId] = env.scope.launch { runRead(ticketId, fittingId, cloudOnly = true) }
+    }
+
+    private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false, from: Int = 0, cloudOnly: Boolean = false) {
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
         var cloud = cloudState() == CloudState.ON
-        val ready = gate.isReady
+        val ready = gate.isReady && !cloudOnly
         if (cloud) {
             // The exact text the read sends: small chunks with the device model ready, the whole note in the cloud.
             val payload = Payload(Features.READ, promptFor(ticketId, f.noteText, small = ready))
@@ -757,7 +845,7 @@ class Core(env0: Env) {
             // A second reading with no signal waits for a tap: the queued read only fills an empty draft.
             again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = cloud)) }
             cloud && !online -> {
-                queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true)
+                queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true, sourceVersion = handVersion(f))
                     .also { keepJobReceipt(it.id, Payload(Features.READ, promptFor(ticketId, f.noteText, small = false))) }
                 readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = true)) }
                 updateFitting(ticketId, fittingId) { it.copy(readBy = "manual") }
@@ -766,10 +854,15 @@ class Core(env0: Env) {
         }
     }
 
-    private suspend fun runQueuedRead(jobId: String, target: String, note: String): HandlerResult {
+    /** `source`: the draft's [handVersion] when the read was queued (null on jobs saved before spec C 3747 was built). */
+    private suspend fun runQueuedRead(jobId: String, target: String, source: String?): HandlerResult {
         val (ticketId, fittingId) = target.split('/').let { it[0] to it[1] }
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
-        if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
+        if (source != null) {
+            // Spec C 3747: confirmed while the read waited. It stops for good and sends nothing. A draft edited by hand
+            // still reads once: readParts keeps the answer apart (guard), and the queue marks the job SUPERSEDED.
+            if (f.confirmed) { queue.supersede(jobId); return HandlerResult.Done(null) }
+        } else if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
         // The yes was taken back after queueing (Keep on this device, or the cloud turned off): nothing goes up.
         if (cloudState() != CloudState.ON) return HandlerResult.Fail("cloud off")
         // 16.A7: the text built now must be the text approved at Send, or the sheet asks again.
@@ -777,7 +870,7 @@ class Core(env0: Env) {
             readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false)) }
             return HandlerResult.Done(null)
         }
-        readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, queueOn429 = false)
+        val kept = readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, queueOn429 = false, guard = source)
         val failed = readsFlow.value[ticketId]?.takeIf { it.fittingId == fittingId }?.lastFailure
         // Still 429: the same job waits again (the queue's quota wait), never a second job.
         if (failed == FailureKind.RATE_LIMITED) return HandlerResult.Retry(com.midknightltd.hybridkit.core.KitFailure(failed, "read"))
@@ -785,7 +878,9 @@ class Core(env0: Env) {
         if (failed == FailureKind.APP_CHECK || failed == FailureKind.UNAUTHENTICATED) {
             return HandlerResult.Retry(com.midknightltd.hybridkit.core.KitFailure(failed, "read"))
         }
-        return HandlerResult.Done(null)
+        // An answer that found the draft changed waits for "Use new lines"; the queue sees the new handVersion and keeps
+        // this result on the SUPERSEDED job for S14's "Review returned lines".
+        return HandlerResult.Done(if (kept > 0) """{"lines":$kept}""" else null)
     }
 
     private val chunksPerRead: Int by lazy { Shared.json("rules/limits.json").getValue("chunksPerRead").jsonPrimitive.content.toInt() }
@@ -795,8 +890,14 @@ class Core(env0: Env) {
         again: Boolean = false, rest: Int? = null,
         /** False inside the read_note job itself: its 429 goes back to the queue, not into a second job. */
         queueOn429: Boolean = true,
-    ) {
-        val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
+        /**
+         * Spec C 3747: the draft's handVersion when a queued read was saved. An answer that finds it changed by hand goes to
+         * [proposals] ("Use new lines"), never onto the draft.
+         */
+        guard: String? = null,
+    ): Int {
+        var keptAside = 0
+        val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return 0
         val note = fit.noteText
         val garment = Garment.fromString(ws.value.tickets[ticketId]?.garment ?: "other")
         // The fitting's own clause ids, so each line's sourceClauseIds point at stored clauses and fit the schema.
@@ -831,20 +932,22 @@ class Core(env0: Env) {
                     // still fails is dropped and its sentence boxed (R6). A repair call that fails keeps the first answer.
                     val failed = checked.dropped.filter { it.reason == "quote_not_in_note" }
                     if (failed.isNotEmpty()) {
-                        val repair = repairShown(Features.READ)!!
+                        val repair = Shared.text("prompts/repair.txt").trimEnd()
                             .replace("{N}", failed.size.toString())
                             .replace("{LIST}", failed.joinToString("\n") { "- \"${it.quote}\"" })
                         val fixed = readChunk(KitPrompt(prompt.text + "\n\n" + repair), side)
                         if (fixed is Mapped.Ok) { side = fixed.side; checked = check(fixed.value, side) }
                     }
                     sides += side
-                    if (again) {
+                    val changed = guard != null && fittingAt("$ticketId/$fittingId").let { it == null || it.confirmed || handVersion(it) != guard }
+                    if (changed) keptAside += checked.lines.size
+                    if (again || changed) {
                         val add = ReadProposal(checked.lines, checked.dropped.map { DroppedAnswer(it.reason, it.quote) }, setOf(side))
                         proposalsFlow.update { m -> val o = m[fittingId] ?: ReadProposal(); m + (fittingId to ReadProposal(o.lines + add.lines, o.dropped + add.dropped, o.sides + add.sides)) }
                     } else updateFitting(ticketId, fittingId) { x ->
                         x.copy(
-                            lines = x.lines + checked.lines,
-                            dropped = x.dropped + checked.dropped.map { DroppedAnswer(it.reason, it.quote) },
+                            lines = fitLines(x.lines, checked.lines), // 16.A15 S6: the 40 line cap
+                            dropped = (x.dropped + checked.dropped.map { DroppedAnswer(it.reason, it.quote) }).take(40), // schema maxItems 40, as web
                             readAt = now(),
                             readBy = when {
                                 sides.size > 1 -> "mixed"
@@ -858,7 +961,7 @@ class Core(env0: Env) {
                     lastFailure = result.kind
                     // Spec 5c: a model answered twice with something that is not a reading. The fitting counts as read,
                     // so R6 boxes the chunk's sentences. The shape says the side: small on the device, whole in the cloud.
-                    if (result.kind == FailureKind.BAD_OUTPUT && !again) {
+                    if (result.kind == FailureKind.BAD_OUTPUT && !again && (guard == null || fittingAt("$ticketId/$fittingId")?.let { !it.confirmed && handVersion(it) == guard } == true)) {
                         sides += force ?: if (small) Side.DEVICE else Side.CLOUD
                         updateFitting(ticketId, fittingId) { x ->
                             x.copy(readAt = now(), readBy = when { sides.size > 1 -> "mixed"; Side.CLOUD in sides -> "cloud"; else -> "device" })
@@ -872,13 +975,14 @@ class Core(env0: Env) {
         // Spec 5c "On a 429": every model in the step down list said 429. The note waits as a read_note job (its yes
         // is the Send already given, bound to this text) and reads when the cloud is free; the box says why.
         if (lastFailure == FailureKind.RATE_LIMITED && queueOn429 && !again && force != Side.DEVICE) {
-            val job = queue.enqueue("read_note", payload = note, target = "$ticketId/$fittingId", approved = true)
+            val job = queue.enqueue("read_note", payload = note, target = "$ticketId/$fittingId", approved = true, sourceVersion = guard ?: handVersion(fit))
             keepJobReceipt(job.id, Payload(Features.READ, promptFor(ticketId, note, small = false)))
             retryAfterMs?.let { wait -> env.jobStore.put(job.copy(nextTryAt = env.clock.nowMs() + wait)) }
         }
         setRest(fittingId, rest)
         readsFlow.update { it + (ticketId to ReadProgress(fittingId, parts.size, parts.size, running = false, signalLostParts = lost, lastFailure = lastFailure)) }
         if (lastFailure == null) usage.count("note_read_end") else usage.count("note_read_fail")
+        return keptAside
     }
 
     private fun ReadLine.wire() = WireLine(part, op, side, amount, unit, basis, quote)
@@ -902,9 +1006,10 @@ class Core(env0: Env) {
      */
     internal suspend fun switchAccount(credential: Any, next: (Workspace) -> Workspace): Boolean {
         val ok = syncLock.withLock {
-            env.account.signInWith(credential) ?: return@withLock false
+            val uid = env.account.signInWith(credential) ?: return@withLock false
             synchronized(wsLock) {
-                val n = next(ws.value)
+                // The chosen records now belong to this account (R-23), so the next sync does not park them.
+                val n = next(ws.value).copy(ownerUid = uid)
                 try {
                     env.store.saveWorkspace(n)
                     ws.value = n
@@ -920,6 +1025,51 @@ class Core(env0: Env) {
         return ok
     }
     internal fun saveBookRaw(change: (CustomerBook) -> CustomerBook): Boolean = saveBook(change)
+
+    /**
+     * Acceptance row R-23: the records on this device belong to one signed in user. When another user is signed in,
+     * the owner's workspace and customer book are kept as archive/owner-<uid>.json and the screens start empty; when
+     * that user signs in again, they come back. Records nobody owned yet (first sign in, or an older build) are taken
+     * by the user now signed in. False when a file could not be written: then nothing changes and nothing syncs.
+     */
+    internal fun adoptOwner(uid: String): Boolean = synchronized(wsLock) {
+        val cur = ws.value
+        val owner = cur.ownerUid
+        if (owner == uid) return@synchronized true
+        try {
+            if (owner != null) env.store.archive(ownerPark(owner), StoreJson.encodeToString(OwnerPark.serializer(), OwnerPark(cur, book.value)))
+            val back = env.store.readArchive(ownerPark(uid))?.let { runCatching { StoreJson.decodeFromString(OwnerPark.serializer(), it) }.getOrNull() }
+            // Records nobody owned are kept whole as a file before a returning user's records take their place.
+            if (owner == null && back != null && (cur.shop != null || cur.tickets.isNotEmpty())) check(archiveWorkspace()) { "could not keep the records" }
+            val nextWs = when {
+                back != null -> back.workspace
+                owner == null -> cur
+                else -> Workspace(tourDone = cur.tourDone)
+            }.copy(ownerUid = uid)
+            val nextBook = back?.customers ?: if (owner == null) book.value else CustomerBook()
+            env.store.saveWorkspace(nextWs)
+            env.store.saveCustomers(nextBook)
+            ws.value = nextWs
+            book.value = nextBook
+            if (back != null) env.store.removeArchive(ownerPark(uid))
+            writeError.value = null
+            true
+        } catch (e: Exception) {
+            writeError.value = e.message ?: "write failed"
+            false
+        }
+    }
+
+    init {
+        // R-23: when a different user is signed in (sign out, then another sign in), sync at once, which parks the
+        // records of the user before, so nothing of theirs stays on screen.
+        env.scope.launch {
+            env.account.state.collect { s ->
+                val owner = ws.value.ownerUid
+                if (s is SignInState.SignedIn && owner != null && s.uid != owner) syncNow()
+            }
+        }
+    }
     internal fun setRead(ticketId: String, p: ReadProgress?) = readsFlow.update { if (p == null) it - ticketId else it + (ticketId to p) }
 }
 
@@ -960,3 +1110,11 @@ fun <T, R> RunResult<T>.map(f: (T) -> R): Mapped<R> = when (this) {
         Mapped.Failed(failure.kind, failure.retryAfterMs)
     }
 }
+
+/** Spec 16.A15 S6: the most lines one fitting holds (`shared/rules/limits.json` linesPerFitting, 40). */
+val LINES_PER_FITTING: Int by lazy { (Shared.json("rules/limits.json").getValue("linesPerFitting") as kotlinx.serialization.json.JsonPrimitive).content.toInt() }
+
+/** Lines added to a fitting up to the cap: none already there moves, and lines past the cap are not added (their
+ * clauses stay unread in the note, and S6 says "This fitting has 40 lines. Continue in another fitting."). */
+fun fitLines(have: List<com.midknightltd.chalkticket.logic.Line>, add: List<com.midknightltd.chalkticket.logic.Line>): List<com.midknightltd.chalkticket.logic.Line> =
+    have + add.take(maxOf(0, LINES_PER_FITTING - have.size))

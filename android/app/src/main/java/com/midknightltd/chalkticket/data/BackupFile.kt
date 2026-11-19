@@ -42,7 +42,8 @@ internal object BackupFile {
             put("shop", rec(Shop.serializer(), shop, "shop.schema.json"))
             put("tickets", JsonArray(w.tickets.values.sortedBy { it.createdAt }.map { t ->
                 buildJsonObject {
-                    put("ticket", rec(Ticket.serializer(), t, "ticket.schema.json"))
+                    // A standard backup holds no customer field or reference (spec C R-18).
+                    put("ticket", rec(Ticket.serializer(), if (includeCustomers) t else t.copy(customerRef = null), "ticket.schema.json"))
                     put("fittings", JsonArray(w.fittings[t.id].orEmpty().sortedBy { it.seq }.map { fitting(it) }))
                     put("versions", JsonArray(w.versions[t.id].orEmpty().sortedBy { it.n }.map { rec(Version.serializer(), it, "version.schema.json") }))
                 }

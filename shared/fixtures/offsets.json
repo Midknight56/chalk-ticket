@@ -1,0 +1,77 @@
+{
+  "$comment": "R-26 (spec C 16.A17): a quote after an emoji, with combining accents. quoteStart and quoteEnd are UTF-16 offsets into the NFC note, the same on every platform. Run by shared/logic/offsets.test.ts and android OffsetsTest.kt.",
+  "cases": [
+    {
+      "name": "a quote right after an emoji: offsets count the emoji as 2 UTF-16 units",
+      "note": "😀 Take in waist 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "quote": "Take in waist 2 cm",
+          "quoteStart": 3,
+          "quoteEnd": 21
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "combining accents in the note and the quote (NFD): the stored note is NFC, the quote is still found, offsets in the NFC note",
+      "note": "🧵 Résumé: take in waist 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "Résumé: take in waist 2 cm"
+        }
+      ],
+      "expect": [
+        {
+          "quote": "Résumé: take in waist 2 cm",
+          "quoteStart": 3,
+          "quoteEnd": 29
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "name": "two emoji, a flag and a skin tone, before the quote",
+      "note": "🇯🇲👍🏽 Let out seat 1 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "seat",
+          "op": "let_out",
+          "side": "none",
+          "amount": 1,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "let out seat 1 cm"
+        }
+      ],
+      "expect": [
+        {
+          "quote": "Let out seat 1 cm",
+          "quoteStart": 9,
+          "quoteEnd": 26
+        }
+      ],
+      "dropped": 0
+    }
+  ]
+}

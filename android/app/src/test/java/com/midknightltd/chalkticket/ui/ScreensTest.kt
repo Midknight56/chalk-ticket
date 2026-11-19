@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.debug.FakeDeviceControl
 import com.midknightltd.chalkticket.logic.TestShared
@@ -70,10 +71,22 @@ class ScreensTest(private val phone: Phone) {
         Seed.ticket(w.core, rush = true, customer = "Dana Reyes")
         Seed.ticket(w.core, "jacket", "Grey tweed", due = "2026-11-12")
         Seed.ticket(w.core, "dress", "Green silk", due = "2026-11-30").also { Seed.readFitting(w.core, it, confirm = false) }
+        Seed.approved(w.core) // design batch: an approved ticket shows its price top right
     }, Route.Queue)
     @Test fun s3NewTicket() = shoot("S3-new-ticket", shop(), Route.NewTicket())
     @Test fun s4TicketEmpty() = shop().let { w -> shoot("S4-ticket-empty", w, Route.Ticket(Seed.ticket(w.core))) }
     @Test fun s4TicketApproved() = shop().let { w -> shoot("S4-ticket-approved", w, Route.Ticket(Seed.approved(w.core).first)) }
+    /** Design batch: an approved card, with its customer, its price top right and its status pill. */
+    @Test fun s2QueuePriced() = shop().let { w ->
+        val id = Seed.approved(w.core).first
+        val number = w.core.workspace.value.tickets.getValue(id).number
+        Seed.ticket(w.core, "jacket", "Grey tweed", due = "2026-11-12")
+        shoot("S2-queue-priced", w, Route.Queue) { rule.onNodeWithTag("ticket:$number", useUnmergedTree = true).performScrollTo() }
+    }
+    /** Design batch: the price rows with the rule and the bold total. */
+    @Test fun s4TicketPrice() = shop().let { w ->
+        shoot("S4-ticket-price", w, Route.Ticket(Seed.approved(w.core).first)) { rule.onNodeWithTag("price", useUnmergedTree = true).performScrollTo() }
+    }
     @Test fun s5NoteCloud() = shop().let { w -> shoot("S5-note-cloud", w, Route.Note(Seed.ticket(w.core))) }
     @Test fun s5NoteDevice() = shop(DeviceStatus.AVAILABLE).let { w -> shoot("S5-note-device", w, Route.Note(Seed.ticket(w.core))) }
     @Test fun s5NoteOffline() = shop(online = false).let { w -> shoot("S5-note-offline", w, Route.Note(Seed.ticket(w.core))) }

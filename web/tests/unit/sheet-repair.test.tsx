@@ -10,8 +10,11 @@ import repairTxt from '@shared/prompts/repair.txt?raw';
 
 describe('the repair content on the What goes up sheet (spec line 3439)', () => {
   it('a read shows the repair template; other features do not', () => {
-    expect(repairShown('c1_read')).toBe(repairTxt.trimEnd());
-    expect(repairShown('c4_read_whole')).toBe(repairTxt.trimEnd());
+    // The slots are filled with plain words: the person never sees braces (the kit's unfilled slot check).
+    const shown = repairTxt.trimEnd().replace('{N}', t('s17.repairCount')).replace('{LIST}', t('s17.repairList'));
+    expect(repairShown('c1_read')).toBe(shown);
+    expect(repairShown('c4_read_whole')).toBe(shown);
+    expect(shown).not.toMatch(/[{}]/);
     expect(repairShown('c5_second')).toBeUndefined();
     expect(repairShown('c7_copy')).toBeUndefined();
   });
@@ -21,7 +24,7 @@ describe('the repair content on the What goes up sheet (spec line 3439)', () => 
     const ask = createSheetAsk(b.app);
     void ask({ feature: 'c4_read_whole', text: 'the read prompt' } as never);
     await Promise.resolve();
-    expect(b.app.consent.value?.repair).toBe(repairTxt.trimEnd());
+    expect(b.app.consent.value?.repair).toBe(repairShown('c4_read_whole'));
     b.app.consent.value?.answer('not_now');
     void ask({ feature: 'c5_second', text: 'the second reader' } as never);
     await new Promise((r) => setTimeout(r, 0));
@@ -31,7 +34,7 @@ describe('the repair content on the What goes up sheet (spec line 3439)', () => 
 
   it('the sheet shows the repair text and counts its bytes in the application text', () => {
     const text = 'Read this note.';
-    const repair = repairTxt.trimEnd();
+    const repair = repairShown('c4_read_whole')!;
     render(<WhatGoesUp text={text} repair={repair} onSend={() => {}} onSkip={() => {}} onDeviceOnly={() => {}} />);
     expect(screen.getByTestId('payload-repair').textContent).toBe(repair);
     expect(screen.getByText(t('s17.repair'))).toBeTruthy();

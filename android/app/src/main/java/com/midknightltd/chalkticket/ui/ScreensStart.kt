@@ -122,6 +122,8 @@ fun TourScreen(core: Core, nav: Nav) {
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
             Text(S("app.name"), style = Type.number)
+            // Spec C 4232: the last words of "Delete my data". It makes no claim about exported copies.
+            if (core.env.prefs.getString(DELETED_NOTICE) != null) Band(S("s15.deleted"), Modifier.testTag("deleted"), red = false)
             if (card < 3) {
                 TourCard(card)
             } else {
@@ -148,6 +150,7 @@ fun TourScreen(core: Core, nav: Nav) {
             } else {
                 TapeButton(S("s1.start"), {
                     if (core.startShop(unit ?: "cm", currency)) {
+                        core.env.prefs.putString(DELETED_NOTICE, null)
                         nav.reset(Route.Queue)
                         nav.go(Route.Gate)
                     } else {
@@ -231,11 +234,20 @@ fun QueueScreen(core: Core, nav: Nav) {
     val list = every.filter { t -> search.isBlank() || t.number.contains(search.trim(), true) || t.label.contains(search.trim(), true) }
         .filter { all || it.id in loaded }
     val more = search.isBlank() && every.size > shown
+    val scope = rememberCoroutineScope()
+    // Spec line 136: pull down re-reads the tickets saved on this device and never blocks; with signal a sync follows.
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = false, onRefresh = {
+        core.rereadCache()
+        if (online) scope.launch { runCatching { core.onSignal() } }
+    }, modifier = Modifier.fillMaxSize()) {
     Screen(S("s2.title"), barState(core, nav), tab = Tab.QUEUE, onTab = { nav.tab(it) }, tag = "S2",
         footer = { TapeButton(S("s2.new"), { nav.go(Route.NewTicket()) }, Modifier.fillMaxWidth()) }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (f in listOf("toRead", "toApprove", "toSew", "ready", "all")) ChoiceChip(S("s2.filter.$f"), filter == f, { filter = f }, tag = f)
         }
+        // Spec C 3655: an account record that failed its schema never joins the list; it waits in its own view.
+        val bad by core.badRecords.collectAsState()
+        if (bad.isNotEmpty()) Band(S("err.cannotOpen")) { LinkButton(S("s15.open"), { nav.go(Route.BadRecords) }, tag = "bad-records") }
         InkField(search, { search = it; all = false }, S("s2.search"))
         if (search.isNotBlank() && all && !online) Text(S("s2.searchOffline"), style = Type.small)
         if (w.openTickets.isEmpty()) {
@@ -246,6 +258,7 @@ fun QueueScreen(core: Core, nav: Nav) {
         }
         if (more) PaperButton(S("s2.loadMore"), { shown += QUEUE_PAGE }, Modifier.fillMaxWidth(), tag = "s2:loadMore")
         if (search.isNotBlank() && !all) PaperButton(S("s2.searchAll"), { all = true; core.searchAccount(search) }, Modifier.fillMaxWidth(), tag = "s2:searchAll")
+    }
     }
 }
 
@@ -262,10 +275,11 @@ private fun QueueCard(core: Core, nav: Nav, t: com.midknightltd.chalkticket.data
     var menu by remember { mutableStateOf(false) }
     var askCancel by remember { mutableStateOf(false) }
     Box {
-        TicketCard(t, overdue, outOfDate, onLongClick = { menu = true }) { nav.go(Route.Ticket(t.id)) }
+        TicketCard(t, overdue, outOfDate, customer = core.customerOf(t)?.name, amount = current?.let { money(core, it.totalMinor) },
+            onLongClick = { menu = true }) { nav.go(Route.Ticket(t.id)) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (t.state == "in_work" && current != null) DropdownMenuItem(text = { Text(S("s2.markReady")) }, onClick = { menu = false; core.setState(t.id, "ready") })
-            if (current != null) DropdownMenuItem(text = { Text(S("common.print")) }, onClick = { menu = false; TicketPaper.print(context, core, t, current) })
+            if (current != null) DropdownMenuItem(text = { Text(S("common.print")) }, onClick = { menu = false; TicketPaper.print(context, core, t, current, includeName = false) })
             if (t.state == "ready") DropdownMenuItem(text = { Text(S("s10.pickedUp")) }, onClick = { menu = false; nav.go(Route.Pickup(t.id)) })
             DropdownMenuItem(text = { Text(S("s2.cancelTicket"), color = Tokens.pinRed) }, onClick = { menu = false; askCancel = true })
         }
@@ -274,17 +288,28 @@ private fun QueueCard(core: Core, nav: Nav, t: com.midknightltd.chalkticket.data
 }
 
 @Composable
-fun TicketCard(t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun TicketCard(
+    t: com.midknightltd.chalkticket.data.Ticket, overdue: Boolean, outOfDate: Boolean,
+    customer: String? = null, amount: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit,
+) {
+    // Design batch: icon, then number, customer, garment and due date; the price top right with the status under it.
     PaperCard(onClick = onClick, tag = "ticket:${t.number}", onLongClick = onLongClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            GarmentIcon(t.garment)
+        // At a large font size the price and pill go under the words, so the name and garment keep the full width.
+        val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+        @Composable fun Price() = amount?.let { Text(it, style = Type.amountBody.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), modifier = Modifier.testTag("card:amount:${t.number}")) }
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Box(Modifier.align(Alignment.CenterVertically)) { GarmentIcon(t.garment) }
             Column(Modifier.weight(1f)) {
                 Text(t.number, style = Type.amount)
+                customer?.let { Text(it, style = Type.bodyStrong, modifier = Modifier.testTag("card:customer:${t.number}")) }
                 Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body)
+                Text(dayText(t.dueDate), style = Type.label.copy(color = if (overdue) Tokens.pinRed else Tokens.inkSoft))
+                if (big) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.inner), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Price(); StatusPill(t.state)
+                }
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(dayText(t.dueDate), style = Type.label.copy(color = if (overdue) Tokens.pinRed else Tokens.ink))
-                Text(S("state.${t.state}"), style = Type.small)
+            if (!big) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                Price(); StatusPill(t.state)
             }
         }
         if (t.openPins > 0 || outOfDate) {
@@ -388,3 +413,5 @@ private fun GarmentTile(g: String, selected: Boolean, modifier: Modifier, onClic
     }
 }
 
+/** Set when "Delete my data" finished every step; S1 shows the final words until the tour ends (spec C 4232). */
+internal const val DELETED_NOTICE = "deleted.notice"

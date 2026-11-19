@@ -61,7 +61,8 @@ object Check {
     }
 
     fun normQuote(q: String): String {
-        var res = normWithMap(q).text
+        // The note is NFC (normalizeNote); a model may answer with combining accents (NFD), so the quote is NFC too (R-26).
+        var res = normWithMap(java.text.Normalizer.normalize(q, java.text.Normalizer.Form.NFC)).text
         res = res.replace(Regex("""^[\s.,;:!?]+"""), "")
         res = res.replace(Regex("""[\s.,;:!?]+$"""), "")
         return res

@@ -61,6 +61,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
         for (p in pins) if (seenPins.add("${p.lineId}|${p.rule}|${p.id}")) core.usage.count("pin_shown")
     }
     val live = f.lines.filter { it.status != LineStatus.rejected }
+    val full = f.lines.size >= com.midknightltd.chalkticket.data.LINES_PER_FITTING
     val redLeft = pins.count { it.red }
     val boxed = pins.filter { it.rule == "R6" }
     val readOn = progress?.running == true
@@ -86,14 +87,18 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
         footer = if (f.confirmed) null else ({
             Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
             if (f.dropped.isNotEmpty()) LinkButton(S("s6.droppedTitle") + " (${f.dropped.size})", { showDropped = !showDropped })
+            // 16.A15 S6: the 40 line cap. "Add line" is off and the screen says why.
+            if (full) Text(S("s6.cap"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("s6:cap"))
             // "Read again" (spec S6): reads the same note again; the new lines wait for "Use new lines" (16.A1 step 12).
             // Its own row, so no word wraps at font 2.0.
             if (f.noteText.isNotBlank() && !readOn) PaperButton(S("s6.readAgain"), { core.readAgain(id, fittingId) }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f))
+                PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f), enabled = !full)
                 TapeButton(S("s6.confirm"), { if (core.confirmLines(id, fittingId)) nav.back() }, Modifier.weight(1f), enabled = canConfirm)
             }
         })) {
+        // R-40: part of this note was cut by force at a long word, so the person checks it by hand.
+        if (needsManualReview(f.noteText)) Band(S("s6.manualReview"), Modifier.testTag("manual-review"), red = false)
         if (readOn) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 Text(S("s6.reading", "i" to progress!!.part, "n" to progress.of), style = Type.bodyStrong, modifier = Modifier.weight(1f).testTag("s6:reading"))
@@ -111,7 +116,23 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
             Band(S("s6.signalLost", "n" to progress.signalLostParts)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
         }
         if (progress?.lastFailure != null && !readOn && progress.signalLostParts == 0 && live.isEmpty()) {
-            Band(failureText(progress.lastFailure)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
+            when (progress.lastFailure) {
+                // Spec 5c: the phone has read all it can for now. The cloud for this note (not in Device model only),
+                // or lines by hand.
+                com.midknightltd.hybridkit.core.FailureKind.DEVICE_QUOTA -> {
+                    Band(failureText(progress.lastFailure))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                        if (core.cloudState() == com.midknightltd.hybridkit.base.CloudState.ON) {
+                            PaperButton(S("s6.useCloud"), { core.readInCloud(id, fittingId) }, Modifier.weight(1f))
+                        }
+                        PaperButton(S("s5.byHand"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f))
+                    }
+                }
+                // Spec 5c: the model is gone. "Open" goes to S0; lines by hand stay possible.
+                com.midknightltd.hybridkit.core.FailureKind.DEVICE_MISSING ->
+                    Band(failureText(progress.lastFailure)) { PaperButton(S("s15.open"), { nav.go(Route.Gate) }) }
+                else -> Band(failureText(progress.lastFailure)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
+            }
         }
         if (f.confirmed) Text(S("s6.locked"), style = Type.label.copy(color = Tokens.leaf))
         NoteWithQuotes(f.noteText, live.map { it.quoteStart until it.quoteEnd }, boxed.mapNotNull { p -> f.review?.clauses?.firstOrNull { it.id == p.lineId }?.let { it.start until it.end } })
@@ -125,7 +146,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                 }
                 Text("“${f.noteText.substring(c.start, c.end).trim()}”", style = Type.small)
                 if (!f.confirmed) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f))
+                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f), enabled = !full)
                     PaperButton(S("s6.remark"), { answer(p, "remark") }, Modifier.weight(1f))
                 }
             }
@@ -149,6 +170,11 @@ fun failureText(kind: com.midknightltd.hybridkit.core.FailureKind?): String = wh
     com.midknightltd.hybridkit.core.FailureKind.SERVER_BUSY -> S("err.quota")
     com.midknightltd.hybridkit.core.FailureKind.OFFLINE -> S("s6.waitingCloud")
     com.midknightltd.hybridkit.core.FailureKind.APP_CHECK -> S("err.appCheck") // spec C 5c
+    // Spec 5c "Other failures": each says its own sentence.
+    com.midknightltd.hybridkit.core.FailureKind.TIMEOUT -> S("err.timeout")
+    com.midknightltd.hybridkit.core.FailureKind.DEVICE_BUSY -> S("err.deviceBusy")
+    com.midknightltd.hybridkit.core.FailureKind.DEVICE_QUOTA -> S("err.deviceQuota")
+    com.midknightltd.hybridkit.core.FailureKind.DEVICE_MISSING -> S("err.deviceMissing")
     // An error is never shown as "nothing was read": s6.empty is only for a read that worked and found no lines.
     else -> S("s6.readFailed")
 }
@@ -343,3 +369,6 @@ private fun ChipGroup(items: List<String>, selected: String?, label: (String) ->
 @Composable
 private fun ErrorLine(text: String) = Text(text, style = Type.small.copy(color = Tokens.pinRed))
 
+/** R-40: the note holds a word the reader had to cut by force (no space or comma within 280 characters). */
+fun needsManualReview(note: String): Boolean =
+    note.isNotBlank() && com.midknightltd.chalkticket.logic.Chunk.splitSentences(com.midknightltd.chalkticket.logic.Chunk.normalizeNote(note)).any { it.manualReview }

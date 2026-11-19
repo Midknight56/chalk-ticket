@@ -139,7 +139,7 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
     val versionId = rememberSaveable { core.newId() }
     val lines = core.sheetLines(id, prices)
     val totals = core.totalsFor(id, lines)
-    val blocker = core.approveBlocker(id, cuts)
+    val blocker = core.approveBlocker(id, cuts, prices)
     val sr = core.secondReaderState(id)
     fun doApprove() {
         val v = core.approve(id, versionId, cuts, prices, agreed, sr.word)
@@ -162,6 +162,16 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
                         ChoiceChip(S("s9.turnUp"), cuts[l.key] == "turn_up", { cuts[l.key] = "turn_up" }, tag = "turn:${l.key}")
                     }
                     if (cuts[l.key] == "cut") Text(S("fixed.cut"), style = Type.small.copy(color = Tokens.pinRed, fontWeight = FontWeight.SemiBold))
+                }
+                // 16.A5: two rows match as well as each other: one chip per row, and the tailor picks.
+                if (l.choices.isNotEmpty()) {
+                    Text(S("s9.chooseRow"), style = Type.small)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                        for (r in l.choices) {
+                            val p = Price.linePrice(l.line.side, r.priceMinor, r.chargeScope)
+                            ChoiceChip("${money(core, p)} · ${r.label}", false, { prices[l.key] = p }, tag = "choice:${l.key}:${r.id}")
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (l.priced) money(core, l.priceMinor) else S("s4.noPrice"), style = Type.monoSmall, modifier = Modifier.weight(1f))
@@ -254,15 +264,19 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
     val v = w.versionsOf(id).firstOrNull { it.id == versionId }
     val context = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
+    // 16.A4: the name prints only after "Include customer name" in this print step; off each time the paper opens.
+    var includeName by remember(versionId) { mutableStateOf(false) }
     if (t == null || v == null) { nav.back(); return }
+    val customer = core.customerOf(t)
     val stale = core.outOfDate(id) || w.versionsOf(id).first().id != v.id
     val forked = core.forkOf(id).forked // 16.A9: a fork blocks Start work, Mark ready and printing the current ticket
     Screen(S("s10.title"), barState(core, nav), onBack = { nav.back() }, tag = "S10",
         footer = {
             if (error != null) Band(error!!) { PaperButton(S("common.tryAgain"), { error = null }) }
+            if (customer != null) SwitchRow(S("s10.includeName"), includeName, { includeName = it })
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("common.print"), { if (!TicketPaper.print(context, core, t, v)) error = S("s10.error") }, Modifier.weight(1f), enabled = !stale && !forked)
-                PaperButton(S("common.share"), { if (!TicketPaper.share(context, core, t, v)) error = S("s10.error") }, Modifier.weight(1f))
+                PaperButton(S("common.print"), { TicketPaper.print(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f), enabled = !stale && !forked)
+                PaperButton(S("common.share"), { TicketPaper.share(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f))
             }
             when {
                 forked -> TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, Modifier.fillMaxWidth(), tag = "s10:choose")
@@ -301,7 +315,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
             Text(S("s10.approvedAt", "time" to timeText(v.approvedAt)), style = Type.small)
             Text(S("s10.sr", "state" to S(when (v.secondReader) { "agreed" -> "s10.sr.agrees"; "differs" -> "s10.sr.differs"; else -> "s10.sr.notRun" })), style = Type.small)
             MoneyRow(S("s4.total"), money(core, v.totalMinor), strong = true)
-            if (w.shop?.printName == true) core.customerOf(t)?.let { Text(it.name, style = Type.body) }
+            if (includeName) customer?.let { Text(it.name, style = Type.body) }
         }
         PaperButton(S("s9.copy"), { nav.go(Route.Copy(id)) }, Modifier.fillMaxWidth())
     }

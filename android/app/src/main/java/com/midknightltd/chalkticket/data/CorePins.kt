@@ -167,7 +167,8 @@ data class SecondReader(val word: String, val line: String)
 
 fun Core.secondReaderState(ticketId: String): SecondReader {
     val s = shop
-    if (s?.secondReader != true || config.models("model_second_reader").isEmpty()) return SecondReader("off", S("s9.sr.off"))
+    // T-37: with Device model only on, the second reader is off, as web S09 says.
+    if (s?.secondReader != true || s.deviceOnly || config.models("model_second_reader").isEmpty()) return SecondReader("off", S("s9.sr.off"))
     val f = workspace.value.fittingsOf(ticketId).lastOrNull { it.confirmed } ?: return SecondReader("off", S("s9.sr.off"))
     val status = (f.secondReader?.get("status") as? JsonPrimitive)?.content
     val same = (f.secondReader?.get("sameModel") as? JsonPrimitive)?.content == "true"

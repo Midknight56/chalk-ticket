@@ -41,7 +41,7 @@ class LoadFailScreenTest {
         ))
         rule.setContent { ChalkApp(core) }
         rule.onNodeWithTag("load-failed").assertIsDisplayed()
-        rule.onNodeWithText(S("err.load")).assertIsDisplayed()
+        rule.onNodeWithText(S("s2.error")).assertIsDisplayed() // spec S2 Error (line 137), with Try again
         assertEquals(0, rule.onAllNodesWithText(S("s1.start")).fetchSemanticsNodes().size, "no first run screen to start a new shop")
         assertEquals("{\"shop\": {\"unit\":", File(dir, "local/workspace.json").readText())
     }

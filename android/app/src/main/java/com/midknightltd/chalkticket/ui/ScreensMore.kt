@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -128,9 +131,10 @@ fun PricesScreen(core: Core, nav: Nav) {
     var edit by remember { mutableStateOf<PriceRowRec?>(null) }
     var paste by rememberSaveable { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<List<FoundPrice>?>(null) }
+    var foundLines by remember { mutableStateOf<List<com.midknightltd.chalkticket.logic.PriceImport.Line>>(emptyList()) }
     // A list that waited for signal and has now been read: its rows wait here for review.
     val waitingRows by core.queuedPrices.collectAsState()
-    LaunchedEffect(waitingRows) { waitingRows?.let { found = it.rows; core.queuedPrices.value = null } }
+    LaunchedEffect(waitingRows) { waitingRows?.let { found = it.rows; foundLines = it.lines; core.queuedPrices.value = null } }
     var loading by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var askRemove by remember { mutableStateOf<String?>(null) }
@@ -157,7 +161,29 @@ fun PricesScreen(core: Core, nav: Nav) {
         if (loading) Text(S("s13.loading"), style = Type.bodyStrong, modifier = Modifier.testTag("s13:loading"))
         val f = found
         if (f != null) {
-            for ((i, p) in f.withIndex()) {
+            // 16.A6: the review in the order of the list; each found row once, at its first line; rows on no line at the end.
+            val byId = f.withIndex().associateBy { it.value.row.id }
+            val shown = mutableSetOf<String>()
+            val order = mutableListOf<Any>()
+            for ((li, l) in foundLines.withIndex()) when (l) {
+                is com.midknightltd.chalkticket.logic.PriceImport.Line.Kept -> l.rowIds.filter { it !in shown && it in byId }.forEach { shown += it; order += byId.getValue(it) }
+                else -> order += li to l
+            }
+            f.withIndex().filter { it.value.row.id !in shown }.forEach { order += it }
+            for (item in order) {
+                if (item is Pair<*, *>) {
+                    val li = item.first as Int
+                    when (val l = item.second) {
+                        is com.midknightltd.chalkticket.logic.PriceImport.Line.Heading -> Text(l.line, style = Type.bodyStrong, modifier = Modifier.testTag("import-heading:$li"))
+                        is com.midknightltd.chalkticket.logic.PriceImport.Line.NotImported -> Row(Modifier.fillMaxWidth().testTag("import-skipped:$li"), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            Text("“${l.line}”", style = Type.small, modifier = Modifier.weight(1f))
+                            Text(S("s13.notImported"), style = Type.small.copy(color = Tokens.pinRed))
+                        }
+                        else -> {}
+                    }
+                    continue
+                }
+                @Suppress("UNCHECKED_CAST") val (i, p) = item as IndexedValue<FoundPrice>
                 PaperCard(tag = "found:$i") {
                     Text("“${p.row.quote}”", style = Type.small)
                     Text("${p.row.label} · ${money(core, p.row.priceMinor)}", style = Type.bodyStrong)
@@ -179,7 +205,7 @@ fun PricesScreen(core: Core, nav: Nav) {
                 loading = true
                 scope.launch {
                     when (val r = core.importPrices(text)) {
-                        is ImportResult.Rows -> { found = r.rows; note = if (r.dropped > 0) S("s13.done", "added" to 0, "dropped" to r.dropped) else null; paste = null }
+                        is ImportResult.Rows -> { found = r.rows; foundLines = r.lines; note = if (r.dropped > 0) S("s13.done", "added" to 0, "dropped" to r.dropped) else null; paste = null }
                         ImportResult.Queued -> { note = S("s6.waitingCloud"); paste = null }
                         ImportResult.NotSent -> {}
                         is ImportResult.Failed -> note = failureText(r.kind)
@@ -280,7 +306,7 @@ fun LedgerScreen(core: Core, nav: Nav) {
             }
         }
         // Waiting jobs open from the count; failed (spec line 1801) and blocked jobs always show, each with its own way back.
-        for (j in jobs.filter { showJobs || it.status == JobStatus.FAILED || it.status == JobStatus.BLOCKED }) PaperCard(tag = "job:${j.id}") {
+        for (j in jobs.filter { (showJobs || it.status == JobStatus.FAILED || it.status == JobStatus.BLOCKED) && it.status != JobStatus.SUPERSEDED }) PaperCard(tag = "job:${j.id}") {
             Text(S(featureKey(kindToFeature(j.kind))), style = Type.label)
             when (j.status) {
                 JobStatus.FAILED -> Text(S("s14.failed"), style = Type.small.copy(color = Tokens.pinRed))
@@ -290,6 +316,19 @@ fun LedgerScreen(core: Core, nav: Nav) {
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 val again = if (j.status == JobStatus.BLOCKED) "s14.tryNow" else "s14.runNow"
                 PaperButton(S(again), { scope.launch { core.queue.runNow(j.id); core.queue.runDue(online); tick++ } }, Modifier.weight(1f), enabled = online, tag = "${again.replace('.', ':')}:${j.id}")
+                PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true, tag = "s14:remove:${j.id}")
+            }
+        }
+        // Spec C 3747 and S14 jobs: reads the tailor's own changes got ahead of, listed on their own (never run again).
+        val proposals by core.proposals.collectAsState()
+        for (j in jobs.filter { it.status == JobStatus.SUPERSEDED }) PaperCard(tag = "superseded:${j.id}") {
+            Text(S(featureKey(kindToFeature(j.kind))), style = Type.label)
+            Text(S("s14.superseded"), style = Type.small)
+            val target = j.target?.split('/')?.takeIf { it.size == 2 }
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                if (j.result != null && target != null && proposals[target[1]] != null) {
+                    PaperButton(S("s14.reviewReturned"), { nav.go(Route.Review(target[0], target[1])) }, Modifier.weight(1f), tag = "s14:review:${j.id}")
+                }
                 PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true, tag = "s14:remove:${j.id}")
             }
         }
@@ -358,7 +397,8 @@ fun SettingsScreen(core: Core, nav: Nav) {
     var deleteState by remember { mutableStateOf("idle") }
     fun runDelete() {
         deleteState = "working"
-        scope.launch { if (core.deleteMyData()) { deleteState = "idle"; nav.reset(Route.Tour) } else deleteState = "failed" }
+        // Spec C 4232: every step done; S1 says so until the tour ends (kept on this device, so a restart still says it).
+        scope.launch { if (core.deleteMyData()) { core.env.prefs.putString(DELETED_NOTICE, "1"); deleteState = "idle"; nav.reset(Route.Tour) } else deleteState = "failed" }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) message = if (core.saveBackup({ json -> context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }, includeCustomers)) S("s15.backupSaved") else S("s15.backupFailed")
@@ -384,7 +424,6 @@ fun SettingsScreen(core: Core, nav: Nav) {
         newCurrency?.let { c -> AskDialog(S("s13.newCurrency", "currency" to c), { newCurrency = null; core.updateShop { it.copy(currency = c) } }, { newCurrency = null }) }
         PercentField(S("s15.tax"), shop.taxPct, 30.0) { p -> core.updateShop { it.copy(taxPct = p) } }
         PercentField(S("s15.rushPct"), shop.rushPct, 100.0) { p -> core.updateShop { it.copy(rushPct = p) } }
-        SwitchRow(S("s15.printName"), shop.printName, { on -> core.updateShop { it.copy(printName = on) } })
         HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
         SectionTitle(S("s15.models"))
         NavRow(barState(core, nav).model, { nav.go(Route.Gate) }, value = S("s15.open"))
@@ -446,11 +485,13 @@ fun SettingsScreen(core: Core, nav: Nav) {
         SectionTitle(S("s15.data"))
         NavRow(S("s15.customers"), { nav.go(Route.Customers) })
         SwitchRow(S("s15.backupCustomers"), includeCustomers, { includeCustomers = it })
-        NavRow(S("s15.backup"), { save.launch("chalk-ticket-backup.json") })
+        // 16.A7: a file with customers says so, and is saved only after a yes.
+        if (includeCustomers) Text(S("s15.backupCustomersWarn"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("backup-customers-warn"))
+        NavRow(S("s15.backup"), { if (includeCustomers) ask = "backupCustomers" else save.launch("chalk-ticket-backup.json") })
         NavRow(S("s15.openBackup"), { open.launch(arrayOf("application/json")) })
         backupText?.let { text ->
             val p = core.previewBackup(text)
-            if (p == null || p.mismatch) Band(S("s15.backupMismatch"))
+            if (p == null || p.mismatch) Band(S(backupRefusalKey(p)!!))
             else PaperCard {
                 Text(S("s15.backupSummary", "n" to p.tickets, "newer" to p.newerHere), style = Type.body)
                 TapeButton(S("s15.merge"), { val c = core.mergeOpenedBackup(text); if (c != null) message = c.words(); backupText = null }, Modifier.fillMaxWidth())
@@ -466,6 +507,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
     }
     when (ask) {
         "signOut" -> AskDialog(S("s15.signOutAsk"), { ask = null; scope.launch { core.env.account.signOut() } }, { ask = null }, yes = S("s15.keepAndSignOut"), no = S("s15.stay"))
+        "backupCustomers" -> AskDialog(S("s15.backupCustomersWarn"), { ask = null; save.launch("chalk-ticket-backup.json") }, { ask = null })
         "clear" -> AskDialog(if (w.unsynced.isNotEmpty()) S("s15.clearAsk") else S("s15.clear") + "?", { ask = null; core.clearDevice(); nav.reset(Route.Tour) }, { ask = null })
         "delete1" -> AskDialog(S("s15.deleteAsk1"), { ask = "delete2" }, { ask = null })
         "delete2" -> androidx.compose.material3.AlertDialog(
@@ -511,7 +553,7 @@ const val CODE_URL = "https://github.com/Midknight56/chalk-ticket"
 private const val LICENCES = "Firebase Android SDK, AndroidX, Jetpack Compose, Kotlin and kotlinx: Apache License 2.0. Zilla Slab, Inter and IBM Plex Mono: SIL Open Font License 1.1."
 
 /** Jobs S14 lists: waiting ones under their count, failed and blocked ones always. */
-private val LISTED = setOf(JobStatus.WAITING, JobStatus.WAITING_QUOTA, JobStatus.FAILED, JobStatus.BLOCKED)
+private val LISTED = setOf(JobStatus.WAITING, JobStatus.WAITING_QUOTA, JobStatus.FAILED, JobStatus.BLOCKED, JobStatus.SUPERSEDED)
 
 // ---- S17. What goes up ----
 
@@ -545,6 +587,8 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
     var dontShow by remember { mutableStateOf(false) }
     // The box shows only for a feature that may remember a yes (16.A7: C7 only).
     val allowSkip = core.whatGoesUp.canRemember(req.payload.feature)
+    // Spec C 1255, 1256: with the device model ready a read goes up only for a part the device cannot read.
+    val fallback = req.payload.feature == Features.READ && core.gate.isReady
     fun answer(d: Decision) {
         if (dontShow && allowSkip && d == Decision.SEND) core.whatGoesUp.setSkip(req.payload.feature, true)
         req.answer.complete(d)
@@ -552,7 +596,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
     ModalBottomSheet(onDismissRequest = { answer(Decision.NOT_NOW) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding().testTag("screen:S17sheet"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Text(S("s17.title"), style = Type.title)
-            Text(S("s17.intro"), style = Type.body)
+            Text(S(if (fallback) "s17.introFallback" else "s17.intro"), style = Type.body)
             PayloadBox(req.payload.text)
             Text(S("s17.size", "n" to req.payload.totalBytes), style = Type.body)
             val repair = core.repairShown(req.payload.feature)
@@ -565,7 +609,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
             Text(S("s17.check"), style = Type.small.copy(color = Tokens.pinRed))
             Text(S("s17.appText", "n" to req.payload.textBytes + (repair?.toByteArray()?.size ?: 0)), style = Type.small)
             if (allowSkip) SwitchRow(S("s17.dontShow"), dontShow, { dontShow = it })
-            TapeButton(S("s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
+            TapeButton(S(if (fallback) "s17.sendIfNeeded" else "s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 PaperButton(S("s17.notThisTime"), { answer(Decision.NOT_NOW) }, Modifier.weight(1f))
                 PaperButton(S("s0.deviceOnly"), { answer(Decision.PRIVATE) }, Modifier.weight(1f))
@@ -575,6 +619,27 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
 }
 
 // ---- S18. Customer copy ----
+
+/** The text the copy shares: the fixed words and the due date in the copy's language, then the sentences. */
+internal fun copyShareText(core: Core, id: String, lang: String, result: CopyResult? = null, includeName: Boolean = false): String = buildString {
+    val w = core.workspace.value
+    val t = w.tickets[id] ?: return@buildString
+    val d = CopyDict.of(lang)
+    val approved = w.versionsOf(id).isNotEmpty() && t.state != "fitted"
+    fun cutWarning(key: String): String? = when (t.cutChoices.firstOrNull { it.key == key }?.choice) {
+        "cut" -> d.fixed["cut"]
+        "turn_up" -> d.fixed["turn_up"]
+        else -> null
+    }
+    appendLine("${d.fixed["number"] ?: ""} ${t.number}")
+    appendLine("${d.fixed["ready"] ?: ""} ${d.date(t.dueDate)}")
+    // 16.A4: the name only after "Include customer name" in this share step.
+    if (includeName) core.customerOf(t)?.let { appendLine(it.name) }
+    if (!approved) d.fixed["notApproved"]?.let { appendLine(it) }
+    if (lang != "en" && result is CopyResult.Ready) result.sentences.forEach { appendLine(it) }
+    else core.sheetLines(id).forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
+    if (!d.reviewed) d.fixed["checkTranslation"]?.let { appendLine(it) }
+}
 
 @Composable
 fun CopyScreen(core: Core, nav: Nav, id: String) {
@@ -586,6 +651,9 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
     var lang by rememberSaveable { mutableStateOf("en") }
     var result by remember { mutableStateOf<CopyResult?>(null) }
     var loading by remember { mutableStateOf(false) }
+    // 16.A4: off each time the copy opens; shown only when the ticket has a customer.
+    var includeName by remember(id) { mutableStateOf(false) }
+    val customer = core.customerOf(t)
     val english = core.sheetLines(id)
     // The tailor's choice for a shortened line, as web's copy.ts: "cut" or "turned up", nothing before a choice.
     fun cutWarning(key: String): String? = when (t.cutChoices.firstOrNull { it.key == key }?.choice) {
@@ -602,42 +670,50 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             loading = false
         }
     }
-    fun pageText(): String = buildString {
-        appendLine("${S("fixed.number")} ${t.number}")
-        appendLine("${S("fixed.ready")} ${dayText(t.dueDate)}")
-        if (!approved) appendLine(S("fixed.notApproved"))
-        val r = result
-        if (lang != "en" && r is CopyResult.Ready) r.sentences.forEach { appendLine(it) }
-        else english.forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
-    }
+    fun pageText(): String = copyShareText(core, id, lang, result, includeName)
+    // Design batch: a plain receipt with one main action, Share, full width at the bottom (spec S18 controls
+    // "Print", "Share"; Print stays as a plain button under the receipt).
     Screen(S("s18.title"), barState(core, nav), onBack = { nav.back() }, tag = "S18",
         footer = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("common.share"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.weight(1f))
-                PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.weight(1f))
-            }
+            Box(Modifier.testTag("copy:main")) { TapeButton(S("common.share"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.fillMaxWidth()) }
         }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (l in langs) ChoiceChip(S("lang.$l"), lang == l, { lang = l }, tag = "lang:$l")
         }
-        Column(Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.rule, Tokens.ink).padding(Tokens.edge).testTag("copy"), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            Text(S("fixed.title"), style = Type.heading)
-            Text("${S("fixed.number")} ${t.number} · ${S("fixed.ready")} ${dayText(t.dueDate)}", style = Type.bodyStrong)
-            if (!approved) Text(S("fixed.notApproved"), style = Type.label.copy(color = Tokens.pinRed))
+        val d = CopyDict.of(lang)
+        // 16.A6: the Spanish and French dictionaries carry "Check this translation." until a language review.
+        if (!d.reviewed) Text(S("s18.checkTranslation"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("check-translation"))
+        PaperCard(tag = "copy") {
+            // The receipt head: title, number and ready date, then a dashed rule (web .receipt-head).
+            Column(Modifier.fillMaxWidth().testTag("receipt-head").drawBehind {
+                drawLine(Tokens.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height),
+                    strokeWidth = Tokens.outline.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
+            }.padding(bottom = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.tight)) {
+                Text(d.fixed["title"] ?: "", style = Type.heading)
+                Text(S("s18.head", "number" to (d.fixed["number"] ?: ""), "ticket" to t.number, "ready" to (d.fixed["ready"] ?: ""), "due" to d.date(t.dueDate)), style = Type.body)
+                if (includeName) customer?.let { Text(it.name, style = Type.body) }
+            }
+            if (!approved) Text(d.fixed["notApproved"] ?: "", style = Type.label.copy(color = Tokens.pinRed))
+            // Spec 16.A6: the fixed instructions are a code built table in the chosen language; a model explanation
+            // only sits under it, and a failed one never hides these rows.
+            CopyTable(d, d.rows(english) { k -> t.cutChoices.firstOrNull { it.key == k }?.choice })
+            if (!d.reviewed) d.fixed["checkTranslation"]?.let { Text(it, style = Type.small) }
             val r = result
             val name = S("lang.$lang")
             when {
-                lang == "en" -> english.forEach { l -> Text(l.sentence, style = Type.body); cutWarning(l.key)?.let { Text(it, style = Type.small.copy(color = Tokens.pinRed)) } }
+                lang == "en" -> Unit // the table above is the English copy
                 loading -> Text(S("s18.writing", "language" to name), style = Type.body, modifier = Modifier.testTag("s18:writing"))
                 r is CopyResult.Ready -> {
                     SourceChip(if (r.side == Side.DEVICE) AnswerSide.DEVICE else AnswerSide.CLOUD)
                     if (r.side == Side.DEVICE) Text(S("s18.deviceNote"), style = Type.small)
                     r.sentences.forEachIndexed { i, s -> Text(s, style = Type.body); english.getOrNull(i)?.let { Text(it.sentence, style = Type.small) } }
                 }
-                r == CopyResult.NeedsSignal -> { Text(S("s18.needsSignal"), style = Type.small); english.forEach { Text(it.sentence, style = Type.body) } }
-                r == CopyResult.Failed -> { Text(S("s18.failed", "language" to name), style = Type.small.copy(color = Tokens.pinRed)); english.forEach { Text(it.sentence, style = Type.body) } }
+                r == CopyResult.NeedsSignal -> Text(S("s18.needsSignal"), style = Type.small)
+                r == CopyResult.Failed -> Text(S("s18.failed"), style = Type.small.copy(color = Tokens.pinRed))
             }
         }
+        if (customer != null) SwitchRow(S("s10.includeName"), includeName, { includeName = it })
+        PaperButton(S("common.print"), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pageText()), S("common.print")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.fillMaxWidth())
         scope.hashCode()
     }
 }
@@ -676,3 +752,35 @@ fun CustomersScreen(core: Core, nav: Nav) {
 
 /** The merge line of S15, in the shared words. */
 fun MergeCounts.words(): String = S("s15.backupCounts", "added" to added, "same" to same, "conflict" to conflict, "invalid" to invalid)
+
+/** The receipt rows (design batch): a head row, a rule, then one ruled row per line with its cut warning in red. */
+@Composable
+private fun CopyTable(d: CopyDict, rows: List<CopyDict.Row>) {
+    @Composable
+    fun androidx.compose.foundation.layout.RowScope.Cells(a: String, b: String, c: String, amt: String, style: androidx.compose.ui.text.TextStyle, mono: androidx.compose.ui.text.TextStyle) {
+        Text(a, style = style, modifier = Modifier.weight(1f))
+        Text(b, style = style, modifier = Modifier.weight(1.2f))
+        Text(c, style = style, modifier = Modifier.weight(0.8f))
+        Text(amt, style = mono, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+    // At a large font size four columns break words, so each row folds: part and side, then the work and amount.
+    val folded = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+    Column(Modifier.fillMaxWidth()) {
+        if (!folded) Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            Cells(d.fields["part"] ?: "", d.fields["action"] ?: "", d.fields["side"] ?: "", d.fields["amount"] ?: "", Type.bodyStrong, Type.bodyStrong)
+        }
+        rows.forEachIndexed { i, r ->
+            if (!folded || i > 0) Box(Modifier.fillMaxWidth().height(Tokens.hair).background(Tokens.line)) // folded: the dashed rule is the first
+            if (folded) Column(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i")) {
+                Text(if (r.side.isBlank()) r.part else "${r.part} · ${r.side}", style = Type.bodyStrong)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    Text(r.op, style = Type.body, modifier = Modifier.weight(1f))
+                    Text(r.amount, style = Type.monoBody)
+                }
+            } else Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i"), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                Cells(r.part, r.op, r.side, r.amount, Type.body, Type.monoBody)
+            }
+            r.warning?.let { Text(it, style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.padding(bottom = Tokens.inner)) }
+        }
+    }
+}

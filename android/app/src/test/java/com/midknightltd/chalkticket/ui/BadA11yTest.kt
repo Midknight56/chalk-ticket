@@ -38,6 +38,8 @@ class BadA11yTest {
                 Box(Modifier.offset(16.dp, 400.dp).width(120.dp)) { Text("Not saved to your account yet", style = Type.body, maxLines = 1) }
                 // A tile too narrow for one word: the word breaks in the middle.
                 Box(Modifier.offset(16.dp, 500.dp).width(60.dp)) { Text("Trousers", style = Type.body) }
+                // A string shown before its value was put in (kit bc8c337).
+                Box(Modifier.offset(16.dp, 560.dp).width(300.dp)) { Text("Copy in {language}", style = Type.body) }
             }
         }
         val p = CaptureKit.layoutProblems(rule, 360, rule.density.density)
@@ -45,5 +47,6 @@ class BadA11yTest {
         assertTrue(p.any { it.startsWith("focus goes back up: upper after lower") }, p.toString())
         assertTrue(p.any { it.startsWith("cut text") }, p.toString())
         assertTrue(p.any { it.startsWith("word split across lines: \"Trousers\"") }, p.toString())
+        assertTrue(p.any { it.contains("shows the unfilled slot \"{language}\"") }, p.toString())
     }
 }

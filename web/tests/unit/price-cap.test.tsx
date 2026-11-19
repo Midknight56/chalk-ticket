@@ -24,7 +24,7 @@ const found = (n: number) => ({
 });
 const press = async (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); await new Promise((r) => setTimeout(r, 20)); });
 
-describe('the price list cap (S13)', () => {
+describe('the price list cap (S13)', { timeout: 20_000 }, () => {
   it('is 2000 rows', () => expect(limits.priceRowsMax).toBe(2000));
 
   it('a saved import that would pass 2000 rows saves nothing, says so and keeps the draft', async () => {

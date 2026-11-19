@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
+import limits from '@shared/rules/limits.json';
 import { Empty, PinIcon, Sheet, SourceChip, TopBar } from '../ui/parts';
 import { pinText, answerLabel } from '../ui/pinText';
 import { LineEditor, type EditorOpen } from './S07LineEditor';
@@ -67,6 +68,7 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
   const pins = locked ? null : a.work.pins(tk, f);
   const boxed = new Set(Object.keys(pins?.clauses ?? {}));
   const live = f.lines.filter((l) => l.status !== 'rejected');
+  const full = f.lines.length >= limits.linesPerFitting; // 16.A15 S6: the 40 line cap
   const progress = ai?.progress(fid) ?? null;
   const canConfirm = !!pins && pins.canConfirm && !progress && (live.length > 0 || f.remarks.length > 0);
   const readNothing = f.readBy !== 'none' && f.readBy !== 'manual' && !f.lines.length && !progress;
@@ -149,13 +151,32 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                 <span class="grow">{t('s6.signalLost', { n: f.review.clauses.filter((c) => !c.lineIds.length).length })}</span>
                 {!locked && <button type="button" class="btn" onClick={() => ai.startRead(id, fid)}>{t('common.tryAgain')}</button>}
               </div>
+            ) : ai?.error?.(fid) === 'err.deviceQuota' ? (
+              // Spec 5c: the phone has read all it can for now. The cloud for this note (not in Device model only), or by hand.
+              <div class="notice stack" role="alert" data-testid="read-error">
+                <span>{t('err.deviceQuota')}</span>
+                {!locked && (
+                  <div class="row">
+                    {a.cloudAllowed.value && !a.repo.shop()?.deviceOnly && (
+                      <button type="button" class="btn" onClick={() => ai.startRead(id, fid, { cloud: true })}>{t('s6.useCloud')}</button>
+                    )}
+                    <button type="button" class="btn" onClick={() => setEditor({})}>{t('s5.byHand')}</button>
+                  </div>
+                )}
+              </div>
+            ) : ai?.error?.(fid) === 'err.deviceMissing' ? (
+              // Spec 5c: the model is gone. "Open" goes to S0.
+              <div class="notice row" role="alert" data-testid="read-error">
+                <span class="grow">{t('err.deviceMissing')}</span>
+                <button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button>
+              </div>
             ) : ai?.error?.(fid) && <p class="notice" role="alert" data-testid="read-error">{t(ai.error(fid)!)}</p>}
             {!locked && f.review.clauses.filter((c) => boxed.has(c.id)).map((c) => (
               <div key={c.id} class="card boxed" data-testid="boxed">
                 <div class="row"><PinIcon colour="red" /><span class="grow">{f.noteText.slice(c.start, c.end)}</span></div>
                 <p class="err">{t('pin.R6')}</p>
                 <div class="row">
-                  <button type="button" class="btn" onClick={() => setEditor({ clause: c })}>{t('s6.addLine')}</button>
+                  <button type="button" class="btn" disabled={full} onClick={() => setEditor({ clause: c })}>{t('s6.addLine')}</button>
                   <button type="button" class="btn" onClick={() => put(a.work.markRemark(f, c.id))}>{t('s6.remark')}</button>
                 </div>
               </div>
@@ -203,9 +224,10 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
               <span class="grow" data-testid="footer">{f.dropped.length ? <button type="button" class="btn link" onClick={() => setDroppedOpen(true)}>{footer}</button> : footer}</span>
             </div>
             {error && <p class="err" role="alert">{error}</p>}
+            {!locked && full && <p class="notice" role="status" data-testid="line-cap">{t('s6.cap')}</p>}
             {!locked && (
               <div class="row end">
-                <button type="button" class="btn" onClick={() => setEditor({})}>{t('s6.addLine')}</button>
+                <button type="button" class="btn" disabled={full} onClick={() => setEditor({})}>{t('s6.addLine')}</button>
                 {ai && f.noteText && <button type="button" class="btn" onClick={() => ai.startRead(id, fid)}>{t('s6.readAgain')}</button>}
                 <button type="button" class="btn main" disabled={!canConfirm} onClick={confirm}>{t('s6.confirm')}</button>
               </div>

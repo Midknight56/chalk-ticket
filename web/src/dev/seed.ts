@@ -8,12 +8,25 @@ type Spec = Omit<LineInput, 'quoteStart' | 'quoteEnd'> & { quote: string };
 
 export interface Seeded { approved: Ticket; outOfDate: Ticket; draft: Ticket; ready: Ticket; draftFitting: FittingRec; versionId: string }
 
+/**
+ * The shop's three price rows, each added once: the layout gate seeds every route into the same browser storage, and a
+ * second copy of a row is a price tie (16.A5) that blocks approval.
+ */
+export async function seedPrices(app: Pick<App, 'work' | 'repo'>): Promise<void> {
+  const { work, repo } = app;
+  const have = new Set(repo.priceRows().map((r) => r.label));
+  const rows: Parameters<typeof work.savePrice>[0][] = [
+    { label: 'Hem, each leg', garment: 'trousers', part: 'leg_hem', op: 'shorten', priceMinor: 1500, chargeScope: 'each_side' },
+    { label: 'Take in waist', garment: 'any', part: 'waist', op: 'take_in', priceMinor: 2000, chargeScope: 'whole_garment' },
+    { label: 'Dress hem', garment: 'dress', part: 'hem', op: 'shorten', priceMinor: 3000, chargeScope: 'whole_garment' },
+  ];
+  for (const r of rows) if (!have.has(r.label)) await work.savePrice(r);
+}
+
 export async function seed(app: Pick<App, 'work' | 'repo'>): Promise<Seeded> {
   const { work, repo } = app;
   await work.updateShop({ shopName: 'Ruiz Alterations', taxPct: 8, rushPct: 25 });
-  await work.savePrice({ label: 'Hem, each leg', garment: 'trousers', part: 'leg_hem', op: 'shorten', priceMinor: 1500, chargeScope: 'each_side' });
-  await work.savePrice({ label: 'Take in waist', garment: 'any', part: 'waist', op: 'take_in', priceMinor: 2000, chargeScope: 'whole_garment' });
-  await work.savePrice({ label: 'Dress hem', garment: 'dress', part: 'hem', op: 'shorten', priceMinor: 3000, chargeScope: 'whole_garment' });
+  await seedPrices(app);
 
   async function fitting(tk: Ticket, note: string, specs: Spec[], confirm = true): Promise<FittingRec> {
     let f = work.newFitting(repo.ticket(tk.id)!, note);
@@ -89,12 +102,28 @@ export function pathFor(s: Seeded, screen: string): string {
   return map[screen] ?? '/queue';
 }
 
+/** The extra waist row of the "approve, price tie" route (16.A5). */
+const TIE_ROW = 'Waist, quick';
+
 export function installSeed(app: App) {
   // __chalkSeed('review') seeds and opens that screen; __chalkSeed('', { empty: true, path: '/prices' }) opens an empty shop.
   (globalThis as { __chalkSeed?: unknown }).__chalkSeed = async (screen = 'queue', o: { empty?: boolean; path?: string } = {}) => {
     if (!app.repo.shop()) await app.work.startShop({ unit: 'cm', currency: 'USD' });
     if (o.empty) { app.go(o.path ?? '/queue', true); return null; }
     const s = await seed(app);
+    // The gate keeps storage between routes: the tie row belongs to "approve, price tie" only, or it blocks every
+    // later approval with a price pick.
+    if (screen !== 'approveTie') {
+      for (const r of app.repo.priceRows()) if (r.label === TIE_ROW) await app.repo.deletePriceRow(r.id);
+    }
+    if (screen === 'approveTie') {
+      // 16.A5: a second waist row as specific as "Take in waist", so S9 shows the price pick chips (the layout gate measures them).
+      if (!app.repo.priceRows().some((r) => r.label === TIE_ROW)) {
+        await app.work.savePrice({ label: TIE_ROW, garment: 'any', part: 'waist', op: 'take_in', priceMinor: 1800, chargeScope: 'whole_garment' });
+      }
+      app.go(pathFor(s, 'approve'), true);
+      return s;
+    }
     if (screen === 'approveDiffers') {
       // The skirt's last fitting as the second reader would leave it: a different meaning and a missing line.
       const tk = app.repo.ticket(s.outOfDate.id)!;

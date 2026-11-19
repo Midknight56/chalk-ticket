@@ -33,6 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.PathParser
+import com.midknightltd.chalkticket.data.pinResult
+import com.midknightltd.chalkticket.logic.GarmentMarkers
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -127,17 +134,26 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
                 }
             }
         }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            Column(Modifier.weight(1f)) {
-                Text("${S("garment.${t.garment}")}${if (t.label.isNotBlank()) " · ${t.label}" else ""}", style = Type.bodyStrong)
-                Text("${S("s3.due")} ${dayText(t.dueDate)} · ${S("state.${t.state}")}${if (t.rush) " · ${S("s3.rush")}" else ""}", style = Type.small)
-                core.customerOf(t)?.let { Text(it.name, style = Type.small) }
+        // Design batch: the state as a pill before the number, then garment, due date and customer, on the paper card.
+        PaperCard(tag = "s4:head") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                StatusPill(t.state)
+                Text(t.number, style = Type.number)
             }
+            Text("${S("garment.${t.garment}")}${if (t.label.isNotBlank()) " · ${t.label}" else ""}", style = Type.body)
+            Text("${S("s3.due")} ${dayText(t.dueDate)}${if (t.rush) " · ${S("s3.rush")}" else ""}", style = Type.body.copy(color = Tokens.inkSoft))
+            core.customerOf(t)?.let { Text(it.name, style = Type.body.copy(color = Tokens.inkSoft)) }
         }
         if (notCached) Band(S("s4.notCached"), red = false)
         if (forked) Band(S("s4.fork")) { TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, tag = "s4:choose") }
         if (stale || t.stale) Band(S("pin.R13")) { TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, tag = "band:approve") }
-        GarmentMap(t.garment, state.lines.map { it.part.name to it.side.name }, t.openPins > 0)
+        // As web S04Ticket mapLines: the current state in ink, then each open draft line with a red pin in red (6k).
+        val redLines = newest?.takeIf { !it.confirmed }?.let { f ->
+            val r = core.pinResult(id, f)
+            f.lines.filter { it.status != LineStatus.rejected && (r?.lines?.get(it.id) ?: emptyList()).any { p -> p.colour == "red" } }
+                .map { GarmentMarkers.MapLine(it.id, it.part.name, it.side.name, red = true) }
+        } ?: emptyList()
+        GarmentMap(t.garment, state.lines.mapIndexed { i, l -> GarmentMarkers.MapLine("s$i", l.part.name, l.side.name, red = false) } + redLines)
         if (fittings.isEmpty()) {
             Text(S("s4.empty"), style = Type.body)
         }
@@ -179,7 +195,9 @@ fun PriceRows(core: Core, sub: Long, rush: Long, tax: Long, total: Long, showRus
         MoneyRow(S("s4.subtotal"), money(core, sub))
         if (showRush) MoneyRow(S("s4.rush"), money(core, rush))
         MoneyRow(S("s4.tax"), money(core, tax))
-        MoneyRow(S("s4.total"), money(core, total), strong = true)
+        // Design batch: a rule, then the bold total (web .price-rows tr.total).
+        Box(Modifier.fillMaxWidth().height(Tokens.outline).background(Tokens.line).testTag("price:rule"))
+        Box(Modifier.testTag("price:total")) { MoneyRow(S("s4.total"), money(core, total), strong = true) }
     }
 }
 
@@ -208,26 +226,43 @@ private fun FittingRow(f: StoredFitting, onClick: () -> Unit) {
     }
 }
 
+/**
+ * The garment map (spec 6k): the shared drawing (shared/garments/<drawing>.svg, viewBox 200 x 320) with a marker at each
+ * part's anchor (shared/garments/anchors.json), "L" and "R" for the wearer's sides, and a row under the drawing for
+ * each part with no anchor on it.
+ */
 @Composable
-fun GarmentMap(garment: String, marks: List<Pair<String, String>>, redPin: Boolean) {
+fun GarmentMap(garment: String, lines: List<GarmentMarkers.MapLine>) {
     var big by remember { mutableStateOf(false) }
-    Box(
-        Modifier.fillMaxWidth().height(if (big) Tokens.mapBig else Tokens.mapSmall).background(Tokens.card, RoundedCornerShape(Tokens.corner))
-            .border(Tokens.hair, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).clickable(role = Role.Button) { big = !big }.testTag("map"),
-    ) {
-        Canvas(Modifier.fillMaxWidth().height(if (big) Tokens.mapBig else Tokens.mapSmall).padding(Tokens.gap)) {
-            val side = minOf(size.width, size.height)
-            val left = (size.width - side) / 2
-            translate(left, 0f) {
-                garmentPath(garment, Tokens.ink, Tokens.artStroke.toPx(), side, side)
-                for ((part, s) in marks) {
-                    val spot = partSpot(part, s) ?: continue
-                    drawCircle(if (redPin) Tokens.pinRed else Tokens.thread, Tokens.pinDot.toPx(), Offset(spot.x * side, spot.y * side))
+    val m = remember(garment, lines) { GarmentMarkers.markersFor(garment, lines) }
+    val drawing = remember(m.drawing) { GarmentMarkers.drawing(m.drawing) }
+    val paths = remember(drawing) { drawing.paths.map { PathParser().parsePathString(it).toPath() } }
+    fun colour(k: GarmentMarkers.Kind) = when (k) { GarmentMarkers.Kind.red -> Tokens.pinRed; GarmentMarkers.Kind.yellow -> Tokens.thread; GarmentMarkers.Kind.ink -> Tokens.ink }
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+        Box(
+            Modifier.fillMaxWidth().height(if (big) Tokens.mapBig else Tokens.mapSmall).background(Tokens.card, RoundedCornerShape(Tokens.corner))
+                .border(Tokens.hair, Tokens.ink.copy(alpha = 0.35f), RoundedCornerShape(Tokens.corner)).clickable(role = Role.Button) { big = !big }.testTag("map"),
+        ) {
+            Canvas(Modifier.fillMaxWidth().height(if (big) Tokens.mapBig else Tokens.mapSmall).padding(Tokens.gap)) {
+                val k = minOf(size.width / 200f, size.height / 320f)
+                translate((size.width - 200f * k) / 2, (size.height - 320f * k) / 2) {
+                    scale(k, k, pivot = Offset.Zero) {
+                        val stroke = Stroke(width = Tokens.artStroke.toPx() / k, join = StrokeJoin.Round, cap = StrokeCap.Round)
+                        for (p in paths) drawPath(p, Tokens.ink, style = stroke)
+                        for ((cx, cy, r) in drawing.circles) drawCircle(Tokens.ink, r, Offset(cx, cy), style = stroke)
+                        for (p in m.points) drawCircle(colour(p.kind), 6f, Offset(p.x.toFloat(), p.y.toFloat()))
+                    }
                 }
             }
+            Text("R", style = Type.label, modifier = Modifier.align(Alignment.TopStart).padding(Tokens.gap))
+            Text("L", style = Type.label, modifier = Modifier.align(Alignment.TopEnd).padding(Tokens.gap))
         }
-        Text("R", style = Type.label, modifier = Modifier.align(Alignment.CenterStart).padding(start = Tokens.gap))
-        Text("L", style = Type.label, modifier = Modifier.align(Alignment.CenterEnd).padding(end = Tokens.gap))
+        if (m.rows.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            for (r in m.rows) Text(
+                GarmentMarkers.shown(r.part), style = Type.small, color = if (r.kind == GarmentMarkers.Kind.red) Tokens.pinRed else Tokens.ink,
+                modifier = Modifier.testTag("map:row:${r.part}"),
+            )
+        }
     }
 }
 
@@ -282,6 +317,8 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
             Text(when (saved) { null -> if (field.text.isEmpty()) "" else S("s5.saving"); true -> S("s5.saved"); false -> S("s5.notSaved") },
                 style = Type.small.copy(color = if (saved == false) Tokens.pinRed else Tokens.inkSoft), modifier = Modifier.testTag("s5:saved"))
         }
+        // R-40: a word over 280 characters is cut by force to read it; the person checks that part by hand.
+        if (needsManualReview(field.text)) Band(S("s6.manualReview"), Modifier.testTag("manual-review"), red = false)
         Text(S("s5.privacy"), style = Type.small)
         when (reader) {
             Reader.DEVICE -> Text(S("s5.who.device"), style = Type.body.copy(color = Tokens.leaf), modifier = Modifier.testTag("s5:who"))

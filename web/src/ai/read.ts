@@ -117,9 +117,12 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
 
 /** The read goes onto the draft: lines added, each clause it covers linked, dropped quotes kept for the sheet. */
 export function mergeRead(f: FittingRec, r: ReadResult, now: string): FittingRec {
-  const lines = [...f.lines, ...r.lines];
+  // 16.A15 S6: a fitting holds at most 40 lines. Lines past the cap are not added; their clauses stay unread in the note
+  // (boxed), and S6 says "This fitting has 40 lines. Continue in another fitting."
+  const fits = r.lines.slice(0, Math.max(0, limits.linesPerFitting - f.lines.length));
+  const lines = [...f.lines, ...fits];
   const clauses = f.review.clauses.map((c) => {
-    const add = r.lines.filter((l) => l.sourceClauseIds?.includes(c.id)).map((l) => l.id);
+    const add = fits.filter((l) => l.sourceClauseIds?.includes(c.id)).map((l) => l.id);
     return add.length ? { ...c, lineIds: [...c.lineIds, ...add] } : c;
   });
   return {
@@ -134,6 +137,17 @@ export function mergeRead(f: FittingRec, r: ReadResult, now: string): FittingRec
  * "Use new lines" (16.A1 step 12): a new read replaces only the model's untouched proposals. Lines the tailor added,
  * edited, confirmed or removed stay, and so do the clause marks; the old dropped quotes give way to the new ones.
  */
+/**
+ * Spec C 3747: the tailor's own work on a draft, as one string: the state, the note and every line made or changed by
+ * hand. A read queued with one value and answered when it differs is superseded and never lands on the draft. The
+ * model's own untouched lines are left out, so a read that adds them does not change it.
+ */
+export function handVersion(f: FittingRec): string {
+  const mine = f.lines.filter((l) => l.origin === 'manual' || l.status !== 'proposed')
+    .map((l) => [l.id, l.part, l.op, l.side, l.amount ?? null, l.unit ?? null, l.status, l.origin]);
+  return JSON.stringify([f.status, f.noteText, mine]);
+}
+
 export function useNewLines(f: FittingRec, r: ReadResult, now: string): FittingRec {
   const kept = f.lines.filter((l) => l.origin === 'manual' || l.status !== 'proposed');
   const keep = new Set(kept.map((l) => l.id));

@@ -18,7 +18,7 @@ export function S15Settings() {
   // 16.A5: a currency change starts a new price list; old rows and versions keep their own currency.
   const [newCurrency, setNewCurrency] = useState<string | null>(null);
   const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
-  const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | 'signOut' | null>(null);
+  const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | 'signOut' | 'backupCustomers' | null>(null);
   const email = a.account.value?.email ?? null;
   // Work written here and not yet acknowledged by the account (the sync chip's waiting count).
   const unsaved = a.sync.value.kind === 'waiting';
@@ -61,7 +61,7 @@ export function S15Settings() {
     a.usage.count('backup_open_start');
     if (f.size > 50 * 1024 * 1024) { a.usage.count('backup_open_fail'); setNote(t('s15.backupTooBig')); return; }
     const r = readBackup(await f.text());
-    if (!r.ok) { a.usage.count('backup_open_fail'); setNote(r.reason === 'too_big' ? t('s15.backupTooBig') : t('s15.backupMismatch')); return; }
+    if (!r.ok) { a.usage.count('backup_open_fail'); setNote(r.reason === 'too_big' ? t('s15.backupTooBig') : t('s15.backupNotOurs')); return; }
     setIncoming({ b: r.backup, ...summary(a.repo, r.backup) });
   }
 
@@ -80,7 +80,6 @@ export function S15Settings() {
           </label>
           <label class="field">{t('s15.tax')}<input inputMode="decimal" defaultValue={String(shop.taxPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 30); if (n !== null) void set({ taxPct: n }); }} /></label>
           <label class="field">{t('s15.rushPct')}<input inputMode="decimal" defaultValue={String(shop.rushPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 100); if (n !== null) void set({ rushPct: n }); }} /></label>
-          <Switch label={t('s15.printName')} checked={shop.printName} onChange={(v) => set({ printName: v })} />
         </section>
         <section class="card">
           <h2>{t('s15.models')}</h2>
@@ -136,11 +135,15 @@ export function S15Settings() {
           <h2>{t('s15.data')}</h2>
           <button type="button" class="btn" onClick={() => a.go('/customers')}>{t('s15.customers')}</button>
           <Switch label={t('s15.backupCustomers')} checked={withCustomers} onChange={setWithCustomers} />
-          <button type="button" class="btn" onClick={saveBackup}>{t('s15.backup')}</button>
+          {/* 16.A7: a file with customers says so, and is saved only after a yes. */}
+          {withCustomers && <p class="err" data-testid="backup-customers-warn">{t('s15.backupCustomersWarn')}</p>}
+          <button type="button" class="btn" onClick={() => (withCustomers ? setAsk('backupCustomers') : saveBackup())}>{t('s15.backup')}</button>
           <button type="button" class="btn" onClick={() => file.current?.click()}>{t('s15.openBackup')}</button>
           <input ref={file} type="file" accept="application/json,.json" hidden aria-label={t('s15.openBackup')}
             onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openBackup(f); }} />
           <Switch label={t('s15.shareUsage')} checked={shop.shareUsage} onChange={(v) => set({ shareUsage: v })} />
+          {/* 16.A7: the shared device notice, by the button it points to. */}
+          <p class="help" data-testid="shared-device">{t('s15.sharedDevice')}</p>
           <button type="button" class="btn" onClick={() => setAsk('clear')}>{t('s15.clear')}</button>
           <button type="button" class="btn danger" disabled={needsSignal || deleteState === 'working'} onClick={() => setAsk('delete1')}>{needsSignal ? t('common.needsSignal') : t('s15.delete')}</button>
           {deleteState === 'failed' && (
@@ -163,6 +166,7 @@ export function S15Settings() {
         </Sheet>
       )}
       {ask === 'signOut' && <Ask text={t('s15.signOutAsk')} yes={t('s15.keepAndSignOut')} no={t('s15.stay')} onNo={() => setAsk(null)} onYes={() => void signOutNow()} />}
+      {ask === 'backupCustomers' && <Ask text={t('s15.backupCustomersWarn')} onNo={() => setAsk(null)} onYes={() => { setAsk(null); saveBackup(); }} />}
       {ask === 'clear' && <Ask text={t('s15.clearAsk')} onNo={() => setAsk(null)} onYes={async () => { setAsk(null); await a.repo.clear(); a.go('/', true); }} />}
       {ask === 'delete1' && <Ask text={t('s15.deleteAsk1')} onNo={() => setAsk(null)} onYes={() => setAsk('delete2')} />}
       {ask === 'delete2' && (
