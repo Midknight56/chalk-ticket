@@ -28,7 +28,7 @@ describe('C12 the shared job ticket page on web', { timeout: 20_000 }, () => {
     const html = printed();
     expect(html).toContain(`<p class="number mono">${v.ticketSnapshot.number}</p>`);
     expect(html).toContain(t('s10.version', { n: v.n, code: v.code }));
-    expect(html.match(/<tr><td class="part">/g)?.length).toBe(v.lines.length);
+    expect(html.match(/<div class="row"><span class="c part">/g)?.length).toBe(v.lines.length);
     print.mockRestore();
   });
   it('the customer name is off each time, and on only after the switch in the print step', async () => {

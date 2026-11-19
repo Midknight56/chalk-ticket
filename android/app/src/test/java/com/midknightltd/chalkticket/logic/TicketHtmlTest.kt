@@ -11,6 +11,8 @@ import kotlinx.serialization.json.put
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * C12, as web (shared/logic/template.test.ts): the job ticket page is filled the same way on every platform, and the
@@ -67,7 +69,16 @@ class TicketHtmlTest {
         val tpl = File(shared, "ticket-template/ticket.html").readText()
         val data = Json.parseToJsonElement(File(shared, "fixtures/ticket/long-60.json").readText()).jsonObject
         val html = TicketHtml.fill(tpl, data)
-        assertEquals(60, Regex("""<tr><td class="part">""").findAll(html).count())
+        assertEquals(60, Regex("""<div class="row"><span class="c part">""").findAll(html).count())
         for (i in 1..60) assertEquals(1, html.split("row ${i.toString().padStart(2, '0')}<").size - 1, "row $i")
+    }
+
+    @Test fun eachLineOfWorkIsOneBlockAPageBreakNeverCuts() { // 28.7, as web shared/logic/template.test.ts
+        val tpl = File(shared, "ticket-template/ticket.html").readText()
+        assertFalse(Regex("""<(table|tr|td|th)\b""").containsMatchIn(tpl), "no table row on the page")
+        val rule = Regex("""\n\.row \{([^}]*)\}""").find(tpl)?.groupValues?.get(1) ?: ""
+        assertTrue(rule.contains("break-inside: avoid;"), "row keeps whole: $rule")
+        assertTrue(rule.contains("page-break-inside: avoid;"), "row keeps whole (older engines): $rule")
+        assertTrue(Regex("""\{\{#rows\}\}<div class="row">.*</div>\n\{\{/rows\}\}""").containsMatchIn(tpl), "each row is one block")
     }
 }

@@ -41,10 +41,33 @@ try {
     if (wide > 1) fails.push(`${p.name}: the page is ${wide}px wider than the paper`);
     const file = join(out, `${p.name.replace(/\W+/g, '-')}.pdf`);
     await page.pdf({ path: file, width: `${p.w}mm`, height: `${p.h}mm`, printBackground: true });
-    const r = spawnSync(python, ['-I', '-c', 'import sys,pypdf; r=pypdf.PdfReader(sys.argv[1]); print(len(r.pages)); print(chr(10).join(pg.extract_text() for pg in r.pages))', file], { encoding: 'utf8', windowsHide: true });
+    // A form feed between pages, so a row cut by a page break can be seen.
+    const r = spawnSync(python, ['-I', '-c', 'import sys,pypdf; r=pypdf.PdfReader(sys.argv[1]); print(len(r.pages)); print(chr(12).join(pg.extract_text() for pg in r.pages))', file], { encoding: 'utf8', windowsHide: true });
     if (r.status !== 0) { fails.push(`${p.name}: pypdf failed: ${r.stderr.trim().split('\n').pop()}`); continue; }
     const [pages, ...rest] = r.stdout.split('\n');
-    const text = rest.join('\n').replace(/\s+/g, ' ');
+    const sheets = rest.join('\n').split('\f').map((t) => t.replace(/\s+/g, ' '));
+    const text = sheets.join(' ');
+    // 28.7: each row is one block that a page break never cuts. So one page holds the row's number tag ("row 07") and,
+    // in order just before it, every other word of the row (part, then amounts). Narrow cells wrap, and the PDF text
+    // can put the mark's words between them, so other words may sit in between, up to WINDOW words back.
+    const WINDOW = 24;
+    const cutRows = [];
+    data.rows.forEach((row, i) => {
+      const words = [row.part, row.both ?? row.right, row.both ? '' : row.left].filter(Boolean).join(' ').split(/\s+/);
+      const tag = words.splice(-2); // ["row", "07"]
+      const whole = sheets.some((t) => {
+        const tok = t.trim().split(' ');
+        for (let j = 0; j < tok.length - 1; j++) {
+          if (tok[j] !== tag[0] || tok[j + 1] !== tag[1]) continue;
+          let k = words.length - 1;
+          for (let x = j - 1; x >= Math.max(0, j - WINDOW) && k >= 0; x--) if (tok[x] === words[k]) k--;
+          if (k < 0) return true;
+        }
+        return false;
+      });
+      if (!whole) cutRows.push(i + 1);
+    });
+    if (cutRows.length) fails.push(`${p.name}: rows not whole on one page (cut by a page break or a word split) ${cutRows.join(', ')}`);
     const missing = [];
     const doubled = [];
     for (let i = 1; i <= ROWS; i++) {
