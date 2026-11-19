@@ -10,6 +10,8 @@ struct PaperScreen: View {
   @State private var pdf: URL?
   @State private var pdfFailed = false
   @State private var checkedAt = Date()
+  /// 16.A4: the name goes on the paper only when switched on here, off each time this step opens.
+  @State private var includeName = false
 
   var body: some View {
     if let ticket = app.ticket(ticketId), let version = app.versions(ticketId).first(where: { $0.id == versionId }) {
@@ -22,7 +24,7 @@ struct PaperScreen: View {
   private func content(_ ticket: Ticket, _ version: Version) -> some View {
     let outOfDate = ticket.stale || version.id != ticket.currentVersionId
     let sheet = PaperSheet(version: version, outOfDate: outOfDate, checkedAt: checkedAt,
-                           customerName: app.shop?.printName == true ? app.customer(ticket.customerRef)?.name : nil)
+                           customerName: includeName ? app.customer(ticket.customerRef)?.name : nil)
     return ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         sheet
@@ -37,6 +39,12 @@ struct PaperScreen: View {
           NavigationLink(T("s10.approveAgain"), value: Route.approve(ticketId: ticket.id)).buttonStyle(StitchButtonStyle())
         } else {
           stateButton(ticket)
+        }
+        if app.customer(ticket.customerRef) != nil {
+          Toggle(T("s10.includeName"), isOn: $includeName)
+            .frame(minHeight: Tokens.touch)
+            .accessibilityIdentifier("include-name")
+            .onChange(of: includeName) { _, _ in makePdf(sheet) }
         }
         HStack(spacing: Tokens.gap) {
           Button(T("common.print")) { printPdf() }
@@ -157,7 +165,7 @@ struct PaperSheet: View {
       }
       Text([Garment(rawValue: s.garment)?.title ?? s.garment, s.label].filter { !$0.isEmpty }.joined(separator: ", "))
         .font(.title3.weight(.semibold))
-      if let customerName { Text(customerName).font(.subheadline) }
+      if let customerName { Text(customerName).font(.subheadline).accessibilityIdentifier("paper-customer-name") }
       Rectangle().fill(Tokens.sheetInk).frame(height: Tokens.Size.paperRule)
       Text(T("fixed.title")).font(.headline)
       HStack {

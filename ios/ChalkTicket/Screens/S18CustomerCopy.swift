@@ -9,6 +9,8 @@ struct CustomerCopyScreen: View {
   @State private var lang = CopyLang.en
   @State private var made: [CopyLang: CopyState] = [:]
   @State private var pdf: URL?
+  /// 16.A4: the name goes on the copy only when switched on here, off each time this step opens.
+  @State private var includeName = false
 
   enum CopyState: Equatable {
     case writing
@@ -26,9 +28,10 @@ struct CustomerCopyScreen: View {
   private func content(_ ticket: Ticket) -> some View {
     let version = ticket.stale ? nil : app.versions(ticket.id).first { $0.id == ticket.currentVersionId }
     let (lines, sent) = copyLines(ticket, version)
-    let card = CopyCard(number: ticket.number, due: DueText.short(ticket.dueDate), approved: version != nil,
+    let card = CopyCard(number: ticket.number, due: DueText.short(ticket.dueDate, lang: lang), approved: version != nil,
                         rows: app.copyTable.rows(lines, lang), dict: app.copyTable.dict(lang), lang: lang,
-                        english: lines.map(\.sentence), state: lang == .en ? nil : made[lang])
+                        english: lines.map(\.sentence), state: lang == .en ? nil : made[lang],
+                        customerName: includeName ? app.customer(ticket.customerRef)?.name : nil)
     return ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         HStack(spacing: Tokens.Space.m) {
@@ -37,7 +40,16 @@ struct CustomerCopyScreen: View {
               .accessibilityIdentifier("lang-\(l.rawValue)")
           }
         }
+        // The tailor's word for the label the card carries in the customer's language (22.1).
+        if card.dict.checkNote != nil {
+          Notice(text: T("s18.checkTranslation")).accessibilityIdentifier("copy-check-screen")
+        }
         card
+        if app.customer(ticket.customerRef) != nil {
+          Toggle(T("s10.includeName"), isOn: $includeName)
+            .frame(minHeight: Tokens.touch)
+            .accessibilityIdentifier("include-name")
+        }
         Button(T("common.print")) { printCopy(card) }
           .buttonStyle(StitchButtonStyle())
           .accessibilityIdentifier("print-copy")
@@ -117,6 +129,7 @@ struct CopyCard: View {
   var lang: CopyLang
   var english: [String]
   var state: CustomerCopyScreen.CopyState?
+  var customerName: String? = nil
 
   private var langName: String { CopyService.language[lang] ?? "" }
 
@@ -124,7 +137,10 @@ struct CopyCard: View {
     CardBox {
       Text(dict.fixed["title"] ?? "").font(Tokens.Fonts.section).foregroundStyle(Tokens.ink)
       Text("\(dict.fixed["number"] ?? "") \(number) · \(dict.fixed["ready"] ?? "") \(due)").foregroundStyle(Tokens.ink)
+      if let customerName { Text(customerName).foregroundStyle(Tokens.ink).accessibilityIdentifier("copy-customer-name") }
       if !approved { Text(dict.fixed["notApproved"] ?? "").foregroundStyle(Tokens.pinRed) }
+      // Spec C line 3383: no person has reviewed this translation yet, so the paper says so in its own language.
+      if let check = dict.checkNote { Text(check).font(Tokens.small.weight(.semibold)).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("copy-check") }
       Grid(alignment: .leading, horizontalSpacing: Tokens.Space.m, verticalSpacing: Tokens.Space.s) {
         GridRow {
           ForEach(["part", "action", "side", "amount"], id: \.self) { k in
@@ -171,7 +187,9 @@ struct CopyCard: View {
         .font(Tokens.small).foregroundStyle(Tokens.ink)
         .accessibilityIdentifier("copy-writing")
       case .done(.failed):
-        Text(T("s18.failed", ["language": langName])).font(Tokens.small).foregroundStyle(Tokens.pinRed)
+        // Spec 16.A6 (line 3418): only the explanation can fail. The fixed translated table above stays at full size.
+        // The language stays passed, so the line reads right before and after the shared words drop {language}.
+        Text(T("s18.failed", ["language": langName])).font(Tokens.small).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("copy-failed")
       case .done(.needsSignal):
         Text(T("s18.needsSignal")).font(Tokens.small).foregroundStyle(Tokens.inkSoft)
       default:

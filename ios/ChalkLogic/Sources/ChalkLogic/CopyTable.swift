@@ -48,6 +48,33 @@ public struct CopyDict: Decodable, Sendable {
   public var ops: [String: String]
   public var sides: [String: String]
   public var fixed: [String: String]
+  /// A person has read the translation (the review receipt). A table without the field counts as not reviewed.
+  public var reviewed: Bool = false
+
+  /// "Check this translation." in the table's own language while no review receipt exists (spec C line 3383).
+  public var checkNote: String? { reviewed ? nil : fixed["checkTranslation"] }
+
+  enum CodingKeys: String, CodingKey { case fields, parts, ops, sides, fixed, reviewed }
+
+  public init(fields: [String: String], parts: [String: String], ops: [String: String], sides: [String: String], fixed: [String: String],
+              reviewed: Bool) {
+    self.fields = fields
+    self.parts = parts
+    self.ops = ops
+    self.sides = sides
+    self.fixed = fixed
+    self.reviewed = reviewed
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    fields = try c.decode([String: String].self, forKey: .fields)
+    parts = try c.decode([String: String].self, forKey: .parts)
+    ops = try c.decode([String: String].self, forKey: .ops)
+    sides = try c.decode([String: String].self, forKey: .sides)
+    fixed = try c.decode([String: String].self, forKey: .fixed)
+    reviewed = try c.decodeIfPresent(Bool.self, forKey: .reviewed) ?? false
+  }
 }
 
 public struct CopyTable: Sendable {
@@ -60,7 +87,9 @@ public struct CopyTable: Sendable {
       parts: rules.parts.mapValues(\.shown),
       ops: rules.ops.mapValues(\.shown),
       sides: ["left": s["side.left"] ?? "", "right": s["side.right"] ?? "", "both": s["side.both"] ?? "", "none": ""],
-      fixed: Dictionary(uniqueKeysWithValues: s.filter { $0.key.hasPrefix("fixed.") }.map { (String($0.key.dropFirst(6)), $0.value) }))
+      fixed: Dictionary(uniqueKeysWithValues: s.filter { $0.key.hasPrefix("fixed.") }.map { (String($0.key.dropFirst(6)), $0.value) }),
+      // English is the code owned original, not a translation.
+      reviewed: true)
     let load = { (lang: String) in
       try JSONDecoder().decode(CopyDict.self, from: Data(contentsOf: rules.shared.appending(path: "rules/strings.\(lang).json")))
     }

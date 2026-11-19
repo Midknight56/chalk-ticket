@@ -183,7 +183,8 @@ extension AppModel {
     saveFitting(jacket, newFitting(jacket, note: "sleeves up 1.5 both, keep buttons"))
 
     // Approved and ready for pickup.
-    let shirt = makeTicket(number: newNumber(), garment: .shirt, label: "White cotton", due: day(1), rush: false, customerRef: nil)
+    // It has a customer, so S10 and S18 show the Include customer name switch (22.6).
+    let shirt = makeTicket(number: newNumber(), garment: .shirt, label: "White cotton", due: day(1), rush: false, customerRef: customer.id)
     saveTicket(shirt)
     fitting(shirt, "sleeves up 1 both", [line("sleeve_hem", "shorten", .both, 1)], confirm: true)
     approveNow(shirt.id, cut: "turn_up")
@@ -214,14 +215,15 @@ extension AppModel {
 }
 
 extension AppModel {
-  /// S13 picture: two found rows waiting for review, one with both pins.
+  /// S13 picture: found rows waiting for review, with both pins, a heading and a line not imported (16.A6).
   func seedFoundPrices() {
-    let block = "Hem trousers ........ $15\nTake in waist (any garment) 20 / rush 30"
+    let block = "Alterations\nHem trousers ........ $15\nTake in waist (any garment) 20 / rush 30\nOpen 9 to 5"
     let rows = PriceList.check([
       WirePrice(label: "Hem trousers", garment: "trousers", part: "leg_hem", op: "shorten", price: 15, quote: "Hem trousers ........ $15"),
       WirePrice(label: "Take in waist", garment: "any", part: "waist", op: "take_in", price: 20, quote: "Take in waist (any garment) 20 / rush 30"),
       WirePrice(label: "Take in waist rush", garment: "any", part: "waist", op: "take_in", price: 30, quote: "Take in waist (any garment) 20 / rush 30"),
     ], block: block, digits: 2, newId: { ULID.make() }).rows
+    prices.foundLines = PriceList.importLines(block, rows: rows.map { (id: $0.id, quote: $0.quote) })
     prices.found = rows.map { FoundRow(row: $0) }
   }
 }

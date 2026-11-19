@@ -164,4 +164,14 @@ enum DueText {
     f.dateFormat = "EEE d MMM"
     return f.string(from: date)
   }
+
+  /// The customer copy's ready date in the copy's own language: "jue, 19 nov" and "jeu. 19 nov.". English stays
+  /// "Thu 19 Nov".
+  static func short(_ day: String, lang: CopyLang) -> String {
+    guard lang != .en, let date = Dates.date(day) else { return short(day) }
+    let f = DateFormatter()
+    f.locale = Locale(identifier: lang.rawValue)
+    f.setLocalizedDateFormatFromTemplate("EEEdMMM")
+    return f.string(from: date)
+  }
 }

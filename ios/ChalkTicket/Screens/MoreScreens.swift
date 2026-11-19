@@ -64,6 +64,7 @@ struct SettingsScreen: View {
   @State private var typed = ""
   @State private var deleteFailed = false
   @State private var includeCustomers = false
+  @State private var askCustomers = false
   @State private var exporting: BackupFile?
   @State private var importing = false
   @State private var opened: (data: Data, result: BackupOpen)?
@@ -83,7 +84,6 @@ struct SettingsScreen: View {
           }
           Stepper("\(T("s15.tax")) \(shop.taxPct.formatted())", value: binding(shop, \.taxPct), in: 0...30, step: 0.5)
           Stepper("\(T("s15.rushPct")) \(shop.rushPct.formatted())", value: binding(shop, \.rushPct), in: 0...100, step: 5)
-          Toggle(T("s15.printName"), isOn: binding(shop, \.printName))
         } header: { header(T("s15.shop")) }
         Section {
           HStack {
@@ -104,9 +104,10 @@ struct SettingsScreen: View {
         Section {
           NavigationLink(T("s15.customers"), value: MoreScreen.Page.customers)
           Toggle(T("s15.backupCustomers"), isOn: $includeCustomers)
+          // 16.A7 (spec line 3443): a file with customers says so, and is saved only after a yes.
+          if includeCustomers { customersWarning }
           Button(T("s15.backup")) {
-            exporting = app.backupData(includeCustomers: includeCustomers).map(BackupFile.init)
-            if exporting == nil { message = T("s15.backupFailed") }
+            if includeCustomers { askCustomers = true } else { exportBackup() }
           }
           .accessibilityIdentifier("backup-save")
           Button(T("s15.openBackup")) { importing = true }.accessibilityIdentifier("backup-open")
@@ -140,6 +141,10 @@ struct SettingsScreen: View {
         }
       }
       .sheet(isPresented: $typing) { deleteSheet }
+      .alert(T("s15.backupCustomersWarn"), isPresented: $askCustomers) {
+        Button(T("common.cancel"), role: .cancel) {}
+        Button(T("common.save")) { exportBackup() }
+      }
       .alert(app.clearAsk ? T("s15.clearAsk") : T("s15.clear") + "?", isPresented: $askClear) {
         Button(T("common.cancel"), role: .cancel) {}
         Button(T("s15.clear"), role: .destructive) { app.clearDevice() }
@@ -159,6 +164,15 @@ struct SettingsScreen: View {
         opened = (data, app.openBackup(data))
       }
     }
+  }
+
+  private var customersWarning: some View {
+    Notice(text: T("s15.backupCustomersWarn"), error: true).accessibilityIdentifier("backup-customers-warn")
+  }
+
+  private func exportBackup() {
+    exporting = app.backupData(includeCustomers: includeCustomers).map(BackupFile.init)
+    if exporting == nil { message = T("s15.backupFailed") }
   }
 
   /// The opened file: its summary and Merge, or why it cannot be used.

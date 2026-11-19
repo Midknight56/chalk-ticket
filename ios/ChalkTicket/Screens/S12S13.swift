@@ -54,6 +54,7 @@ struct PricesScreen: View {
   @State private var removing: PriceRow?
   @State private var paste: String?
   @State private var found: [FoundRow]?
+  @State private var lines: [ImportLine] = []
   @State private var loading = false
   @State private var note: String?
 
@@ -96,7 +97,9 @@ struct PricesScreen: View {
       // A list that waited for signal has been read: its rows wait here for review.
       guard let rows else { return }
       found = (found ?? []) + rows
+      lines += app.prices.foundLines
       app.prices.found = nil
+      app.prices.foundLines = []
       note = app.prices.note
     }
   }
@@ -124,8 +127,9 @@ struct PricesScreen: View {
     note = nil
     Task {
       switch await app.prices.importList(text) {
-      case let .rows(rows, dropped):
+      case let .rows(rows, dropped, read):
         found = rows
+        lines = read
         note = app.prices.note ?? (dropped > 0 ? T("s13.dropped", ["n": "\(dropped)"]) : nil)
         paste = nil
       case .queued:
@@ -140,26 +144,72 @@ struct PricesScreen: View {
     }
   }
 
+  /// One step of the review: a heading, a line not imported, or the found rows (by index) on one line.
+  enum ReviewItem: Hashable {
+    case heading(String)
+    case notImported(String)
+    case rows([Int])
+  }
+
+  /// 16.A6 (web importReview): the review in the order of the list; each found row once, at its first line; rows on no
+  /// line at the end.
+  static func review(_ rows: [FoundRow], _ lines: [ImportLine]) -> [ReviewItem] {
+    let at = Dictionary(rows.enumerated().map { ($0.element.row.id, $0.offset) }, uniquingKeysWith: { a, _ in a })
+    var shown = Set<Int>()
+    var out: [ReviewItem] = []
+    for l in lines {
+      switch l {
+      case let .heading(t): out.append(.heading(t))
+      case let .notImported(t): out.append(.notImported(t))
+      case let .row(_, ids):
+        let idx = ids.compactMap { at[$0] }.filter { !shown.contains($0) }
+        shown.formUnion(idx)
+        if !idx.isEmpty { out.append(.rows(idx)) }
+      }
+    }
+    let rest = rows.indices.filter { !shown.contains($0) }
+    if !rest.isEmpty { out.append(.rows(rest)) }
+    return out
+  }
+
   private func foundList(_ rows: [FoundRow]) -> some View {
     VStack(alignment: .leading, spacing: Tokens.gap) {
-      ForEach(Array(rows.enumerated()), id: \.element.row.id) { i, f in
-        CardBox {
-          Text("\u{201C}\(f.row.quote)\u{201D}").font(Tokens.small)
-          Text("\(f.row.label) · \(Price.formatMoney(f.row.priceMinor, currency: app.shop?.currency ?? "CAD"))").font(.headline)
-          if f.row.pins.contains(.twoPrices) { pin(T("s13.pin.twoPrices")) }
-          if f.row.pins.contains(.check) { pin(T("s13.pin.check")) }
-          Toggle(T("s13.keep"), isOn: Binding(get: { found?[i].keep ?? true }, set: { found?[i].keep = $0 }))
-            .frame(minHeight: Tokens.touch)
+      ForEach(Array(Self.review(rows, lines).enumerated()), id: \.offset) { n, item in
+        switch item {
+        case let .heading(t):
+          Text(t).font(Tokens.small).foregroundStyle(Tokens.inkSoft).accessibilityIdentifier("import-heading:\(n)")
+        case let .notImported(t):
+          HStack(alignment: .firstTextBaseline, spacing: Tokens.gap) {
+            Text("\u{201C}\(t)\u{201D}").font(Tokens.small).foregroundStyle(Tokens.inkSoft)
+            Spacer(minLength: Tokens.Space.s)
+            Text(T("s13.notImported")).font(Tokens.small).foregroundStyle(Tokens.pinRed)
+          }
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier("import-skipped:\(n)")
+        case let .rows(idx):
+          ForEach(idx, id: \.self) { i in foundCard(rows[i], i) }
         }
-        .accessibilityIdentifier("found:\(i)")
       }
       Button(T("s13.saveRows")) {
         let n = app.prices.save(rows)
         note = T("s13.done", ["added": "\(n)", "dropped": "\(rows.count - n)"])
         found = nil
+        lines = []
       }
       .buttonStyle(StitchButtonStyle())
     }
+  }
+
+  private func foundCard(_ f: FoundRow, _ i: Int) -> some View {
+    CardBox {
+      Text("\u{201C}\(f.row.quote)\u{201D}").font(Tokens.small)
+      Text("\(f.row.label) · \(Price.formatMoney(f.row.priceMinor, currency: app.shop?.currency ?? "CAD"))").font(.headline)
+      if f.row.pins.contains(.twoPrices) { pin(T("s13.pin.twoPrices")) }
+      if f.row.pins.contains(.check) { pin(T("s13.pin.check")) }
+      Toggle(T("s13.keep"), isOn: Binding(get: { found?[i].keep ?? f.keep }, set: { found?[i].keep = $0 }))
+        .frame(minHeight: Tokens.touch)
+    }
+    .accessibilityIdentifier("found:\(i)")
   }
 
   private func pin(_ text: String) -> some View {
