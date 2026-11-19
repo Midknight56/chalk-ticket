@@ -6,7 +6,7 @@ import { createKitConfig, createRouter, createManualSignal, newId } from '@kit/i
 import { createFakeBackend } from '@kit/testing';
 import { guard } from '../../src/data/schemas';
 import { FEATURES, readNote } from '../../src/ai/read';
-import { repairShown } from '../../src/ai/sheet';
+import repairTxt from '@shared/prompts/repair.txt?raw';
 
 const NOTE = 'Shorten left leg 2 cm.';
 const BAD = { part: 'sleeve_hem', op: 'shorten', side: 'both', amount: 3, unit: 'cm', basis: 'unstated', quote: 'Shorten both sleeves 3 cm' };
@@ -38,7 +38,7 @@ describe('the repair turn (spec 5d, C4)', () => {
     expect(backend.calls).toHaveLength(2);
     expect(backend.calls[1]!.prompt).toBe(`${backend.calls[0]!.prompt}\n\n${REPAIR}`);
     // Only what the sheet showed (the read prompt and the repair template) plus the model's own quote goes up.
-    expect(backend.calls[1]!.prompt).toBe(`${backend.calls[0]!.prompt}\n\n${repairShown('c4_read_whole')!.replace('{N}', '1').replace('{LIST}', '- "Shorten both sleeves 3 cm"')}`);
+    expect(backend.calls[1]!.prompt).toBe(`${backend.calls[0]!.prompt}\n\n${repairTxt.trimEnd().replace('{N}', '1').replace('{LIST}', '- "Shorten both sleeves 3 cm"')}`);
     expect(r.lines).toHaveLength(0);
     expect(r.dropped.map((d) => d.quote)).toEqual(['Shorten both sleeves 3 cm']);
   });

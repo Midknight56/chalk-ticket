@@ -724,9 +724,15 @@ class Core(env0: Env) {
         }
     }
 
-    /** Spec line 3439: the What goes up sheet for a read shows the repair template a cloud read may send (spec 5d). */
+    /**
+     * Spec line 3439: the What goes up sheet for a read shows the repair template a cloud read may send (spec 5d). Its
+     * two slots show as plain words, so the person never sees braces; the real count and quotes go in only if it is sent.
+     */
     fun repairShown(feature: String): String? =
-        if (feature == Features.READ) Shared.text("prompts/repair.txt").trimEnd() else null
+        if (feature != Features.READ) null
+        else Shared.text("prompts/repair.txt").trimEnd()
+            .replace("{N}", com.midknightltd.chalkticket.ui.S("s17.repairCount"))
+            .replace("{LIST}", com.midknightltd.chalkticket.ui.S("s17.repairList"))
 
     fun stopReading(ticketId: String) {
         readJobs.remove(ticketId)?.cancel()
@@ -838,7 +844,7 @@ class Core(env0: Env) {
                     // still fails is dropped and its sentence boxed (R6). A repair call that fails keeps the first answer.
                     val failed = checked.dropped.filter { it.reason == "quote_not_in_note" }
                     if (failed.isNotEmpty()) {
-                        val repair = repairShown(Features.READ)!!
+                        val repair = Shared.text("prompts/repair.txt").trimEnd()
                             .replace("{N}", failed.size.toString())
                             .replace("{LIST}", failed.joinToString("\n") { "- \"${it.quote}\"" })
                         val fixed = readChunk(KitPrompt(prompt.text + "\n\n" + repair), side)

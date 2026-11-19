@@ -41,14 +41,19 @@ class ReadRepairTest {
             "Answer again with every line. Copy each quote letter for letter from the note. If the words are not in the note, leave that line out."
         assertEquals(calls[0].prompt + "\n\n" + repair, calls[1].prompt)
         // Only what the sheet showed (spec line 3439) plus the model's own quote goes up.
-        val shown = w.core.repairShown(Features.READ)!!
+        val shown = com.midknightltd.chalkticket.logic.Shared.text("prompts/repair.txt").trimEnd()
         assertEquals(calls[0].prompt + "\n\n" + shown.replace("{N}", "1").replace("{LIST}", "- \"Shorten both sleeves 3 cm\""), calls[1].prompt)
     }
 
     /** Spec line 3439: the read's What goes up sheet shows the repair template; other features have none. */
     @Test fun onlyTheReadShowsTheRepairTemplate() {
         val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Default))
-        assertEquals(com.midknightltd.chalkticket.logic.Shared.text("prompts/repair.txt").trimEnd(), w.core.repairShown(Features.READ))
+        // The slots show as plain words: the person never sees braces (the kit's unfilled slot check).
+        val template = com.midknightltd.chalkticket.logic.Shared.text("prompts/repair.txt").trimEnd()
+        val shown = w.core.repairShown(Features.READ)!!
+        val S = com.midknightltd.chalkticket.ui.S
+        assertEquals(template.replace("{N}", S("s17.repairCount")).replace("{LIST}", S("s17.repairList")), shown)
+        assertFalse(shown.contains('{') || shown.contains('}'), shown)
         for (f in listOf(Features.SECOND, Features.PRICES, Features.COPY)) assertEquals(null, w.core.repairShown(f), f)
     }
 
