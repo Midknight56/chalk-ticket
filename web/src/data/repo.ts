@@ -38,6 +38,15 @@ export interface Repo {
   clear(): Promise<void>;
   /** A4 (spec 136): reads every saved record again (another tab may have saved some). Skipped while the device is full or a write failed. */
   reload(): Promise<void>;
+  /** R-23 (spec 4152): the signed in user these records belong to, or null before the first sign in. */
+  owner(): string | null;
+  /** Marks the records as [uid]'s without moving anything (a shop opened or moved through Link Google). */
+  setOwner(uid: string): Promise<void>;
+  /**
+   * R-23: called before sync starts for [uid]. Records nobody owns are taken. Another user's records are parked on
+   * this device and the screens start empty; [uid]'s own parked records come back. Nothing is synced in between.
+   */
+  claimFor(uid: string): Promise<'same' | 'taken' | 'switched'>;
   subscribe(cb: () => void): () => void;
 }
 
@@ -106,6 +115,15 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
     }
   };
   const needTicket = (id: string) => { if (!tickets.has(id)) throw new Error(`no ticket ${id}`); };
+  // R-23: the owner and each parked user's records live beside the records, under keys the record reader skips.
+  const RECORD = new Set(['shop', 'ticket', 'fitting', 'version', 'price', 'customer']);
+  let owner = (await kv.get<string>('owner')) ?? null;
+  async function refill() {
+    const n = await readAll();
+    shop = n.shop; swap(tickets, n.tickets); swap(fittings, n.fittings); swap(versions, n.versions);
+    swap(prices, n.prices); swap(customers, n.customers);
+    tell();
+  }
 
   return {
     storageFull: () => full,
@@ -155,13 +173,31 @@ export async function createRepo(kv: KeyValueStore): Promise<Repo> {
       // Every save writes the store first, so it holds every edit; except while full (edits live in memory) or after a
       // failed write. Then nothing is read back over them.
       if (full || failed) return;
-      const n = await readAll();
-      shop = n.shop; swap(tickets, n.tickets); swap(fittings, n.fittings); swap(versions, n.versions);
-      swap(prices, n.prices); swap(customers, n.customers);
-      tell();
+      await refill();
+    },
+    owner: () => owner,
+    async setOwner(uid) { await kv.set('owner', uid); owner = uid; },
+    async claimFor(uid) {
+      if (owner === uid) return 'same';
+      if (owner === null) { await kv.set('owner', uid); owner = uid; return 'taken'; }
+      const mine = (await kv.keys()).filter((k) => RECORD.has(k.split('/')[0]!));
+      const box: Record<string, unknown> = {};
+      for (const k of mine) box[k] = await kv.get(k);
+      await kv.set(`parked/${owner}`, box); // throws before anything moves when the device is full
+      for (const k of mine) await kv.delete(k);
+      const back = await kv.get<Record<string, unknown>>(`parked/${uid}`);
+      if (back) {
+        for (const [k, v] of Object.entries(back)) await kv.set(k, v);
+        await kv.delete(`parked/${uid}`);
+      }
+      await kv.set('owner', uid);
+      owner = uid;
+      await refill();
+      return 'switched';
     },
     async clear() {
       for (const k of await kv.keys()) await kv.delete(k);
+      owner = null;
       shop = null; tickets.clear(); fittings.clear(); versions.clear(); prices.clear(); customers.clear(); tell();
     },
     subscribe(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
