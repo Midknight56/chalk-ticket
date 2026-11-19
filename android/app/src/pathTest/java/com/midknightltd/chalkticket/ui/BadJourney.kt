@@ -56,7 +56,7 @@ abstract class BadJourney : PathKit() {
     }
 
     private fun sendSheets() {
-        repeat(3) { if (has("screen:S17sheet")) btn("s17.send") }
+        repeat(3) { if (has("screen:S17sheet")) sendSheet() }
     }
 
     @Test fun noModelAndNoSignalAtFirstRunTheTourStillEndsAtTheQueue() {

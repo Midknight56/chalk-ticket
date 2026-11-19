@@ -587,6 +587,8 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
     var dontShow by remember { mutableStateOf(false) }
     // The box shows only for a feature that may remember a yes (16.A7: C7 only).
     val allowSkip = core.whatGoesUp.canRemember(req.payload.feature)
+    // Spec C 1255, 1256: with the device model ready a read goes up only for a part the device cannot read.
+    val fallback = req.payload.feature == Features.READ && core.gate.isReady
     fun answer(d: Decision) {
         if (dontShow && allowSkip && d == Decision.SEND) core.whatGoesUp.setSkip(req.payload.feature, true)
         req.answer.complete(d)
@@ -594,7 +596,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
     ModalBottomSheet(onDismissRequest = { answer(Decision.NOT_NOW) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding().testTag("screen:S17sheet"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Text(S("s17.title"), style = Type.title)
-            Text(S("s17.intro"), style = Type.body)
+            Text(S(if (fallback) "s17.introFallback" else "s17.intro"), style = Type.body)
             PayloadBox(req.payload.text)
             Text(S("s17.size", "n" to req.payload.totalBytes), style = Type.body)
             val repair = core.repairShown(req.payload.feature)
@@ -607,7 +609,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
             Text(S("s17.check"), style = Type.small.copy(color = Tokens.pinRed))
             Text(S("s17.appText", "n" to req.payload.textBytes + (repair?.toByteArray()?.size ?: 0)), style = Type.small)
             if (allowSkip) SwitchRow(S("s17.dontShow"), dontShow, { dontShow = it })
-            TapeButton(S("s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
+            TapeButton(S(if (fallback) "s17.sendIfNeeded" else "s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 PaperButton(S("s17.notThisTime"), { answer(Decision.NOT_NOW) }, Modifier.weight(1f))
                 PaperButton(S("s0.deviceOnly"), { answer(Decision.PRIVATE) }, Modifier.weight(1f))

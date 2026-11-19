@@ -77,6 +77,8 @@ abstract class PathKit {
         rule.waitForIdle()
     }
     protected fun btn(key: String) = tap("btn:${S(key)}")
+    /** The What goes up sheet's yes: "Send if needed" for a read with the device model ready (spec C 1256), else "Send". */
+    protected fun sendSheet() = if (has("btn:${S("s17.sendIfNeeded")}")) btn("s17.sendIfNeeded") else btn("s17.send")
     protected fun has(t: String) = rule.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     protected fun hasText(s: String) = rule.onAllNodesWithText(s, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     protected fun waitFor(what: String, ok: () -> Boolean) {
