@@ -325,6 +325,7 @@
   "s14.runNow": "Run now",
   "s14.tryNow": "Try now",
   "s14.reviewReturned": "Review returned lines",
+  "s14.superseded": "You changed this fitting before the answer came. Your lines were kept.",
   "s14.blocked": "Could not sign in. Try again with signal.",
   "s14.last": "Last 20 calls",
   "s15.title": "Settings",

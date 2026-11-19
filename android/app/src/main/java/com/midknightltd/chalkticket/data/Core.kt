@@ -59,6 +59,7 @@ import com.midknightltd.hybridkit.preview.WhatGoesUp
 import com.midknightltd.hybridkit.queue.CloudQueue
 import com.midknightltd.hybridkit.queue.ExponentialBackoff
 import com.midknightltd.hybridkit.queue.HandlerResult
+import com.midknightltd.hybridkit.queue.JobStatus
 import com.midknightltd.hybridkit.queue.JobStore
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -259,7 +260,23 @@ class Core(env0: Env) {
         isCloudOn = { cloudState() == CloudState.ON },
         // Kit ac38d71 (V48): an App Check or sign in refusal refreshes both once; a second one ends the job BLOCKED.
         refreshAuth = env.refreshAuth,
+        // Spec C 3747: a queued read whose draft the tailor changed by hand before the answer came is SUPERSEDED.
+        sourceVersion = { job -> job.target?.let { t -> fittingAt(t)?.let(::handVersion) ?: "gone" } },
     )
+
+    private fun fittingAt(target: String): StoredFitting? =
+        target.split('/').takeIf { it.size == 2 }?.let { (t, f) -> ws.value.fittings[t]?.firstOrNull { it.id == f } }
+
+    /**
+     * Spec C 3747: the tailor's own work on a draft, as one value: the state, the note and every line made or changed by
+     * hand. The model's untouched lines are left out, so a read that adds them does not change it. As web handVersion.
+     */
+    fun handVersion(f: StoredFitting): String = Digest.sha256Hex(buildString {
+        append(f.status).append('\n').append(f.noteText)
+        for (l in f.lines) if (l.origin == LineOrigin.manual || l.status != LineStatus.proposed) {
+            append('\n').append(listOf(l.id, l.part, l.op, l.side, l.nm, l.unit, l.status, l.origin).joinToString("|"))
+        }
+    })
 
     init {
         // Device answer caps: READ 256 (spec C 5c, OnDeviceConfig maxOutputTokens = 256); COPY 120, as iPhone (spec C 5i gives about 120 out).
@@ -273,7 +290,7 @@ class Core(env0: Env) {
             runSecondRead(t, f, ask = false, jobId = job.id)
         }
         queue.register("price_list") { job, _ -> runQueuedPrices(job.payload.orEmpty(), job.id) }
-        queue.register("read_note") { job, _ -> runQueuedRead(job.id, job.target ?: return@register HandlerResult.Fail("no target"), job.payload.orEmpty()) }
+        queue.register("read_note") { job, _ -> runQueuedRead(job.id, job.target ?: return@register HandlerResult.Fail("no target"), job.sourceVersion) }
     }
 
     /** The first model, then the step down list without repeats. */
@@ -704,6 +721,10 @@ class Core(env0: Env) {
     fun useNewLines(ticketId: String, fittingId: String): Boolean {
         val p = proposalsFlow.value[fittingId] ?: return false
         proposalsFlow.update { it - fittingId }
+        env.scope.launch {
+            env.jobStore.all().filter { it.kind == "read_note" && it.status == JobStatus.SUPERSEDED && it.target == "$ticketId/$fittingId" }
+                .forEach { queue.remove(it.id) }
+        }
         return updateFitting(ticketId, fittingId) { f ->
             val kept = f.lines.filter { it.origin == LineOrigin.manual || it.status != LineStatus.proposed }
             val keep = kept.map { it.id }.toSet()
@@ -764,7 +785,7 @@ class Core(env0: Env) {
             // A second reading with no signal waits for a tap: the queued read only fills an empty draft.
             again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = cloud)) }
             cloud && !online -> {
-                queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true)
+                queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true, sourceVersion = handVersion(f))
                     .also { keepJobReceipt(it.id, Payload(Features.READ, promptFor(ticketId, f.noteText, small = false))) }
                 readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = true)) }
                 updateFitting(ticketId, fittingId) { it.copy(readBy = "manual") }
@@ -773,10 +794,14 @@ class Core(env0: Env) {
         }
     }
 
-    private suspend fun runQueuedRead(jobId: String, target: String, note: String): HandlerResult {
+    /** `source`: the draft's [handVersion] when the read was queued (null on jobs saved before spec C 3747 was built). */
+    private suspend fun runQueuedRead(jobId: String, target: String, source: String?): HandlerResult {
         val (ticketId, fittingId) = target.split('/').let { it[0] to it[1] }
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
-        if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
+        if (source != null) {
+            // Spec C 3747: edited or confirmed by hand while the read waited. It stops for good and sends nothing.
+            if (f.confirmed || handVersion(f) != source) { queue.supersede(jobId); return HandlerResult.Done(null) }
+        } else if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
         // The yes was taken back after queueing (Keep on this device, or the cloud turned off): nothing goes up.
         if (cloudState() != CloudState.ON) return HandlerResult.Fail("cloud off")
         // 16.A7: the text built now must be the text approved at Send, or the sheet asks again.
@@ -784,7 +809,7 @@ class Core(env0: Env) {
             readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false)) }
             return HandlerResult.Done(null)
         }
-        readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, queueOn429 = false)
+        val kept = readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, queueOn429 = false, guard = source)
         val failed = readsFlow.value[ticketId]?.takeIf { it.fittingId == fittingId }?.lastFailure
         // Still 429: the same job waits again (the queue's quota wait), never a second job.
         if (failed == FailureKind.RATE_LIMITED) return HandlerResult.Retry(com.midknightltd.hybridkit.core.KitFailure(failed, "read"))
@@ -792,7 +817,9 @@ class Core(env0: Env) {
         if (failed == FailureKind.APP_CHECK || failed == FailureKind.UNAUTHENTICATED) {
             return HandlerResult.Retry(com.midknightltd.hybridkit.core.KitFailure(failed, "read"))
         }
-        return HandlerResult.Done(null)
+        // An answer that found the draft changed waits for "Use new lines"; the queue sees the new handVersion and keeps
+        // this result on the SUPERSEDED job for S14's "Review returned lines".
+        return HandlerResult.Done(if (kept > 0) """{"lines":$kept}""" else null)
     }
 
     private val chunksPerRead: Int by lazy { Shared.json("rules/limits.json").getValue("chunksPerRead").jsonPrimitive.content.toInt() }
@@ -802,8 +829,14 @@ class Core(env0: Env) {
         again: Boolean = false, rest: Int? = null,
         /** False inside the read_note job itself: its 429 goes back to the queue, not into a second job. */
         queueOn429: Boolean = true,
-    ) {
-        val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
+        /**
+         * Spec C 3747: the draft's handVersion when a queued read was saved. An answer that finds it changed by hand goes to
+         * [proposals] ("Use new lines"), never onto the draft.
+         */
+        guard: String? = null,
+    ): Int {
+        var keptAside = 0
+        val fit = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return 0
         val note = fit.noteText
         val garment = Garment.fromString(ws.value.tickets[ticketId]?.garment ?: "other")
         // The fitting's own clause ids, so each line's sourceClauseIds point at stored clauses and fit the schema.
@@ -845,7 +878,9 @@ class Core(env0: Env) {
                         if (fixed is Mapped.Ok) { side = fixed.side; checked = check(fixed.value, side) }
                     }
                     sides += side
-                    if (again) {
+                    val changed = guard != null && fittingAt("$ticketId/$fittingId").let { it == null || it.confirmed || handVersion(it) != guard }
+                    if (changed) keptAside += checked.lines.size
+                    if (again || changed) {
                         val add = ReadProposal(checked.lines, checked.dropped.map { DroppedAnswer(it.reason, it.quote) }, setOf(side))
                         proposalsFlow.update { m -> val o = m[fittingId] ?: ReadProposal(); m + (fittingId to ReadProposal(o.lines + add.lines, o.dropped + add.dropped, o.sides + add.sides)) }
                     } else updateFitting(ticketId, fittingId) { x ->
@@ -865,7 +900,7 @@ class Core(env0: Env) {
                     lastFailure = result.kind
                     // Spec 5c: a model answered twice with something that is not a reading. The fitting counts as read,
                     // so R6 boxes the chunk's sentences. The shape says the side: small on the device, whole in the cloud.
-                    if (result.kind == FailureKind.BAD_OUTPUT && !again) {
+                    if (result.kind == FailureKind.BAD_OUTPUT && !again && (guard == null || fittingAt("$ticketId/$fittingId")?.let { !it.confirmed && handVersion(it) == guard } == true)) {
                         sides += force ?: if (small) Side.DEVICE else Side.CLOUD
                         updateFitting(ticketId, fittingId) { x ->
                             x.copy(readAt = now(), readBy = when { sides.size > 1 -> "mixed"; Side.CLOUD in sides -> "cloud"; else -> "device" })
@@ -879,13 +914,14 @@ class Core(env0: Env) {
         // Spec 5c "On a 429": every model in the step down list said 429. The note waits as a read_note job (its yes
         // is the Send already given, bound to this text) and reads when the cloud is free; the box says why.
         if (lastFailure == FailureKind.RATE_LIMITED && queueOn429 && !again && force != Side.DEVICE) {
-            val job = queue.enqueue("read_note", payload = note, target = "$ticketId/$fittingId", approved = true)
+            val job = queue.enqueue("read_note", payload = note, target = "$ticketId/$fittingId", approved = true, sourceVersion = guard ?: handVersion(fit))
             keepJobReceipt(job.id, Payload(Features.READ, promptFor(ticketId, note, small = false)))
             retryAfterMs?.let { wait -> env.jobStore.put(job.copy(nextTryAt = env.clock.nowMs() + wait)) }
         }
         setRest(fittingId, rest)
         readsFlow.update { it + (ticketId to ReadProgress(fittingId, parts.size, parts.size, running = false, signalLostParts = lost, lastFailure = lastFailure)) }
         if (lastFailure == null) usage.count("note_read_end") else usage.count("note_read_fail")
+        return keptAside
     }
 
     private fun ReadLine.wire() = WireLine(part, op, side, amount, unit, basis, quote)

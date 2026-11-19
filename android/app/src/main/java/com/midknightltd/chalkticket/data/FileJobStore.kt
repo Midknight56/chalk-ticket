@@ -25,6 +25,8 @@ class FileJobStore(private val file: File) : JobStore {
         val leaseUntil: Long, val result: String? = null,
         /** The person pressed Send for this job (kit 882ee5a); kept so a queued job still runs after a restart. */
         val approved: Boolean = false,
+        /** The draft's handVersion when a read was queued (spec C 3747); a read whose draft changed is superseded. */
+        val sourceVersion: String? = null,
     )
 
     private val lock = Mutex()
@@ -33,14 +35,14 @@ class FileJobStore(private val file: File) : JobStore {
     private fun load(): Map<String, CloudJob> = runCatching {
         StoreJson.decodeFromString(ListSerializer(Row.serializer()), file.readText()).associate { r ->
             r.id to CloudJob(r.id, r.kind, JobStatus.fromWord(r.status), r.tries, r.modelIndex, r.quotaHits, r.nextTryAt, r.lastError,
-                r.payload, r.payloadRef, r.deviceId, r.target, r.createdAt, r.updatedAt, r.leaseUntil, r.result, r.approved)
+                r.payload, r.payloadRef, r.deviceId, r.target, r.createdAt, r.updatedAt, r.leaseUntil, r.result, r.approved, sourceVersion = r.sourceVersion)
         }
     }.getOrDefault(emptyMap())
 
     private fun write(next: Map<String, CloudJob>) {
         val rows = next.values.map { j ->
             Row(j.id, j.kind, j.status.word, j.tries, j.modelIndex, j.quotaHits, j.nextTryAt, j.lastError, j.payload, j.payloadRef,
-                j.deviceId, j.target, j.createdAt, j.updatedAt, j.leaseUntil, j.result, j.approved)
+                j.deviceId, j.target, j.createdAt, j.updatedAt, j.leaseUntil, j.result, j.approved, j.sourceVersion)
         }
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")

@@ -15,7 +15,9 @@ export const ledgerView = signal<LedgerView>({
 });
 
 export function S14Ledger() {
-  useApp();
+  const a = useApp();
+  const ai = a.ai.value;
+  const superseded = ai?.superseded?.() ?? [];
   const v = ledgerView.value;
   const empty = v.rows.every((r) => !r.device && !r.cloud && !r.waiting);
   return (
@@ -32,6 +34,22 @@ export function S14Ledger() {
             ))}</tbody>
           </table>
         </div>
+        {superseded.length > 0 && (
+          <section class="card" data-testid="superseded">
+            {superseded.map((x) => (
+              <div key={x.fittingId} class="stack" data-testid={`superseded:${x.fittingId}`}>
+                <p><strong>{t('s14.f.read')}</strong> <span class="mono">{a.repo.ticket(x.ticketId)?.number ?? ''}</span></p>
+                <p class="soft">{t('s14.superseded')}</p>
+                <div class="row end">
+                  {x.returned && ai?.proposal?.(x.fittingId) && (
+                    <button type="button" class="btn main" onClick={() => a.go(`/t/${x.ticketId}/review/${x.fittingId}`)}>{t('s14.reviewReturned')}</button>
+                  )}
+                  <button type="button" class="btn danger" onClick={() => ai?.dropSuperseded?.(x.fittingId)}>{t('common.remove')}</button>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
         {v.last.length > 0 && (
           <section class="card">
             <h2>{t('s14.last')}</h2>

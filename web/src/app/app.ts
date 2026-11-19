@@ -31,6 +31,10 @@ export interface AiHooks {
   proposal?(fittingId: string): { lines: number } | null;
   /** "Use new lines": puts the waiting reading on the draft (useNewLines). */
   useNew?(ticketId: string, fittingId: string): Promise<void>;
+  /** Spec C 3747: queued reads that found the draft changed by hand; returned when an answer came back. S14 lists them. */
+  superseded?(): Superseded[];
+  /** S14 "Remove" on a superseded read. */
+  dropSuperseded?(fittingId: string): void;
   /** A string key for the last read failure of this fitting, or null. */
   error?(fittingId: string): string | null;
   /** After Confirm lines: the second reader (C5) when it is on. */
@@ -46,6 +50,8 @@ export interface AiHooks {
   /** "Get the model": starts the download on this tap (S0). */
   download(): void;
 }
+
+export interface Superseded { ticketId: string; fittingId: string; at: string; returned: boolean }
 
 export interface App {
   repo: Repo;

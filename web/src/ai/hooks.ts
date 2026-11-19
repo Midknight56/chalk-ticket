@@ -3,17 +3,21 @@ import { signal } from '@preact/signals';
 import { HybridError, type KitConfig, type ModelGate, type Router } from '@kit/index';
 import type { StateLine } from '@shared/logic/state';
 import type { EarlierLine } from '@shared/logic/earlier';
-import { readNote, mergeRead, secondRead, useNewLines, type ReadResult } from './read';
+import { readNote, mergeRead, secondRead, useNewLines, handVersion, type ReadResult } from './read';
 import { importPriceList, type PriceImport } from './prices';
 import { makeCopy } from './copy';
 import { mask } from '@shared/logic/mask';
 import { currencyDigits } from '@shared/logic/price';
-import type { AiHooks, App } from '../app/app';
+import type { AiHooks, App, Superseded } from '../app/app';
 
 const QUEUE_KEY = 'chalk-ticket.readQueue';
 const PRICE_KEY = 'chalk-ticket.priceQueue';
 /** Fittings whose read stopped at 12 chunks: fitting id to the next chunk (spec 6c step 4). This device only. */
 const REST_KEY = 'chalk-ticket.readRest';
+/** Queued reads that found the draft changed by hand (spec C 3747), for S14. This device only. */
+const SUPERSEDED_KEY = 'chalk-ticket.superseded';
+/** A queued read: ticket, fitting, and the draft's handVersion when it was queued (old entries have none). */
+type Queued = [string, string, string?];
 
 export interface Hooks extends AiHooks {
   /** A string key for the last read failure of this fitting, or null. */
@@ -63,19 +67,31 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     if (v) next[fid] = v; else delete next[fid];
     errors.value = next;
   };
-  const readQueue = (): [string, string][] => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]'); } catch { return []; } };
-  const writeQueue = (q: [string, string][]) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ } };
+  const readQueue = (): Queued[] => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]'); } catch { return []; } };
+  const loadSuperseded = (): Superseded[] => { try { return JSON.parse(localStorage.getItem(SUPERSEDED_KEY) ?? '[]'); } catch { return []; } };
+  const supersededList = signal<Superseded[]>(loadSuperseded());
+  const setSuperseded = (next: Superseded[]) => {
+    supersededList.value = next;
+    try { localStorage.setItem(SUPERSEDED_KEY, JSON.stringify(next)); } catch { /* storage off: the list lasts this visit */ }
+  };
+  const supersede = (ticketId: string, fittingId: string, returned: boolean) =>
+    setSuperseded([...supersededList.value.filter((x) => x.fittingId !== fittingId), { ticketId, fittingId, at: now(), returned }]);
+  const writeQueue = (q: Queued[]) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ } };
 
-  async function run(tid: string, fid: string, from = 0) {
+  /** `queued`: the draft's handVersion when this read was queued; a read that waited for signal passes it. */
+  async function run(tid: string, fid: string, from = 0, queued?: string) {
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
-    if (!tk || !f || f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
+    if (!tk || !f) return;
+    // Spec C 3747: the tailor edited or confirmed the draft while the read waited. It is superseded and sends nothing.
+    if (queued !== undefined && (f.status !== 'draft' || handVersion(f) !== queued)) { supersede(tid, fid, false); return; }
+    if (f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
     const deviceReady = gate.current().kind === 'available';
     if (!deviceReady && (!app.cloudAllowed.value || app.repo.shop()?.deviceOnly)) return;
     // No signal and no device model: the read waits for signal now. A cloud call would first wait about 40 s for an
     // App Check token (reCAPTCHA cannot load offline) and only then fail.
     if (!deviceReady && !app.online.value) {
-      writeQueue([...readQueue().filter(([, x]) => x !== fid), [tid, fid]]);
+      writeQueue([...readQueue().filter(([, x]) => x !== fid), [tid, fid, queued ?? handVersion(f)]]);
       setE(fid, 's6.waitingCloud');
       return;
     }
@@ -93,7 +109,12 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       });
       // Merge onto the newest copy: the person may have added a line while the model read.
       const latest = app.repo.fittings(tid).find((x) => x.id === fid);
-      if (latest && latest.status === 'draft' && !ctl.signal.aborted) {
+      // Spec C 3747: changed by hand while the answer was on its way. The answer waits for "Use new lines" and never
+      // lands on the tailor's work; S14 offers "Review returned lines".
+      if (queued !== undefined && !ctl.signal.aborted && (!latest || latest.status !== 'draft' || handVersion(latest) !== queued)) {
+        if (latest?.status === 'draft') setProposal(fid, r);
+        supersede(tid, fid, true);
+      } else if (latest && latest.status === 'draft' && !ctl.signal.aborted) {
         if (again) setProposal(fid, r); else await app.work.saveFitting(tk, mergeRead(latest, r, now()));
         setRest(fid, r.next);
       }
@@ -171,8 +192,11 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     readRest(tid, fid) { void run(tid, fid, restOf.value[fid] ?? 0); },
     async queueRead(tid, fid) {
       const q = readQueue().filter(([, f]) => f !== fid);
-      writeQueue([...q, [tid, fid]]);
+      const f = app.repo.fittings(tid).find((x) => x.id === fid);
+      writeQueue([...q, f ? [tid, fid, handVersion(f)] : [tid, fid]]);
     },
+    superseded: () => supersededList.value,
+    dropSuperseded(fid) { setSuperseded(supersededList.value.filter((x) => x.fittingId !== fid)); },
     progress: (fid) => progress.value[fid] ?? null,
     error: (fid) => errors.value[fid] ?? null,
     proposal: (fid) => (proposals.value[fid] ? { lines: proposals.value[fid].lines.length } : null),
@@ -181,6 +205,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       const latest = app.repo.fittings(tid).find((x) => x.id === fid);
       const r = proposals.value[fid];
       setProposal(fid, null);
+      if (r) setSuperseded(supersededList.value.filter((x) => x.fittingId !== fid));
       if (tk && latest && latest.status === 'draft' && r) await app.work.saveFitting(tk, useNewLines(latest, r, now()));
     },
     stop(fid) { running.get(fid)?.abort(); },
@@ -196,7 +221,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     if (!on) return;
     const q = readQueue();
     writeQueue([]);
-    for (const [tid, fid] of q) void run(tid, fid);
+    for (const [tid, fid, v] of q) void run(tid, fid, 0, v ?? undefined);
     // A price list that waited for signal.
     let waiting: string | null = null;
     try { waiting = localStorage.getItem(PRICE_KEY); } catch { /* storage off */ }
