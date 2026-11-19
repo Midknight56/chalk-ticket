@@ -152,7 +152,8 @@ final class ReadService {
           let f = app.fittings(ticketId).first(where: { $0.id == fittingId }), f.status == "draft",
           !(f.noteText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
     let deviceReady = !cloud && app.gate.isReady
-    if !deviceReady && (!cloudAllowed || app.shop?.deviceOnly == true) { return }
+    // Spec 5c planRead (T-22): no device model and no cloud is lines by hand, with no model call.
+    if plan(deviceReady ? .ready : .missing, .none).kind == .hand { return }
     errors[fittingId] = nil
     app.usage.count("note_read_start")
     running[fittingId] = Task { await run(ticket, f, deviceReady: deviceReady, from: from) }
@@ -222,6 +223,8 @@ final class ReadService {
     var models: [String] = []
     // One What goes up yes covers the cloud fallback of every later chunk of this read.
     var cloudYes = false
+    // "Not this time" with the device model ready: the rest of this read stays on the device (planRead ONLY_ON_DEVICE).
+    var deviceOnlyRead = false
     var refused = false
     for (n, chunk) in chunks.enumerated() {
       try Task.checkCancellation()
@@ -229,13 +232,18 @@ final class ReadService {
       // Spec line 1315: the earlier state as short rows, 4 on the device, 12 in the cloud.
       let earlierRows = ModelRead.earlierRows(earlier, chunk: chunk.text, cap: whole ? 12 : 4, rules: app.rules)
       let prompt = ModelRead.prompt(template, garment: garment, earlier: earlierRows, text: chunk.text)
-      if whole { try await confirm(prompt) }
+      if whole { _ = try await confirm(prompt, gate: .missing) }
       let file = whole ? "read-whole.wire.json" : "read.wire.json"
       beforeCall?(prompt, whole)
       var cloud = whole
       var a = await askChunk(prompt, cloud: cloud, whole: whole, file: file)
-      if !whole, case let .failed(kind, _) = a, Self.cloudFallback.contains(kind), canFallBack {
-        if !cloudYes { try await confirm(prompt) }
+      if !whole, !deviceOnlyRead, case let .failed(kind, _) = a, Self.cloudFallback.contains(kind), canFallBack {
+        if !cloudYes, try await confirm(prompt, gate: .ready).mode == .onlyOnDevice {
+          // The chunk gets no line and the read goes on, on the device. R6 boxes the chunk's sentences.
+          deviceOnlyRead = true
+          sources.insert("device")
+          continue
+        }
         cloudYes = true
         cloud = true
         beforeCall?(prompt, true)
@@ -317,23 +325,30 @@ final class ReadService {
     return .failed(.other, "")
   }
 
-  /// The What goes up sheet: Send goes on, Not this time stops, Device model only stops and keeps every later note on
-  /// this device.
-  private func confirm(_ text: String) async throws {
+  /// Spec 5c planRead for this read: the gate, the cloud switch with Device model only, the signal, the sheet's answer.
+  func plan(_ gate: PlanRead.Gate, _ preview: PlanRead.Preview) -> PlanRead.Plan {
+    PlanRead.plan(gate: gate, cloudOn: cloudAllowed && app.shop?.deviceOnly != true, online: app.signal.isOnline, preview: preview)
+  }
+
+  /// The What goes up sheet, then planRead: Send goes on. Not this time keeps this read on the device when the model is
+  /// ready, else stops. Device model only does the same and keeps every later note on this device.
+  private func confirm(_ text: String, gate: PlanRead.Gate) async throws -> PlanRead.Plan {
     app.usage.count("preview_shown")
-    let decision = await app.asks.ask(text, from: "read", repair: repairText)
-    switch decision {
-    case .send: return
+    let preview: PlanRead.Preview
+    switch await app.asks.ask(text, from: "read", repair: repairText) {
+    case .send: preview = .send
     case .notNow:
       app.usage.count("preview_refused")
-      throw HybridError(.declined, "kept for later")
-    case .keepPrivate:
-      if var shop = app.shop {
-        shop.deviceOnly = true
-        app.saveShop(shop)
-      }
-      throw HybridError(.declined, "kept on this device, and no model is here")
+      preview = .notNow
+    case .keepPrivate: preview = .deviceOnly
     }
+    let p = plan(gate, preview)
+    if p.setDeviceOnly, var shop = app.shop {
+      shop.deviceOnly = true
+      app.saveShop(shop)
+    }
+    if p.kind == .hand { throw HybridError(.declined, preview == .notNow ? "kept for later" : "kept on this device, and no model is here") }
+    return p
   }
 
   /// "Use new lines" on S6: the waiting reading replaces the untouched model proposals of the newest draft.

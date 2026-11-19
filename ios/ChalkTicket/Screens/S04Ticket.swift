@@ -51,7 +51,7 @@ struct TicketScreen: View {
           CardBox { Notice(text: T("s4.notCached"), error: false) }
         }
         if ticket.stale {
-          CardBox { Notice(text: T("pin.R13"), error: true) }
+          CardBox { Notice(text: T(app.detailsChanged(ticket) ? "s4.detailsChanged" : "pin.R13"), error: true) }
         }
         GarmentMap(garment: ticket.garment, lines: mapLines(ticket, state: state, fittings: fittings, draft: draft)) { lineId in
           fittings.first { $0.lines.contains { $0.id == lineId } }.map {

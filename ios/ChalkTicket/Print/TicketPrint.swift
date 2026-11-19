@@ -7,6 +7,8 @@ import WebKit
 enum TicketPrint {
   /// A6 in points (105 x 148 mm), the PDF page. The printer scales it to its paper.
   static let a6 = CGRect(x: 0, y: 0, width: 298, height: 420)
+  /// US Letter in points (8.5 x 11 in).
+  static let letter = CGRect(x: 0, y: 0, width: 612, height: 792)
   /// The page's own margin (@page 5 mm), in points.
   static let margin: CGFloat = 14
 
@@ -59,20 +61,21 @@ enum TicketPrint {
     }
   }
 
-  /// The page as A6 PDF pages, written to `url`. Nil when the page did not load or no page was drawn.
-  static func pdf(_ html: String, to url: URL, done: @escaping (URL?) -> Void) {
+  /// The page as PDF pages (A6 unless a test asks for another paper), written to `url`. Nil when the page did not load
+  /// or no page was drawn.
+  static func pdf(_ html: String, to url: URL, paper: CGRect = a6, done: @escaping (URL?) -> Void) {
     load(html) { view in
       guard let view else { return done(nil) }
       let renderer = UIPrintPageRenderer()
       renderer.addPrintFormatter(view.viewPrintFormatter(), startingAtPageAt: 0)
-      renderer.setValue(a6, forKey: "paperRect")
-      renderer.setValue(a6.insetBy(dx: margin, dy: margin), forKey: "printableRect")
+      renderer.setValue(paper, forKey: "paperRect")
+      renderer.setValue(paper.insetBy(dx: margin, dy: margin), forKey: "printableRect")
       let pages = renderer.numberOfPages
       guard pages > 0 else { return done(nil) }
-      let data = UIGraphicsPDFRenderer(bounds: a6).pdfData { ctx in
+      let data = UIGraphicsPDFRenderer(bounds: paper).pdfData { ctx in
         for i in 0..<pages {
           ctx.beginPage()
-          renderer.drawPage(at: i, in: a6)
+          renderer.drawPage(at: i, in: paper)
         }
       }
       do {
@@ -97,7 +100,14 @@ enum PrintOutcome: Equatable {
 extension AppModel {
   /// S10 Print, counted (4h): the filled shared page goes to the print system. print_start, then print_end when the
   /// page was sent or queued, print_fail on an error; a cancel counts nothing more (R-50).
+  /// S10: a ticket out of date, or a version that is not the current one, shows its band and does not print (T-46).
+  func paperOutOfDate(_ ticket: Ticket, _ version: Version) -> Bool {
+    ticket.stale || version.id != ticket.currentVersionId
+  }
+
   func printTicket(_ ticket: Ticket, _ version: Version, includeName: Bool, checked: Date) {
+    // T-46, as web print: an out of date page never reaches the printer, even with Print greyed out on screen.
+    guard !paperOutOfDate(ticket, version) else { return }
     printStarted()
     guard let html = ticketHtml(ticket, version, includeName: includeName, checked: checked) else {
       printDone(.failed)
