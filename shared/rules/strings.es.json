@@ -14,7 +14,7 @@
   },
   "fields": { "part": "Parte", "action": "Trabajo", "side": "Lado", "change": "Cambio", "finished": "Medida final", "amount": "Medida" },
   "sides": { "left": "izquierdo", "right": "derecho", "both": "ambos", "none": "no se aplica" },
-  "ops": { "shorten": "Acortar", "lengthen": "Alargar", "take_in": "Estrechar", "let_out": "Ensanchar", "taper": "Estrechar progresivamente", "replace": "Sustituir", "repair": "Reparar", "move": "Mover", "add": "Añadir", "remove": "Quitar", "other": "Otro trabajo" },
+  "ops": { "shorten": "Acortar", "lengthen": "Alargar", "take_in": "Estrechar", "let_out": "Ensanchar", "taper": "Estrechar progresivamente", "replace": "Sustituir", "repair": "Reparar", "move": "Mover", "add": "Añadir", "remove": "Quitar", "other": "Otro trabajo", "cancel": "Anular un trabajo previsto" },
   "scopes": { "total_reduction": "Reducción total", "each_seam": "En cada costura", "each_side": "En cada lado" },
   "extents": { "from knee": "Desde la rodilla" },
   "parts": { "waist": "cintura", "seat": "asiento", "hip": "cadera", "thigh": "muslo", "knee": "rodilla", "leg_hem": "bajo de la pernera", "rise": "tiro", "sleeve_hem": "largo de la manga", "sleeve_width": "ancho de la manga", "shoulder": "hombro", "chest": "pecho", "back": "espalda", "side_seam": "costura lateral", "collar": "cuello", "cuff": "puño", "hem": "bajo", "bust": "busto", "strap": "tirante", "zipper": "cremallera", "lining": "forro", "button": "botón", "pocket": "bolsillo", "other": "otra parte" }

@@ -14,7 +14,7 @@
   },
   "fields": { "part": "Partie", "action": "Travail", "side": "Côté", "change": "Modification", "finished": "Mesure finale", "amount": "Mesure" },
   "sides": { "left": "gauche", "right": "droit", "both": "les deux", "none": "sans objet" },
-  "ops": { "shorten": "Raccourcir", "lengthen": "Allonger", "take_in": "Réduire la largeur", "let_out": "Élargir", "taper": "Rétrécir progressivement", "replace": "Remplacer", "repair": "Réparer", "move": "Déplacer", "add": "Ajouter", "remove": "Retirer", "other": "Autre travail" },
+  "ops": { "shorten": "Raccourcir", "lengthen": "Allonger", "take_in": "Réduire la largeur", "let_out": "Élargir", "taper": "Rétrécir progressivement", "replace": "Remplacer", "repair": "Réparer", "move": "Déplacer", "add": "Ajouter", "remove": "Retirer", "other": "Autre travail", "cancel": "Annuler un travail prévu" },
   "scopes": { "total_reduction": "Réduction totale", "each_seam": "À chaque couture", "each_side": "De chaque côté" },
   "extents": { "from knee": "À partir du genou" },
   "parts": { "waist": "taille", "seat": "siège", "hip": "hanches", "thigh": "cuisse", "knee": "genou", "leg_hem": "bas de jambe", "rise": "montant", "sleeve_hem": "longueur de manche", "sleeve_width": "largeur de manche", "shoulder": "épaule", "chest": "poitrine", "back": "dos", "side_seam": "couture latérale", "collar": "col", "cuff": "poignet", "hem": "ourlet", "bust": "buste", "strap": "bretelle", "zipper": "fermeture à glissière", "lining": "doublure", "button": "bouton", "pocket": "poche", "other": "autre partie" }
