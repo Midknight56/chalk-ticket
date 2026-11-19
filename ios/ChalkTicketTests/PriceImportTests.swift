@@ -186,4 +186,24 @@ struct PriceImportTests {
     ])
     #expect(rows.map(\.keep) == [true, false], "Dress hem 30.00 has no price sign, so its price needs a pick")
   }
+
+  /// 24.2 (T-17): one answer keeps at most the wire file's row count (prices.wire.json rows maxItems), the same as
+  /// Android MAX_PRICE_ROWS and web's wire schema.
+  @Test func anAnswerKeepsAtMostTheWireRowCount() async throws {
+    let wire = try JSONSerialization.jsonObject(with: Data(contentsOf: rig().0.sharedURL.appending(path: "schemas/ai/prices.wire.json"))) as? [String: Any]
+    let max = ((wire?["properties"] as? [String: Any])?["rows"] as? [String: Any])?["maxItems"] as? Int
+    #expect(max == 60 && PriceService.maxRows == max)
+    let (app, fake) = rig()
+    let lines = (1...61).map { "Item \($0) hem $\($0)" }
+    let rows = lines.enumerated().map { i, l in
+      ["label": "Item \(i + 1)", "garment": "any", "part": "hem", "op": "shorten", "price": i + 1, "quote": l] as [String: Any]
+    }
+    let answer = String(decoding: try JSONSerialization.data(withJSONObject: ["rows": rows]), as: UTF8.self)
+    fake.push(.answer(answer, source: .inCloud, model: "m"))
+    let a = answering(app, .send)
+    let r = await app.prices.importList(lines.joined(separator: "\n"))
+    a.cancel()
+    guard case let .rows(found, _, _) = r else { Issue.record("no rows: \(r)"); return }
+    #expect(found.count == 60, "\(found.count) rows kept from one answer")
+  }
 }

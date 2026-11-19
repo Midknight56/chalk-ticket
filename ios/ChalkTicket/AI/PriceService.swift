@@ -58,6 +58,9 @@ enum PriceImport: Equatable {
 final class PriceService {
   static let queueKey = "chalk-ticket.priceQueue"
   static let maxText = 20000
+  /// Rows kept from one answer: `rows` maxItems in prices.wire.json (Android MAX_PRICE_ROWS). The cloud refuses
+  /// `.maximumCount`, so the cap is applied after the answer.
+  static let maxRows = 60
   /// The cloud is out of reach or busy: the rest of the list waits (web WAIT).
   static let wait: Set<FailureKind> = [.rateLimited, .serverBusy, .offline, .timeout, .declined, .cloudOff]
   /// App Check or sign in refused after the router's one refresh: a waiting list waits for Try now (spec B V48).
@@ -149,7 +152,7 @@ final class PriceService {
     for block in blocks(text) {
       let r = await router.run(spec("c6_prices"), prompt: prompt(block), generating: PricesAnswer.self)
       if let a = r.answer {
-        let wire = a.value.rows.map { w in
+        let wire = a.value.rows.prefix(Self.maxRows).map { w in
           WirePrice(label: w.label, garment: fit("garment", w.garment, "any"), part: fit("part", w.part, "any"), op: fit("op", w.op, "other"),
                     price: w.price, quote: w.quote)
         }
