@@ -220,6 +220,7 @@ private fun FittingRow(f: StoredFitting, onClick: () -> Unit) {
                 "cloud" -> SourceChip(AnswerSide.CLOUD)
                 "mixed" -> { SourceChip(AnswerSide.DEVICE); SourceChip(AnswerSide.CLOUD) }
                 "manual" -> SourceChip(AnswerSide.MANUAL)
+                "unknown" -> SourceChip(AnswerSide.UNKNOWN)
             }
         }
         Text("${dayText(f.createdAt)} · ${S("s4.lineCount", "n" to f.lines.count { it.status != LineStatus.rejected })}${if (f.confirmed) " · ${S("s6.locked")}" else ""}", style = Type.small)

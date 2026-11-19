@@ -3,6 +3,7 @@
   "lang": "fr",
   "langName": "Français",
   "reviewed": false,
+  "chip.source.unknown": "Source non indiquée",
   "date": "{weekday} {d} {month}",
   "weekdays": ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."],
   "months": ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],

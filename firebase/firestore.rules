@@ -155,7 +155,7 @@ service cloud.firestore {
             && whole(d().seq, 1, 20)
             && optUlid('basedOn') && optList('mergedFrom', 20)
             && str(d().noteText, 2000)
-            && d().readBy in ['device','cloud','mixed','manual','none']
+            && d().readBy in ['device','cloud','mixed','manual','none','unknown']
             && (!('readAt' in d()) || d().readAt is timestamp)
             && d().status in ['draft','confirmed']
             && (d().status == 'draft' || d().confirmedAt is timestamp)

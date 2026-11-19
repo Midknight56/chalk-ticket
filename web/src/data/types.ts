@@ -71,7 +71,7 @@ export interface FittingRec {
   basedOn?: string;
   mergedFrom?: string[];
   noteText: string;
-  readBy: 'device' | 'cloud' | 'mixed' | 'manual' | 'none';
+  readBy: 'device' | 'cloud' | 'mixed' | 'manual' | 'none' | 'unknown';
   readAt?: string;
   status: 'draft' | 'confirmed';
   lines: Line[];

@@ -34,6 +34,7 @@
   "chip.source.device": "On this device",
   "chip.source.cloud": "In the cloud",
   "chip.source.manual": "By hand",
+  "chip.source.unknown": "Source not reported",
   "s0.title": "Model",
   "s0.ready": "This device reads your notes by itself.",
   "s0.canDownload": "This device can read notes by itself. The model is a one time download.",

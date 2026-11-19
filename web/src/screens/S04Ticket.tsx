@@ -7,8 +7,8 @@ import { dueText, timeText } from '../ui/format';
 import { sentenceFor } from '@shared/logic/sentences';
 import type { FittingRec, Ticket } from '../data/types';
 
-function by(f: FittingRec): 'device' | 'cloud' | 'manual' {
-  return f.readBy === 'device' ? 'device' : f.readBy === 'cloud' || f.readBy === 'mixed' ? 'cloud' : 'manual';
+function by(f: FittingRec): 'device' | 'cloud' | 'manual' | 'unknown' {
+  return f.readBy === 'device' ? 'device' : f.readBy === 'cloud' || f.readBy === 'mixed' ? 'cloud' : f.readBy === 'unknown' ? 'unknown' : 'manual';
 }
 
 export function S04Ticket({ id }: { id: string }) {

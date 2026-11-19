@@ -14,6 +14,10 @@ import limits from '@shared/rules/limits.json';
 import type { FittingRec, SecondReaderRec } from '../data/types';
 import { runTrace } from '../app/runTrace';
 
+type Side = 'device' | 'cloud' | 'unknown';
+/** The side the SDK reported. No reported side (the kit then says cloud with sourceReported false) is unknown (R40). */
+const sideOf = (r: { source?: string | null; sourceReported?: boolean }): Side => (r.sourceReported === false ? 'unknown' : r.source === 'device' ? 'device' : 'cloud');
+
 export const FEATURES: FeatureSpec[] = [
   // C1: small parts, the device first.
   { id: 'c1_read', mode: 'PREFER_ON_DEVICE', modelListKey: 'model_read_cloud', output: 'json', schemaId: 'ai/read.wire.json' },
@@ -50,7 +54,7 @@ export interface ReadInput {
   mode?: 'PREFER_ON_DEVICE' | 'ONLY_ON_DEVICE' | 'ONLY_IN_CLOUD';
 }
 export interface ReadResult {
-  lines: Line[]; dropped: Dropped[]; readBy: 'device' | 'cloud' | 'mixed'; models: string[];
+  lines: Line[]; dropped: Dropped[]; readBy: 'device' | 'cloud' | 'mixed' | 'unknown'; models: string[];
   /** The next chunk when more than 12 remain unread (S6 then offers "Read the rest"), else null. */
   next: number | null;
 }
@@ -64,7 +68,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
   const next = from + chunks.length < all.length ? from + chunks.length : null;
   const lines: Line[] = [];
   const dropped: Dropped[] = [];
-  const sources = new Set<'device' | 'cloud'>();
+  const sources = new Set<Side>();
   const models = new Set<string>();
   for (let n = 0; n < chunks.length; n++) {
     i.onProgress?.(n + 1, chunks.length);
@@ -74,7 +78,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
     // The same side again, with no second sheet: the person already said yes to this read, and a repair adds only
     // the model's own quotes.
     const again = (side: string | null | undefined) => ({ ...base, consentGiven: true, mode: side === 'device' ? 'ONLY_ON_DEVICE' as const : 'ONLY_IN_CLOUD' as const });
-    const check = (answer: WireLine[], origin: 'device' | 'cloud') =>
+    const check = (answer: WireLine[], origin: Side) =>
       checkRead({ answer, chunk: { text: chunk.text, start: chunk.start }, note: i.note, clauses: i.clauses, garment: i.garment, origin, newId: i.newId });
     let r: Awaited<ReturnType<typeof router.run<{ lines: WireLine[] }>>>;
     try {
@@ -93,7 +97,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
         continue;
       }
     }
-    let origin: 'device' | 'cloud' = r.source === 'device' ? 'device' : 'cloud';
+    let origin = sideOf(r);
     let c = check(r.value?.lines ?? [], origin);
     // Spec 5d (call C4), once per chunk: quotes not in the note go back once on the same side, after the C1 prompt
     // and a blank line. The repaired answer replaces the first; a line that still fails is dropped (R6 boxes its
@@ -104,7 +108,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
       try {
         const fixed = await router.run<{ lines: WireLine[] }>(whole ? 'c4_read_whole' : 'c1_read', { prompt: `${prompt}\n\n${repair}` }, again(r.source));
         r = fixed;
-        origin = fixed.source === 'device' ? 'device' : 'cloud';
+        origin = sideOf(fixed);
         c = check(fixed.value?.lines ?? [], origin);
       } catch (e) {
         if (!(e instanceof HybridError) || e.kind === 'app_check') throw e;
@@ -115,7 +119,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
     lines.push(...c.lines);
     dropped.push(...c.dropped);
   }
-  const readBy = sources.size === 2 ? 'mixed' : sources.has('device') ? 'device' : 'cloud';
+  const readBy = sources.size > 1 ? 'mixed' : sources.has('device') ? 'device' : sources.has('unknown') ? 'unknown' : 'cloud';
   return { lines, dropped, readBy, models: [...models], next };
 }
 

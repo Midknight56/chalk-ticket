@@ -3,6 +3,7 @@
   "lang": "es",
   "langName": "Español",
   "reviewed": false,
+  "chip.source.unknown": "Origen no indicado",
   "date": "{weekday}, {d} {month}",
   "weekdays": ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
   "months": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"],

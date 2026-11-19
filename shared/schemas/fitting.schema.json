@@ -59,7 +59,8 @@
         "cloud",
         "mixed",
         "manual",
-        "none"
+        "none",
+        "unknown"
       ]
     },
     "readAt": {
