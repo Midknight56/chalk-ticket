@@ -1,6 +1,6 @@
 // Shared screen parts: top bar with the ruler strip, chips, pins, sheets, fields, the garment drawings.
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { useApp } from '../app/app';
 import { t } from '../strings';
@@ -44,10 +44,35 @@ export function ModelChip() {
   return <button type="button" class={`chip ${m.kind === 'ready' ? 'device' : ''}`} data-testid="model-chip" onClick={() => go('/model')}>{text}</button>;
 }
 
+/**
+ * R-44 (spec 4173): with the largest text on a small phone the top bar can fill half the screen, and a sticky bar then
+ * covers what the page scrolls to. A bar higher than a quarter of the screen scrolls away with the page instead.
+ */
+export function useTopFit() {
+  const stop = useRef<(() => void) | null>(null);
+  // A callback ref: Preact calls it with the bar when it shows and with null when it goes (a screen may swap its bar).
+  return useCallback((el: HTMLElement | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const fit = () => {
+      const screenH = window.visualViewport?.height ?? window.innerHeight;
+      el.classList.toggle('top-loose', el.getBoundingClientRect().height > screenH / 4);
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    window.addEventListener('resize', fit);
+    window.visualViewport?.addEventListener('resize', fit);
+    fit();
+    stop.current = () => { ro.disconnect(); window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
+  }, []);
+}
+
 export function TopBar({ title, back, children }: { title: string; back?: string | true; children?: ComponentChildren }) {
   const a = useApp();
+  const top = useTopFit();
   return (
-    <header class="top">
+    <header class="top" ref={top}>
       <div class="top-row">
         {back && <button type="button" class="btn" onClick={() => a.back(back === true ? undefined : back)}>{t('common.back')}</button>}
         <h1>{title}</h1>
