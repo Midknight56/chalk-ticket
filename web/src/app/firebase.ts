@@ -68,6 +68,8 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
       signedIn = true;
       const uid = kit.currentUser()?.uid;
       if (!uid) return;
+      // R-23 (spec 4152): another user's records are parked first, so nothing of theirs reaches this account.
+      await app.repo.claimFor(uid);
       startSyncFor(uid);
     } finally {
       starting = false;
@@ -139,7 +141,8 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
     },
     async archive(json) { localStorage.setItem(`chalk-ticket.archive.${Date.now()}`, json); },
     stopSync() { sync?.stop(); sync = null; },
-    startSync: (uid) => startSyncFor(uid),
+    // The records were chosen for this account (Open it, Move tickets): they are its own now (R-23).
+    startSync: (uid) => { void app.repo.setOwner(uid).catch(() => undefined); startSyncFor(uid); },
     count(name) {
       if (name === 'link_start') app.usage.count('link_start');
       else if (name === 'link_end') app.usage.count('link_end');
