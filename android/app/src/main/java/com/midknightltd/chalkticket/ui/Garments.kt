@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
@@ -57,30 +56,5 @@ fun DrawScope.garmentPath(garment: String, color: Color, width: Float, w: Float 
 fun GarmentIcon(garment: String, modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Tokens.ink) {
     Canvas(modifier.size(size).semantics { contentDescription = S("garment.$garment") }) {
         garmentPath(garment, color, 2.dp.toPx())
-    }
-}
-
-/** Where each part sits on the drawing, for the garment map's markers (wearer's left is the drawing's right). */
-fun partSpot(part: String, side: String): Offset? {
-    val x = when (side) {
-        "left" -> 0.64f
-        "right" -> 0.36f
-        else -> 0.5f
-    }
-    return when (part) {
-        "waist", "rise" -> Offset(0.5f, 0.10f)
-        "seat", "hip" -> Offset(x, 0.24f)
-        "thigh" -> Offset(x, 0.40f)
-        "knee" -> Offset(x, 0.60f)
-        "leg_hem", "hem", "cuff" -> Offset(x, 0.88f)
-        "shoulder" -> Offset(if (side == "right") 0.30f else if (side == "left") 0.70f else 0.5f, 0.12f)
-        "chest", "bust" -> Offset(x, 0.30f)
-        "back", "side_seam", "lining" -> Offset(x, 0.50f)
-        "sleeve_hem", "sleeve_width" -> Offset(if (side == "right") 0.14f else 0.86f, 0.60f)
-        "collar" -> Offset(0.5f, 0.08f)
-        "zipper", "button" -> Offset(0.5f, 0.40f)
-        "pocket" -> Offset(x, 0.46f)
-        "strap" -> Offset(x, 0.08f)
-        else -> Offset(0.5f, 0.5f)
     }
 }
