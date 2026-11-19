@@ -1,5 +1,5 @@
 // Hybrid router: one model instance per feature, mode and cloud model; reports the side from the SDK answer.
-import { HybridError, classifyError } from './errors';
+import { HybridError, classifyError, tooBigForQuota } from './errors';
 import type {
   AiBackend,
   AiModel,
@@ -156,6 +156,13 @@ export function createRouter(o: {
     let cloud = predictCloud(mode, ready, canTake);
     const desc = describeFor(f, input, cloud ? list[start] ?? null : null);
 
+    // Planned on the device with no yes for the cloud (no preview shown, no standing yes): pin the call to the device,
+    // so the SDK cannot fall back to the cloud inside it if the device goes at the call (Signed First V20). A device
+    // that fails then is a device failure; the app asks again, with a preview this time.
+    if (!cloud && mode === 'PREFER_ON_DEVICE' && f.previewBeforeCloud !== false && !opts.consentGiven && o.preview && !o.preview.dontAsk(f.id)) {
+      mode = 'ONLY_ON_DEVICE';
+    }
+
     if (cloud && f.previewBeforeCloud !== false && !opts.consentGiven && o.preview) {
       const decision = await o.preview.confirm(desc);
       if (decision === 'not_now') throw new HybridError('declined', 'kept for later');
@@ -185,6 +192,7 @@ export function createRouter(o: {
         text: res.text,
         ...(parsed.value !== undefined ? { value: parsed.value } : {}),
         source: res.source,
+        sourceReported: res.sourceReported !== false,
         modelName: isCloud ? cloudModel : null,
         modelIndex: isCloud ? idx : null,
         ms: now() - t0,
@@ -202,7 +210,7 @@ export function createRouter(o: {
         else await o.preview?.recordKept(desc.bytes);
         return r;
       } catch (e) {
-        const err = classifyError(e, { online: online() });
+        const err = tooBigForQuota(classifyError(e, { online: online() }), cloud && mode !== 'ONLY_ON_DEVICE' ? desc.bytes : 0);
         err.source ??= cloud && mode !== 'ONLY_ON_DEVICE' ? 'cloud' : 'device';
         const modelName = mode === 'ONLY_ON_DEVICE' ? undefined : list[idx];
         if (modelName && err.source === 'cloud') err.modelName = modelName;

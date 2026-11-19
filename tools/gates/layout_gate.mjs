@@ -53,10 +53,11 @@ async function main() {
   if (error) return setupError(error);
 
   let server = null;
-  const baseUrl = (cfg.serve?.url ?? cfg.baseUrl ?? '').replace(/\/$/, '');
+  let baseUrl = (cfg.serve?.url ?? cfg.baseUrl ?? '').replace(/\/$/, '');
   if (!baseUrl) return setupError('the routes file needs "baseUrl" or "serve": {"command", "url"}');
   try {
     if (cfg.serve?.command) server = await startServer(cfg.serve.command, baseUrl, resolve(root, cfg.serve.cwd ?? '.'), Number(cfg.notFoundMs ?? 15_000));
+    if (server) baseUrl = server.url.replace(/\/$/, '');
     const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
     const problems = [];
     let screens = 0;
@@ -265,6 +266,21 @@ function measure({ rules, ignore }) {
     if (hit && hit !== c.el && !c.el.contains(hit) && !hit.contains(c.el)) {
       const label = hit.closest('label');
       if (!(label && label.contains(c.el))) add(c, `is covered by ${name(hit)}`);
+    }
+  }
+  // Unfilled string slots: "{language}" left in the text on screen, or in a label a screen reader reads.
+  const SLOT = /\{[a-zA-Z_]+\}/g;
+  const seenSlot = new Set();
+  for (const m of (document.body.innerText || '').matchAll(SLOT)) {
+    if (!seenSlot.has(m[0])) { seenSlot.add(m[0]); add(null, `shows the unfilled slot "${m[0]}"`); }
+  }
+  for (const el of document.querySelectorAll('[aria-label], [placeholder], [title], img[alt], input[value]')) {
+    if (ignored(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const c = info.find((x) => x.el === el) ?? null;
+    for (const attr of ['aria-label', 'placeholder', 'title', 'alt', 'value']) {
+      for (const m of (el.getAttribute(attr) || '').matchAll(SLOT)) add(c ?? { i: null, name: name(el) }, `shows the unfilled slot "${m[0]}"`);
     }
   }
   window.scrollTo(sx, sy);
