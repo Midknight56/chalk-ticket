@@ -139,7 +139,7 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
     val versionId = rememberSaveable { core.newId() }
     val lines = core.sheetLines(id, prices)
     val totals = core.totalsFor(id, lines)
-    val blocker = core.approveBlocker(id, cuts)
+    val blocker = core.approveBlocker(id, cuts, prices)
     val sr = core.secondReaderState(id)
     fun doApprove() {
         val v = core.approve(id, versionId, cuts, prices, agreed, sr.word)
@@ -162,6 +162,16 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
                         ChoiceChip(S("s9.turnUp"), cuts[l.key] == "turn_up", { cuts[l.key] = "turn_up" }, tag = "turn:${l.key}")
                     }
                     if (cuts[l.key] == "cut") Text(S("fixed.cut"), style = Type.small.copy(color = Tokens.pinRed, fontWeight = FontWeight.SemiBold))
+                }
+                // 16.A5: two rows match as well as each other: one chip per row, and the tailor picks.
+                if (l.choices.isNotEmpty()) {
+                    Text(S("s9.chooseRow"), style = Type.small)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                        for (r in l.choices) {
+                            val p = Price.linePrice(l.line.side, r.priceMinor, r.chargeScope)
+                            ChoiceChip("${money(core, p)} · ${r.label}", false, { prices[l.key] = p }, tag = "choice:${l.key}:${r.id}")
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (l.priced) money(core, l.priceMinor) else S("s4.noPrice"), style = Type.monoSmall, modifier = Modifier.weight(1f))

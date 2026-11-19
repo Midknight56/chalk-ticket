@@ -328,6 +328,18 @@
       ]
     },
     {
+      "name": "approve, price tie",
+      "path": "/",
+      "steps": [
+        {
+          "eval": "window.__chalkSeed('approveTie')"
+        },
+        {
+          "waitFor": "[data-testid=price-choice]"
+        }
+      ]
+    },
+    {
       "name": "approve, confirm ask",
       "path": "/",
       "steps": [

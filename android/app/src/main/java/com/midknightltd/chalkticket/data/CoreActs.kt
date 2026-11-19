@@ -35,7 +35,7 @@ import kotlinx.serialization.json.put
 // ---- approve, the job ticket, pickup ----
 
 /** One line of the approval sheet: its plain sentence, whether it shortens, and its price. */
-data class SheetLine(val line: StateLine, val key: String, val sentence: String, val isShorten: Boolean, val priceMinor: Long, val priced: Boolean)
+data class SheetLine(val line: StateLine, val key: String, val sentence: String, val isShorten: Boolean, val priceMinor: Long, val priced: Boolean, val choices: List<PriceRow> = emptyList())
 
 fun Core.sheetLines(ticketId: String, overrides: Map<String, Long> = emptyMap()): List<SheetLine> {
     val t = workspace.value.tickets[ticketId] ?: return emptyList()
@@ -45,13 +45,15 @@ fun Core.sheetLines(ticketId: String, overrides: Map<String, Long> = emptyMap())
     return state(ticketId).lines.map { l ->
         val key = l.keys.firstOrNull() ?: "${l.part}:${l.side}:${l.op}"
         val match = Price.matchRow(rows, Garment.fromString(t.garment), l.part, l.op)
+        // 16.A5: two equally specific rows are a choice for the tailor; the app never picks one (S9 asks).
         val auto = when (match) {
             is Match.Row -> Price.linePrice(l.side, match.row.priceMinor, match.row.chargeScope)
-            is Match.Choose -> Price.linePrice(l.side, match.rows.first().priceMinor, match.rows.first().chargeScope)
-            Match.None -> 0L
+            is Match.Choose, Match.None -> 0L
         }
         val price = overrides[key] ?: auto
-        SheetLine(l, key, Sentences.sentenceFor(l), l.op == Op.shorten && l.kind == EntryKind.change, price, match != Match.None || key in overrides)
+        val choices = if (match is Match.Choose && key !in overrides) match.rows else emptyList()
+        SheetLine(l, key, Sentences.sentenceFor(l), l.op == Op.shorten && l.kind == EntryKind.change, price,
+            match is Match.Row || key in overrides, choices)
     }
 }
 
@@ -87,7 +89,7 @@ fun Core.renumber(ticketId: String): Boolean = updateTicket(ticketId) { it.copy(
 fun Core.reviseAfterWork(ticketId: String): Boolean = updateTicket(ticketId) { it.copy(state = "fitted", stale = true) }
 
 /** Why "Hold to approve" is off, or null when it is on. */
-fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
+fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>, prices: Map<String, Long> = emptyMap()): String? {
     // 16.A15: the summary in the cache is no proof its fittings are here; at 50 versions the work goes on a linked ticket.
     if (notCached(ticketId)) return com.midknightltd.chalkticket.ui.S("s4.notCached")
     if (forkOf(ticketId).forked) return com.midknightltd.chalkticket.ui.S("s4.fork") // 16.A9: a fork blocks approval
@@ -96,6 +98,7 @@ fun Core.approveBlocker(ticketId: String, cuts: Map<String, String>): String? {
     lines.firstOrNull { it.isShorten && cuts[it.key] == null }?.let { l ->
         return com.midknightltd.chalkticket.ui.S("s9.blocked.cut", "where" to Sentences.whereOf(l.line.part.name, l.line.side.name))
     }
+    if (sheetLines(ticketId, prices).any { it.choices.isNotEmpty() }) return com.midknightltd.chalkticket.ui.S("s9.chooseRow")
     if ((workspace.value.tickets[ticketId]?.openPins ?: 0) > 0) return com.midknightltd.chalkticket.ui.S("s9.blocked.pins")
     if (secondReaderBlocks(ticketId)) return com.midknightltd.chalkticket.ui.S("s9.sr.keepConfirmed")
     return null
