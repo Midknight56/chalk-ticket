@@ -9,6 +9,8 @@ struct CustomerCopyScreen: View {
   @State private var lang = CopyLang.en
   @State private var made: [CopyLang: CopyState] = [:]
   @State private var pdf: URL?
+  /// 16.A4: the name goes on the copy only when switched on here, off each time this step opens.
+  @State private var includeName = false
 
   enum CopyState: Equatable {
     case writing
@@ -28,7 +30,8 @@ struct CustomerCopyScreen: View {
     let (lines, sent) = copyLines(ticket, version)
     let card = CopyCard(number: ticket.number, due: DueText.short(ticket.dueDate, lang: lang), approved: version != nil,
                         rows: app.copyTable.rows(lines, lang), dict: app.copyTable.dict(lang), lang: lang,
-                        english: lines.map(\.sentence), state: lang == .en ? nil : made[lang])
+                        english: lines.map(\.sentence), state: lang == .en ? nil : made[lang],
+                        customerName: includeName ? app.customer(ticket.customerRef)?.name : nil)
     return ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         HStack(spacing: Tokens.Space.m) {
@@ -42,6 +45,11 @@ struct CustomerCopyScreen: View {
           Notice(text: T("s18.checkTranslation")).accessibilityIdentifier("copy-check-screen")
         }
         card
+        if app.customer(ticket.customerRef) != nil {
+          Toggle(T("s10.includeName"), isOn: $includeName)
+            .frame(minHeight: Tokens.touch)
+            .accessibilityIdentifier("include-name")
+        }
         Button(T("common.print")) { printCopy(card) }
           .buttonStyle(StitchButtonStyle())
           .accessibilityIdentifier("print-copy")
@@ -121,6 +129,7 @@ struct CopyCard: View {
   var lang: CopyLang
   var english: [String]
   var state: CustomerCopyScreen.CopyState?
+  var customerName: String? = nil
 
   private var langName: String { CopyService.language[lang] ?? "" }
 
@@ -128,6 +137,7 @@ struct CopyCard: View {
     CardBox {
       Text(dict.fixed["title"] ?? "").font(Tokens.Fonts.section).foregroundStyle(Tokens.ink)
       Text("\(dict.fixed["number"] ?? "") \(number) · \(dict.fixed["ready"] ?? "") \(due)").foregroundStyle(Tokens.ink)
+      if let customerName { Text(customerName).foregroundStyle(Tokens.ink).accessibilityIdentifier("copy-customer-name") }
       if !approved { Text(dict.fixed["notApproved"] ?? "").foregroundStyle(Tokens.pinRed) }
       // Spec C line 3383: no person has reviewed this translation yet, so the paper says so in its own language.
       if let check = dict.checkNote { Text(check).font(Tokens.small.weight(.semibold)).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("copy-check") }

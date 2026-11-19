@@ -81,7 +81,6 @@ struct SettingsScreen: View {
           }
           Stepper("\(T("s15.tax")) \(shop.taxPct.formatted())", value: binding(shop, \.taxPct), in: 0...30, step: 0.5)
           Stepper("\(T("s15.rushPct")) \(shop.rushPct.formatted())", value: binding(shop, \.rushPct), in: 0...100, step: 5)
-          Toggle(T("s15.printName"), isOn: binding(shop, \.printName))
         } header: { header(T("s15.shop")) }
         Section {
           HStack {

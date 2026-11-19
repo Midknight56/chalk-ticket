@@ -183,7 +183,8 @@ extension AppModel {
     saveFitting(jacket, newFitting(jacket, note: "sleeves up 1.5 both, keep buttons"))
 
     // Approved and ready for pickup.
-    let shirt = makeTicket(number: newNumber(), garment: .shirt, label: "White cotton", due: day(1), rush: false, customerRef: nil)
+    // It has a customer, so S10 and S18 show the Include customer name switch (22.6).
+    let shirt = makeTicket(number: newNumber(), garment: .shirt, label: "White cotton", due: day(1), rush: false, customerRef: customer.id)
     saveTicket(shirt)
     fitting(shirt, "sleeves up 1 both", [line("sleeve_hem", "shorten", .both, 1)], confirm: true)
     approveNow(shirt.id, cut: "turn_up")
