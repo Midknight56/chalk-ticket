@@ -181,6 +181,7 @@
   "s6.readAgain": "Read again",
   "s6.useNew": "Use new lines",
   "s6.confirm": "Confirm lines",
+  "s6.manualReview": "A word in this note is over 280 letters, so it was split to read it. Check that part by hand.",
   "s6.empty": "Nothing was read. Add lines by hand, or mark the sentences as remarks.",
   "s6.readFailed": "This note could not be read. Try again, or add lines by hand.",
   "s6.useCloud": "Use the cloud for this note",

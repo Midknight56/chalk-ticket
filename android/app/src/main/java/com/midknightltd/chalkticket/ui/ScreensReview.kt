@@ -97,6 +97,8 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                 TapeButton(S("s6.confirm"), { if (core.confirmLines(id, fittingId)) nav.back() }, Modifier.weight(1f), enabled = canConfirm)
             }
         })) {
+        // R-40: part of this note was cut by force at a long word, so the person checks it by hand.
+        if (needsManualReview(f.noteText)) Band(S("s6.manualReview"), Modifier.testTag("manual-review"), red = false)
         if (readOn) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 Text(S("s6.reading", "i" to progress!!.part, "n" to progress.of), style = Type.bodyStrong, modifier = Modifier.weight(1f).testTag("s6:reading"))
@@ -367,3 +369,6 @@ private fun ChipGroup(items: List<String>, selected: String?, label: (String) ->
 @Composable
 private fun ErrorLine(text: String) = Text(text, style = Type.small.copy(color = Tokens.pinRed))
 
+/** R-40: the note holds a word the reader had to cut by force (no space or comma within 280 characters). */
+fun needsManualReview(note: String): Boolean =
+    note.isNotBlank() && com.midknightltd.chalkticket.logic.Chunk.splitSentences(com.midknightltd.chalkticket.logic.Chunk.normalizeNote(note)).any { it.manualReview }
