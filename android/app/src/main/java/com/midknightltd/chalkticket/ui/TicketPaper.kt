@@ -103,12 +103,24 @@ object TicketPaper {
     fun html(core: Core, t: Ticket, v: Version, includeName: Boolean, checked: String = core.now(), online: Boolean = core.env.signal.online.value): String =
         TicketHtml.fill(Shared.text("ticket-template/ticket.html"), ticketData(core, t, v, includeName, checked, online))
 
-    /** Print, counted (4h): start, then end when the print system takes the job, or fail. `done` is called once. */
+    /**
+     * Print, counted (4h): start, then end when the print system has the job, or fail. A cancelled print dialog counts
+     * neither (spec C 4051 "Count the action as cancelled, not printed"; R-50). `done` is called once, false only when
+     * the page could not be handed to the print system (the screen says so); a cancel is not an error.
+     */
     fun print(context: Context, core: Core, t: Ticket, v: Version, includeName: Boolean, done: (Boolean) -> Unit = {}) {
         core.usage.count("print_start")
         var once = false
-        val finish = { ok: Boolean ->
-            if (!once) { once = true; if (ok) core.usage.count("print_end") else core.usage.count("print_fail"); done(ok) }
+        val finish = { outcome: Boolean? ->
+            if (!once) {
+                once = true
+                when (outcome) {
+                    true -> core.usage.count("print_end")
+                    false -> core.usage.count("print_fail")
+                    null -> Unit // cancelled: not printed, not failed
+                }
+                done(outcome != false)
+            }
         }
         runCatching { sendToPrinter(context, jobName(v), html(core, t, v, includeName), finish) }.onFailure { finish(false) }
     }
@@ -129,8 +141,11 @@ object TicketPaper {
 
     private fun jobName(v: Version) = "${S("app.name")} ${v.ticketSnapshot.number}"
 
-    /** The step that hands the page to the print system. Tests swap it: the test stand-in for Android never loads a page. */
-    internal var sendToPrinter: (Context, String, String, (Boolean) -> Unit) -> Unit = ::printHtml
+    /**
+     * The step that hands the page to the print system, then says how it ended: true printed (the job is queued, started
+     * or done), false failed, null the dialog was cancelled. Tests swap it: the test stand-in for Android never loads a page.
+     */
+    internal var sendToPrinter: (Context, String, String, (Boolean?) -> Unit) -> Unit = ::printHtml
 
     /** The step that draws the page into a PDF file. Tests swap it for the same reason. */
     internal var makePdf: (Context, String, File, (File?) -> Unit) -> Unit = ::renderPdf
@@ -154,14 +169,32 @@ object TicketPaper {
         view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
     }
 
-    private fun printHtml(context: Context, name: String, html: String, done: (Boolean) -> Unit) {
+    private fun printHtml(context: Context, name: String, html: String, done: (Boolean?) -> Unit) {
         val pm = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return done(false)
         load(webView(context), html) { w ->
-            val job = runCatching {
-                pm.print(name, w.createPrintDocumentAdapter(name), PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A6).build())
-            }.getOrNull()
-            done(job != null)
+            var job: android.print.PrintJob? = null
+            val adapter = FinishWatch(w.createPrintDocumentAdapter(name)) { done(printOutcome(job)) }
+            job = runCatching { pm.print(name, adapter, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A6).build()) }.getOrNull()
+            if (job == null) done(false)
         }
+    }
+
+    /** How a print job ended once its dialog closed: null cancelled, false failed or blocked, true queued, started or done. */
+    internal fun printOutcome(job: android.print.PrintJob?): Boolean? = when {
+        job == null -> false
+        job.isCancelled -> null
+        job.isFailed || job.isBlocked -> false
+        else -> true
+    }
+
+    /** The page's own adapter, with a call when the print dialog closes (printed or cancelled). */
+    private class FinishWatch(private val inner: android.print.PrintDocumentAdapter, private val onDone: () -> Unit) : android.print.PrintDocumentAdapter() {
+        override fun onStart() = inner.onStart()
+        override fun onLayout(old: PrintAttributes?, new: PrintAttributes?, cancel: android.os.CancellationSignal?, cb: LayoutResultCallback?, extras: android.os.Bundle?) =
+            inner.onLayout(old, new, cancel, cb, extras)
+        override fun onWrite(pages: Array<out android.print.PageRange>?, dest: android.os.ParcelFileDescriptor?, cancel: android.os.CancellationSignal?, cb: WriteResultCallback?) =
+            inner.onWrite(pages, dest, cancel, cb)
+        override fun onFinish() { inner.onFinish(); onDone() }
     }
 
     private fun renderPdf(context: Context, html: String, out: File, done: (File?) -> Unit) {
