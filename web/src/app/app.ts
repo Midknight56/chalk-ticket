@@ -85,7 +85,7 @@ export interface App {
   lastPayload: Signal<{ text: string; at: string } | null>;
   /** The What goes up sheet waiting for an answer (16.A7): consent is bound to this exact text. */
   /** [repair]: the repair template a cloud read may send after the same text (spec line 3439), shown on the sheet. */
-  consent: Signal<{ text: string; repair?: string; fallback?: boolean; answer(x: 'send' | 'not_now' | 'private'): void } | null>;
+  consent: Signal<{ text: string; repair?: string; fallback?: boolean; canRemember?: boolean; answer(x: 'send' | 'not_now' | 'private', dontShow?: boolean): void } | null>;
   /** Usage counts (4h): names only, held here, written by Firebase once signed in. */
   usage: Usage;
   /** "Delete my data": every record here, and the account's copy once sync runs (16.A8). */
@@ -128,7 +128,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     async signOut() { /* no Firebase in this build */ },
     cloudModels: signal<string[]>([]),
     lastPayload: signal<{ text: string; at: string } | null>(null),
-    consent: signal<{ text: string; repair?: string; fallback?: boolean; answer(x: 'send' | 'not_now' | 'private'): void } | null>(null),
+    consent: signal<{ text: string; repair?: string; fallback?: boolean; canRemember?: boolean; answer(x: 'send' | 'not_now' | 'private', dontShow?: boolean): void } | null>(null),
     usage: createUsage({ enabled: () => repo.shop()?.shareUsage !== false, strict: import.meta.env.MODE !== 'production' }),
     async deleteAll() { await countedDelete(a.usage, () => wipeThisDevice(repo))(); },
     go(path, replace = false) {

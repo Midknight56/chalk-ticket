@@ -1,5 +1,6 @@
 // S17. What goes up: the exact text that will leave the device, and its size, before it leaves.
 // The route shows the read only form (the last thing sent). The sending form is the WhatGoesUp sheet.
+import { useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Sheet, TopBar } from '../ui/parts';
@@ -27,14 +28,21 @@ function Body({ text, repair, fallback }: { text: string; repair?: string | unde
 }
 
 /** The sending form: Send, Not this time, Device model only. Consent is bound to this exact text (16.A7). */
-export function WhatGoesUp({ text, repair, fallback, onSend, onSkip, onDeviceOnly }: { text: string; repair?: string | undefined; fallback?: boolean | undefined; onSend: () => void; onSkip: () => void; onDeviceOnly: () => void }) {
+export function WhatGoesUp({ text, repair, fallback, canRemember, onSend, onSkip, onDeviceOnly }: { text: string; repair?: string | undefined; fallback?: boolean | undefined; canRemember?: boolean | undefined; onSend: (dontShow: boolean) => void; onSkip: () => void; onDeviceOnly: () => void }) {
+  const [dontShow, setDontShow] = useState(false);
   return (
     <Sheet title={t('s17.title')} onClose={onSkip}>
       <Body text={text} repair={repair} fallback={fallback} />
+      {canRemember && (
+        <label class="row">
+          <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow((e.target as HTMLInputElement).checked)} />
+          <span>{t('s17.dontShow')}</span>
+        </label>
+      )}
       <div class="row end">
         <button type="button" class="btn" onClick={onDeviceOnly}>{t('s0.deviceOnly')}</button>
         <button type="button" class="btn" onClick={onSkip}>{t('s17.notThisTime')}</button>
-        <button type="button" class="btn main" onClick={onSend}>{t(fallback ? 's17.sendIfNeeded' : 's17.send')}</button>
+        <button type="button" class="btn main" onClick={() => onSend(dontShow)}>{t(fallback ? 's17.sendIfNeeded' : 's17.send')}</button>
       </div>
     </Sheet>
   );

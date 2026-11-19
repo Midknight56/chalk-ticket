@@ -17,8 +17,9 @@ export function repairShown(feature: string): string | undefined {
 /**
  * [deviceReady]: C8 (spec 1255, 1256), a read with the device model ready goes up only for a part the device cannot
  * read, so its sheet says "If this device cannot read a part..." and "Send if needed".
+ * [dontAsk]: W3 (spec 292, 3441), keeps "Do not show this again" for a feature that may remember a yes (C7 only).
  */
-export function createSheetAsk(app: Pick<App, 'usage' | 'consent' | 'lastPayload' | 'work'>, deviceReady: () => boolean = () => false): (d: PayloadDescription) => Promise<PreviewDecision> {
+export function createSheetAsk(app: Pick<App, 'usage' | 'consent' | 'lastPayload' | 'work'>, deviceReady: () => boolean = () => false, dontAsk?: (feature: string) => unknown): (d: PayloadDescription) => Promise<PreviewDecision> {
   const show = (d: PayloadDescription) => new Promise<PreviewDecision>((resolve) => {
     app.usage.count('preview_shown');
     const repair = repairShown(d.feature);
@@ -27,8 +28,10 @@ export function createSheetAsk(app: Pick<App, 'usage' | 'consent' | 'lastPayload
       text: d.text,
       ...(repair ? { repair } : {}),
       ...(fallback ? { fallback } : {}),
-      answer: (x) => {
+      ...(dontAsk && d.canRemember !== false ? { canRemember: true } : {}),
+      answer: (x, dontShow) => {
         app.consent.value = null;
+        if (x === 'send' && dontShow && dontAsk && d.canRemember !== false) void dontAsk(d.feature);
         if (x === 'send') app.lastPayload.value = { text: d.text, at: new Date().toISOString() };
         if (x === 'not_now') app.usage.count('preview_refused');
         if (x === 'private') { app.usage.count('private_on'); void app.work.updateShop({ deviceOnly: true }); }

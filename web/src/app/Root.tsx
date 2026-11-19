@@ -87,7 +87,7 @@ export function Root() {
         {body ?? <S02Queue />}
       </main>
       {a.consent.value && (
-        <WhatGoesUp text={a.consent.value.text} repair={a.consent.value.repair} fallback={a.consent.value.fallback} onSend={() => a.consent.value?.answer('send')}
+        <WhatGoesUp text={a.consent.value.text} repair={a.consent.value.repair} fallback={a.consent.value.fallback} canRemember={a.consent.value.canRemember} onSend={(dontShow) => a.consent.value?.answer('send', dontShow)}
           onSkip={() => a.consent.value?.answer('not_now')} onDeviceOnly={() => a.consent.value?.answer('private')} />
       )}
     </div>
