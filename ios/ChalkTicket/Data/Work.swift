@@ -132,6 +132,14 @@ extension AppModel {
     return f
   }
 
+  /// S5's draft save after a pause in typing: the masked note, saved on the device (R-20).
+  @discardableResult
+  func saveNoteDraft(_ ticket: Ticket, _ fitting: Fitting?, _ text: String) -> Fitting? {
+    var f = fitting ?? newFitting(ticket, note: text)
+    if fitting != nil { setNote(&f, text, ticket: ticket) }
+    return saveFitting(ticket, f) ? f : nil
+  }
+
   /// Masks and normalizes the note, then cuts it into clauses again.
   func setNote(_ f: inout Fitting, _ raw: String, ticket: Ticket) {
     let name = customer(ticket.customerRef)?.name
