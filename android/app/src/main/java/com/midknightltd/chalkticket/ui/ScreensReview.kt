@@ -114,7 +114,23 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
             Band(S("s6.signalLost", "n" to progress.signalLostParts)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
         }
         if (progress?.lastFailure != null && !readOn && progress.signalLostParts == 0 && live.isEmpty()) {
-            Band(failureText(progress.lastFailure)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
+            when (progress.lastFailure) {
+                // Spec 5c: the phone has read all it can for now. The cloud for this note (not in Device model only),
+                // or lines by hand.
+                com.midknightltd.hybridkit.core.FailureKind.DEVICE_QUOTA -> {
+                    Band(failureText(progress.lastFailure))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                        if (core.cloudState() == com.midknightltd.hybridkit.base.CloudState.ON) {
+                            PaperButton(S("s6.useCloud"), { core.readInCloud(id, fittingId) }, Modifier.weight(1f))
+                        }
+                        PaperButton(S("s5.byHand"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f))
+                    }
+                }
+                // Spec 5c: the model is gone. "Open" goes to S0; lines by hand stay possible.
+                com.midknightltd.hybridkit.core.FailureKind.DEVICE_MISSING ->
+                    Band(failureText(progress.lastFailure)) { PaperButton(S("s15.open"), { nav.go(Route.Gate) }) }
+                else -> Band(failureText(progress.lastFailure)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
+            }
         }
         if (f.confirmed) Text(S("s6.locked"), style = Type.label.copy(color = Tokens.leaf))
         NoteWithQuotes(f.noteText, live.map { it.quoteStart until it.quoteEnd }, boxed.mapNotNull { p -> f.review?.clauses?.firstOrNull { it.id == p.lineId }?.let { it.start until it.end } })
@@ -152,6 +168,11 @@ fun failureText(kind: com.midknightltd.hybridkit.core.FailureKind?): String = wh
     com.midknightltd.hybridkit.core.FailureKind.SERVER_BUSY -> S("err.quota")
     com.midknightltd.hybridkit.core.FailureKind.OFFLINE -> S("s6.waitingCloud")
     com.midknightltd.hybridkit.core.FailureKind.APP_CHECK -> S("err.appCheck") // spec C 5c
+    // Spec 5c "Other failures": each says its own sentence.
+    com.midknightltd.hybridkit.core.FailureKind.TIMEOUT -> S("err.timeout")
+    com.midknightltd.hybridkit.core.FailureKind.DEVICE_BUSY -> S("err.deviceBusy")
+    com.midknightltd.hybridkit.core.FailureKind.DEVICE_QUOTA -> S("err.deviceQuota")
+    com.midknightltd.hybridkit.core.FailureKind.DEVICE_MISSING -> S("err.deviceMissing")
     // An error is never shown as "nothing was read": s6.empty is only for a read that worked and found no lines.
     else -> S("s6.readFailed")
 }

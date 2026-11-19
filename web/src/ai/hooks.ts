@@ -25,6 +25,11 @@ export function errorKey(e: unknown): string {
   if (kind === 'rate_limited' || kind === 'server_busy') return 'err.quota';
   if (kind === 'offline') return 's6.waitingCloud';
   if (kind === 'app_check') return 'err.appCheck';
+  // Spec 5c "Other failures": each says its own sentence.
+  if (kind === 'timeout') return 'err.timeout';
+  if (kind === 'device_busy') return 'err.deviceBusy';
+  if (kind === 'device_quota') return 'err.deviceQuota';
+  if (kind === 'device_missing') return 'err.deviceMissing';
   return 's6.readFailed';
 }
 
@@ -66,11 +71,12 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const readQueue = (): [string, string][] => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]'); } catch { return []; } };
   const writeQueue = (q: [string, string][]) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ } };
 
-  async function run(tid: string, fid: string, from = 0) {
+  async function run(tid: string, fid: string, from = 0, cloud = false) {
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
     if (!tk || !f || f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
-    const deviceReady = gate.current().kind === 'available';
+    // "Use the cloud for this note" (spec 5c) skips the device model for this read.
+    const deviceReady = !cloud && gate.current().kind === 'available';
     if (!deviceReady && (!app.cloudAllowed.value || app.repo.shop()?.deviceOnly)) return;
     // No signal and no device model: the read waits for signal now. A cloud call would first wait about 40 s for an
     // App Check token (reCAPTCHA cannot load offline) and only then fail.
@@ -166,7 +172,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     },
     takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
-    startRead(tid, fid) { void run(tid, fid); },
+    startRead(tid, fid, opts) { void run(tid, fid, 0, !!opts?.cloud); },
     rest: (fid) => restOf.value[fid] !== undefined,
     readRest(tid, fid) { void run(tid, fid, restOf.value[fid] ?? 0); },
     async queueRead(tid, fid) {

@@ -735,10 +735,21 @@ class Core(env0: Env) {
 
     fun addByHand(ticketId: String, rawNote: String): StoredFitting? = newFitting(ticketId, rawNote, readBy = "manual")
 
-    private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false, from: Int = 0) {
+    /**
+     * "Use the cloud for this note" (spec 5c): the phone has read all it can for now, so this note goes to the cloud
+     * whole, through the What goes up sheet as any cloud read. Not in Device model only, and not where the cloud is off.
+     */
+    fun readInCloud(ticketId: String, fittingId: String) {
+        if (cloudState() != CloudState.ON) return
+        usage.count("note_read_start")
+        readJobs[ticketId]?.cancel()
+        readJobs[ticketId] = env.scope.launch { runRead(ticketId, fittingId, cloudOnly = true) }
+    }
+
+    private suspend fun runRead(ticketId: String, fittingId: String, again: Boolean = false, from: Int = 0, cloudOnly: Boolean = false) {
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return
         var cloud = cloudState() == CloudState.ON
-        val ready = gate.isReady
+        val ready = gate.isReady && !cloudOnly
         if (cloud) {
             // The exact text the read sends: small chunks with the device model ready, the whole note in the cloud.
             val payload = Payload(Features.READ, promptFor(ticketId, f.noteText, small = ready))
