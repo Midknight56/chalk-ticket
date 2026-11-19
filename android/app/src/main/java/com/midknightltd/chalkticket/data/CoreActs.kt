@@ -290,10 +290,17 @@ fun Core.priceRoomFor(n: Int): Boolean = workspace.value.priceRows.size + n <= p
 
 /** Saves the kept rows. 0 when none were kept; -1 when they would pass the cap (nothing saved, the draft stays). */
 fun Core.saveImported(rows: List<FoundPrice>): Int {
-    val keep = rows.filter { it.keep }.map { it.row }
+    val keep = rows.filter { it.keep }.map { it.row }.distinctBy { it.id }
     if (keep.isEmpty()) return 0
-    if (!priceRoomFor(keep.size)) return -1
-    val ok = saveRaw({ w -> w.copy(priceRows = w.priceRows + keep) }, *keep.map { "price/${it.id}" }.toTypedArray())
+    // R-35: a review saved again (a resumed import, a second tap) adds no row twice: a row already in the list is skipped.
+    val have = workspace.value.priceRows.map { it.id }.toSet()
+    val add = keep.filter { it.id !in have }
+    if (add.isEmpty()) return keep.size
+    if (!priceRoomFor(add.size)) return -1
+    val ok = saveRaw({ w ->
+        val now = w.priceRows.map { it.id }.toSet()
+        w.copy(priceRows = w.priceRows + add.filter { it.id !in now })
+    }, *add.map { "price/${it.id}" }.toTypedArray())
     return if (ok) keep.size else 0
 }
 
