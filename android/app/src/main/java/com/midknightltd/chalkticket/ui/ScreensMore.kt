@@ -477,7 +477,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         NavRow(S("s15.openBackup"), { open.launch(arrayOf("application/json")) })
         backupText?.let { text ->
             val p = core.previewBackup(text)
-            if (p == null || p.mismatch) Band(S("s15.backupMismatch"))
+            if (p == null || p.mismatch) Band(S(backupRefusalKey(p)!!))
             else PaperCard {
                 Text(S("s15.backupSummary", "n" to p.tickets, "newer" to p.newerHere), style = Type.body)
                 TapeButton(S("s15.merge"), { val c = core.mergeOpenedBackup(text); if (c != null) message = c.words(); backupText = null }, Modifier.fillMaxWidth())
