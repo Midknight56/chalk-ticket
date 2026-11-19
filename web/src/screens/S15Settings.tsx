@@ -61,7 +61,7 @@ export function S15Settings() {
     a.usage.count('backup_open_start');
     if (f.size > 50 * 1024 * 1024) { a.usage.count('backup_open_fail'); setNote(t('s15.backupTooBig')); return; }
     const r = readBackup(await f.text());
-    if (!r.ok) { a.usage.count('backup_open_fail'); setNote(r.reason === 'too_big' ? t('s15.backupTooBig') : t('s15.backupMismatch')); return; }
+    if (!r.ok) { a.usage.count('backup_open_fail'); setNote(r.reason === 'too_big' ? t('s15.backupTooBig') : t('s15.backupNotOurs')); return; }
     setIncoming({ b: r.backup, ...summary(a.repo, r.backup) });
   }
 

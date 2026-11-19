@@ -370,6 +370,7 @@
   "s15.merge": "Merge",
   "s15.backupMismatch": "This backup does not match the tickets here.",
   "s15.backupTooBig": "This file is larger than 50 MB.",
+  "s15.backupNotOurs": "This is not a Chalk Ticket backup.",
   "s15.backupCounts": "{added} added, {same} the same, {conflict} conflicting, {invalid} not valid.",
   "s15.shareUsage": "Share usage counts",
   "s15.delete": "Delete my data",
