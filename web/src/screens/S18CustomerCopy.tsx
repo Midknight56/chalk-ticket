@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { CopyResult } from '../ai/copy';
 import { printPage, useApp } from '../app/app';
 import { t } from '../strings';
-import { BottomBar, Empty, TopBar } from '../ui/parts';
+import { BottomBar, Empty, Switch, TopBar } from '../ui/parts';
 import { dueText } from '../ui/format';
 import { copyDate, copyRows, DICT, type CopyLine, type Lang } from '../data/copy';
 import { sentenceFor } from '@shared/logic/sentences';
@@ -15,11 +15,14 @@ export function S18CustomerCopy({ id }: { id: string }) {
   const tk = a.repo.ticket(id);
   const [lang, setLang] = useState<Lang>('en');
   const [made, setMade] = useState<Partial<Record<Lang, CopyResult | 'writing'>>>({});
+  // 16.A4: the name only after "Include customer name" in this share step; off each time the copy opens.
+  const [includeName, setIncludeName] = useState(false);
   const ai = a.ai.value;
   if (!tk) return <><TopBar title={t('s18.title')} /><div class="page"><Empty><p>{t('s4.error')}</p></Empty></div></>;
   const v = tk.currentVersionId && !tk.stale ? a.repo.versions(id).find((x) => x.id === tk.currentVersionId) : undefined;
   const lines: CopyLine[] = v ? v.lines : a.work.stateLines(id).map((l) => ({ ...l, unit: l.unit === 'none' ? undefined : l.unit, sentence: sentenceFor(l) }));
   const d = DICT[lang];
+  const customer = includeName && tk.customerRef ? a.repo.customer(tk.customerRef) : undefined;
   const sentences = lines.filter((l) => !('remark' in l && l.remark)).map((l) => l.sentence);
   useEffect(() => {
     if (lang === 'en' || made[lang] || !ai?.makeCopy || !sentences.length) return;
@@ -37,6 +40,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
   const shareText = [
     d.fixed.title,
     t('s18.head', { number: d.fixed.number, ticket: tk.number, ready: d.fixed.ready, due: copyDate(tk.dueDate, lang) }),
+    ...(customer ? [customer.name] : []),
     ...rows.flatMap((r) => [[r.part, r.op, r.side, r.amount].filter(Boolean).join(' '), ...(r.warning ? [r.warning] : [])]),
     ...(unchecked ? [d.fixed.checkTranslation] : []),
   ].join('\n');
@@ -47,11 +51,13 @@ export function S18CustomerCopy({ id }: { id: string }) {
         <div class="chips no-print" role="group">
           {LANGS.map(([k, name]) => <button key={k} type="button" class="chip" aria-pressed={lang === k} lang={k} onClick={() => setLang(k)}>{name}</button>)}
         </div>
+        {tk.customerRef && <div class="no-print"><Switch label={t('s10.includeName')} checked={includeName} onChange={setIncludeName} /></div>}
         {unchecked && <p class="err no-print" lang="en" data-testid="check-translation">{t('s18.checkTranslation')}</p>}
         <article class="card receipt" lang={lang} data-testid="copy">
           <header class="receipt-head stack hair">
             <h2>{d.fixed.title}</h2>
             <p><span>{d.fixed.number}</span> <span class="mono">{tk.number}</span> · {d.fixed.ready} {copyDate(tk.dueDate, lang)}</p>
+            {customer && <p>{customer.name}</p>}
           </header>
           {!v && <p class="err">{d.fixed.notApproved}</p>}
           <div class="table-wrap">
