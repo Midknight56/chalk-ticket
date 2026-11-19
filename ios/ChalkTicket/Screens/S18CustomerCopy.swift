@@ -26,7 +26,7 @@ struct CustomerCopyScreen: View {
   private func content(_ ticket: Ticket) -> some View {
     let version = ticket.stale ? nil : app.versions(ticket.id).first { $0.id == ticket.currentVersionId }
     let (lines, sent) = copyLines(ticket, version)
-    let card = CopyCard(number: ticket.number, due: DueText.short(ticket.dueDate), approved: version != nil,
+    let card = CopyCard(number: ticket.number, due: DueText.short(ticket.dueDate, lang: lang), approved: version != nil,
                         rows: app.copyTable.rows(lines, lang), dict: app.copyTable.dict(lang), lang: lang,
                         english: lines.map(\.sentence), state: lang == .en ? nil : made[lang])
     return ScrollView {
