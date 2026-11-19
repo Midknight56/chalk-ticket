@@ -18,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -74,17 +75,19 @@ class CountsScreensTest {
         val t = w.core.workspace.value.tickets[id]!!
         val v = w.core.workspace.value.versions[id].orEmpty().first { it.id == vid }
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        // The real step: here it cannot draw the PDF, so the print system gets no job.
-        assertFalse(TicketPaper.print(activity, w.core, t, v))
-        assertCounted(w, "print_start")
-        assertCounted(w, "print_fail")
         val real = TicketPaper.sendToPrinter
+        val results = mutableListOf<Boolean>()
         try {
-            TicketPaper.sendToPrinter = { _, _, _, _, _ -> true } // the print system took the job
-            assertTrue(TicketPaper.print(activity, w.core, t, v))
+            TicketPaper.sendToPrinter = { _, _, _, done -> done(false) } // the print system refused the job
+            TicketPaper.print(activity, w.core, t, v, includeName = false) { results += it }
+            assertCounted(w, "print_start")
+            assertCounted(w, "print_fail")
+            TicketPaper.sendToPrinter = { _, _, _, done -> done(true) } // the print system took the job
+            TicketPaper.print(activity, w.core, t, v, includeName = false) { results += it }
         } finally {
             TicketPaper.sendToPrinter = real
         }
+        assertEquals(listOf(false, true), results)
         assertCounted(w, "print_start", 2)
         assertCounted(w, "print_end")
     }

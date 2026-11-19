@@ -266,7 +266,7 @@ private fun QueueCard(core: Core, nav: Nav, t: com.midknightltd.chalkticket.data
             onLongClick = { menu = true }) { nav.go(Route.Ticket(t.id)) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (t.state == "in_work" && current != null) DropdownMenuItem(text = { Text(S("s2.markReady")) }, onClick = { menu = false; core.setState(t.id, "ready") })
-            if (current != null) DropdownMenuItem(text = { Text(S("common.print")) }, onClick = { menu = false; TicketPaper.print(context, core, t, current) })
+            if (current != null) DropdownMenuItem(text = { Text(S("common.print")) }, onClick = { menu = false; TicketPaper.print(context, core, t, current, includeName = false) })
             if (t.state == "ready") DropdownMenuItem(text = { Text(S("s10.pickedUp")) }, onClick = { menu = false; nav.go(Route.Pickup(t.id)) })
             DropdownMenuItem(text = { Text(S("s2.cancelTicket"), color = Tokens.pinRed) }, onClick = { menu = false; askCancel = true })
         }
