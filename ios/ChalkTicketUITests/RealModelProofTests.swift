@@ -20,6 +20,7 @@ final class RealModelProofTests: XCTestCase {
   }
 
   private func shot(_ app: XCUIApplication, _ name: String) {
+    checkNoSlots(app, name)
     let a = XCTAttachment(screenshot: app.screenshot())
     a.name = name
     a.lifetime = .keepAlways

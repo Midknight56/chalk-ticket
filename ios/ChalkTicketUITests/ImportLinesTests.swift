@@ -19,6 +19,7 @@ final class ImportLinesTests: XCTestCase {
     // "Hem trousers ........ $15" is a plain price; the waist rows hold two numbers, so their price needs a pick.
     XCTAssertEqual(first.switches.firstMatch.value as? String, "1")
     XCTAssertEqual(app.descendants(matching: .any)["found:1"].switches.firstMatch.value as? String, "0")
+    checkNoSlots(app, "S13 import review")
     let a = XCTAttachment(screenshot: app.screenshot())
     a.name = "S13-import-lines"
     a.lifetime = .keepAlways

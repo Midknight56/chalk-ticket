@@ -31,6 +31,7 @@ final class CopyDeleteTests: XCTestCase {
     scrollTo(app, open)
     open.tap()
     XCTAssertTrue(app.descendants(matching: .any)["copy-table"].waitForExistence(timeout: 10))
+    checkNoSlots(app, "S18 English")
     shot(app, "S18-english")
     // 22.1: the English copy is the original, so it carries no check line.
     XCTAssertFalse(app.descendants(matching: .any)["copy-check"].exists)
@@ -42,6 +43,7 @@ final class CopyDeleteTests: XCTestCase {
     // 22.1: no person has reviewed the Spanish table yet, so the card and the screen both say so.
     XCTAssertEqual(app.staticTexts["copy-check"].label, "Revise esta traducción.")
     XCTAssertTrue(app.descendants(matching: .any)["copy-check-screen"].exists)
+    checkNoSlots(app, "S18 Spanish")
     shot(app, "S18-spanish")
   }
 
@@ -70,6 +72,7 @@ final class CopyDeleteTests: XCTestCase {
     XCTAssertFalse(failed.label.contains("{"), "a slot was left unfilled")
     XCTAssertTrue(app.descendants(matching: .any)["copy-table"].exists, "the fixed translated table went away")
     XCTAssertEqual(app.staticTexts["copy-check"].label, "Revise esta traducción.")
+    checkNoSlots(app, "S18 explanation failed")
     shot(app, "S18-explain-failed")
   }
 
@@ -89,6 +92,7 @@ final class CopyDeleteTests: XCTestCase {
     let alert = app.alerts.firstMatch
     XCTAssertTrue(alert.waitForExistence(timeout: 5), "the file saver opened with no yes")
     XCTAssertTrue(alert.staticTexts[words].exists)
+    checkNoSlots(app, "S15 backup ask")
     shot(app, "S15-backup-customers-ask")
     alert.buttons[shared("common.cancel")].tap()
     XCTAssertFalse(app.navigationBars["Save"].waitForExistence(timeout: 2), "Cancel still saved")
@@ -101,6 +105,7 @@ final class CopyDeleteTests: XCTestCase {
     XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
     scrollTo(app, delete)
     XCTAssertTrue(delete.exists)
+    checkNoSlots(app, "S15")
     shot(app, "S15-delete")
     delete.tap()
     let alert = app.alerts.firstMatch
@@ -114,10 +119,12 @@ final class CopyDeleteTests: XCTestCase {
     field.tap()
     field.typeText("DELETE")
     XCTAssertTrue(confirm.isEnabled)
+    checkNoSlots(app, "S15 delete type")
     shot(app, "S15-delete-ask2")
     confirm.tap()
     XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 10), "the first run tour did not come back")
     XCTAssertFalse(app.tabBars.firstMatch.exists)
+    checkNoSlots(app, "S1 after delete")
     shot(app, "S01-after-delete")
   }
 

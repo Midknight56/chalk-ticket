@@ -12,6 +12,7 @@ final class BottomBarTests: XCTestCase {
     let bar = app.tabBars.firstMatch
     XCTAssertTrue(bar.waitForExistence(timeout: 15), "\(screen): no tab bar", file: file, line: line)
     sleep(2)
+    checkNoSlots(app, screen, file: file, line: line)
     for _ in 0..<6 { app.swipeUp(velocity: .fast) }
     sleep(2)
     let barButtons = bar.buttons.allElementsBoundByIndex.map { $0.frame }
