@@ -474,8 +474,10 @@ fun Core.mergeBackup(text: String): MergeCounts? {
     val ok = saveRaw({ cur ->
         added = 0; same = 0; conflict = 0; dirty.clear()
         val tickets = cur.tickets.toMutableMap()
-        for ((id, theirs) in w.tickets) {
+        for ((id, file) in w.tickets) {
             val mine = cur.tickets[id]
+            // A standard backup holds no customer link (R-18): the device keeps its own.
+            val theirs = if (read.customers == null && file.customerRef == null && mine?.customerRef != null) file.copy(customerRef = mine.customerRef) else file
             when {
                 mine == null -> { tickets[id] = theirs; added++; dirty += "ticket/$id" }
                 mine == theirs -> same++
