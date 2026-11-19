@@ -84,7 +84,8 @@ enum class Scope { total_reduction, each_seam, each_side }
 enum class LineStatus { proposed, confirmed, edited, rejected }
 
 @Serializable
-enum class LineOrigin { device, cloud, manual }
+/** unknown: the SDK reply named no side (R40); set on web and iPhone, read here when such a record syncs down. */
+enum class LineOrigin { device, cloud, manual, unknown }
 
 @Serializable
 enum class ClauseDecision { pending, work_shown, remark }

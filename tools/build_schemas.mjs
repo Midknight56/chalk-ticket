@@ -45,7 +45,7 @@ const line = obj('line.schema.json',
     extent: str(120), measurementScope: en(E.SCOPES),
     sourceClauseIds: arr(id26, 40),
     status: en(['proposed', 'confirmed', 'edited', 'rejected']),
-    origin: en(['device', 'cloud', 'manual']),
+    origin: en(['device', 'cloud', 'manual', 'unknown']), // unknown: the SDK reply named no side (R40)
   });
 
 const sourceReview = obj('source-review.schema.json', ['noteDigest', 'clauses'], {
@@ -70,7 +70,7 @@ const fitting = obj('fitting.schema.json',
     schemaVersion: { const: 1 }, id: id26, seq: int(1, 20),
     basedOn: id26, mergedFrom: arr(id26, 20),
     noteText: str(2000),
-    readBy: en(['device', 'cloud', 'mixed', 'manual', 'none']),
+    readBy: en(['device', 'cloud', 'mixed', 'manual', 'none', 'unknown']),
     readAt: time,
     status: en(['draft', 'confirmed']),
     lines: arr({ $ref: 'line.schema.json' }, 40),

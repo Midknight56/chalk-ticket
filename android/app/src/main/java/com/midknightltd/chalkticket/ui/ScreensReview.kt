@@ -205,6 +205,7 @@ private fun LineCard(
                 LineOrigin.device -> SourceChip(AnswerSide.DEVICE)
                 LineOrigin.cloud -> SourceChip(AnswerSide.CLOUD)
                 LineOrigin.manual -> SourceChip(AnswerSide.MANUAL)
+                LineOrigin.unknown -> SourceChip(AnswerSide.UNKNOWN)
             }
         }
         if (l.quote.isNotBlank()) Text("“${l.quote}”", style = Type.small.copy(textDecoration = strike))

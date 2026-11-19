@@ -150,7 +150,7 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
     }
 }
 
-enum class AnswerSide { DEVICE, CLOUD, MANUAL }
+enum class AnswerSide { DEVICE, CLOUD, MANUAL, UNKNOWN }
 
 /** "On this device" (leaf green) or "In the cloud" (thread blue). Set only from the SDK's response. */
 @Composable
@@ -159,6 +159,7 @@ fun SourceChip(side: AnswerSide, modifier: Modifier = Modifier) {
         AnswerSide.DEVICE -> Triple(Tokens.leaf, Tokens.leafSoft, "chip.source.device")
         AnswerSide.CLOUD -> Triple(Tokens.thread, Tokens.threadSoft, "chip.source.cloud")
         AnswerSide.MANUAL -> Triple(Tokens.ink, Tokens.paper, "chip.source.manual")
+        AnswerSide.UNKNOWN -> Triple(Tokens.ink, Tokens.paper, "chip.source.unknown") // R40: never cloud or device
     }
     Box(
         modifier

@@ -84,7 +84,7 @@ export function TopBar({ title, back, children }: { title: string; back?: string
   );
 }
 
-export function SourceChip({ by }: { by: 'device' | 'cloud' | 'manual' }) {
+export function SourceChip({ by }: { by: 'device' | 'cloud' | 'manual' | 'unknown' }) {
   return <span class={`chip ${by === 'device' ? 'device' : by === 'cloud' ? 'cloud' : ''}`}>{t(`chip.source.${by}`)}</span>;
 }
 

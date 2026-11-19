@@ -82,6 +82,7 @@ fun readSourceWords(origins: Set<String>): String? {
         S("chip.source.device").takeIf { "device" in origins },
         S("chip.source.cloud").takeIf { "cloud" in origins },
         S("chip.source.manual").takeIf { "manual" in origins },
+        S("chip.source.unknown").takeIf { "unknown" in origins },
     )
     return words.takeIf { it.isNotEmpty() }?.joinToString(" + ")
 }

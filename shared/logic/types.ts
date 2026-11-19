@@ -24,7 +24,7 @@ export interface Line {
   extent?: string; measurementScope?: Scope;
   sourceClauseIds?: string[];
   status: 'proposed' | 'confirmed' | 'edited' | 'rejected';
-  origin: 'device' | 'cloud' | 'manual';
+  origin: 'device' | 'cloud' | 'manual' | 'unknown'; // unknown: the SDK reply named no side (R40)
 }
 
 export interface Clause { id: string; start: number; end: number }

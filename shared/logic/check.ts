@@ -13,7 +13,7 @@ export interface CheckInput {
   note: string;
   clauses: Clause[];
   garment: Garment;
-  origin: 'device' | 'cloud';
+  origin: 'device' | 'cloud' | 'unknown';
   newId: () => string;
 }
 export interface CheckResult { lines: Line[]; dropped: Dropped[]; places: Record<string, number> }
