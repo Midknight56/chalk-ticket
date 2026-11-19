@@ -72,7 +72,8 @@ export function normWithMap(s: string): { text: string; map: number[] } {
 }
 
 export function normQuote(q: string): string {
-  return normWithMap(q).text.replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
+  // The note is NFC (normalizeNote); a model may answer with combining accents (NFD), so the quote is NFC too (R-26).
+  return normWithMap(q.normalize('NFC')).text.replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
 }
 
 function allPlaces(hay: string, needle: string): number[] {
