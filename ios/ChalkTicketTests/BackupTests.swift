@@ -106,8 +106,8 @@ struct BackupTests {
 
   @Test func aFileThatIsNotABackupMergesNothing() {
     let app = rig()
-    #expect(app.openBackup(Data("{\"app\":\"other\"}".utf8)) == .mismatch)
-    #expect(app.openBackup(Data("not json".utf8)) == .mismatch)
+    #expect(app.openBackup(Data("{\"app\":\"other\"}".utf8)) == .notOurs)
+    #expect(app.openBackup(Data("not json".utf8)) == .notOurs)
     #expect(app.openBackup(Data(count: 50 * 1024 * 1024 + 1)) == .tooBig)
     #expect(app.usage.pending["backup_open_start"] == 3 && app.usage.pending["backup_open_fail"] == 3)
     #expect(app.mergeBackup(Data("not json".utf8)) == nil)
