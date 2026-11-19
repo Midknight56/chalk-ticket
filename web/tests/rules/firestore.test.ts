@@ -166,6 +166,13 @@ describe('records that never change', () => {
     await assertFails(updateDoc(f, { secondReader: { status: 'maybe', diffs: [] }, updatedAt: now }));
     await assertFails(updateDoc(f, { secondReader: { status: 'agreed', diffs: [], extra: 1 }, updatedAt: now }));
   });
+  it('R40: a fitting whose answer reported no side (readBy unknown) is written, draft and confirmed', async () => {
+    await assertSucceeds(setDoc(doc(db(A), `${tPath()}/fittings/${ID(23)}`), fitting({ id: ID(23), readBy: 'unknown' })));
+    await assertSucceeds(setDoc(doc(db(A), `${tPath()}/fittings/${ID(24)}`), fitting({ id: ID(24), readBy: 'unknown', status: 'confirmed', confirmedAt: now })));
+  });
+  it('a readBy outside the six words is refused', async () => {
+    await assertFails(setDoc(doc(db(A), `${tPath()}/fittings/${ID(25)}`), fitting({ id: ID(25), readBy: 'phone' })));
+  });
   it('a confirmed fitting needs its confirmed time', async () => {
     await assertFails(setDoc(doc(db(A), `${tPath()}/fittings/${ID(21)}`), fitting({ id: ID(21), status: 'confirmed' })));
   });
