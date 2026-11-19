@@ -30,4 +30,12 @@ struct CopyTableTests {
     #expect(table.dict(.en).fixed["title"] == rules.strings["fixed.title"])
     #expect(table.dict(.en).fields["finished"] == "Finished")
   }
+
+  /// CH-IOS-GAPS 22.1 (spec C line 3383): a fixed table no person has reviewed carries "Check this translation." in its
+  /// own language until a review receipt (`"reviewed": true`) exists. English is the code owned original.
+  @Test func anUnreviewedTableCarriesCheckThisTranslation() {
+    #expect(table.dict(.es).checkNote == "Revise esta traducción.")
+    #expect(table.dict(.fr).checkNote == "Vérifiez cette traduction.")
+    #expect(table.dict(.en).checkNote == nil)
+  }
 }

@@ -37,6 +37,10 @@ struct CustomerCopyScreen: View {
               .accessibilityIdentifier("lang-\(l.rawValue)")
           }
         }
+        // The tailor's word for the label the card carries in the customer's language (22.1).
+        if card.dict.checkNote != nil {
+          Notice(text: T("s18.checkTranslation")).accessibilityIdentifier("copy-check-screen")
+        }
         card
         Button(T("common.print")) { printCopy(card) }
           .buttonStyle(StitchButtonStyle())
@@ -125,6 +129,8 @@ struct CopyCard: View {
       Text(dict.fixed["title"] ?? "").font(Tokens.Fonts.section).foregroundStyle(Tokens.ink)
       Text("\(dict.fixed["number"] ?? "") \(number) · \(dict.fixed["ready"] ?? "") \(due)").foregroundStyle(Tokens.ink)
       if !approved { Text(dict.fixed["notApproved"] ?? "").foregroundStyle(Tokens.pinRed) }
+      // Spec C line 3383: no person has reviewed this translation yet, so the paper says so in its own language.
+      if let check = dict.checkNote { Text(check).font(Tokens.small.weight(.semibold)).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("copy-check") }
       Grid(alignment: .leading, horizontalSpacing: Tokens.Space.m, verticalSpacing: Tokens.Space.s) {
         GridRow {
           ForEach(["part", "action", "side", "amount"], id: \.self) { k in

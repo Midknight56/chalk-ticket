@@ -32,11 +32,16 @@ final class CopyDeleteTests: XCTestCase {
     open.tap()
     XCTAssertTrue(app.descendants(matching: .any)["copy-table"].waitForExistence(timeout: 10))
     shot(app, "S18-english")
+    // 22.1: the English copy is the original, so it carries no check line.
+    XCTAssertFalse(app.descendants(matching: .any)["copy-check"].exists)
     app.buttons["lang-es"].tap()
     let send = app.buttons["send"]
     XCTAssertTrue(send.waitForExistence(timeout: 10), "no What goes up sheet before the cloud call")
     send.tap()
     XCTAssertTrue(app.descendants(matching: .any)["copy-explained"].waitForExistence(timeout: 15))
+    // 22.1: no person has reviewed the Spanish table yet, so the card and the screen both say so.
+    XCTAssertEqual(app.staticTexts["copy-check"].label, "Revise esta traducción.")
+    XCTAssertTrue(app.descendants(matching: .any)["copy-check-screen"].exists)
     shot(app, "S18-spanish")
   }
 
