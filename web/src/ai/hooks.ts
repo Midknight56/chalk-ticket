@@ -140,6 +140,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const found = signal<PriceImport | null>(null);
   const digits = () => currencyDigits(app.repo.shop()?.currency ?? 'USD');
   const readPrices = async (text: string) => {
+    // T-37: with Device model only on, the price list (a cloud read) is not read, whatever asks for it.
+    if (app.repo.shop()?.deviceOnly || !app.cloudAllowed.value) return { rows: [], dropped: 0, failedBlocks: 0, waiting: false };
     app.usage.count('prices_import_start');
     // The price list is read in the cloud: with no signal it waits at once (no App Check token wait).
     if (!app.online.value) { app.usage.count('prices_import_fail'); return { rows: [], dropped: 0, failedBlocks: 0, waiting: true }; }
