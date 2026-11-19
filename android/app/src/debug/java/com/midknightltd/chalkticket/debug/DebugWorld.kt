@@ -50,16 +50,18 @@ class DebugWorld(
     online: Boolean = true,
     signedIn: Boolean = false,
     today: String = "2026-11-17",
+    /** Where the shop is kept: in memory (store) by default; a FileStore here keeps it across a real process death (E-A2). */
+    deviceStore: com.midknightltd.chalkticket.data.DeviceStore? = null,
 ) {
     val engine = FakeEngine(world, answers)
-    val signal = FixedSignal(online)
     val store = MemoryStore()
+    val signal = FixedSignal(online)
     val account = LocalOnlyAccount(if (signedIn) SignInState.SignedIn("uid-test", null) else SignInState.NeedsSignal, acceptWrites = signedIn)
     val clock = StepClock()
     /** How many times the queue asked to refresh App Check and sign in (kit refreshAuth). */
     @Volatile var authRefreshes = 0
     val env = Env(
-        store = store,
+        store = deviceStore ?: store,
         account = account,
         engine = engine,
         deviceControl = device,
