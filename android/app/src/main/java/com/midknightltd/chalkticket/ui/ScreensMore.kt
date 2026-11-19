@@ -128,9 +128,10 @@ fun PricesScreen(core: Core, nav: Nav) {
     var edit by remember { mutableStateOf<PriceRowRec?>(null) }
     var paste by rememberSaveable { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<List<FoundPrice>?>(null) }
+    var foundLines by remember { mutableStateOf<List<com.midknightltd.chalkticket.logic.PriceImport.Line>>(emptyList()) }
     // A list that waited for signal and has now been read: its rows wait here for review.
     val waitingRows by core.queuedPrices.collectAsState()
-    LaunchedEffect(waitingRows) { waitingRows?.let { found = it.rows; core.queuedPrices.value = null } }
+    LaunchedEffect(waitingRows) { waitingRows?.let { found = it.rows; foundLines = it.lines; core.queuedPrices.value = null } }
     var loading by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var askRemove by remember { mutableStateOf<String?>(null) }
@@ -157,7 +158,29 @@ fun PricesScreen(core: Core, nav: Nav) {
         if (loading) Text(S("s13.loading"), style = Type.bodyStrong, modifier = Modifier.testTag("s13:loading"))
         val f = found
         if (f != null) {
-            for ((i, p) in f.withIndex()) {
+            // 16.A6: the review in the order of the list; each found row once, at its first line; rows on no line at the end.
+            val byId = f.withIndex().associateBy { it.value.row.id }
+            val shown = mutableSetOf<String>()
+            val order = mutableListOf<Any>()
+            for ((li, l) in foundLines.withIndex()) when (l) {
+                is com.midknightltd.chalkticket.logic.PriceImport.Line.Kept -> l.rowIds.filter { it !in shown && it in byId }.forEach { shown += it; order += byId.getValue(it) }
+                else -> order += li to l
+            }
+            f.withIndex().filter { it.value.row.id !in shown }.forEach { order += it }
+            for (item in order) {
+                if (item is Pair<*, *>) {
+                    val li = item.first as Int
+                    when (val l = item.second) {
+                        is com.midknightltd.chalkticket.logic.PriceImport.Line.Heading -> Text(l.line, style = Type.bodyStrong, modifier = Modifier.testTag("import-heading:$li"))
+                        is com.midknightltd.chalkticket.logic.PriceImport.Line.NotImported -> Row(Modifier.fillMaxWidth().testTag("import-skipped:$li"), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            Text("“${l.line}”", style = Type.small, modifier = Modifier.weight(1f))
+                            Text(S("s13.notImported"), style = Type.small.copy(color = Tokens.pinRed))
+                        }
+                        else -> {}
+                    }
+                    continue
+                }
+                @Suppress("UNCHECKED_CAST") val (i, p) = item as IndexedValue<FoundPrice>
                 PaperCard(tag = "found:$i") {
                     Text("“${p.row.quote}”", style = Type.small)
                     Text("${p.row.label} · ${money(core, p.row.priceMinor)}", style = Type.bodyStrong)
@@ -179,7 +202,7 @@ fun PricesScreen(core: Core, nav: Nav) {
                 loading = true
                 scope.launch {
                     when (val r = core.importPrices(text)) {
-                        is ImportResult.Rows -> { found = r.rows; note = if (r.dropped > 0) S("s13.done", "added" to 0, "dropped" to r.dropped) else null; paste = null }
+                        is ImportResult.Rows -> { found = r.rows; foundLines = r.lines; note = if (r.dropped > 0) S("s13.done", "added" to 0, "dropped" to r.dropped) else null; paste = null }
                         ImportResult.Queued -> { note = S("s6.waitingCloud"); paste = null }
                         ImportResult.NotSent -> {}
                         is ImportResult.Failed -> note = failureText(r.kind)
