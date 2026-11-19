@@ -6,7 +6,13 @@ import parts from '../rules/parts.json';
 import words from '../rules/words.json';
 import { hasWord, parseNumbers } from './units';
 
-export interface Span { text: string; start: number; end: number }
+export interface Span {
+  text: string;
+  start: number;
+  end: number;
+  /** Cut at the 280 character limit with no comma or space to cut at: the reader shows it for manual review (R-40). */
+  manualReview?: true;
+}
 
 /** CRLF to LF, NFC, trimmed (16.A1 step 1). The result is stored as `noteText`. */
 export function normalizeNote(raw: string): string {
@@ -22,21 +28,28 @@ function trimSpan(note: string, start: number, end: number): Span | null {
   return end > start ? { text: note.slice(start, end), start, end } : null;
 }
 
+const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
+const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+
 /** A sentence over the clause limit is cut at the last comma or space before it, again and again (6c step 3). */
 function cutLong(note: string, s: Span): Span[] {
   const max = limits.clauseMaxChars;
   const out: Span[] = [];
   let start = s.start;
+  let forced = false;
   while (s.end - start > max) {
     let cut = -1;
     for (let i = start + max - 1; i > start; i--) if (note[i] === ',' || note[i] === ' ') { cut = i; break; }
-    const at = cut > start ? cut + 1 : start + max;
+    let at = cut > start ? cut + 1 : start + max;
+    // Never between the two UTF-16 units of one character (an emoji): step back one unit (R-40).
+    if (cut <= start && isHigh(note.charCodeAt(at - 1)) && isLow(note.charCodeAt(at))) at--;
     const piece = trimSpan(note, start, at);
-    if (piece) out.push(piece);
+    if (piece) out.push(cut > start ? piece : { ...piece, manualReview: true });
+    forced ||= cut <= start;
     start = at;
   }
   const rest = trimSpan(note, start, s.end);
-  if (rest) out.push(rest);
+  if (rest) out.push(forced ? { ...rest, manualReview: true } : rest);
   return out;
 }
 

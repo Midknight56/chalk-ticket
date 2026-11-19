@@ -5,7 +5,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-data class Span(val text: String, val start: Int, val end: Int)
+/** [manualReview]: cut at the 280 character limit with no comma or space to cut at; the reader shows it for manual
+ *  review (R-40). */
+data class Span(val text: String, val start: Int, val end: Int, val manualReview: Boolean = false)
 
 /** Cutting the note into sentences, clauses and chunks (spec 6c, 16.A1 steps 1 and 2). */
 object Chunk {
@@ -56,6 +58,7 @@ object Chunk {
         val max = limits.getValue("clauseMaxChars").jsonPrimitive.content.toInt()
         val out = mutableListOf<Span>()
         var start = s.start
+        var forced = false
         while (s.end - start > max) {
             var cut = -1
             for (i in (start + max - 1) downTo (start + 1)) {
@@ -64,13 +67,16 @@ object Chunk {
                     break
                 }
             }
-            val at = if (cut > start) cut + 1 else start + max
+            var at = if (cut > start) cut + 1 else start + max
+            // Never between the two UTF-16 units of one character (an emoji): step back one unit (R-40).
+            if (cut <= start && note[at - 1].isHighSurrogate() && note[at].isLowSurrogate()) at--
             val piece = trimSpan(note, start, at)
-            if (piece != null) out.add(piece)
+            if (piece != null) out.add(if (cut > start) piece else piece.copy(manualReview = true))
+            if (cut <= start) forced = true
             start = at
         }
         val rest = trimSpan(note, start, s.end)
-        if (rest != null) out.add(rest)
+        if (rest != null) out.add(if (forced) rest.copy(manualReview = true) else rest)
         return out
     }
 
