@@ -91,8 +91,9 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
     if (!tk || !f) return;
-    // Spec C 3747: the tailor edited or confirmed the draft while the read waited. It is superseded and sends nothing.
-    if (queued !== undefined && (f.status !== 'draft' || handVersion(f) !== queued)) { supersede(tid, fid, false); return; }
+    // Spec C 3747: the tailor confirmed the draft while the read waited. It is superseded and sends nothing. A draft
+    // edited by hand still reads once; its answer is offered apart ("Review returned lines") and never lands on it.
+    if (queued !== undefined && f.status !== 'draft') { supersede(tid, fid, false); return; }
     if (f.status !== 'draft' || !f.noteText.trim() || running.has(fid)) return;
     const deviceReady = !cloud && gate.current().kind === 'available';
     if (!deviceReady && (!app.cloudAllowed.value || app.repo.shop()?.deviceOnly)) return;
@@ -169,6 +170,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const found = signal<PriceImport | null>(null);
   const digits = () => currencyDigits(app.repo.shop()?.currency ?? 'USD');
   const readPrices = async (text: string) => {
+    // T-37: with Device model only on, the price list (a cloud read) is not read, whatever asks for it.
+    if (app.repo.shop()?.deviceOnly || !app.cloudAllowed.value) return { rows: [], dropped: 0, failedBlocks: 0, waiting: false };
     app.usage.count('prices_import_start');
     // The price list is read in the cloud: with no signal it waits at once (no App Check token wait).
     if (!app.online.value) { app.usage.count('prices_import_fail'); return { rows: [], dropped: 0, failedBlocks: 0, waiting: true }; }

@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -295,7 +296,8 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
             .testTag("switch:$label")
             .fillMaxWidth()
             .heightIn(min = Tokens.touch)
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
+            // A toggle, so TalkBack hears on or off, not only a button.
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch) { onChange(it) }
             .padding(horizontal = Tokens.inner, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -262,6 +262,8 @@ class Core(env0: Env) {
         refreshAuth = env.refreshAuth,
         // Spec C 3747: a queued read whose draft the tailor changed by hand before the answer came is SUPERSEDED.
         sourceVersion = { job -> job.target?.let { t -> fittingAt(t)?.let(::handVersion) ?: "gone" } },
+        // T-33: a job that ran is deleted; its answer is in the fitting. A DONE job would keep the note on the device.
+        removeWhenDone = true,
     )
 
     private fun fittingAt(target: String): StoredFitting? =
@@ -810,8 +812,9 @@ class Core(env0: Env) {
         val (ticketId, fittingId) = target.split('/').let { it[0] to it[1] }
         val f = ws.value.fittings[ticketId]?.firstOrNull { it.id == fittingId } ?: return HandlerResult.Done(null)
         if (source != null) {
-            // Spec C 3747: edited or confirmed by hand while the read waited. It stops for good and sends nothing.
-            if (f.confirmed || handVersion(f) != source) { queue.supersede(jobId); return HandlerResult.Done(null) }
+            // Spec C 3747: confirmed while the read waited. It stops for good and sends nothing. A draft edited by hand
+            // still reads once: readParts keeps the answer apart (guard), and the queue marks the job SUPERSEDED.
+            if (f.confirmed) { queue.supersede(jobId); return HandlerResult.Done(null) }
         } else if (f.confirmed || f.lines.isNotEmpty()) return HandlerResult.Done(null)
         // The yes was taken back after queueing (Keep on this device, or the cloud turned off): nothing goes up.
         if (cloudState() != CloudState.ON) return HandlerResult.Fail("cloud off")

@@ -201,7 +201,8 @@ fun Core.removePrice(id: String): Boolean = saveRaw({ w -> w.copy(priceRows = w.
 data class FoundPrice(val row: PriceRowRec, val keep: Boolean, val twoPrices: Boolean, val check: Boolean)
 
 sealed interface ImportResult {
-    data class Rows(val rows: List<FoundPrice>, val dropped: Int, val side: Side) : ImportResult
+    /** [lines]: 16.A6, every nonempty line of the list in the review. */
+    data class Rows(val rows: List<FoundPrice>, val dropped: Int, val side: Side, val lines: List<com.midknightltd.chalkticket.logic.PriceImport.Line> = emptyList()) : ImportResult
     data object Queued : ImportResult
     data object NotSent : ImportResult
     data class Failed(val kind: FailureKind) : ImportResult
@@ -256,22 +257,19 @@ private suspend fun Core.readPriceList(text: String): ImportResult {
         is Mapped.Failed -> ImportResult.Failed(m.kind)
         is Mapped.Ok -> {
             val digits = Price.currencyDigits(shop?.currency ?: "USD")
-            var dropped = 0
             val t = now()
             val importId = newId()
-            val found = m.value.mapNotNull { p ->
-                val minor = Math.round(p.price * Math.pow(10.0, digits.toDouble()))
-                if (p.quote.isBlank() || !text.contains(p.quote.trim()) || minor <= 0) { dropped++; return@mapNotNull null }
-                PriceRowRec(id = newId(), label = p.label.take(60).ifBlank { p.quote.take(60) }, garment = p.garment, part = p.part, op = p.op,
-                    priceMinor = minor, currency = shop?.currency ?: "USD", quote = p.quote.take(280), importId = importId, origin = "cloud", createdAt = t, updatedAt = t)
+            // T-35: the web rule (shared/logic/priceList.ts checkPrices): a quote not in the text or a price not in its
+            // quote is dropped; the check pin is needsPricePick; two prices needs a different price for the same job.
+            val checked = com.midknightltd.chalkticket.logic.PriceCheck.check(m.value, text, digits)
+            val found = checked.rows.map { k ->
+                k to PriceRowRec(id = newId(), label = k.label, garment = k.line.garment, part = k.line.part, op = k.line.op,
+                    priceMinor = k.priceMinor, currency = shop?.currency ?: "USD", quote = k.quote, importId = importId, origin = "cloud", createdAt = t, updatedAt = t)
             }
-            val dupKeys = found.groupBy { Triple(it.garment, it.part, it.op) }.filter { it.value.size > 1 }.keys
-            val numbers = Regex("\\d+(?:[.,]\\d+)?")
-            ImportResult.Rows(found.map { r2 ->
-                val inQuote = numbers.findAll(r2.quote.orEmpty()).map { it.value.replace(',', '.').toDoubleOrNull() }.toList()
-                val check = inQuote.none { it != null && Math.round(it * Math.pow(10.0, digits.toDouble())) == r2.priceMinor }
-                FoundPrice(r2, keep = true, twoPrices = Triple(r2.garment, r2.part, r2.op) in dupKeys, check = check)
-            }, dropped, m.side)
+            ImportResult.Rows(found.map { (k, r2) ->
+                // 16.A6: a quote whose price needs a pick starts with Keep off.
+                FoundPrice(r2, keep = !k.check, twoPrices = k.twoPrices, check = k.check)
+            }, checked.dropped, m.side, com.midknightltd.chalkticket.logic.PriceImport.lines(text, found.map { (_, r2) -> r2.id to r2.quote.orEmpty() }))
         }
     }
 }
