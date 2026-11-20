@@ -511,7 +511,8 @@ fun SettingsScreen(core: Core, nav: Nav) {
                     Text(rowText(picked), style = Type.body)
                     picked.workspace.shop?.shopName?.takeIf { it.isNotBlank() }?.let { Text(it, style = Type.small) }
                     picked.workspace.tickets.values.sortedBy { it.number }.forEach { tk ->
-                        Text("${tk.number} ${tk.label.ifBlank { S("garment.${tk.garment}") }}", style = Type.body)
+                        val name = tk.label.ifBlank { S("garment.${tk.garment}") }
+                        Text("${tk.number} $name", style = Type.body)
                     }
                     Text(S("s15.olderUseNote"), style = Type.small)
                     TapeButton(S("s15.olderUse"), {
