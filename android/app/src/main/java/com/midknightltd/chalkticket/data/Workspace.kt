@@ -54,6 +54,8 @@ interface DeviceStore {
     /** A file kept by [archive], or null when there is none. A store that keeps no files reads none. */
     fun readArchive(name: String): String? = null
     fun removeArchive(name: String): Unit = error("not removed: this store keeps no files")
+    /** The names of the files kept by [archive] (Older shops reads the workspace ones). A store that keeps none lists none. */
+    fun archiveNames(): List<String> = emptyList()
 }
 
 class FileStore(private val dir: File) : DeviceStore {
@@ -67,6 +69,7 @@ class FileStore(private val dir: File) : DeviceStore {
     override fun archive(name: String, text: String) = write(File(dir, "archive/$name"), text)
     override fun readArchive(name: String): String? = File(dir, "archive/$name").takeIf { it.exists() }?.readText(Charsets.UTF_8)
     override fun removeArchive(name: String) { File(dir, "archive/$name").delete() }
+    override fun archiveNames(): List<String> = File(dir, "archive").listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") }?.map { it.name }.orEmpty()
 
     override fun clear() {
         workspaceFile.delete()
@@ -107,6 +110,8 @@ class ReadOnlyStore(private val real: DeviceStore) : DeviceStore {
     override fun loadCustomers(): CustomerBook = real.loadCustomers()
     override fun saveCustomers(c: CustomerBook) = if (open) real.saveCustomers(c) else error("not saved: the saved work could not be read")
     override fun archive(name: String, text: String) = if (open) real.archive(name, text) else error("not saved: the saved work could not be read")
+    override fun readArchive(name: String): String? = real.readArchive(name)
+    override fun archiveNames(): List<String> = real.archiveNames()
     override fun clear() = if (open) real.clear() else error("not cleared: the saved work could not be read")
 }
 
@@ -136,6 +141,7 @@ class MemoryStore(var workspace: Workspace = Workspace(), var customers: Custome
     }
     override fun readArchive(name: String): String? = archives[name]
     override fun removeArchive(name: String) { check(!failWrites) { "write failed" }; archives.remove(name) }
+    override fun archiveNames(): List<String> = archives.keys.toList()
 }
 
 /** What one signed in user's records are kept as while another user is signed in (R-23, Core.adoptOwner). */

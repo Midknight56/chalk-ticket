@@ -29,6 +29,10 @@ export interface LinkDeps {
   signInWith(credential: unknown): Promise<string | null>;
   /** Keeps this device's tickets as a file before they leave the screen. */
   archive(json: string): Promise<void>;
+  /** The kept files (Older shops): each one's key and text. A store that keeps none lists none. */
+  archives?(): Array<{ key: string; json: string }>;
+  /** Removes one kept file, once its shop is back in use. */
+  removeArchive?(key: string): void;
   stopSync(): void;
   startSync(uid: string): void;
   count(name: 'link_start' | 'link_end' | 'link_fail'): void;
@@ -94,6 +98,15 @@ async function addTree(repo: Repo, tree: ShopTree) {
   for (const p of tree.priceRows) if (!haveP.has(p.id)) await keep(`price/${p.id}`, p, () => repo.savePriceRow(p));
 }
 
+/** One kept shop in Older shops: when it was kept (from its key, ms), its tickets and the rest. */
+export interface OlderShop { key: string; savedAt: string | null; tree: ShopTree }
+
+/** The time in a kept file's key ("chalk-ticket.archive.<ms>"), as ISO text, or null. */
+function keptAt(key: string): string | null {
+  const ms = Number(key.slice(key.lastIndexOf('.') + 1));
+  return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null;
+}
+
 export function createLinkFlow(d: LinkDeps) {
   const view = signal<LinkView>({ kind: 'idle' });
   let credential: unknown = null;
@@ -125,8 +138,45 @@ export function createLinkFlow(d: LinkDeps) {
     d.count('link_end');
   }
 
+  /** Older shops, newest first. A file that does not read as a shop is left out (and left in place). */
+  function olderShops(): OlderShop[] {
+    const out: OlderShop[] = [];
+    for (const a of d.archives?.() ?? []) {
+      try {
+        const tree = JSON.parse(a.json) as ShopTree;
+        if (Array.isArray(tree?.tickets)) out.push({ key: a.key, savedAt: keptAt(a.key), tree });
+      } catch { /* not a shop file */ }
+    }
+    return out.sort((x, y) => (y.savedAt ?? '').localeCompare(x.savedAt ?? ''));
+  }
+
+  /**
+   * "Use this shop here": the shop in use is kept first (if that fails, nothing changes), then the kept one replaces
+   * it, with sync stopped so nothing of the shop in use is removed from the account. Sync starts again for the same
+   * account, which then gets the shop put back. The kept file goes once its shop is in use. False when it did not open.
+   */
+  async function useOlder(key: string): Promise<boolean> {
+    const o = olderShops().find((x) => x.key === key);
+    if (!o) return false;
+    try { await d.archive(JSON.stringify(localTree(d.repo))); } catch { return false; }
+    // The account's shop record keeps its shopId and createdAt (firestore.rules refuses a change to either); the
+    // kept shop's settings (name, unit, currency, tax and the rest) come back into it.
+    const cur = d.repo.shop();
+    const shop = o.tree.shop && cur ? { ...o.tree.shop, shopId: cur.shopId, createdAt: cur.createdAt, updatedAt: new Date().toISOString() } : o.tree.shop;
+    d.stopSync();
+    for (const t of d.repo.tickets()) await d.repo.deleteTicket(t.id);
+    for (const p of d.repo.priceRows()) await d.repo.deletePriceRow(p.id);
+    await addTree(d.repo, { ...o.tree, shop });
+    d.removeArchive?.(key);
+    const uid = d.repo.owner();
+    if (uid) d.startSync(uid);
+    return true;
+  }
+
   return {
     view,
+    olderShops,
+    useOlder,
     async link() {
       d.count('link_start');
       view.value = { kind: 'busy' };

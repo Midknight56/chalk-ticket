@@ -26,7 +26,7 @@ describe('S15 Link Google', () => {
     expect(screen.getByText(t('s21.hasShop'))).toBeTruthy();
     expect(screen.getByRole('button', { name: t('s21.openIt') })).toBeTruthy();
     // 20 Nov: each choice says what it does to this device's tickets.
-    expect(screen.getByText("This device's tickets stay on this device, not deleted. Then that shop opens.")).toBeTruthy();
+    expect(screen.getByText("This device's tickets are saved in Older shops. Then that shop opens.")).toBeTruthy();
     expect(screen.getByText("This device's tickets go into that shop. You see the count first.")).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: t('s21.move') })); });
     expect(screen.getByText(t('s21.movePreview', { n: 2 }))).toBeTruthy();

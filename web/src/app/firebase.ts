@@ -12,6 +12,9 @@ import { oneAtATime, signedInFirst } from '../ai/signedInFirst';
 import { addMissing, createLinkFlow, fromCloud, type ShopTree } from '../data/accountShop';
 import { eraseAccount, usageFields } from '../data/cloudDocs';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from '../data/types';
+
+/** Where a kept shop goes: one localStorage key each (S15 Older shops). */
+const ARCHIVE = 'chalk-ticket.archive.';
 import { countedDelete, wipeThisDevice, type App } from './app';
 
 export interface WebEnv {
@@ -139,7 +142,14 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
         void deleteApp(side).catch(() => undefined);
       }
     },
-    async archive(json) { localStorage.setItem(`chalk-ticket.archive.${Date.now()}`, json); },
+    // One key per kept shop (Older shops). Two keeps in the same millisecond get the next free number.
+    async archive(json) {
+      let ms = Date.now();
+      while (localStorage.getItem(`chalk-ticket.archive.${ms}`) !== null) ms++;
+      localStorage.setItem(`chalk-ticket.archive.${ms}`, json);
+    },
+    archives: () => Object.keys(localStorage).filter((k) => k.startsWith(ARCHIVE)).map((key) => ({ key, json: localStorage.getItem(key) ?? '' })),
+    removeArchive: (key) => localStorage.removeItem(key),
     stopSync() { sync?.stop(); sync = null; },
     // The records were chosen for this account (Open it, Move tickets): they are its own now (R-23).
     startSync: (uid) => { void app.repo.setOwner(uid).catch(() => undefined); startSyncFor(uid); },

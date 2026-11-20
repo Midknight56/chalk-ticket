@@ -95,7 +95,7 @@ class LinkGoogleScreenTest {
         rule.onNodeWithText(S("s21.hasShop")).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("btn:" + S("s21.openIt")).performScrollTo().assertIsDisplayed()
         // 20 Nov: each choice says what it does to this device's tickets.
-        rule.onNodeWithText("This device's tickets stay on this device, not deleted. Then that shop opens.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("This device's tickets are saved in Older shops. Then that shop opens.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("This device's tickets go into that shop. You see the count first.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("btn:" + S("s21.move")).performScrollTo().performClick()
         rule.waitForIdle()

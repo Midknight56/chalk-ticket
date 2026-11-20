@@ -1,5 +1,7 @@
 package com.midknightltd.chalkticket.ui
 
+import com.midknightltd.chalkticket.data.useOlderShop
+import com.midknightltd.chalkticket.data.olderShops
 import androidx.compose.ui.platform.LocalUriHandler
 import android.content.Intent
 import android.net.Uri
@@ -392,6 +394,10 @@ fun SettingsScreen(core: Core, nav: Nav) {
     var deleteText by remember { mutableStateOf("") }
     var backupText by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    // Older shops: open or not, and the kept shop picked (read only until "Use this shop here").
+    var olderOpen by remember { mutableStateOf(false) }
+    var olderPicked by remember { mutableStateOf<String?>(null) }
+    var olderTick by remember { mutableStateOf(0) }
     // Delete my data: "working" while it runs, "failed" when it stopped part way (shown under its row, as web does).
     var deleteState by remember { mutableStateOf("idle") }
     fun runDelete() {
@@ -464,6 +470,8 @@ fun SettingsScreen(core: Core, nav: Nav) {
                         scope.launch { flow.link(token) }
                     }, Modifier.fillMaxWidth(), enabled = online && !busy, tag = "link")
                     PaperButton(S("s15.useExisting"), { scope.launch { flow.useExisting(token) } }, Modifier.fillMaxWidth(), enabled = online && !busy)
+                    // Said once: the open question says the same under Open it.
+                    if (lv !is LinkView.InUse && lv !is LinkView.MovePreview) Text(S("s15.useExistingNote"), style = Type.small)
                 } else if (s.linkedEmail == null) Text(S("s15.link") + " · " + S("common.needsSignal").takeIf { !online }.orEmpty(), style = Type.small)
                 LaunchedEffect(lv) { if (lv is LinkView.Done) message = S("common.done") }
                 when (val v = lv) {
@@ -492,6 +500,30 @@ fun SettingsScreen(core: Core, nav: Nav) {
         HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
         SectionTitle(S("s15.data"))
         NavRow(S("s15.customers"), { nav.go(Route.Customers) })
+        NavRow(S("s15.olderShops"), { olderOpen = !olderOpen; olderPicked = null })
+        if (olderOpen) {
+            val rows = remember(olderTick, w) { core.olderShops() }
+            fun rowText(o: com.midknightltd.chalkticket.data.OlderShop) =
+                S("s15.olderRow", "date" to (o.savedAt?.let { timeText(it) } ?: ""), "n" to o.workspace.tickets.size)
+            PaperCard(tag = "older") {
+                val picked = rows.firstOrNull { it.name == olderPicked }
+                if (picked != null) {
+                    Text(rowText(picked), style = Type.body)
+                    picked.workspace.shop?.shopName?.takeIf { it.isNotBlank() }?.let { Text(it, style = Type.small) }
+                    picked.workspace.tickets.values.sortedBy { it.number }.forEach { tk ->
+                        Text("${tk.number} ${tk.label.ifBlank { S("garment.${tk.garment}") }}", style = Type.body)
+                    }
+                    Text(S("s15.olderUseNote"), style = Type.small)
+                    TapeButton(S("s15.olderUse"), {
+                        message = if (core.useOlderShop(picked.name)) S("common.done") else S("s15.olderUseFailed")
+                        olderPicked = null; olderOpen = false; olderTick++
+                    }, Modifier.fillMaxWidth())
+                    PaperButton(S("common.cancel"), { olderPicked = null }, Modifier.fillMaxWidth())
+                } else if (rows.isEmpty()) {
+                    Text(S("s15.olderNone"), style = Type.small)
+                } else rows.forEach { o -> PaperButton(rowText(o), { olderPicked = o.name }, Modifier.fillMaxWidth()) }
+            }
+        }
         SwitchRow(S("s15.backupCustomers"), includeCustomers, { includeCustomers = it })
         // 16.A7: a file with customers says so, and is saved only after a yes.
         if (includeCustomers) Text(S("s15.backupCustomersWarn"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("backup-customers-warn"))

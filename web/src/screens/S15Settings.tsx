@@ -6,6 +6,8 @@ import { Ask, Sheet, Switch, TopBar } from '../ui/parts';
 import { CURRENCIES } from '../ui/currency';
 import { makeBackup, mergeBackup, readBackup, summary, type Backup } from '../data/backup';
 import type { Shop } from '../data/types';
+import type { OlderShop } from '../data/accountShop';
+import { timeText } from '../ui/format';
 
 export function S15Settings() {
   const a = useApp();
@@ -18,6 +20,9 @@ export function S15Settings() {
   // 16.A5: a currency change starts a new price list; old rows and versions keep their own currency.
   const [newCurrency, setNewCurrency] = useState<string | null>(null);
   const [incoming, setIncoming] = useState<{ b: Backup; n: number; newer: number } | null>(null);
+  // Older shops: the sheet is open (picked null: the list; picked: that shop, read only).
+  const [older, setOlder] = useState<{ picked: OlderShop | null } | null>(null);
+  const olderRow = (o: OlderShop) => t('s15.olderRow', { date: o.savedAt ? timeText(o.savedAt) : '', n: o.tree.tickets.length });
   const [ask, setAsk] = useState<'clear' | 'delete1' | 'delete2' | 'signOut' | 'backupCustomers' | null>(null);
   const email = a.account.value?.email ?? null;
   // Work written here and not yet acknowledged by the account (the sync chip's waiting count).
@@ -110,6 +115,8 @@ export function S15Settings() {
               <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.useExisting()}>{t('s15.useExisting')}</button>
             </div>
           )}
+          {/* Said once: the open question says the same under Open it. */}
+          {!email && lv?.kind !== 'inUse' && lv?.kind !== 'movePreview' && <p class="help">{t('s15.useExistingNote')}</p>}
           {lv?.kind === 'failed' && <p class="err" role="alert">{t('s15.linkFailed')}</p>}
           {lv?.kind === 'blocked' && <p class="err" role="alert" data-link="blocked">{t('s15.linkBlocked')}</p>}
           {lv?.kind === 'cancelled' && <p class="help" role="status" data-link="cancelled">{t('s15.linkCancelled')}</p>}
@@ -138,6 +145,7 @@ export function S15Settings() {
         <section class="card">
           <h2>{t('s15.data')}</h2>
           <button type="button" class="btn" onClick={() => a.go('/customers')}>{t('s15.customers')}</button>
+          <button type="button" class="btn" onClick={() => setOlder({ picked: null })}>{t('s15.olderShops')}</button>
           <Switch label={t('s15.backupCustomers')} checked={withCustomers} onChange={setWithCustomers} />
           {/* 16.A7: a file with customers says so, and is saved only after a yes. */}
           {withCustomers && <p class="err" data-testid="backup-customers-warn">{t('s15.backupCustomersWarn')}</p>}
@@ -160,6 +168,29 @@ export function S15Settings() {
         </section>
         <button type="button" class="btn" onClick={() => a.go('/about')}>{t('s15.about')}</button>
       </div>
+      {older && (
+        <Sheet title={t('s15.olderShops')} onClose={() => setOlder(null)}>
+          {older.picked ? (
+            <div data-older-shop>
+              <p>{olderRow(older.picked)}</p>
+              {older.picked.tree.shop?.shopName && <p class="soft">{older.picked.tree.shop.shopName}</p>}
+              <ul class="plain">
+                {older.picked.tree.tickets.map((tk) => <li key={tk.id}>{`${tk.number} ${tk.label || t(`garment.${tk.garment}`)}`}</li>)}
+              </ul>
+              <p class="help">{t('s15.olderUseNote')}</p>
+              <button type="button" class="btn main" onClick={async () => {
+                const ok = (await flow?.useOlder(older.picked!.key)) ?? false;
+                setOlder(null);
+                setNote(ok ? t('common.done') : t('s15.olderUseFailed'));
+              }}>{t('s15.olderUse')}</button>
+              <button type="button" class="btn" onClick={() => setOlder({ picked: null })}>{t('common.cancel')}</button>
+            </div>
+          ) : (
+            (flow?.olderShops() ?? []).length === 0 ? <p class="help">{t('s15.olderNone')}</p> :
+              (flow?.olderShops() ?? []).map((o) => <button type="button" class="btn" key={o.key} onClick={() => setOlder({ picked: o })}>{olderRow(o)}</button>)
+          )}
+        </Sheet>
+      )}
       {incoming && (
         <Sheet title={t('s15.openBackup')} onClose={() => setIncoming(null)}>
           <p>{t('s15.backupSummary', { n: incoming.n, newer: incoming.newer })}</p>

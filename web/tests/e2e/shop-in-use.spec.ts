@@ -85,6 +85,35 @@ test.describe('the Google account already has a shop', () => {
     expect(archive[0]).toContain('shirt');
   });
 
+  // 20 Nov: the kept guest tickets had no screen. Settings, Older shops lists them, shows them read only, and can put
+  // them back; the account keeps its own tickets in Firestore (sync starts fresh, so nothing is removed there).
+  test('Older shops: the kept guest shop shows at 320 px and can be put back, and the account keeps its tickets', async ({ browser, page }) => {
+    const b = await makeAccountB(browser);
+    await guestPicksB(page, b.email, ['Shirt']);
+    await page.getByRole('button', { name: 'Open it', exact: true }).click();
+    await expect.poll(() => uidOf(page), { timeout: 15_000 }).toBe(b.uid);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto('/#/settings');
+    await page.getByRole('button', { name: 'Older shops', exact: true }).click();
+    await page.getByRole('button', { name: /, 1 ticket$/ }).click();
+    const kept = page.locator('[data-older-shop]');
+    await expect(kept.getByText(/Shirt/)).toBeVisible();
+    await expect(kept.getByText('The shop in use now is saved in Older shops first. Then this one opens, and its tickets go to the account you use now.')).toBeVisible();
+    const fit = await kept.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, right: el.getBoundingClientRect().right }));
+    expect(fit.sw, 'nothing in it runs wider than it').toBeLessThanOrEqual(fit.cw);
+    expect(fit.right, 'it stays inside the 320 px screen').toBeLessThanOrEqual(320);
+    await kept.screenshot({ path: test.info().outputPath('older-shop-320.png') });
+    if (process.env.CAPTURE_DIR) await kept.screenshot({ path: `${process.env.CAPTURE_DIR}/older-shop-320.png` });
+    await kept.getByRole('button', { name: 'Use this shop here' }).click();
+    await page.goto('/#/queue');
+    await expect(page.getByText('Shirt').first()).toBeVisible();
+    await expect(page.getByText('Trousers')).toHaveCount(0);
+    await expect.poll(() => tickets(b.uid), { timeout: 20_000 }).toBe(2); // Shirt went up; Trousers stays in the account
+    const archive = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('chalk-ticket.archive.')).map((k) => localStorage.getItem(k) ?? ''));
+    expect(archive).toHaveLength(1); // the account shop that was in use, kept first
+    expect(archive[0]).toContain('trousers');
+  });
+
   test('Move tickets: the count first, then the guest tickets join the account shop in Firestore', async ({ browser, page }) => {
     const b = await makeAccountB(browser);
     await guestPicksB(page, b.email, ['Shirt', 'Dress']);
