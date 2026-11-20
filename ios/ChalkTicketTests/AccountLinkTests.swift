@@ -65,11 +65,12 @@ struct AccountLinkTests {
     #expect(counts(app) == ["link_start": 1, "link_end": 1])
   }
 
-  @Test func aCancelledPickerGoesBackToIdleAndCountsAFail() async {
+  @Test func aCancelledPickerSaysTheSignInDidNotFinishAndCountsAFail() async {
     let app = rig()
     linker.google = .cancelled
     await app.link.link()
-    #expect(app.link.view == .idle && counts(app) == ["link_start": 1, "link_fail": 1])
+    #expect(app.link.view == .cancelled && counts(app) == ["link_start": 1, "link_fail": 1])
+    #expect(T("s15.linkCancelled") != "s15.linkCancelled")
   }
 
   @Test func aFailedLinkSaysSo() async {
@@ -141,7 +142,7 @@ struct AccountLinkTests {
     await app.link.linkApple(.token(token))
     #expect(app.link.view == .inUse)
     await app.link.linkApple(.cancelled)
-    #expect(app.link.view == .idle && linker.appleTokens.count == 2)
+    #expect(app.link.view == .cancelled && linker.appleTokens.count == 2)
   }
 
   @Test func theNonceIsSentAsItsSha256() {
