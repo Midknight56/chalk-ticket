@@ -359,6 +359,7 @@
   "s15.stay": "Stay",
   "s15.keepAndSignOut": "Keep work on this device and sign out",
   "s15.syncNotReady": "Account sync is not ready.",
+  "s15.linkBlocked": "Your browser closed the Google window. Allow popups for this site, then try again.",
   "s15.linkCancelled": "Google sign in did not finish. Try again.",
   "s15.linkFailed": "Linking did not work. Try again.",
   "s21.openFailed": "That shop did not open. The tickets on this device are still here.",

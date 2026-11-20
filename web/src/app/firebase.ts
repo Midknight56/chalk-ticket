@@ -123,7 +123,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
       const r = await kit.linkGoogle();
       if (r.linked) { app.account.value = accountOf(kit.currentUser()); return { kind: 'linked' }; }
       if (r.reason === 'in_use' && r.credential) return { kind: 'inUse', credential: r.credential };
-      return r.reason === 'cancelled' ? { kind: 'cancelled' } : { kind: 'failed' };
+      return r.reason === 'cancelled' || r.reason === 'blocked' ? { kind: r.reason } : { kind: 'failed' };
     },
     signInWith: async (credential) => (await signInWithCredential(kit.auth, credential as AuthCredential)).user.uid,
     // A second app instance reads the other shop, so this sign in stays until the person's choice can go through.
