@@ -67,6 +67,14 @@ enum LinkView: Equatable {
   case movePreview(Int)
   /// "That shop did not open. The tickets on this device are still here."
   case openFailed
+
+  /// The open question or the move count is on screen.
+  var isQuestion: Bool {
+    switch self {
+    case .inUse, .movePreview: true
+    default: false
+    }
+  }
 }
 
 /// Firebase checks the raw nonce against the SHA-256 the Apple request carried.
@@ -166,10 +174,15 @@ final class LinkFlow {
 extension AppModel {
   static let shopKinds = ["shop", "ticket", "fitting", "version", "price-row"]
 
-  /// Keeps this device's workspace as a file beside it (Android archiveWorkspace). False when it could not be written.
-  func archiveWorkspace() -> Bool {
-    let url = workspace.url.deletingLastPathComponent().appending(path: "workspace-\(Int(Date().timeIntervalSince1970 * 1000)).json")
+  /// Keeps this device's workspace as a file beside it (Android archiveWorkspace), listed in Older shops. Two keeps in
+  /// the same millisecond take the next free number, so neither is written over. False when it could not be written.
+  func archiveWorkspace(at ms: Int = Int(Date().timeIntervalSince1970 * 1000)) -> Bool {
+    let folder = workspace.url.deletingLastPathComponent()
+    var n = ms
+    while FileManager.default.fileExists(atPath: folder.appending(path: "workspace-\(n).json").path) { n += 1 }
+    let url = folder.appending(path: "workspace-\(n).json")
     do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       try Data(JSONValue.object(workspace.records).serialized().utf8).write(to: url, options: [.atomic, .completeFileProtection])
       return true
     } catch {
