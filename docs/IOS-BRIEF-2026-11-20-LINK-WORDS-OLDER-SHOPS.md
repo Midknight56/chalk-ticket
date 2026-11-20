@@ -10,7 +10,7 @@ phone's own list. In Chalk, the phone's tickets were then kept in a file that no
 
 Write a failing test first for each change (red first), then the change.
 
-## 1. Highwater: hw-clash-words (93262e6)
+## 1. Highwater: `hw-clash-words` (93262e6)
 
 The card shown when the Google account already has a list. Each button says what it does to this device's list.
 Both sides show an item count and a last saved date (spec line 887 asks for both).
@@ -40,15 +40,15 @@ iOS changes:
   - "Use account list" full width, then `more.use_account_note` in small text.
   - "Keep this list" (the main button) full width, then `more.keep_this_note` in small text.
   - The two buttons are stacked, not side by side.
-- Tests (`ios/HighwaterListTests/LinkGoogleTests.swift:21` holds the fake `peekItems`): the card shows both rows with
+- Tests (`ios/HighwaterListTests/LinkGoogleTests.swift:21` holds the test version of `peekItems`): the card shows both rows with
   dates and both notes. It fits a 320 pt wide screen.
 - Android reference: `android/app/src/main/java/com/midknightltd/highwaterlist/ui/ScreensMore.kt` (Clash block and
   `sideText`), test `MoreTest.theChoiceSaysWhatEachButtonDoesWithCountsAndDates`.
 
-## 2. Chalk: chalk-clash-words (82f27b5), changed again by chalk-older-shops
+## 2. Chalk: `chalk-clash-words` (82f27b5), changed again by `chalk-older-shops`
 
 The question "This account has a shop. Open it, or move this device's tickets into it?" gets one note under each
-button. Final text after chalk-older-shops (shared/rules/strings.en.json):
+button. Final text after `chalk-older-shops` (shared/rules/strings.en.json):
 
 | Key | Text |
 | --- | --- |
@@ -59,7 +59,7 @@ iOS changes:
 - `ios/ChalkTicket/Screens/MoreScreens.swift:263` to `:265`: buttons stay full width, each followed by its note in
   small text.
 
-## 3. Chalk: chalk-older-shops (fc15f37)
+## 3. Chalk: `chalk-older-shops` (fc15f37)
 
 "Open it" and "Use an existing shop" keep this device's workspace in a file. Before this change, no screen could
 open that file. Now Settings has "Older shops". Spec line 3497: "Open it keeps the guest workspace locally,
@@ -92,7 +92,7 @@ Behaviour (the same on web and Android; iOS must match):
      `updatedAt` = now. Reason: `firebase/firestore.rules:113` (`kept(['shopId','createdAt'])`) refuses a change to
      either. Web first sent the kept shop's own ids: the shop write was refused, and no ticket went up (found by the
      emulator test).
-   - Mark every record of the put-back shop unsynced (iOS kinds: shop, ticket, fitting, version, price-row), so it
+   - Mark every record of the returned shop unsynced (iOS kinds: shop, ticket, fitting, version, `price-row`), so it
      goes up to the account in use. Sync never removes a cloud record, so the account keeps its own tickets in the
      cloud. I read `AppModel+Sync.swift`: iOS sync is key based like Android, with no removes.
    - Then remove the file of the shop now in use. Then show "Done".
@@ -103,7 +103,7 @@ Behaviour (the same on web and Android; iOS must match):
 iOS specifics:
 - `ios/ChalkTicket/Data/AccountLink.swift:170` writes `workspace-<ms>.json` BESIDE the workspace file (not in an
   `archive/` folder), as `JSONValue.object(workspace.records)`. Older shops lists `workspace-*.json` in that folder.
-  It must skip `owner-<uid>.json` (the R-23 park, `AppModel+Owner.swift:14`).
+  It must skip `owner-<uid>.json` (the `R-23` park, `AppModel+Owner.swift:14`).
 - Two keeps in the same millisecond must not overwrite each other: take the next free number (web does this).
 - The Settings screen is `ios/ChalkTicket/Screens/MoreScreens.swift` (`s15.customers` at `:105`,
   `s15.useExisting` at `:244`).
@@ -114,7 +114,7 @@ iOS specifics:
   - "Use this shop here" brings the guest tickets back.
   - The shop that was in use is now the only kept file.
   - The shop keeps the account's `shopId`.
-  - The put-back records are unsynced.
+  - The returned records are unsynced.
   - The view fits 320 pt.
 - Android reference: `android/app/src/main/java/com/midknightltd/chalkticket/data/OlderShops.kt`, the Older shops
   block in `ui/ScreensMore.kt`, test `ui/OlderShopsTest.kt`. Web: `web/src/data/accountShop.ts` (`olderShops`,
@@ -125,6 +125,6 @@ iOS specifics:
 
 | Branch | Results |
 | --- | --- |
-| hw-clash-words | web unit 377/377, shared 263/263, Android 470/470, e2e 112 passed + 1 failed (`journeys.spec.ts:188`, fails the same on main 20bfcaf) |
-| chalk-clash-words | web unit 792, shared 437/437, Android 588/588 |
-| chalk-older-shops | web unit 794, rules 41/41 (emulator), shared 437/437, Android 592/592, emulator e2e shop-in-use 3/3 |
+| `hw-clash-words` | web unit 377/377, shared 263/263, Android 470/470, e2e 112 passed + 1 failed (`journeys.spec.ts:188`, fails the same on main 20bfcaf) |
+| `chalk-clash-words` | web unit 792, shared 437/437, Android 588/588 |
+| `chalk-older-shops` | web unit 794, rules 41/41 (emulator), shared 437/437, Android 592/592, emulator e2e `shop-in-use` 3/3 |
