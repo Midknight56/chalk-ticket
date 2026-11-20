@@ -438,6 +438,8 @@
   "s21.hasShop": "This account has a shop. Open it, or move this device's tickets into it?",
   "s21.openIt": "Open it",
   "s21.move": "Move tickets",
+  "s21.openItNote": "This device's tickets stay on this device, not deleted. Then that shop opens.",
+  "s21.moveNote": "This device's tickets go into that shop. You see the count first.",
   "s21.movePreview": "{n} {n|ticket|tickets} will move.",
   "err.storage": "This device cannot save more data. Export a backup or free space.",
   "err.notSaved": "This change was not saved on this device. Try again.",

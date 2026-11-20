@@ -118,10 +118,11 @@ export function S15Settings() {
           {lv?.kind === 'inUse' && (
             <div class="card" role="group" aria-label={t('s21.title')}>
               <p>{t('s21.hasShop')}</p>
-              <div class="row">
-                <button type="button" class="btn main" onClick={() => void flow?.openIt()}>{t('s21.openIt')}</button>
-                <button type="button" class="btn" onClick={() => flow?.move()}>{t('s21.move')}</button>
-              </div>
+              {/* Each choice says what it does to this device's tickets (20 Nov). */}
+              <button type="button" class="btn main" onClick={() => void flow?.openIt()}>{t('s21.openIt')}</button>
+              <p class="help">{t('s21.openItNote')}</p>
+              <button type="button" class="btn" onClick={() => flow?.move()}>{t('s21.move')}</button>
+              <p class="help">{t('s21.moveNote')}</p>
             </div>
           )}
           {lv?.kind === 'movePreview' && (

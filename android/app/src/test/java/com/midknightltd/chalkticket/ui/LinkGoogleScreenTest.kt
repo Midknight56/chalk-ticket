@@ -81,10 +81,22 @@ class LinkGoogleScreenTest {
         return w
     }
 
+    /** The question with its two notes fits the smallest screen, 320 dp wide (20 Nov). */
+    @Test fun theShopQuestionWithItsNotesFits320() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w320dp-h640dp-xxhdpi")
+        settingsAfterLink(LinkResult.InUse(com.google.firebase.auth.GoogleAuthProvider.getCredential("google-id-token", null)))
+        rule.onNodeWithText(S("s21.moveNote")).performScrollTo().assertIsDisplayed()
+        CaptureKit.save(rule, "s21-in-use-320")
+        assertEquals(emptyList<String>(), CaptureKit.layoutProblems(rule, 320, rule.density.density), "the question fits 320 dp")
+    }
+
     @Test fun anAccountThatHasAShopShowsTheQuestionWithOpenItAndMoveTicketsAndMoveShowsTheCount() {
         settingsAfterLink(LinkResult.InUse(com.google.firebase.auth.GoogleAuthProvider.getCredential("google-id-token", null)))
         rule.onNodeWithText(S("s21.hasShop")).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("btn:" + S("s21.openIt")).performScrollTo().assertIsDisplayed()
+        // 20 Nov: each choice says what it does to this device's tickets.
+        rule.onNodeWithText("This device's tickets stay on this device, not deleted. Then that shop opens.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("This device's tickets go into that shop. You see the count first.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("btn:" + S("s21.move")).performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithText(S("s21.movePreview", "n" to 2)).performScrollTo().assertIsDisplayed()

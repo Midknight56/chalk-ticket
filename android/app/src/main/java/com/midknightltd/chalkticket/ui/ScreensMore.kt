@@ -472,8 +472,11 @@ fun SettingsScreen(core: Core, nav: Nav) {
                     is LinkView.OpenFailed -> Text(S("s21.openFailed"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("link:openFailed"))
                     is LinkView.InUse -> PaperCard(tag = "link:inUse") {
                         Text(S("s21.hasShop"), style = Type.body)
+                        // Each choice says what it does to this device's tickets (20 Nov).
                         TapeButton(S("s21.openIt"), { scope.launch { flow.openIt() } }, Modifier.fillMaxWidth(), enabled = online)
+                        Text(S("s21.openItNote"), style = Type.small)
                         PaperButton(S("s21.move"), { flow.move() }, Modifier.fillMaxWidth())
+                        Text(S("s21.moveNote"), style = Type.small)
                     }
                     is LinkView.MovePreview -> PaperCard(tag = "link:move") {
                         Text(S("s21.movePreview", "n" to v.n), style = Type.body)
