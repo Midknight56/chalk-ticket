@@ -1,5 +1,5 @@
 // Link Google when that Google account already has a shop (spec S15, line 3497): "This account has a shop. Open it,
-// or move this device's tickets into it?" Every other failure shows a line. A cancelled picker changes nothing.
+// or move this device's tickets into it?" Every other failure shows a line. A cancelled picker changes nothing and says so.
 import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '@kit/index';
 import { createRepo } from '../../src/data/repo';
@@ -52,7 +52,8 @@ function rig(answer: LinkAnswer, tree: ShopTree | null, o: { signInFails?: boole
 }
 
 describe('Link Google: the answers the person sees', () => {
-  it('linked: done; cancelled: nothing changes and no message', async () => {
+  // 20 Nov: a cancel showed nothing, so a Google window that closed on its own looked like a dead button. It says so now.
+  it('linked: done; cancelled: nothing changes and the line says the sign in did not finish', async () => {
     const g = await guest();
     const ok = createLinkFlow(rig({ kind: 'linked' }, null).deps(g.repo));
     await ok.link();
@@ -60,7 +61,7 @@ describe('Link Google: the answers the person sees', () => {
     const r = rig({ kind: 'cancelled' }, null);
     const no = createLinkFlow(r.deps(g.repo));
     await no.link();
-    expect(no.view.value).toEqual({ kind: 'idle' });
+    expect(no.view.value).toEqual({ kind: 'cancelled' });
     expect(g.repo.tickets()).toHaveLength(2);
   });
 

@@ -10,7 +10,7 @@ import type { Repo } from './repo';
 import type { FittingRec, PriceRow, Shop, Ticket, VersionRec } from './types';
 
 export type LinkAnswer = { kind: 'linked' } | { kind: 'cancelled' } | { kind: 'failed' } | { kind: 'inUse'; credential: unknown };
-export type LinkView = { kind: 'idle' } | { kind: 'busy' } | { kind: 'done' } | { kind: 'failed' } | { kind: 'inUse' } | { kind: 'movePreview'; n: number } | { kind: 'openFailed' };
+export type LinkView = { kind: 'idle' } | { kind: 'busy' } | { kind: 'done' } | { kind: 'cancelled' } | { kind: 'failed' } | { kind: 'inUse' } | { kind: 'movePreview'; n: number } | { kind: 'openFailed' };
 
 export interface ShopTree {
   shop: Shop | null;
@@ -134,7 +134,7 @@ export function createLinkFlow(d: LinkDeps) {
       if (r.kind === 'linked') { view.value = { kind: 'done' }; d.count('link_end'); return; }
       if (r.kind === 'inUse') { credential = r.credential; view.value = { kind: 'inUse' }; return; }
       d.count('link_fail');
-      view.value = r.kind === 'cancelled' ? { kind: 'idle' } : { kind: 'failed' };
+      view.value = r.kind === 'cancelled' ? { kind: 'cancelled' } : { kind: 'failed' };
     },
     /** "Open it": that shop loads; this device's tickets are kept as an archive file. */
     openIt,
