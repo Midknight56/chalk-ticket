@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -240,7 +239,7 @@ private fun PriceSheet(core: Core, r: PriceRowRec, onDone: () -> Unit, onRemove:
     val digits = Price.currencyDigits(r.currency)
     var price by remember { mutableStateOf(if (r.priceMinor > 0) java.math.BigDecimal.valueOf(r.priceMinor, digits).toPlainString() else "") }
     var err by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
+    ThemedSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             InkField(label, { label = it.take(60) }, S("s13.col.job"))
             SectionTitle(S("s13.col.garment"))
@@ -510,7 +509,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         "backupCustomers" -> AskDialog(S("s15.backupCustomersWarn"), { ask = null; save.launch("chalk-ticket-backup.json") }, { ask = null })
         "clear" -> AskDialog(if (w.unsynced.isNotEmpty()) S("s15.clearAsk") else S("s15.clear") + "?", { ask = null; core.clearDevice(); nav.reset(Route.Tour) }, { ask = null })
         "delete1" -> AskDialog(S("s15.deleteAsk1"), { ask = "delete2" }, { ask = null })
-        "delete2" -> androidx.compose.material3.AlertDialog(
+        "delete2" -> ThemedDialog(
             onDismissRequest = { ask = null }, containerColor = Tokens.paper,
             text = { InkField(deleteText, { deleteText = it }, S("s15.deleteAsk2"), tag = "deleteText") },
             confirmButton = { TapeButton(S("s15.delete"), { ask = null; runDelete() }, enabled = deleteText == "DELETE") },
@@ -593,7 +592,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
         if (dontShow && allowSkip && d == Decision.SEND) core.whatGoesUp.setSkip(req.payload.feature, true)
         req.answer.complete(d)
     }
-    ModalBottomSheet(onDismissRequest = { answer(Decision.NOT_NOW) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
+    ThemedSheet(onDismissRequest = { answer(Decision.NOT_NOW) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding().testTag("screen:S17sheet"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Text(S("s17.title"), style = Type.title)
             Text(S(if (fallback) "s17.introFallback" else "s17.intro"), style = Type.body)

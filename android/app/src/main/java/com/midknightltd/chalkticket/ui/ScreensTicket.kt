@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,7 +107,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
         menu = {
             Box {
                 Box(Modifier.testTag("btn:menu").size(Tokens.touch).clickable(role = Role.Button) { menu = true }, contentAlignment = Alignment.Center) { Text("⋯", style = Type.title) }
-                DropdownMenu(menu, { menu = false }) {
+                ThemedMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text(S("s4.menu.editGarment")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
                     DropdownMenuItem(text = { Text(S("s4.menu.customer")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
                     if (!closed) DropdownMenuItem(text = { Text(S("s4.menu.cancel"), color = Tokens.pinRed) }, onClick = { menu = false; askCancel = true })
@@ -180,7 +179,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     }
     if (askCancel) AskDialog(S("s4.cancelAsk", "number" to t.number), { askCancel = false; core.cancelTicket(id); nav.back() }, { askCancel = false })
     // New fitting after work starts (16.A2). A tap outside only closes: neither answer is taken by accident.
-    if (askWork) androidx.compose.material3.AlertDialog(
+    if (askWork) ThemedDialog(
         onDismissRequest = { askWork = false },
         containerColor = Tokens.paper,
         text = { Text(S("s4.workChanged.ask"), style = Type.body) },

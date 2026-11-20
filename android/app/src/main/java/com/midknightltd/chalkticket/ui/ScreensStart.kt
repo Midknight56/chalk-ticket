@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
@@ -199,7 +196,7 @@ fun CurrencyPicker(code: String, onPick: (String) -> Unit) {
     val all = remember { Currency.getAvailableCurrencies().map { it.currencyCode }.sorted() }
     Box {
         NavRow(S("s1.money"), { open = true }, value = code)
-        DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = Tokens.panelMax)) {
+        ThemedMenu(open, { open = false }, modifier = Modifier.heightIn(max = Tokens.panelMax)) {
             for (c in all) DropdownMenuItem(text = { Text(c, style = Type.body) }, onClick = { onPick(c); open = false })
         }
     }
@@ -277,7 +274,7 @@ private fun QueueCard(core: Core, nav: Nav, t: com.midknightltd.chalkticket.data
     Box {
         TicketCard(t, overdue, outOfDate, customer = core.customerOf(t)?.name, amount = current?.let { money(core, it.totalMinor) },
             onLongClick = { menu = true }) { nav.go(Route.Ticket(t.id)) }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        ThemedMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (t.state == "in_work" && current != null) DropdownMenuItem(text = { Text(S("s2.markReady")) }, onClick = { menu = false; core.setState(t.id, "ready") })
             if (current != null) DropdownMenuItem(text = { Text(S("common.print")) }, onClick = { menu = false; TicketPaper.print(context, core, t, current, includeName = false) })
             if (t.state == "ready") DropdownMenuItem(text = { Text(S("s10.pickedUp")) }, onClick = { menu = false; nav.go(Route.Pickup(t.id)) })
@@ -389,9 +386,9 @@ fun NewTicketScreen(core: Core, nav: Nav, editId: String?) {
     }
     if (showDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = runCatching { LocalDate.parse(due).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }.getOrNull())
-        DatePickerDialog(onDismissRequest = { showDate = false },
+        ThemedDateDialog(onDismissRequest = { showDate = false },
             confirmButton = { TapeButton(S("common.ok"), { state.selectedDateMillis?.let { due = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }; showDate = false }) },
-            dismissButton = { PaperButton(S("common.cancel"), { showDate = false }) }) { DatePicker(state) }
+            dismissButton = { PaperButton(S("common.cancel"), { showDate = false }) }) { ThemedDatePicker(state) }
     }
 }
 

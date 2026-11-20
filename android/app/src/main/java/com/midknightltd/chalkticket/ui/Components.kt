@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -344,7 +343,7 @@ fun NavRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, va
 /** A Yes / No question. */
 @Composable
 fun AskDialog(text: String, onYes: () -> Unit, onNo: () -> Unit, yes: String = S("common.yes"), no: String = S("common.no"), title: String? = null) {
-    AlertDialog(
+    ThemedDialog(
         onDismissRequest = onNo,
         containerColor = Tokens.paper,
         title = title?.let { { Text(it, style = Type.heading) } },
