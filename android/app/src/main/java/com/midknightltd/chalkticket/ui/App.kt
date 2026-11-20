@@ -39,9 +39,9 @@ fun ChalkApp(core: Core, start: Route? = null) {
     val w = core.workspace.value
     val nav = remember { Nav(start ?: if (w.tourDone && w.shop != null) Route.Queue else Route.Tour) }
     val sheet by core.sheet.collectAsState()
-    LaunchedEffect(Unit) { core.start() }
+    LaunchedEffect(Unit) { core.launchStart() }
     val online by core.env.signal.online.collectAsState()
-    LaunchedEffect(online) { if (online) core.onSignal() }
+    LaunchedEffect(online) { if (online) core.launchOnSignal() }
     MaterialTheme(colorScheme = lightColorScheme(primary = Tokens.ink, background = Tokens.paper, surface = Tokens.paper, error = Tokens.pinRed)) {
         Box(Modifier.fillMaxSize().background(Tokens.paper)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
