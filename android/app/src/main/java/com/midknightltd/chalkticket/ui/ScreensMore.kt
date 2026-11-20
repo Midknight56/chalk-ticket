@@ -453,7 +453,12 @@ fun SettingsScreen(core: Core, nav: Nav) {
                     val token: suspend () -> String? = {
                         val activity = activityOf(context)
                         if (tokenHook != null) tokenHook(activity)
-                        else com.midknightltd.hybridkit.base.GoogleSignIn.idToken(activity, context.getString(webClient))
+                        // A closed picker is null (nothing shown); a failed picker throws (the failure line).
+                        else when (val t = com.midknightltd.hybridkit.base.GoogleSignIn.idToken(activity, context.getString(webClient))) {
+                            is com.midknightltd.hybridkit.base.GoogleToken.Token -> t.idToken
+                            is com.midknightltd.hybridkit.base.GoogleToken.Cancelled -> null
+                            is com.midknightltd.hybridkit.base.GoogleToken.Failed -> error("Google sign in failed: ${t.reason}")
+                        }
                     }
                     PaperButton(if (online) S("s15.link") else S("common.needsSignal"), {
                         scope.launch { flow.link(token) }
