@@ -97,8 +97,10 @@ class LinkGoogleScreenTest {
         assertCounted(w, "link_fail")
     }
 
-    @Test fun aCancelledPickerShowsNoLine() {
+    @Test fun aCancelledPickerSaysTheSignInDidNotFinish() {
         settingsAfterLink(LinkResult.Cancelled)
+        rule.onNodeWithTag("link:cancelled").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(S("s15.linkCancelled")).assertIsDisplayed()
         assertEquals(0, rule.onAllNodesWithText(S("s15.linkFailed")).fetchSemanticsNodes().size)
         assertEquals(0, rule.onAllNodesWithText(S("s21.hasShop")).fetchSemanticsNodes().size)
     }

@@ -146,7 +146,9 @@ fun TourScreen(core: Core, nav: Nav) {
                 }
             } else {
                 TapeButton(S("s1.start"), {
-                    if (core.startShop(unit ?: "cm", currency)) {
+                    // A shop already saved (a second tap) is kept: the app opens it, nothing is written again.
+                    if (core.shop != null) nav.reset(Route.Queue)
+                    else if (core.startShop(unit ?: "cm", currency)) {
                         core.env.prefs.putString(DELETED_NOTICE, null)
                         nav.reset(Route.Queue)
                         nav.go(Route.Gate)

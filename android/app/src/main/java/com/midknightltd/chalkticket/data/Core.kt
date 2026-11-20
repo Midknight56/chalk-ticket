@@ -415,7 +415,9 @@ class Core(env0: Env) {
         }
     }
 
+    /** First run only: over a saved shop it writes nothing and says false, so the saved shop is never replaced (20 Nov). */
     fun startShop(unitWord: String, currency: String): Boolean {
+        if (shop != null) return false
         val t = now()
         val s = Shop(shopId = newId(), unit = unitWord, currency = currency, createdAt = t, updatedAt = t)
         val ok = save({ it.copy(shop = s, tourDone = true) }, "shop")

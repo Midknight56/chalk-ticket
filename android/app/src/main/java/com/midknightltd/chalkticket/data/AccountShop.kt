@@ -45,6 +45,8 @@ sealed interface LinkView {
     data object Idle : LinkView
     data object Busy : LinkView
     data object Done : LinkView
+    /** "Google sign in did not finish. Try again." The picker closed with no token (it showed nothing before, 20 Nov). */
+    data object Cancelled : LinkView
     /** "Linking did not work. Try again." */
     data object Failed : LinkView
     /** "This account has a shop. Open it, or move this device's tickets into it?" */
@@ -72,7 +74,7 @@ class LinkFlow(private val core: Core) {
         v.value = when (val r = core.linkGoogle(token)) {
             is LinkResult.Linked -> LinkView.Done
             is LinkResult.InUse -> { credential = r.credential; LinkView.InUse }
-            is LinkResult.Cancelled -> LinkView.Idle
+            is LinkResult.Cancelled -> LinkView.Cancelled
             is LinkResult.Failed -> LinkView.Failed
         }
     }

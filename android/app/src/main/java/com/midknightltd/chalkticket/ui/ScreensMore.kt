@@ -443,7 +443,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
                 s.linkedEmail?.let { e -> Text("${e.first()}…@${e.substringAfter('@')}", style = Type.body) }
                 // Link Google in every build: the debug and release keys each have a sign in client in the config file.
                 // When that Google account already has its own shop, the person picks "Open it" or "Move tickets"
-                // (spec line 3497); every other failure shows its own line; a cancelled picker shows nothing.
+                // (spec line 3497); every other failure shows its own line; a closed picker says the sign in did not finish.
                 val webClient = remember { context.resources.getIdentifier("default_web_client_id", "string", context.packageName) }
                 val tokenHook = LocalGoogleToken.current
                 val flow = core.linkFlow
@@ -468,6 +468,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
                 LaunchedEffect(lv) { if (lv is LinkView.Done) message = S("common.done") }
                 when (val v = lv) {
                     is LinkView.Failed -> Text(S("s15.linkFailed"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("link:failed"))
+                    is LinkView.Cancelled -> Text(S("s15.linkCancelled"), style = Type.body, modifier = Modifier.testTag("link:cancelled"))
                     is LinkView.OpenFailed -> Text(S("s21.openFailed"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("link:openFailed"))
                     is LinkView.InUse -> PaperCard(tag = "link:inUse") {
                         Text(S("s21.hasShop"), style = Type.body)

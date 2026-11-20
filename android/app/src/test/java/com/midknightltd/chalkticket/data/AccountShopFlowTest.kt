@@ -115,10 +115,12 @@ class AccountShopFlowTest {
         assertEquals(1, counted(w, "link_fail"))
     }
 
-    @Test fun aCancelledPickerShowsNothingAndAFailedLinkShowsItsLine() = runBlocking {
+    /** 20 Nov: a closed picker showed nothing, so the button looked dead. It is its own answer now, with its own line. */
+    @Test fun aCancelledPickerSaysSoAndAFailedLinkShowsItsLine() = runBlocking {
         val (w, _) = guest()
         w.core.linkFlow.link { null }
-        assertEquals(LinkView.Idle, w.core.linkFlow.view.value)
+        assertEquals(LinkView.Cancelled, w.core.linkFlow.view.value)
+        assertEquals(2, w.core.workspace.value.tickets.size)
         w.account.linkAnswer = LinkResult.Failed("FirebaseAuthException")
         w.core.linkFlow.link { "token" }
         assertEquals(LinkView.Failed, w.core.linkFlow.view.value)
