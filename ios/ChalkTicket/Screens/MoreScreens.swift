@@ -257,6 +257,7 @@ struct SettingsScreen: View {
       }
       switch flow.view {
       case .failed: Notice(text: T("s15.linkFailed"), error: true).accessibilityIdentifier("link:failed")
+      case .cancelled: Notice(text: T("s15.linkCancelled"), error: true).accessibilityIdentifier("link:cancelled")
       case .openFailed: Notice(text: T("s21.openFailed"), error: true).accessibilityIdentifier("link:openFailed")
       case .inUse:
         Text(T("s21.hasShop"))

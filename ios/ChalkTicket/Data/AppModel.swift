@@ -266,7 +266,15 @@ final class AppModel {
 
   // MARK: Acts
 
-  func startShop(unit: ChalkLogic.Unit, currency: String) {
+  @discardableResult
+  func startShop(unit: ChalkLogic.Unit, currency: String) -> Bool {
+    // First run only: read the store again, and a saved shop opens instead of a new one written over it.
+    if let saved = workspace.all("shop", as: Shop.self).first {
+      shop = saved
+      firstRunDone = true
+      defaults.set(true, forKey: Self.firstRunKey)
+      return false
+    }
     let now = Dates.stamp()
     let new = Shop(shopId: ULID.make(), unit: unit.rawValue, currency: currency, createdAt: now, updatedAt: now)
     do {
@@ -274,8 +282,10 @@ final class AppModel {
       shop = new
       firstRunDone = true
       defaults.set(true, forKey: Self.firstRunKey)
+      return true
     } catch {
       lastError = String(describing: error)
+      return false
     }
   }
 

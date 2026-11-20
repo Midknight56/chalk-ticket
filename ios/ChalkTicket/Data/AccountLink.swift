@@ -59,6 +59,8 @@ protocol AccountLinker: AnyObject {
 /// What S15 shows after "Link this shop" (Android AccountShop.kt LinkView).
 enum LinkView: Equatable {
   case idle, busy, done, failed
+  /// The person closed the Google or Apple sheet: "Google sign in did not finish."
+  case cancelled
   /// "This account has a shop. Open it, or move this device's tickets into it?"
   case inUse
   /// "{n} tickets will move." with Move tickets and Cancel.
@@ -117,7 +119,7 @@ final class LinkFlow {
       view = .inUse
     case .cancelled:
       app.usage.count("link_fail")
-      view = .idle
+      view = .cancelled
     case .failed:
       app.usage.count("link_fail")
       view = .failed
