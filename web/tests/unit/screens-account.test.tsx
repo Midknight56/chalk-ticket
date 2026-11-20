@@ -41,8 +41,10 @@ describe('S15 Link Google', () => {
     expect(await screen.findByText(t('s21.openFailed'))).toBeTruthy();
   });
 
-  it('a cancelled picker shows nothing new', async () => {
+  // 20 Nov: a closed Google window showed nothing, so the button looked dead. The line says what happened.
+  it('a cancelled picker says the sign in did not finish, and nothing else', async () => {
     await settingsWith({ kind: 'cancelled' });
+    expect(screen.getByText(t('s15.linkCancelled'))).toBeTruthy();
     expect(screen.queryByText(t('s15.linkFailed'))).toBeNull();
     expect(screen.queryByText(t('s21.hasShop'))).toBeNull();
   });

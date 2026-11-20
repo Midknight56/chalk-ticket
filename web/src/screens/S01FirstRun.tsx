@@ -1,6 +1,7 @@
 // S1. First run: three cards, then the unit and the money, then Start.
 import { useEffect, useState } from 'preact/hooks';
 import { useApp, deletedNotice, clearDeleted } from '../app/app';
+import { ShopExistsError } from '../data/work';
 import { t } from '../strings';
 import { Ruler, useTopFit } from '../ui/parts';
 import { CURRENCIES, deviceCurrency } from '../ui/currency';
@@ -26,7 +27,9 @@ export function S01FirstRun() {
       clearDeleted();
       a.usage.count('tour_end');
       a.go('/model?first=1', true);
-    } catch {
+    } catch (e) {
+      // Another tab started the shop first: nothing was written here, and the app opens that shop.
+      if (e instanceof ShopExistsError) { a.go('/', true); return; }
       setError(t('s1.error'));
     } finally { setBusy(false); }
   }

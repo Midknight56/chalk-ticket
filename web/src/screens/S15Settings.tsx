@@ -111,6 +111,7 @@ export function S15Settings() {
             </div>
           )}
           {lv?.kind === 'failed' && <p class="err" role="alert">{t('s15.linkFailed')}</p>}
+          {lv?.kind === 'cancelled' && <p class="help" role="status" data-link="cancelled">{t('s15.linkCancelled')}</p>}
           {lv?.kind === 'openFailed' && <p class="err" role="alert">{t('s21.openFailed')}</p>}
           {lv?.kind === 'done' && <p class="soft">{t('common.done')}</p>}
           {lv?.kind === 'inUse' && (

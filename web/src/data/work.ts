@@ -38,6 +38,11 @@ export interface ApprovalDraft { lines: VersionLine[]; totals: Totals; choose: R
 
 export interface WorkOptions { now?: () => Date; newId?: () => string; pickNumber?: () => number; platform?: 'web' }
 
+/** startShop was asked for while a shop is already saved. Nothing was written. */
+export class ShopExistsError extends Error {
+  constructor() { super('a shop is already started'); this.name = 'ShopExistsError'; }
+}
+
 export function createWork(repo: Repo, o: WorkOptions = {}) {
   const now = o.now ?? (() => new Date());
   const id = o.newId ?? kitId;
@@ -63,7 +68,13 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
     defaultDue: () => addDays(today(), 7),
     freeNumber: () => newNumber(new Set(repo.tickets().map((x) => x.number)), o.pickNumber),
 
+    /**
+     * First run only. It reads the store again first, so a second tab still on the first run screen finds the shop the
+     * other tab saved and is refused, and the saved shop is never written over (20 Nov).
+     */
     async startShop(p: { unit: Unit; currency: string }): Promise<Shop> {
+      if (!repo.shop()) await repo.reload();
+      if (repo.shop()) throw new ShopExistsError();
       const s: Shop = {
         schemaVersion: 1, shopId: id(), shopName: '', unit: p.unit, currency: p.currency, taxPct: 0, rushPct: 0,
         deviceOnly: false, secondReader: true, shareUsage: true, printName: false, deleting: false, createdAt: stamp(), updatedAt: stamp(),
