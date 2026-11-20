@@ -9,7 +9,7 @@ struct MoreScreen: View {
   var showGate: () -> Void
   @State private var path = NavigationPath()
 
-  enum Page: Hashable { case history, ledger, settings, about, customers, sent }
+  enum Page: Hashable { case history, ledger, settings, about, customers, sent, olderShops }
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -36,6 +36,7 @@ struct MoreScreen: View {
         case .about: AboutScreen()
         case .customers: CustomersScreen()
         case .sent: LastSentScreen()
+        case .olderShops: OlderShopsScreen()
         }
       }
       .workRoutes($path, showGate: showGate)
@@ -103,6 +104,7 @@ struct SettingsScreen: View {
         accountSection
         Section {
           NavigationLink(T("s15.customers"), value: MoreScreen.Page.customers)
+          NavigationLink(T("s15.olderShops"), value: MoreScreen.Page.olderShops).accessibilityIdentifier("s15:olderShops")
           Toggle(T("s15.backupCustomers"), isOn: $includeCustomers)
           // 16.A7 (spec line 3443): a file with customers says so, and is saved only after a yes.
           if includeCustomers { customersWarning }
@@ -242,6 +244,8 @@ struct SettingsScreen: View {
         Button(online ? T("s15.link") : T("common.needsSignal")) { Task { await flow.link() } }
           .disabled(!online || busy).accessibilityIdentifier("s15:link")
         Button(T("s15.useExisting")) { Task { await flow.useExisting() } }.disabled(!online || busy)
+        // Said once: the open question says the same under Open it.
+        if !flow.view.isQuestion { Text(T("s15.useExistingNote")).font(.footnote).foregroundStyle(Tokens.inkSoft) }
         SignInWithAppleButton(.signIn) { request in
           appleNonce = AppleNonce.make()
           request.requestedScopes = []
@@ -262,7 +266,9 @@ struct SettingsScreen: View {
       case .inUse:
         Text(T("s21.hasShop"))
         Button(T("s21.openIt")) { Task { await flow.openIt() } }.disabled(!online).accessibilityIdentifier("link:openIt")
+        Text(T("s21.openItNote")).font(.footnote).foregroundStyle(Tokens.inkSoft)
         Button(T("s21.move")) { flow.move() }.accessibilityIdentifier("link:move")
+        Text(T("s21.moveNote")).font(.footnote).foregroundStyle(Tokens.inkSoft)
       case let .movePreview(n):
         Text(T("s21.movePreview", ["n": "\(n)"]))
         Button(T("s21.move")) { Task { await flow.confirmMove() } }.disabled(!online).accessibilityIdentifier("link:confirmMove")
