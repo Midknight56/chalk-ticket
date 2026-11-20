@@ -35,6 +35,12 @@ describe('S15 Link Google', () => {
     expect(screen.getByText(t('s15.linkFailed'))).toBeTruthy();
   });
 
+  it('a blocked Google window says to allow popups, not that the sign in did not finish', async () => {
+    await settingsWith({ kind: 'blocked' });
+    expect(screen.getByText(t('s15.linkBlocked'))).toBeTruthy();
+    expect(screen.queryByText(t('s15.linkCancelled'))).toBeNull();
+  });
+
   it('an open that fails says the tickets are still here', async () => {
     await settingsWith({ kind: 'inUse', credential: 'cred' });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: t('s21.openIt') })); });

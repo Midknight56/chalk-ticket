@@ -65,6 +65,17 @@ describe('Link Google: the answers the person sees', () => {
     expect(g.repo.tickets()).toHaveLength(2);
   });
 
+  // 20 Nov, his Chrome: a pop-up blocker shut the Google window about 2 s after the click (kit reason blocked).
+  it('a Google window the browser blocked says to allow popups and changes nothing', async () => {
+    const g = await guest();
+    const r = rig({ kind: 'blocked' }, null);
+    const f = createLinkFlow(r.deps(g.repo));
+    await f.link();
+    expect(f.view.value).toEqual({ kind: 'blocked' });
+    expect(r.log).toContain('link_fail');
+    expect(g.repo.tickets()).toHaveLength(2);
+  });
+
   it('any other failure shows the failed line', async () => {
     const g = await guest();
     const f = createLinkFlow(rig({ kind: 'failed' }, null).deps(g.repo));
