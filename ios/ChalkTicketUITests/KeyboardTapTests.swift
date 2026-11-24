@@ -14,6 +14,9 @@ final class KeyboardTapTests: XCTestCase {
   }
 
   /// Opens the screen once to list its buttons, then opens it fresh for each button, focuses the field and taps it.
+  /// The tab that was open before the keyboard came up: the bar steps aside while the keyboard is up.
+  private var openTab: String?
+
   private func missedTaps(screen: String, field: String? = nil, first opener: String? = nil) -> [String] {
     continueAfterFailure = false
     let first = focused(screen: screen, field: field, opener: opener)
@@ -22,7 +25,7 @@ final class KeyboardTapTests: XCTestCase {
     var missed = underTheTabBar(first)
     for (index, name) in names.enumerated() {
       let app = focused(screen: screen, field: field, opener: opener)
-      let tab = selectedTab(app)
+      let tab = openTab
       let buttons = visibleButtons(app)
       guard index < buttons.count, buttons[index].name == name else {
         missed.append("\(name): not found the second time")
@@ -38,6 +41,8 @@ final class KeyboardTapTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-seed", "-screen", screen]
     app.launch()
+    XCTAssertTrue(waitForBars(app))
+    openTab = selectedTab(app)
     if let opener {
       XCTAssertTrue(app.buttons[opener].waitForExistence(timeout: 10))
       app.buttons[opener].tap()
