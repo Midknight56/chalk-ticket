@@ -12,5 +12,5 @@ export function contrast(a: string, b: string): number {
 export const PAIRS: [string, string][] = [
   ['ink', 'paper'], ['ink', 'card'], ['inkSoft', 'paper'], ['inkSoft', 'card'], ['onMain', 'main'],
   ['onMain', 'mainPressed'], ['onRed', 'red'], ['red', 'paper'], ['red', 'card'], ['blue', 'blueBg'],
-  ['blue', 'paper'], ['leaf', 'leafBg'], ['leaf', 'paper'],
+  ['blue', 'paper'], ['leaf', 'leafBg'], ['leaf', 'paper'], ['ink', 'redBg'], ['red', 'redBg'],
 ];

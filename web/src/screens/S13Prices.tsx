@@ -2,7 +2,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Ask, Empty, Sheet, TopBar } from '../ui/parts';
+import { Ask, Empty, Select, Sheet, TopBar } from '../ui/parts';
 import type { PriceImport } from '../ai/prices';
 import { money } from '../ui/format';
 import { currencyDigits } from '@shared/logic/price';
@@ -37,7 +37,7 @@ function Editor({ row, onClose }: { row?: PriceRow; onClose: () => void }) {
   }
   const sel = (k: 'garment' | 'part' | 'op' | 'chargeScope', label: string, opts: [string, string][]) => (
     <label class="field">{label}
-      <select value={v[k]} onChange={(e) => setV({ ...v, [k]: (e.target as HTMLSelectElement).value })}>{opts.map(([val, txt]) => <option key={val} value={val}>{txt}</option>)}</select>
+      <Select value={v[k]} onChange={(e) => setV({ ...v, [k]: (e.target as HTMLSelectElement).value })}>{opts.map(([val, txt]) => <option key={val} value={val}>{txt}</option>)}</Select>
     </label>
   );
   return (

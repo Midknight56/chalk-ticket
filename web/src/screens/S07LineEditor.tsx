@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import pins from '@shared/rules/pins.json';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Sheet } from '../ui/parts';
+import { Select, Sheet } from '../ui/parts';
 import { nmOf, parseAmountField, showNm } from '@shared/logic/units';
 import garments from '@shared/rules/garments.json';
 import parts from '@shared/rules/parts.json';
@@ -84,17 +84,17 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
     <Sheet title={t('s7.title')} onClose={onClose}>
       {quote && <div class="stack tight"><span class="help">{t('s7.quote')}</span><p class="note">“{quote}”</p></div>}
       <label class="field">{t('s7.part')}
-        <select aria-label={t('s7.part')} value={part} onChange={(e) => setPart((e.target as HTMLSelectElement).value)}>
+        <Select aria-label={t('s7.part')} value={part} onChange={(e) => setPart((e.target as HTMLSelectElement).value)}>
           <option value="" disabled>{t('s7.part')}</option>
           {list.map((p) => <option key={p} value={p}>{PART[p]?.shown ?? p}</option>)}
-        </select>
+        </Select>
         {errs.part && <span class="err">{errs.part}</span>}
       </label>
       <label class="field">{t('s7.do')}
-        <select aria-label={t('s7.do')} value={op} onChange={(e) => setOp((e.target as HTMLSelectElement).value)}>
+        <Select aria-label={t('s7.do')} value={op} onChange={(e) => setOp((e.target as HTMLSelectElement).value)}>
           <option value="" disabled>{t('s7.do')}</option>
           {Object.keys(OPS).filter((o) => o !== 'cancel').map((o) => <option key={o} value={o}>{OPS[o].shown}</option>)}
-        </select>
+        </Select>
         {errs.op && <span class="err">{errs.op}</span>}
       </label>
       {sided !== 'never' && (
@@ -142,12 +142,12 @@ export function LineEditor({ tk, f, open, onClose, onSave }: { tk: Ticket; f: Fi
         </>
       )}
       <label class="field">{t('s7.basis')}
-        <select aria-label={t('s7.basis')} value={basis} onChange={(e) => setBasis((e.target as HTMLSelectElement).value as Line['basis'])}>
+        <Select aria-label={t('s7.basis')} value={basis} onChange={(e) => setBasis((e.target as HTMLSelectElement).value as Line['basis'])}>
           <option value="unstated">{t('s7.basis.total')}</option>
           <option value="additional">{t('s7.basis.additional')}</option>
           <option value="finished">{t('s7.basis.finished')}</option>
           <option value="same_as_before">{t('s7.basis.same_as_before')}</option>
-        </select>
+        </Select>
       </label>
       {showCloth && (
         <div class="stack snug">
