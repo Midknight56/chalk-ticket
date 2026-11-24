@@ -1,11 +1,14 @@
 package com.midknightltd.chalkticket.ui
 
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontListFontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -17,6 +20,18 @@ class FacesTest {
         assertNotEquals<FontFamily>(FontFamily.Serif, Faces.heading)
         assertNotEquals<FontFamily>(FontFamily.SansSerif, Faces.body)
         assertNotEquals<FontFamily>(FontFamily.Monospace, Faces.mono)
+    }
+
+    // The redesign's type: Zilla Slab 600 and 700 (titles, ticket numbers), Hanken Grotesk (body, was Inter), IBM Plex Mono
+    // 500 and 600 (amounts). Each weight in use comes from its own bundled file.
+    @Test fun theRedesignFacesLoadAtEachWeight() {
+        Faces.load(ApplicationProvider.getApplicationContext<android.content.Context>().assets)
+        fun files(family: FontFamily): Map<FontWeight, String> =
+            (family as FontListFontFamily).fonts.associate { it.weight to Regex("""fonts/([\w.-]+\.ttf)""").find(it.toString())!!.groupValues[1] }
+        assertEquals(mapOf(FontWeight.SemiBold to "ZillaSlab-SemiBold.ttf", FontWeight.Bold to "ZillaSlab-Bold.ttf"), files(Faces.heading))
+        assertEquals(setOf("HankenGrotesk-Variable.ttf"), files(Faces.body).values.toSet())
+        assertEquals(setOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold), files(Faces.body).keys)
+        assertEquals(mapOf(FontWeight.Medium to "IBMPlexMono-Medium.ttf", FontWeight.SemiBold to "IBMPlexMono-SemiBold.ttf"), files(Faces.mono))
     }
 
     @Test fun theActivityLoadsTheFacesBeforeItDraws() {

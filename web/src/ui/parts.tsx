@@ -173,8 +173,8 @@ export function GarmentMap({ garment, lines, onPick }: { garment: string; lines:
     <div class="stack center">
       <svg class="map" viewBox="0 0 200 320" role="img" aria-label={t(`garment.${garment}`)} data-testid="garment-map">
         <g dangerouslySetInnerHTML={{ __html: inner(m.drawing) }} />
-        <text x="186" y="18" font-size="14" text-anchor="middle" fill="currentColor" font-family="Inter" font-weight="600">L</text>
-        <text x="14" y="18" font-size="14" text-anchor="middle" fill="currentColor" font-family="Inter" font-weight="600">R</text>
+        <text x="186" y="18" font-size="14" text-anchor="middle" fill="currentColor" font-family="Hanken Grotesk" font-weight="600">L</text>
+        <text x="14" y="18" font-size="14" text-anchor="middle" fill="currentColor" font-family="Hanken Grotesk" font-weight="600">R</text>
         {m.points.map((p, i) => (
           p.kind === 'red'
             ? <g key={i} transform={`translate(${p.x - 10} ${p.y - 16})`} class="clickable" onClick={() => onPick?.(p.lineId)}><circle cx="10" cy="7" r="6" fill="var(--red)" /><path d="M10 12 L10 19" stroke="var(--red)" stroke-width="2.5" /></g>

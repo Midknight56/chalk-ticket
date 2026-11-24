@@ -1,14 +1,16 @@
 package com.midknightltd.chalkticket.ui
 
 import android.content.res.AssetManager
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Zilla Slab (headings, ticket numbers), Inter (body), IBM Plex Mono (amounts). The files are bundled from
+ * Zilla Slab (headings, ticket numbers), Hanken Grotesk (body), IBM Plex Mono (amounts). The files are bundled from
  * shared/fonts; until they are there the phone's own serif, sans and mono faces stand in.
  */
 object Faces {
@@ -19,6 +21,7 @@ object Faces {
     var mono: FontFamily = FontFamily.Monospace
         private set
 
+    @OptIn(ExperimentalTextApi::class)
     fun load(assets: AssetManager) {
         fun has(path: String) = runCatching { assets.open(path).close(); true }.getOrDefault(false)
         fun family(vararg faces: Pair<String, FontWeight>): FontFamily? {
@@ -26,10 +29,15 @@ object Faces {
             if (found.isEmpty()) return null
             return FontFamily(found.map { Font(it.first, assets, it.second) })
         }
-        family("shared/fonts/ZillaSlab-SemiBold.ttf" to FontWeight.SemiBold)?.let { heading = it }
-        family("shared/fonts/Inter-Regular.ttf" to FontWeight.Normal, "shared/fonts/Inter-SemiBold.ttf" to FontWeight.SemiBold)
-            ?.let { body = it }
-        family("shared/fonts/IBMPlexMono-Medium.ttf" to FontWeight.Medium)?.let { mono = it }
+        family("shared/fonts/ZillaSlab-SemiBold.ttf" to FontWeight.SemiBold, "shared/fonts/ZillaSlab-Bold.ttf" to FontWeight.Bold)
+            ?.let { heading = it }
+        // Hanken Grotesk is one variable font file; each weight in use is set on it.
+        val hanken = "shared/fonts/HankenGrotesk-Variable.ttf"
+        if (has(hanken)) body = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map {
+            Font(hanken, assets, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+        })
+        family("shared/fonts/IBMPlexMono-Medium.ttf" to FontWeight.Medium, "shared/fonts/IBMPlexMono-SemiBold.ttf" to FontWeight.SemiBold)
+            ?.let { mono = it }
     }
 }
 

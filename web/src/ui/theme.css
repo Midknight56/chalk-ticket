@@ -1,14 +1,17 @@
 /* The Chalk Ticket look (build spec 11). Colours come from tokens.ts as CSS variables. No grey anywhere. */
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/600.css';
+@import '@fontsource/hanken-grotesk/400.css';
+@import '@fontsource/hanken-grotesk/500.css';
+@import '@fontsource/hanken-grotesk/600.css';
 @import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 @import '@fontsource/zilla-slab/600.css';
+@import '@fontsource/zilla-slab/700.css';
 @import '@fontsource/fraunces/600.css';
 @import '@fontsource/courier-prime/700.css';
 
 :root {
   --pad: 8px; --edge: 16px; --gap: 12px; --touch: 48px;
-  --font-body: 'Inter', system-ui, sans-serif;
+  --font-body: 'Hanken Grotesk', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   color-scheme: light;
 }
