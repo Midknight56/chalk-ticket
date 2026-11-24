@@ -44,49 +44,20 @@ struct NoteScreen: View {
         .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
         .outlined(point)
         HStack {
-          Text(saved ? (fitting == nil ? "" : T("s5.saved")) : T("s5.saving")).font(.footnote).foregroundStyle(Tokens.leaf)
+          Text(saved ? (fitting == nil ? "" : T("s5.saved")) : T("s5.saving")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.leaf)
           Spacer()
-          Text(T("s5.count", ["n": "\(text.utf16.count)"])).font(.footnote.monospacedDigit()).foregroundStyle(Tokens.inkSoft)
+          Text(T("s5.count", ["n": "\(text.utf16.count)"])).font(Tokens.small.monospaced()).foregroundStyle(Tokens.inkSoft)
         }
         if text.utf16.count >= limit { Notice(text: T("s5.tooLong"), error: true) }
-        Text(T("s5.privacy")).font(.footnote).foregroundStyle(Tokens.ink)
-        Text(whoLine).font(.subheadline).foregroundStyle(Tokens.ink)
-        let who = app.read.who
-        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        // An empty note greys the read: a tap on it or on the line under it opens the note box.
-        let toNote: (() -> Void)? = ticket != nil && empty ? { focused = true; point = true } : nil
-        Button(T("s5.byHand")) { open(ticket, read: false) }
-          .buttonStyle(StitchButtonStyle(filled: false))
-          .disabled(ticket == nil)
-        if who != "none" {
-          Button(T("s5.read")) { open(ticket, read: true) }
-            .buttonStyle(StitchButtonStyle())
-            .disabled(ticket == nil || empty)
-            .tapWhenGreyed(toNote)
-            .accessibilityIdentifier("read-note")
-        } else if app.read.canQueue {
-          Button(T("s5.readLater")) { readLater(ticket) }
-            .buttonStyle(StitchButtonStyle())
-            .disabled(ticket == nil || empty)
-            .tapWhenGreyed(toNote)
-            .accessibilityIdentifier("read-later")
-        } else {
-          Button(T("s5.read")) {}.buttonStyle(StitchButtonStyle()).disabled(true)
-        }
-        if who != "none" || app.read.canQueue, toNote != nil {
-          WhyLine(text: "Type the note first.", go: toNote) // words-ok: no key
-        }
+        Text(T("s5.privacy")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.ink)
+        Text(whoLine).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.ink)
       }
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle(T("s5.title", ["n": "\(fitting?.seq ?? (app.fittings(ticketId).count + 1))"]))
-    .navigationBarTitleDisplayMode(.inline)
-    .navigationBarBackButtonHidden(true)
+    .pinnedBar { actions(ticket) }
+    .taskHeader(T("s5.title", ["n": "\(fitting?.seq ?? (app.fittings(ticketId).count + 1))"]), back: { back() }, swipeBack: false)
     .toolbar {
-      ToolbarItem(placement: .cancellationAction) {
-        Button { back() } label: { Label(T("common.back"), systemImage: Tokens.Icon.back) }
-      }
       ToolbarItemGroup(placement: .keyboard) {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: Tokens.Space.m) {
@@ -129,7 +100,7 @@ struct NoteScreen: View {
 
   private func chipButton(_ chip: String) -> some View {
     Button(chip) { add(chip) }
-      .font(.subheadline)
+      .font(Tokens.text(.subheadline))
       .padding(.horizontal, Tokens.Space.row).frame(minHeight: Tokens.Size.chipHeight)
       .background(Capsule().fill(Tokens.card))
       .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
@@ -140,6 +111,38 @@ struct NoteScreen: View {
   private func add(_ chip: String) {
     let gap = text.isEmpty || text.hasSuffix(" ") ? "" : " "
     text += gap + chip + " "
+  }
+
+  /// The bar's two buttons, as the board: Add lines by hand, then the read button; the why line under them.
+  @ViewBuilder private func actions(_ ticket: Ticket?) -> some View {
+    let who = app.read.who
+    let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    // An empty note greys the read: a tap on it or on the line under it opens the note box.
+    let toNote: (() -> Void)? = ticket != nil && empty ? { focused = true; point = true } : nil
+    ButtonPair {
+      Button(T("s5.byHand")) { open(ticket, read: false) }
+        .buttonStyle(StitchButtonStyle(filled: false))
+        .disabled(ticket == nil)
+    } second: {
+      if who != "none" {
+        Button(T("s5.read")) { open(ticket, read: true) }
+          .buttonStyle(StitchButtonStyle())
+          .disabled(ticket == nil || empty)
+          .tapWhenGreyed(toNote)
+          .accessibilityIdentifier("read-note")
+      } else if app.read.canQueue {
+        Button(T("s5.readLater")) { readLater(ticket) }
+          .buttonStyle(StitchButtonStyle())
+          .disabled(ticket == nil || empty)
+          .tapWhenGreyed(toNote)
+          .accessibilityIdentifier("read-later")
+      } else {
+        Button(T("s5.read")) {}.buttonStyle(StitchButtonStyle()).disabled(true)
+      }
+    }
+    if who != "none" || app.read.canQueue, toNote != nil {
+      WhyLine(text: "Type the note first.", go: toNote) // words-ok: no key
+    }
   }
 
   private var whoLine: String { T("s5.who.\(app.read.who)") }

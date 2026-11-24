@@ -45,7 +45,7 @@ struct OlderShopDetail: View {
       ForEach(Array(AppModel.olderLines(shop).enumerated()), id: \.offset) { i, line in
         Text(line).font(i == 0 ? .body.bold() : .body).foregroundStyle(Tokens.ink).fixedSize(horizontal: false, vertical: true)
       }
-      Text(T("s15.olderUseNote")).font(.footnote).foregroundStyle(Tokens.inkSoft).fixedSize(horizontal: false, vertical: true)
+      Text(T("s15.olderUseNote")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft).fixedSize(horizontal: false, vertical: true)
       Button(T("s15.olderUse"), action: use).frame(maxWidth: .infinity, minHeight: Tokens.touch).accessibilityIdentifier("older:use")
       Button(T("common.cancel"), action: cancel).frame(maxWidth: .infinity, minHeight: Tokens.touch).accessibilityIdentifier("older:cancel")
     }

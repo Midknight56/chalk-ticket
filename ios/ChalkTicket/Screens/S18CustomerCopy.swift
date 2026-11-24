@@ -69,8 +69,7 @@ struct CustomerCopyScreen: View {
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle(T("s18.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .taskHeader(T("s18.title"))
     .sheet(item: $sharing) { ShareSheet(url: $0.url) }
   }
 

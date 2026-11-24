@@ -16,7 +16,7 @@ struct WhatGoesUpSheet: View {
         VStack(alignment: .leading, spacing: Tokens.gap) {
           Text(T("s17.intro")).foregroundStyle(Tokens.ink)
           Text(ask.text)
-            .font(.footnote.monospaced())
+            .font(Tokens.small.monospaced())
             .foregroundStyle(Tokens.ink)
             .padding(Tokens.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -26,17 +26,17 @@ struct WhatGoesUpSheet: View {
           if let repair = ask.repair {
             Text(T("s17.repair")).foregroundStyle(Tokens.ink)
             Text(repair)
-              .font(.footnote.monospaced())
+              .font(Tokens.small.monospaced())
               .foregroundStyle(Tokens.ink)
               .padding(Tokens.Space.m)
               .frame(maxWidth: .infinity, alignment: .leading)
               .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
               .accessibilityIdentifier("payload-repair")
-            Text(T("s17.repairFill")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+            Text(T("s17.repairFill")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
           }
-          Text(T("s17.notSent")).font(.footnote).foregroundStyle(Tokens.inkSoft)
-          Text(T("s17.check")).font(.footnote).foregroundStyle(Tokens.ink)
-          Text(T("s17.appText", ["n": "\(Self.appBytes(ask))"])).font(.footnote).foregroundStyle(Tokens.ink)
+          Text(T("s17.notSent")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
+          Text(T("s17.check")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.ink)
+          Text(T("s17.appText", ["n": "\(Self.appBytes(ask))"])).font(Tokens.text(.footnote)).foregroundStyle(Tokens.ink)
         }
         .padding(Tokens.edge)
       }
@@ -72,7 +72,7 @@ struct LastSentScreen: View {
         if let last = app.read.lastSent {
           Text(T("s17.lastAt", ["time": PaperSheet.time(last.at)])).foregroundStyle(Tokens.ink)
           Text(last.text)
-            .font(.footnote.monospaced())
+            .font(Tokens.small.monospaced())
             .foregroundStyle(Tokens.ink)
             .padding(Tokens.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,7 +80,7 @@ struct LastSentScreen: View {
             .textSelection(.enabled)
             .accessibilityIdentifier("last-payload")
           Text(T("s17.size", ["n": "\(last.text.utf8.count)"])).foregroundStyle(Tokens.ink)
-          Text(T("s17.notSent")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+          Text(T("s17.notSent")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
         } else {
           Text(T("s17.nothing")).foregroundStyle(Tokens.ink).accessibilityIdentifier("nothing-sent")
         }

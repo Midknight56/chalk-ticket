@@ -9,7 +9,7 @@ final class CopyDeleteTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-seed", "-screen", screen] + extra
     app.launch()
-    XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
+    XCTAssertTrue(waitForBars(app))
     return app
   }
 
@@ -20,9 +20,7 @@ final class CopyDeleteTests: XCTestCase {
     add(a)
   }
 
-  private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) {
-    for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp() }
-  }
+  private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) { reach(app, e) }
 
   func testTheCopyOpensFromThePaperAndShowsTheSpanishCopy() {
     let app = launch("S10", ["-fakeModel", "-model", "none"])
@@ -123,7 +121,7 @@ final class CopyDeleteTests: XCTestCase {
     shot(app, "S15-delete-ask2")
     confirm.tap()
     XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 10), "the first run tour did not come back")
-    XCTAssertFalse(app.tabBars.firstMatch.exists)
+    XCTAssertFalse(app.otherElements["tab-bar"].exists)
     checkNoSlots(app, "S1 after delete")
     shot(app, "S01-after-delete")
   }

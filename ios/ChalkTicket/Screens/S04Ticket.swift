@@ -68,10 +68,10 @@ struct TicketScreen: View {
           NavigationLink(value: f.status == "draft" ? Route.note(ticketId: ticket.id, fittingId: f.id)
             : Route.review(ticketId: ticket.id, fittingId: f.id)) {
             RowBox {
-              Text(T("s4.fittingRow", ["n": "\(f.seq)"])).font(.headline)
+              Text(T("s4.fittingRow", ["n": "\(f.seq)"])).font(Tokens.text(.headline))
               Spacer()
               Text(f.status == "draft" ? T("state.draft") : T("s4.lineCount", ["n": "\(f.lines.filter { $0.status != "rejected" }.count)"]))
-                .font(.subheadline)
+                .font(Tokens.text(.subheadline))
             }
           }
           .buttonStyle(.plain)
@@ -88,7 +88,7 @@ struct TicketScreen: View {
               Spacer()
               Text(v.id == ticket.currentVersionId && !ticket.stale ? T("s4.versionCurrent", ["n": "\(v.n)"])
                 : T("s4.versionOld", ["n": "\(v.n)"]))
-                .font(.subheadline)
+                .font(Tokens.text(.subheadline))
                 .foregroundStyle(v.id == ticket.currentVersionId && !ticket.stale ? Tokens.leaf : Tokens.pinRed)
             }
           }
@@ -100,20 +100,16 @@ struct TicketScreen: View {
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle("\(T("s10.title")) \(ticket.number)")
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      ToolbarItem(placement: .primaryAction) {
-        Menu {
-          Button(T("s4.menu.editGarment")) { editing = true }
-          if !closed { Button(T("s4.menu.cancel"), role: .destructive) { askCancel = true } }
-          // R17: only the later of two open tickets with one number.
-          if app.needsRenumber(ticket) { Button(T("s4.menu.renumber")) { _ = app.renumber(ticket) } }
-        } label: {
-          Image(systemName: Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
-        }
-        .accessibilityLabel("More")
+    .taskHeader("\(T("s10.title")) \(ticket.number)") {
+      Menu {
+        Button(T("s4.menu.editGarment")) { editing = true }
+        if !closed { Button(T("s4.menu.cancel"), role: .destructive) { askCancel = true } }
+        // R17: only the later of two open tickets with one number.
+        if app.needsRenumber(ticket) { Button(T("s4.menu.renumber")) { _ = app.renumber(ticket) } }
+      } label: {
+        SymbolIcon(Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
       }
+      .accessibilityLabel("More")
     }
     .sheet(isPresented: $editing) {
       NewTicketScreen(editing: ticket) { _, _ in editing = false }
@@ -179,7 +175,7 @@ struct TicketScreen: View {
         moneyRow(T("s4.subtotal"), v.subtotalMinor, v.currency)
         if v.rushMinor > 0 { moneyRow(T("s4.rush"), v.rushMinor, v.currency) }
         moneyRow(T("s4.tax"), v.taxMinor, v.currency)
-        moneyRow(T("s4.total"), v.totalMinor, v.currency).font(.headline)
+        moneyRow(T("s4.total"), v.totalMinor, v.currency).font(Tokens.text(.headline))
       }
     } else {
       Text(T("s4.noPrice")).foregroundStyle(Tokens.inkSoft)
@@ -190,7 +186,7 @@ struct TicketScreen: View {
     HStack {
       Text(label)
       Spacer()
-      Text(Price.formatMoney(minor, currency: currency)).monospacedDigit()
+      Text(Price.formatMoney(minor, currency: currency)).font(Tokens.Fonts.amountRow)
     }
     .foregroundStyle(Tokens.ink)
   }
@@ -200,7 +196,7 @@ struct TicketScreen: View {
       HStack(alignment: .firstTextBaseline) {
         Text(ticket.number).font(Tokens.Fonts.ticketNumber).monospaced().foregroundStyle(Tokens.ink)
         Spacer()
-        Text(ticket.state.word).font(.headline).foregroundStyle(Tokens.ink)
+        Text(ticket.state.word).font(Tokens.text(.headline)).foregroundStyle(Tokens.ink)
       }
       HStack(spacing: Tokens.Space.m) {
         GarmentIcon(garment: ticket.garment, size: Tokens.Size.headerIcon).accessibilityHidden(true)
@@ -211,10 +207,10 @@ struct TicketScreen: View {
       HStack {
         Text("Due \(DueText.short(ticket.dueDate))")
           .foregroundStyle(Dates.isOverdue(due: ticket.dueDate, state: ticket.state.rawValue) ? Tokens.pinRed : Tokens.ink)
-        if ticket.rush { Text("Rush").font(.subheadline.weight(.bold)).foregroundStyle(Tokens.pinRed) }
+        if ticket.rush { Text("Rush").font(Tokens.text(.subheadline, .bold)).foregroundStyle(Tokens.pinRed) }
       }
       if let name = app.customer(ticket.customerRef)?.name, !name.isEmpty {
-        Text(name).font(.subheadline).foregroundStyle(Tokens.inkSoft)
+        Text(name).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.inkSoft)
       }
     }
   }
@@ -226,7 +222,7 @@ struct RowBox<Content: View>: View {
   var body: some View {
     HStack {
       content
-      Image(systemName: Tokens.Icon.chevron).font(.footnote.weight(.semibold))
+      SymbolIcon(Tokens.Icon.chevron)
     }
     .foregroundStyle(Tokens.ink)
     .padding(.horizontal, Tokens.Space.l)
@@ -256,7 +252,7 @@ struct GarmentMap: View {
             .stroke(Tokens.ink, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, lineCap: .round, lineJoin: .round))
           ForEach(["L", "R"], id: \.self) { side in
             if let at = app.maps.labels[side] {
-              Text(side).font(.caption.weight(.bold)).foregroundStyle(Tokens.ink)
+              Text(side).font(Tokens.text(.caption, .bold)).foregroundStyle(Tokens.ink)
                 .position(x: f.x + at.x * f.scale, y: f.y + at.y * f.scale)
             }
           }
@@ -270,7 +266,7 @@ struct GarmentMap: View {
         HStack(spacing: Tokens.Space.s) {
           ForEach(Array(m.rows.enumerated()), id: \.offset) { _, r in
             Text((Words.shared?.parts[r.part]?.shown ?? r.part).capitalizedFirst)
-              .font(.caption.weight(.semibold))
+              .font(Tokens.text(.caption, .semibold))
               .foregroundStyle(r.kind == .red ? Tokens.card : Tokens.ink)
               .padding(.horizontal, Tokens.Space.m).padding(.vertical, Tokens.Space.tight)
               .background(Capsule().fill(r.kind == .red ? Tokens.pinRed : r.kind == .yellow ? Tokens.tape : Tokens.card))

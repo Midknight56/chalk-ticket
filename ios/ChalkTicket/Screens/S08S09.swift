@@ -24,7 +24,7 @@ struct CompareScreen: View {
         } else {
           HStack {
             Picker("A", selection: $a) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
-            Image(systemName: Tokens.Icon.arrow).accessibilityHidden(true)
+            SymbolIcon(Tokens.Icon.arrow).accessibilityHidden(true)
             Picker("B", selection: $b) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
           }
           .tint(Tokens.ink)
@@ -47,8 +47,7 @@ struct CompareScreen: View {
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle(T("s8.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .taskHeader(T("s8.title"))
     .onAppear {
       if a == 0, confirmed.count >= 2 {
         a = confirmed[confirmed.count - 2].seq
@@ -127,14 +126,14 @@ struct ApproveScreen: View {
         SectionTitle(text: T("fixed.title"))
         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
           CardBox {
-            Text(s.sentence(l)).font(.body.weight(.medium)).foregroundStyle(Tokens.ink)
+            Text(s.sentence(l)).font(Tokens.text(.body, .medium)).foregroundStyle(Tokens.ink)
             if l.op == "shorten" && l.kind == .change {
               let choice = cutChoice(ticket, l)
               HStack {
                 choiceChip(T("s9.cut"), chosen: choice == "cut") { setCut(ticket, l, "cut") }
                 choiceChip(T("s9.turnUp"), chosen: choice == "turn_up") { setCut(ticket, l, "turn_up") }
               }
-              if choice == "cut" { Text(T("fixed.cut")).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.pinRed) }
+              if choice == "cut" { Text(T("fixed.cut")).font(Tokens.text(.footnote, .semibold)).foregroundStyle(Tokens.pinRed) }
             }
             priceField(ticket, l)
           }
@@ -143,17 +142,17 @@ struct ApproveScreen: View {
           moneyRow(T("s4.subtotal"), totals.subtotalMinor, currency)
           if ticket.rush { moneyRow(T("s4.rush"), totals.rushMinor, currency) }
           moneyRow(T("s4.tax"), totals.taxMinor, currency)
-          moneyRow(T("s4.total"), totals.totalMinor, currency).font(.headline)
+          moneyRow(T("s4.total"), totals.totalMinor, currency).font(Tokens.text(.headline))
           if !totals.capOk { Text(T("s9.capTotal")).foregroundStyle(Tokens.pinRed) }
         }
-        Text(Self.secondReaderWords(last?.secondReader)).font(.subheadline).foregroundStyle(Tokens.ink)
+        Text(Self.secondReaderWords(last?.secondReader)).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.ink)
         // Second reader differences still open (16.A3): each one is kept or fixed in a new fitting.
         ForEach(app.second.openDiffs(ticket.id), id: \.diff.id) { open in
           CardBox {
             Text(open.diff.kind == "missing" ? T("s9.sr.missing") : T("pin.R16", ["diff": open.diff.text]))
-              .font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.pinRed)
+              .font(Tokens.text(.subheadline, .semibold)).foregroundStyle(Tokens.pinRed)
             if !open.diff.quote.isEmpty && !open.diff.text.contains(open.diff.quote) {
-              Text("\u{201C}\(open.diff.quote)\u{201D}").font(.footnote).foregroundStyle(Tokens.inkSoft)
+              Text("\u{201C}\(open.diff.quote)\u{201D}").font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
             }
             HStack(spacing: Tokens.gap) {
               Button(T("ans.keep_mine")) { app.second.keep(ticket.id, open.fitting.id, open.diff.id) }
@@ -168,25 +167,27 @@ struct ApproveScreen: View {
         Toggle(T("s9.agreed"), isOn: $agreed).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
         NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
           .accessibilityIdentifier("open-copy")
-        if let blocked { Text(blocked).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.pinRed) }
         // 16.A15 S9: at 50 versions the work goes on a linked ticket.
         if app.versions(ticket.id).count >= app.rules.limits.versionsPerTicket {
           Button(T("s4.linkedFull")) { if let n = app.linkedTicket(ticket) { path.append(n.id) } }
             .buttonStyle(StitchButtonStyle()).accessibilityIdentifier("s9:linked")
         }
-        if failed { Notice(text: T("s9.error"), error: true) }
-        if !voiceOver {
-          HoldToApprove(enabled: blocked == nil) { press in approve(press, ticket, built, totals) }
-        }
-        Button(T("s9.confirmApprove")) { askApprove = true }
-          .buttonStyle(StitchButtonStyle(filled: voiceOver))
-          .disabled(blocked != nil)
       }
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle(T("s9.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .pinnedBar {
+      // The board: the reason a press is blocked, then Hold to approve, then the confirm button.
+      if let blocked { Text(blocked).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(Tokens.pinRed) }
+      if failed { Notice(text: T("s9.error"), error: true) }
+      if !voiceOver {
+        HoldToApprove(enabled: blocked == nil) { press in approve(press, ticket, built, totals) }
+      }
+      Button(T("s9.confirmApprove")) { askApprove = true }
+        .buttonStyle(StitchButtonStyle(filled: voiceOver))
+        .disabled(blocked != nil)
+    }
+    .taskHeader(T("s9.title"))
     .confirmationDialog(T("s9.confirmAsk"), isPresented: $askApprove, titleVisibility: .visible) {
       Button(T("common.yes")) { approve(ULID.make(), ticket, built, totals) }
       Button(T("common.no"), role: .cancel) {}
@@ -225,7 +226,7 @@ struct ApproveScreen: View {
 
   private func choiceChip(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
     Button(title, action: action)
-      .font(.subheadline.weight(chosen ? .bold : .regular))
+      .font(Tokens.text(.subheadline, chosen ? .bold : .regular))
       .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
       .background(Capsule().fill(chosen ? Tokens.tape : Tokens.card))
       .overlay(Capsule().stroke(Tokens.ink, lineWidth: chosen ? 2 : 1))
@@ -251,7 +252,7 @@ struct ApproveScreen: View {
     let currency = app.shop?.currency ?? "CAD"
     return VStack(alignment: .leading, spacing: Tokens.Space.xs) {
       if p.choose.count > 1 && chosenRow[key] == nil {
-        Text(T("s9.chooseRow")).font(.footnote).foregroundStyle(Tokens.pinRed)
+        Text(T("s9.chooseRow")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.pinRed)
         HStack {
           ForEach(p.choose, id: \.id) { r in
             choiceChip("\(r.label ?? "") \(Price.formatMoney(r.priceMinor, currency: currency))", chosen: false) { chosenRow[key] = r.id }
@@ -259,7 +260,7 @@ struct ApproveScreen: View {
         }
       }
       HStack {
-        Text(T("s13.col.price")).font(.subheadline)
+        Text(T("s13.col.price")).font(Tokens.text(.subheadline))
         Spacer()
         TextField(T("s13.col.price"), text: Binding(
           get: { prices[key] ?? Self.plain(p.minor, digits: Price.currencyDigits(currency)) },
@@ -281,7 +282,7 @@ struct ApproveScreen: View {
     HStack {
       Text(label)
       Spacer()
-      Text(Price.formatMoney(minor, currency: currency)).monospacedDigit()
+      Text(Price.formatMoney(minor, currency: currency)).font(Tokens.Fonts.amountRow)
     }
     .foregroundStyle(Tokens.ink)
   }
@@ -315,20 +316,30 @@ struct HoldToApprove: View {
   @State private var press = ULID.make()
 
   var body: some View {
-    ZStack(alignment: .leading) {
-      RoundedRectangle(cornerRadius: Tokens.corner).fill(enabled ? Tokens.tape : Tokens.card)
-      GeometryReader { geo in
-        Path { p in
-          p.move(to: CGPoint(x: 12, y: geo.size.height * 0.62))
-          p.addLine(to: CGPoint(x: 12 + (geo.size.width - 24) * progress, y: geo.size.height * 0.48))
+    // The board: an ink button with paper words and a hand icon; the held press draws a tape chalk stroke across.
+    // Off, it takes the shared off look: a dashed outline, the card fill, quiet words, no fade.
+    let look = ButtonLook.look(filled: false, enabled: enabled)
+    let shape = RoundedRectangle(cornerRadius: Tokens.corner)
+    IconLabel(T("s9.hold"), icon: Tokens.Icon.hold)
+      .font(Tokens.text(.headline)).foregroundStyle(enabled ? Tokens.paper : Tokens.inkSoft)
+      .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.pad)
+      .frame(maxWidth: .infinity, minHeight: Tokens.Size.stitchButton)
+      .background {
+        ZStack {
+          shape.fill(enabled ? Tokens.ink : Tokens.card)
+          if progress > 0 {
+            GeometryReader { geo in
+              Path { p in
+                p.move(to: CGPoint(x: 12, y: geo.size.height * 0.62))
+                p.addLine(to: CGPoint(x: 12 + (geo.size.width - 24) * progress, y: geo.size.height * 0.48))
+              }
+              .stroke(Tokens.tape, style: StrokeStyle(lineWidth: Tokens.Stroke.chalk, lineCap: .round))
+            }
+          }
         }
-        .stroke(Tokens.card, style: StrokeStyle(lineWidth: Tokens.Stroke.chalk, lineCap: .round))
       }
-      Text(T("s9.hold")).font(.headline).foregroundStyle(Tokens.ink).frame(maxWidth: .infinity)
-    }
-    .frame(height: Tokens.Size.holdBar)
-    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: [6, 4])))
-    .opacity(enabled ? 1 : 0.5)
+      .overlay(shape.strokeBorder(enabled ? Tokens.ink : Tokens.inkSoft, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: look.dash)))
+      .contentShape(shape)
     .onLongPressGesture(minimumDuration: Self.seconds, maximumDistance: 30) {
       guard enabled else { return }
       done(press)

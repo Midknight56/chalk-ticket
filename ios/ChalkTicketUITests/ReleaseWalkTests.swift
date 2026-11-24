@@ -30,7 +30,7 @@ import XCTest
         v.tap()
         v.typeText(arg)
       case "tab":
-        let b = app.tabBars.buttons[arg].firstMatch
+        let b = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tab.' AND label == %@", arg)).firstMatch
         guard b.waitForExistence(timeout: 15) else { return fail(i, step) }
         b.tap()
       case "type":

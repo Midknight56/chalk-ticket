@@ -31,11 +31,11 @@ struct HistoryScreen: View {
               // At the accessibility text sizes the state goes under the label, so each word keeps a whole line.
               VStack(alignment: .leading, spacing: Tokens.Space.hair) {
                 Text(t.number).font(Tokens.Fonts.numberField).monospaced()
-                Text(t.label.isEmpty ? t.garment.title : t.label).font(.subheadline).lineLimit(textSize.isAccessibilitySize ? nil : 1)
-                if textSize.isAccessibilitySize { Text(t.state.word).font(.subheadline) }
+                Text(t.label.isEmpty ? t.garment.title : t.label).font(Tokens.text(.subheadline)).lineLimit(textSize.isAccessibilitySize ? nil : 1)
+                if textSize.isAccessibilitySize { Text(t.state.word).font(Tokens.text(.subheadline)) }
               }
               Spacer()
-              if !textSize.isAccessibilitySize { Text(t.state.word).font(.subheadline) }
+              if !textSize.isAccessibilitySize { Text(t.state.word).font(Tokens.text(.subheadline)) }
             }
           }
           .buttonStyle(.plain)
@@ -76,7 +76,7 @@ struct PricesScreen: View {
           }
           if app.shop?.deviceOnly == true { Notice(text: T("s13.deviceOnly")) }
           if let note { Notice(text: note) }
-          if loading { Text(T("s13.loading")).font(.headline).accessibilityIdentifier("s13-loading") }
+          if loading { Text(T("s13.loading")).font(Tokens.text(.headline)).accessibilityIdentifier("s13-loading") }
           if let f = found { foundList(f) } else if paste != nil { pasteBox }
           if rows.isEmpty && found == nil && paste == nil { Notice(text: T("s13.empty")) }
           ForEach(rows, id: \.id) { r in card(r) }
@@ -209,7 +209,7 @@ struct PricesScreen: View {
   private func foundCard(_ f: FoundRow, _ i: Int) -> some View {
     CardBox {
       Text("\u{201C}\(f.row.quote)\u{201D}").font(Tokens.small)
-      Text("\(f.row.label) · \(Price.formatMoney(f.row.priceMinor, currency: app.shop?.currency ?? "CAD"))").font(.headline)
+      Text("\(f.row.label) · \(Price.formatMoney(f.row.priceMinor, currency: app.shop?.currency ?? "CAD"))").font(Tokens.text(.headline))
       if f.row.pins.contains(.twoPrices) { pin(T("s13.pin.twoPrices")) }
       if f.row.pins.contains(.check) { pin(T("s13.pin.check")) }
       Toggle(T("s13.keep"), isOn: Binding(get: { found?[i].keep ?? f.keep }, set: { found?[i].keep = $0 }))
@@ -242,14 +242,14 @@ struct PricesScreen: View {
     return Button { editing = r } label: {
       VStack(alignment: .leading, spacing: Tokens.Space.s) {
         HStack(alignment: .firstTextBaseline) {
-          Text(r.label?.isEmpty == false ? r.label! : (rules.ops[r.op]?.shown ?? r.op).capitalizedFirst).font(.headline)
+          Text(r.label?.isEmpty == false ? r.label! : (rules.ops[r.op]?.shown ?? r.op).capitalizedFirst).font(Tokens.text(.headline))
           Spacer()
           Text(Price.formatMoney(r.priceMinor, currency: r.currency ?? app.shop?.currency ?? "CAD"))
             .font(Tokens.Fonts.amountRow)
         }
         Text([any(r.garment, Garment(rawValue: r.garment)?.title), any(r.part, rules.parts[r.part]?.shown),
               (rules.ops[r.op]?.shown ?? r.op), T("chargeScope.\(r.chargeScope)")].joined(separator: " · "))
-          .font(.subheadline)
+          .font(Tokens.text(.subheadline))
       }
       .foregroundStyle(Tokens.ink)
       .padding(Tokens.gap)
@@ -301,7 +301,7 @@ struct PriceRowSheet: View {
           TextField(T("s13.col.price"), text: $price, prompt: Text("25.00").foregroundStyle(Tokens.inkSoft))
             .keyboardType(.decimalPad)
             .font(Tokens.Fonts.numberField)
-          if error { Text(T("s11.err")).font(.footnote).foregroundStyle(Tokens.pinRed) }
+          if error { Text(T("s11.err")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.pinRed) }
           Picker(T("s13.col.scope"), selection: $scope) {
             ForEach(["each_side", "both", "whole_garment"], id: \.self) { Text(T("chargeScope.\($0)")).tag($0) }
           }

@@ -1,37 +1,59 @@
 import SwiftUI
 
-/// The main button: 10 pt corners, 2 pt ink outline, tape fill, ink text, and a dashed stitch line 4 pt inside.
-struct StitchButtonStyle: ButtonStyle {
-  var filled = true
+/// What a stitch button looks like on or off, as plain values so a test can read them. The shared rule: a control that
+/// is off is not faded; it has a dashed outline, the raised (card) fill and the quiet words.
+struct ButtonLook: Equatable {
+  /// The outline's dash lengths; empty is a solid line.
+  var dash: [CGFloat]
+  /// Whether the whole button is faded (an off control never is).
+  var faded: Bool
+  /// Whether the stitched tape fill and its inner stitch show.
+  var tape: Bool
 
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.body.weight(.semibold))
-      .foregroundStyle(Tokens.ink)
-      .padding(.horizontal, Tokens.edge)
-      .frame(minHeight: Tokens.touch + 4)
-      .frame(maxWidth: .infinity)
-      .background(
-        RoundedRectangle(cornerRadius: Tokens.corner)
-          .fill(filled ? (configuration.isPressed ? Tokens.tapePressed : Tokens.tape) : Tokens.card)
-      )
-      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.bold))
-      .overlay(
-        RoundedRectangle(cornerRadius: Tokens.corner - 4)
-          .stroke(Tokens.ink.opacity(filled ? 0.55 : 0.35), style: StrokeStyle(lineWidth: Tokens.Stroke.mid, dash: [6, 4]))
-          .padding(Tokens.Space.xs)
-      )
-      .modifier(Greyed())
+  static let offDash: [CGFloat] = [6, 4]
+
+  static func look(filled: Bool, enabled: Bool) -> ButtonLook {
+    enabled ? ButtonLook(dash: [], faded: false, tape: filled) : ButtonLook(dash: offDash, faded: false, tape: false)
   }
 }
 
-/// A disabled button reads as greyed, as on the web (`.btn:disabled`).
-private struct Greyed: ViewModifier {
+/// The board's two buttons. `filled`: the one stitched tape button a screen has (52 high, 2 pt ink edge, tape fill,
+/// dark words, a dashed stitch 6 pt inside). Else outlined: 44 high, 2 pt ink edge, no fill.
+struct StitchButtonStyle: ButtonStyle {
+  var filled = true
   @Environment(\.isEnabled) private var enabled
-  func body(content: Content) -> some View { content.opacity(enabled ? 1 : Tokens.Opacity.greyed) }
+
+  func makeBody(configuration: Configuration) -> some View {
+    let look = ButtonLook.look(filled: filled, enabled: enabled)
+    let shape = RoundedRectangle(cornerRadius: Tokens.corner)
+    let fill: Color = !enabled ? Tokens.card
+      : filled ? (configuration.isPressed ? Tokens.tapePressed : Tokens.tape)
+      : (configuration.isPressed ? Tokens.lineSoft : .clear)
+    let words: Color = !enabled ? Tokens.inkSoft : (filled ? Tokens.onTape : Tokens.ink)
+    let edge: Color = enabled ? Tokens.ink : Tokens.inkSoft
+    configuration.label
+      .font(Tokens.text(.body, .semibold))
+      .foregroundStyle(words)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, Tokens.edge)
+      .padding(.vertical, Tokens.pad)
+      .frame(minHeight: filled ? Tokens.Size.stitchButton : Tokens.touch)
+      .frame(maxWidth: .infinity)
+      .background(shape.fill(fill))
+      .overlay(shape.strokeBorder(edge, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: look.dash)))
+      .overlay {
+        if look.tape {
+          RoundedRectangle(cornerRadius: Tokens.corner - Tokens.Space.s)
+            .stroke(Tokens.onTape, style: StrokeStyle(lineWidth: Tokens.Stroke.mid, dash: [6, 4]))
+            .padding(Tokens.Space.s)
+        }
+      }
+      .contentShape(shape)
+  }
 }
 
-/// A small rounded chip. `chosen` fills it with tape yellow.
+/// A filter or choice pill, as the board's queue filters: 2 pt ink edge on the card colour; `chosen` fills it with
+/// tape yellow and dark words.
 struct Chip: View {
   var title: String
   var chosen = false
@@ -40,12 +62,12 @@ struct Chip: View {
   var body: some View {
     Button(action: action) {
       Text(title)
-        .font(.subheadline.weight(chosen ? .semibold : .regular))
-        .foregroundStyle(Tokens.ink)
+        .font(Tokens.text(.footnote, chosen ? .bold : .semibold))
+        .foregroundStyle(chosen ? Tokens.onTape : Tokens.ink)
         .padding(.horizontal, Tokens.Space.l)
         .frame(minHeight: Tokens.touch)
         .background(Capsule().fill(chosen ? Tokens.tape : Tokens.card))
-        .overlay(Capsule().stroke(Tokens.ink, lineWidth: chosen ? 2 : 1))
+        .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.bold))
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -78,19 +100,26 @@ struct SourceChip: View {
   }
 
   var body: some View {
+    // Filled chips have no edge (the board); the hand chip has an ink edge, the unknown one a dashed quiet edge.
     let (fg, bg): (Color, Color) = switch side {
     case .device: (Tokens.leaf, Tokens.leafWash)
     case .cloud: (Tokens.thread, Tokens.threadWash)
-    case .hand, .unknown: (Tokens.ink, Tokens.paper)
+    case .hand: (Tokens.ink, .clear)
+    case .unknown: (Tokens.inkSoft, .clear)
     }
-    let text = Self.text(side)
-    Text(text)
-      .font(.caption.weight(.semibold))
+    Text(Self.text(side))
+      .font(Tokens.text(.footnote, .semibold))
       .foregroundStyle(fg)
-      .padding(.horizontal, Tokens.Space.m)
+      .padding(.horizontal, Tokens.Space.row)
       .padding(.vertical, Tokens.Space.xs)
       .background(Capsule().fill(bg))
-      .overlay(Capsule().stroke(fg, lineWidth: Tokens.Stroke.thin))
+      .overlay {
+        switch side {
+        case .hand: Capsule().strokeBorder(Tokens.ink, lineWidth: Tokens.Stroke.mid)
+        case .unknown: Capsule().strokeBorder(Tokens.inkSoft, style: StrokeStyle(lineWidth: Tokens.Stroke.mid, dash: [4, 3]))
+        default: EmptyView()
+        }
+      }
   }
 }
 
@@ -125,9 +154,9 @@ struct RulerStrip: View {
       var x: CGFloat = 0
       while x <= size.width {
         let tall: CGFloat = i % 10 == 0 ? 12 : (i % 5 == 0 ? 9 : 5)
-        context.fill(Path(CGRect(x: x, y: 0, width: Tokens.Size.hairRule, height: tall)), with: .color(Tokens.ink))
+        context.fill(Path(CGRect(x: x, y: 0, width: Tokens.Size.hairRule, height: tall)), with: .color(Tokens.onTape))
         if i % 10 == 0, i > 0 {
-          context.draw(Text("\(i / 10)").font(Tokens.Fonts.rulerMark).foregroundStyle(Tokens.ink),
+          context.draw(Text("\(i / 10)").font(Tokens.Fonts.rulerMark).foregroundStyle(Tokens.onTape),
                        at: CGPoint(x: x + 5, y: 13))
         }
         i += 1
@@ -136,68 +165,303 @@ struct RulerStrip: View {
     }
     .frame(height: Tokens.Size.rulerHeight)
     .background(Tokens.tape)
+    // The board's 1.5 pt ink lines above and below the strip.
+    .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.mid) }
+    .overlay(alignment: .bottom) { Tokens.ink.frame(height: Tokens.Stroke.mid) }
     .accessibilityHidden(true)
   }
 }
 
-/// The top bar on every screen: the name, the ruler strip, then a status row with the sync chip and the model chip.
-/// At phone widths the chips get their own row.
+/// Opens the model screen (S0); set once on the tabs, read by the model chip on every screen.
+extension EnvironmentValues {
+  @Entry var openGate: () -> Void = {}
+}
+
+/// The top bar on a tab's first screen, in the board's order: the name, a row of quiet status chips, then the ruler.
 struct TopBar: View {
-  @Environment(AppModel.self) private var app
   var title: String
   var showGate: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: Tokens.Space.none) {
       Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
-        .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.Space.m)
+        .padding(.horizontal, Tokens.edge).padding(.top, Tokens.Space.m)
         .accessibilityAddTraits(.isHeader)
+      StatusChips().padding(.horizontal, Tokens.edge)
       RulerStrip()
-      // One row when both chips fit on one line each; else each chip takes the full row.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: Tokens.gap) {
-          syncChip
-          Spacer(minLength: 0)
-          modelChip
-        }
-        VStack(alignment: .leading, spacing: Tokens.Space.s) {
-          syncChip
-          modelChip
-        }
-      }
-      .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.Space.s)
     }
     .background(Tokens.paper)
-  }
-
-  private var syncChip: some View {
-    StatusChip(text: app.syncWords, systemImage: Tokens.Icon.sync).fixedSize()
-  }
-
-  private var modelChip: some View {
-    Button(action: showGate) { StatusChip(text: app.modelChipWords, systemImage: Tokens.Icon.model).fixedSize() }
-      .buttonStyle(.plain)
-      .accessibilityHint("Opens the model screen")
+    .background(SwipeBack())
+    .environment(\.openGate, showGate)
   }
 }
 
-struct StatusChip: View {
-  var text: String
-  var systemImage: String
+/// "← Back": the arrow and the word, for the top row of a work screen (the kit's Back).
+struct BackButton: View {
+  var action: () -> Void
 
   var body: some View {
-    Label(text, systemImage: systemImage)
-      .font(.caption)
-      .foregroundStyle(Tokens.ink)
-      .lineLimit(2)
-      .padding(.horizontal, Tokens.Space.m)
-      .frame(minHeight: Tokens.touch)
-      .background(Capsule().fill(Tokens.card))
-      .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+    Button(action: action) {
+      IconLabel(T("common.back"), icon: Tokens.Icon.back)
+        .font(Tokens.text(.callout, .semibold))
+        .foregroundStyle(Tokens.ink)
+        .frame(minHeight: Tokens.touch, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(T("common.back"))
+    .accessibilityIdentifier("back")
   }
 }
 
-/// A white card with an ink edge.
+/// A pushed work screen's header, as the board: Back (with the screen's own button at the right, if any), the name in
+/// Zilla Slab, the status chips and the ruler.
+struct TaskStrip<Trailing: View>: View {
+  var title: String
+  var back: () -> Void
+  @ViewBuilder var trailing: () -> Trailing
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Tokens.Space.none) {
+      HStack(spacing: Tokens.gap) {
+        BackButton(action: back)
+        Spacer(minLength: 0)
+        trailing()
+      }
+      .padding(.horizontal, Tokens.edge)
+      Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
+        .padding(.horizontal, Tokens.edge)
+        .accessibilityAddTraits(.isHeader)
+      StatusChips().padding(.horizontal, Tokens.edge)
+      RulerStrip()
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Tokens.paper)
+  }
+}
+
+/// The system's edge swipe back stays on while the system bar is hidden. It is on only where there is a screen to go
+/// back to.
+struct SwipeBack: UIViewControllerRepresentable {
+  /// A screen that asks before it leaves (the note) turns the swipe off, so the question is never skipped.
+  var allowed = true
+
+  func makeUIViewController(context: Context) -> Probe { Probe() }
+  func updateUIViewController(_ controller: Probe, context: Context) { controller.allowed = allowed }
+
+  final class Probe: UIViewController, UIGestureRecognizerDelegate {
+    var allowed = true
+
+    override func didMove(toParent parent: UIViewController?) {
+      super.didMove(toParent: parent)
+      attach()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      attach()
+    }
+
+    private func attach() {
+      guard let pop = navigationController?.interactivePopGestureRecognizer else { return }
+      pop.delegate = self
+      pop.isEnabled = true
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+      allowed && (navigationController?.viewControllers.count ?? 0) > 1
+    }
+  }
+}
+
+extension View {
+  /// The board's work screen header. The system bar is hidden; Back is drawn here and the edge swipe still goes back.
+  /// `back` defaults to leaving the screen; a screen that asks first passes its own.
+  func taskHeader(_ title: String, back: (() -> Void)? = nil, swipeBack: Bool = true) -> some View {
+    taskHeader(title, back: back, swipeBack: swipeBack) { EmptyView() }
+  }
+
+  func taskHeader<Trailing: View>(_ title: String, back: (() -> Void)? = nil, swipeBack: Bool = true,
+                                  @ViewBuilder trailing: @escaping () -> Trailing) -> some View {
+    modifier(TaskHeader(title: title, back: back, swipeBack: swipeBack, trailing: trailing))
+  }
+}
+
+private struct TaskHeader<Trailing: View>: ViewModifier {
+  var title: String
+  var back: (() -> Void)?
+  var swipeBack: Bool
+  @ViewBuilder var trailing: () -> Trailing
+  @Environment(\.dismiss) private var dismiss
+
+  func body(content: Content) -> some View {
+    content
+      .navigationTitle(title)
+      .navigationBarBackButtonHidden(true)
+      .toolbar(.hidden, for: .navigationBar)
+      .background(SwipeBack(allowed: swipeBack))
+      .safeAreaInset(edge: .top, spacing: Tokens.Space.none) {
+        TaskStrip(title: title, back: back ?? { dismiss() }, trailing: trailing)
+      }
+  }
+}
+
+/// How many screens hide the tab bar right now (the ones with a pinned action bar).
+@MainActor @Observable
+final class Chrome {
+  var pinned = 0
+  var tabBarShows: Bool { pinned == 0 }
+}
+
+/// The tab bar, as the kit's: full width on paper with a 2 pt ink rule on top; icon over label; the open tab has the
+/// filled icon and a tape tile. The tabs keep at least 52 points and stay readable at the largest text.
+struct ChalkTabBar<Tab: Hashable & CaseIterable & Identifiable>: View where Tab.AllCases: RandomAccessCollection {
+  @Binding var tab: Tab
+  var name: (Tab) -> String
+  var icon: (Tab) -> String
+  var key: (Tab) -> String
+  @ScaledMetric(relativeTo: .caption) private var height = Tokens.Size.tab
+
+  var body: some View {
+    HStack(spacing: Tokens.gap) {
+      ForEach(Tab.allCases) { t in
+        let selected = tab == t
+        Button { tab = t } label: {
+          VStack(spacing: Tokens.Space.xs) {
+            SymbolIcon(icon(t), filled: selected)
+            Text(name(t)).font(Tokens.text(.caption, selected ? .bold : .semibold)).lineLimit(1)
+          }
+          .foregroundStyle(selected ? Tokens.onTape : Tokens.inkSoft)
+          .frame(maxWidth: .infinity, minHeight: min(max(height, Tokens.Size.tab), Tokens.Size.tab * 2))
+          .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(selected ? Tokens.tape : .clear))
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name(t))
+        .accessibilityIdentifier("tab.\(key(t))")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }
+    .padding(.horizontal, Tokens.edge)
+    .padding(.top, Tokens.Space.m)
+    .padding(.bottom, Tokens.Space.s)
+    // Like the system bar, the labels stop growing at the first accessibility size, so they are never cut.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .background { Tokens.paper.ignoresSafeArea(.container, edges: .bottom) }
+    .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.bold) }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("tab-bar")
+  }
+}
+
+/// Tells the tab bar to hide while a screen with a pinned action bar is up.
+private struct HidesTabBar: ViewModifier {
+  @Environment(Chrome.self) private var chrome
+
+  func body(content: Content) -> some View {
+    content
+      .onAppear { chrome.pinned += 1 }
+      .onDisappear { chrome.pinned -= 1 }
+  }
+}
+
+extension View {
+  /// The board's pinned action bar: the screen's buttons on paper under a 2 pt ink rule, with no tab bar under it.
+  func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+    modifier(HidesTabBar()).safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) {
+      VStack(alignment: .leading, spacing: Tokens.Space.m) { bar() }
+        .padding(.horizontal, Tokens.edge)
+        .padding(.vertical, Tokens.Space.l)
+        .frame(maxWidth: .infinity)
+        .background(Tokens.paper)
+        .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.bold) }
+        // Contain keeps each button's own identifier; the bar's id names only the bar.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pinned-bar")
+    }
+  }
+}
+
+/// Two buttons side by side when both fit, else one above the other.
+struct ButtonPair<A: View, B: View>: View {
+  @ViewBuilder var first: A
+  @ViewBuilder var second: B
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: Tokens.Space.l) { first; second }
+      VStack(spacing: Tokens.Space.m) { first; second }
+    }
+  }
+}
+
+/// The sync chip and the model chip. One row when both fit; else each takes its own row.
+struct StatusChips: View {
+  @Environment(AppModel.self) private var app
+  @Environment(\.openGate) private var openGate
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: Tokens.Space.s) {
+        syncChip()
+        modelChip()
+        Spacer(minLength: 0)
+      }
+      // Narrow: each chip takes a row and its words wrap, so nothing runs past the screen edge.
+      VStack(alignment: .leading, spacing: Tokens.Space.none) {
+        syncChip(wraps: true)
+        modelChip(wraps: true)
+      }
+    }
+  }
+
+  private func syncChip(wraps: Bool = false) -> some View {
+    StatusChip(text: app.syncWords, tone: .quiet).fixedSize(horizontal: !wraps, vertical: true)
+      .frame(minHeight: Tokens.touch)
+  }
+
+  private func modelChip(wraps: Bool = false) -> some View {
+    let tone: StatusChip.Tone = switch app.gateState {
+    case .ready: .device
+    case .missing(.modelDownloading): .quiet
+    case .missing: app.shop?.deviceOnly == true ? .quiet : .cloud
+    }
+    return Button(action: openGate) {
+      StatusChip(text: app.modelChipWords, tone: tone).fixedSize(horizontal: !wraps, vertical: true)
+        .frame(minHeight: Tokens.touch)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Opens the model screen")
+  }
+}
+
+/// A header chip, as the board: quiet ones have the card fill and a soft edge; filled ones have no edge.
+struct StatusChip: View {
+  enum Tone { case quiet, device, cloud }
+  var text: String
+  var tone = Tone.quiet
+
+  var body: some View {
+    let (fg, bg): (Color, Color) = switch tone {
+    case .quiet: (Tokens.ink, Tokens.card)
+    case .device: (Tokens.leaf, Tokens.leafWash)
+    case .cloud: (Tokens.thread, Tokens.threadWash)
+    }
+    Text(text)
+      .font(Tokens.text(.caption, .semibold))
+      .foregroundStyle(fg)
+      .padding(.horizontal, Tokens.Space.row)
+      .padding(.vertical, Tokens.Space.xs)
+      .background(RoundedRectangle(cornerRadius: Tokens.Radius.pill).fill(bg))
+      .overlay {
+        if tone == .quiet {
+          RoundedRectangle(cornerRadius: Tokens.Radius.pill).strokeBorder(Tokens.inkSoft, lineWidth: Tokens.Stroke.mid)
+        }
+      }
+  }
+}
+
+/// A card: card fill with a 1 pt soft edge, as the board.
 struct CardBox<Content: View>: View {
   @ViewBuilder var content: Content
   var body: some View {
@@ -205,7 +469,7 @@ struct CardBox<Content: View>: View {
       .padding(Tokens.gap)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.lineSoft, lineWidth: Tokens.Stroke.thin))
   }
 }
 
@@ -222,8 +486,8 @@ struct Notice: View {
   var text: String
   var error = false
   var body: some View {
-    Label(text, systemImage: error ? "exclamationmark.circle" : "info.circle")
-      .font(.callout)
+    IconLabel(text, icon: error ? Tokens.Icon.error : Tokens.Icon.info)
+      .font(Tokens.text(.callout))
       .foregroundStyle(error ? Tokens.pinRed : Tokens.ink)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -238,7 +502,7 @@ struct WhyLine: View {
       Button(action: go) {
         HStack(spacing: Tokens.Space.s) {
           Text(text).fixedSize(horizontal: false, vertical: true)
-          Image(systemName: Tokens.Icon.chevron)
+          SymbolIcon(Tokens.Icon.chevron)
         }
         .font(Tokens.small).foregroundStyle(Tokens.pinRed)
         .frame(maxWidth: .infinity, minHeight: Tokens.touch, alignment: .leading)

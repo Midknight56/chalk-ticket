@@ -30,6 +30,14 @@ function bigText(scale) {
 async function reach(page) {
   return page.evaluate(() => {
     const out = [];
+    // A ticket number is one word: its letters must end inside its own box, never run off the paper's right edge.
+    for (const el of document.querySelectorAll('.big-num')) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      if (box.width > 0 && text.right > box.right + 0.5) out.push(`ticket number runs past its box: "${(el.textContent ?? '').trim()}" ${Math.round(text.right)} of ${Math.round(box.right)}`);
+    }
     const doc = document.documentElement;
     if (doc.scrollWidth > doc.clientWidth + 1) {
       // Names the deepest element that reaches past the screen, so the fix knows where to look.

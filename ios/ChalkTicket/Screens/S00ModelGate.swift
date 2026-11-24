@@ -11,13 +11,13 @@ struct ModelGateScreen: View {
       ScrollView {
         VStack(alignment: .leading, spacing: Tokens.gap) {
           HStack(alignment: .top, spacing: Tokens.gap) {
-            Image(systemName: app.gateState == .ready ? "checkmark.seal" : "exclamationmark.circle")
-              .font(.title)
+            SymbolIcon(app.gateState == .ready ? Tokens.Icon.ready : Tokens.Icon.error)
+              .font(Tokens.text(.title))
               .foregroundStyle(app.gateState == .ready ? Tokens.leaf : Tokens.pinRed)
               .accessibilityHidden(true)
             Text(app.gateSentence).font(Tokens.Fonts.screenTitle).foregroundStyle(Tokens.ink)
           }
-          Text(T("s0.whatThisMeans")).font(.headline).foregroundStyle(Tokens.ink)
+          Text(T("s0.whatThisMeans")).font(Tokens.text(.headline)).foregroundStyle(Tokens.ink)
           Text(meaning).foregroundStyle(Tokens.ink)
 
           if app.gateState == .missing(.appleIntelligenceOff) {
@@ -36,7 +36,7 @@ struct ModelGateScreen: View {
               VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                 Text(T("s0.deviceOnly")).foregroundStyle(Tokens.ink)
                 Text(T("s0.deviceOnlyExplain"))
-                  .font(.footnote).foregroundStyle(Tokens.inkSoft)
+                  .font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
               }
             }
             .tint(Tokens.leaf)

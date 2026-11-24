@@ -73,7 +73,7 @@ struct ReviewScreen: View {
         noteCard(ticket, fitting, pins: pins, locked: locked)
         if let p = progress {
           HStack {
-            Label(T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), systemImage: Tokens.Icon.reading)
+            IconLabel(T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), icon: Tokens.Icon.reading)
               .foregroundStyle(Tokens.ink)
               .frame(maxWidth: .infinity, alignment: .leading)
             Button(T("s6.stop")) { app.read.stop(fittingId) }
@@ -103,13 +103,13 @@ struct ReviewScreen: View {
           if fitting.lines.count >= app.rules.limits.linesPerFitting { Notice(text: T("s6.cap")) }
         }
         Button(T("s6.droppedTitle")) { showDropped = true }
-          .font(.footnote)
+          .font(Tokens.text(.footnote))
           .opacity((fitting.dropped ?? []).isEmpty ? 0 : 1)
           .disabled((fitting.dropped ?? []).isEmpty)
         Text(T("s6.footer", ["lines": "\(live.count)", "pins": "\(pinsLeft)", "dropped": "\((fitting.dropped ?? []).count)"]))
-          .font(.footnote.monospacedDigit()).foregroundStyle(Tokens.ink)
+          .font(Tokens.small.monospaced()).foregroundStyle(Tokens.ink)
         if locked {
-          Label(T("s6.locked"), systemImage: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
+          IconLabel(T("s6.locked"), icon: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
         } else {
           let why = confirmWhy(fitting, pins: pins, progress: progress, nothing: nothing, scroll: scroll)
           Button(T("s6.confirm")) {
@@ -142,8 +142,7 @@ struct ReviewScreen: View {
       .padding(Tokens.edge)
     } }
     .background(Tokens.paper)
-    .navigationTitle(T("s6.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .taskHeader(T("s6.title"))
     .onAppear { if Launch.screen == "S7" && editing == nil { editing = LineDraft(line: fitting.lines.first, clause: nil) } }
     .sheet(isPresented: $showModel) { ModelGateScreen() }
     .sheet(item: $editing) { draft in
@@ -159,8 +158,8 @@ struct ReviewScreen: View {
       NavigationStack {
         List(fitting.dropped ?? [], id: \.quote) { d in
           VStack(alignment: .leading) {
-            Text(d.quote).font(.body)
-            Text(T("s6.dropped.\(d.reason)")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+            Text(d.quote).font(Tokens.text(.body))
+            Text(T("s6.dropped.\(d.reason)")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
           }
         }
         .navigationTitle(T("s6.droppedTitle"))
@@ -175,9 +174,9 @@ struct ReviewScreen: View {
     let clauses = fitting.review?.clauses ?? []
     return CardBox {
       HStack {
-        Text(T("s5.title", ["n": "\(fitting.seq)"])).font(.headline)
+        Text(T("s5.title", ["n": "\(fitting.seq)"])).font(Tokens.text(.headline))
         Spacer()
-        Button(noteOpen ? "Less" : "More") { noteOpen.toggle() }.font(.subheadline)
+        Button(noteOpen ? "Less" : "More") { noteOpen.toggle() }.font(Tokens.text(.subheadline))
       }
       if clauses.isEmpty {
         Text(note as String).lineLimit(noteOpen ? nil : 3)
@@ -190,11 +189,12 @@ struct ReviewScreen: View {
             .strikethrough(c.decision == "remark", color: Tokens.inkSoft)
             .foregroundStyle(Tokens.ink)
           if boxed && !locked {
-            Text(T("pin.R6")).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.pinRed)
-            HStack {
+            Text(T("pin.R6")).font(Tokens.text(.footnote, .semibold)).foregroundStyle(Tokens.pinRed)
+            ButtonPair {
               Button(T("ans.add_line")) {
                 editing = LineDraft(line: nil, clause: (words, c.start, c.end, c.id))
               }
+            } second: {
               Button(T("ans.remark")) { remark(ticket, fitting, c, words) }
             }
             .buttonStyle(StitchButtonStyle(filled: false))
@@ -322,13 +322,22 @@ struct LineCard: View {
   var edit: () -> Void
   var remove: () -> Void
 
+  private var editButton: some View {
+    Button(action: edit) { IconLabel(T("common.edit"), icon: Tokens.Icon.edit) }.buttonStyle(StitchButtonStyle(filled: false))
+  }
+
+  private var removeButton: some View {
+    Button(role: .destructive, action: remove) { IconLabel(T("common.remove"), icon: Tokens.Icon.remove) }
+      .buttonStyle(StitchButtonStyle(filled: false))
+  }
+
   var body: some View {
     let rejected = line.status == "rejected"
     CardBox {
       HStack(alignment: .firstTextBaseline) {
         VStack(alignment: .leading, spacing: Tokens.Space.hair) {
-          Text(Sentences(app.rules).whereOf(part: line.part, side: line.side).capitalizedFirst).font(.headline)
-          Text(app.rules.ops[line.op]?.shown ?? line.op).font(.subheadline)
+          Text(Sentences(app.rules).whereOf(part: line.part, side: line.side).capitalizedFirst).font(Tokens.text(.headline))
+          Text(app.rules.ops[line.op]?.shown ?? line.op).font(Tokens.text(.subheadline))
         }
         Spacer()
         if let amount = line.amount {
@@ -337,18 +346,18 @@ struct LineCard: View {
         }
       }
       if line.basis != "unstated" && line.basis != "total" {
-        Text(T("s6.basis.\(line.basis)")).font(.subheadline.weight(.semibold))
+        Text(T("s6.basis.\(line.basis)")).font(Tokens.text(.subheadline, .semibold))
       }
       if let quote = line.quote, !quote.isEmpty {
-        Text("\u{201C}\(quote)\u{201D}").font(.footnote).foregroundStyle(Tokens.inkSoft)
+        Text("\u{201C}\(quote)\u{201D}").font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
       }
-      if let remark = line.remark { Text(remark).font(.footnote) }
-      HStack {
-        SourceChip(side: SourceChip.side(origin: line.origin))
-        Spacer()
-        if !locked && !rejected {
-          Button(T("common.edit"), action: edit).frame(minHeight: Tokens.touch)
-          Button(T("common.remove"), role: .destructive, action: remove).frame(minHeight: Tokens.touch)
+      if let remark = line.remark { Text(remark).font(Tokens.text(.footnote)) }
+      SourceChip(side: SourceChip.side(origin: line.origin))
+      if !locked && !rejected {
+        // The board: outlined Edit and Remove with icons, at the right; one above the other when they do not fit.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: Tokens.Space.m) { Spacer(minLength: 0); editButton.fixedSize(); removeButton.fixedSize() }
+          VStack(spacing: Tokens.Space.m) { editButton; removeButton }
         }
       }
       if !locked && !rejected {
@@ -373,7 +382,7 @@ struct PinView: View {
     VStack(alignment: .leading, spacing: Tokens.Space.s) {
       HStack(alignment: .top, spacing: Tokens.Space.s) {
         PinIcon(red: red)
-        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(red ? Tokens.pinRed : Tokens.thread)
+        Text(text).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(red ? Tokens.pinRed : Tokens.thread)
       }
       FlowChips(items: pin.answers.map { ($0, PinAnswers.label($0, pin, line: line, rules: app.rules, units: app.units)) },
                 answer: answer)
@@ -398,7 +407,7 @@ struct FlowChips: View {
     WrapLayout(spacing: Tokens.Space.m) {
       ForEach(items, id: \.code) { item in
         Button(item.label) { answer(item.code) }
-          .font(.subheadline)
+          .font(Tokens.text(.subheadline))
           .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
           .background(Capsule().fill(Tokens.card))
           .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))

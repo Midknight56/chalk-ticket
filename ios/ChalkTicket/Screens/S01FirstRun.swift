@@ -10,9 +10,9 @@ struct FirstRunScreen: View {
   @State private var currency = Locale.current.currency?.identifier ?? "CAD"
 
   private let cards: [(String, String)] = [
-    ("square.and.pencil", T("s1.card1")),
-    ("mappin.and.ellipse", T("s1.card2")),
-    ("scribble.variable", T("s1.card3")),
+    (Tokens.Icon.tour[0], T("s1.card1")),
+    (Tokens.Icon.tour[1], T("s1.card2")),
+    (Tokens.Icon.tour[2], T("s1.card3")),
   ]
 
   var body: some View {
@@ -27,7 +27,7 @@ struct FirstRunScreen: View {
           ForEach(cards.indices, id: \.self) { i in
             VStack(spacing: Tokens.Space.huge) {
               Spacer()
-              Image(systemName: cards[i].0).font(Tokens.Fonts.tourIcon).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+              SymbolIcon(cards[i].0, scale: Tokens.IconSize.tour).foregroundStyle(Tokens.ink).accessibilityHidden(true)
               Text(cards[i].1).font(Tokens.Fonts.tourTitle).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
               Spacer()
             }
@@ -68,7 +68,7 @@ struct FirstRunScreen: View {
         .frame(minHeight: Tokens.touch)
         Text(T("s1.customerNote"))
           .foregroundStyle(Tokens.ink)
-        Text(T("s1.age")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+        Text(T("s1.age")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
         if let error = app.lastError { Notice(text: T("s1.error"), error: true).accessibilityHint(error) }
         Button(T("s1.start")) {
           guard let unit else { return }
@@ -78,7 +78,7 @@ struct FirstRunScreen: View {
         .buttonStyle(StitchButtonStyle())
         .disabled(unit == nil)
         .opacity(unit == nil ? 0.6 : 1)
-        if unit == nil { Text(T("s7.err.unit")).font(.footnote).foregroundStyle(Tokens.inkSoft) }
+        if unit == nil { Text(T("s7.err.unit")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft) }
       }
       .padding(Tokens.edge)
     }

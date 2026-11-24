@@ -251,10 +251,50 @@ struct AccountSyncTests {
       for (a, b) in map { out = out.replacingOccurrences(of: a, with: b) }
     }
     swap("[0-9A-HJKMNP-TV-Z]{26}") { String(format: "%026ld", $0 + 1) }
-    swap("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?Z") {
-      String(format: "2026-11-17T20:00:%02ld.%03ldZ", ($0 / 1000) % 60, $0 % 1000)
+    // Times a few seconds apart are one moment: the stamps have whole seconds, so a run that crosses a second boundary
+    // between two writes must not tell them apart. Each moment becomes a fixed time, in order of first appearance.
+    let re = try! NSRegularExpression(pattern: "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?Z")
+    let found = re.matches(in: out, range: NSRange(out.startIndex..., in: out)).map { String(out[Range($0.range, in: out)!]) }
+    var first: [String] = []
+    for t in found where !first.contains(t) { first.append(t) }
+    let whole = ISO8601DateFormatter()
+    let fraction = ISO8601DateFormatter()
+    fraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    func instant(_ t: String) -> Double { (fraction.date(from: t) ?? whole.date(from: t) ?? .distantPast).timeIntervalSince1970 }
+    var moment: [String: Int] = [:]
+    var last: Double?
+    var moments = -1
+    for t in first.sorted(by: { instant($0) < instant($1) }) {
+      if let l = last, instant(t) - l <= 5 {} else { moments += 1 }
+      last = instant(t)
+      moment[t] = moments
+    }
+    var number: [Int: Int] = [:]
+    var fixed: [String: String] = [:]
+    for t in first {
+      let m = moment[t]!
+      if number[m] == nil { number[m] = number.count }
+      let n = number[m]!
+      fixed[t] = String(format: "2026-11-17T20:00:%02ld.%03ldZ", (n / 1000) % 60, n % 1000)
+    }
+    for m in re.matches(in: out, range: NSRange(out.startIndex..., in: out)).reversed() {
+      let r = Range(m.range, in: out)!
+      out.replaceSubrange(r, with: fixed[String(out[r])]!)
     }
     return out
+  }
+
+  /// The app's time stamps have whole seconds, so a run that crosses a second boundary between two writes would give
+  /// two times where the saved file has one. Times a few seconds apart are one moment here (flake of 18 and 24 Nov).
+  @Test func aSecondBoundaryInsideOneRunKeepsTheTimesEqual() {
+    let raw = "{\"a\":\"2026-11-24T10:00:59Z\",\"b\":\"2026-11-24T10:01:00Z\",\"c\":\"2026-11-24T10:00:59Z\"}"
+    let out = Self.steady(raw)
+    #expect(out == "{\"a\":\"2026-11-17T20:00:00.000Z\",\"b\":\"2026-11-17T20:00:00.000Z\",\"c\":\"2026-11-17T20:00:00.000Z\"}", "\(out)")
+  }
+
+  @Test func timesFarApartStayApart() {
+    let raw = "{\"a\":\"2026-11-24T10:00:00Z\",\"b\":\"2026-11-24T10:05:00Z\"}"
+    #expect(Self.steady(raw) == "{\"a\":\"2026-11-17T20:00:00.000Z\",\"b\":\"2026-11-17T20:00:00.001Z\"}")
   }
 
   /// A value as the rules replay reads it: a top level time key is a timestamp.

@@ -1,0 +1,28 @@
+// A ticket number is one word and never breaks: when it is wider than its box (the paper at 320 px with the largest
+// text), its size goes down until it fits. A callback ref: Preact calls it with the element when it shows, null when it goes.
+import { useCallback, useRef } from 'preact/hooks';
+
+export function useFitWord<T extends HTMLElement>() {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((el: T | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el) return;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const fit = () => {
+      if (!ctx) return;
+      const cs = getComputedStyle(el);
+      const size = parseFloat(cs.fontSize);
+      ctx.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      const word = Math.max(0, ...(el.textContent ?? '').split(/\s+/).map((w) => ctx.measureText(w).width)) + parseFloat(cs.letterSpacing || '0') * (el.textContent ?? '').length;
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (word > room && room > 0) el.style.setProperty('font-size', `${Math.floor(size * room / word * 0.98)}px`, 'important');
+    };
+    // A larger text size changes the box's height, which is what the observer sees.
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    ro?.observe(el);
+    window.addEventListener('resize', fit);
+    fit();
+    stop.current = () => { ro?.disconnect(); window.removeEventListener('resize', fit); };
+  }, []);
+}

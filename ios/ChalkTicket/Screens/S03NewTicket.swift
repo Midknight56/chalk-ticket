@@ -38,7 +38,7 @@ struct NewTicketScreen: View {
               Button { garment = g } label: {
                 VStack(spacing: Tokens.Space.s) {
                   GarmentIcon(garment: g, size: Tokens.Size.pickerIcon).accessibilityHidden(true)
-                  Text(g.title).font(.subheadline)
+                  Text(g.title).font(Tokens.text(.subheadline))
                 }
                 .foregroundStyle(Tokens.ink)
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.garmentTile)
@@ -50,16 +50,16 @@ struct NewTicketScreen: View {
             }
           }
           VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text(T("s3.label")).font(.headline).foregroundStyle(Tokens.ink)
+            Text(T("s3.label")).font(Tokens.text(.headline)).foregroundStyle(Tokens.ink)
             TextField(T("s3.labelHint"), text: $label, prompt: Text(T("s3.labelHint")).foregroundStyle(Tokens.inkSoft))
               .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
               .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
               .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
               .onChange(of: label) { _, new in if new.count > 60 { label = String(new.prefix(60)) } }
             HStack {
-              Text(T("s3.labelHelper")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+              Text(T("s3.labelHelper")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
               Spacer()
-              Text("\(label.count) / 60").font(.footnote.monospacedDigit()).foregroundStyle(Tokens.inkSoft)
+              Text("\(label.count) / 60").font(Tokens.small.monospaced()).foregroundStyle(Tokens.inkSoft)
             }
           }
           Button { pickDue.toggle() } label: {
@@ -84,10 +84,10 @@ struct NewTicketScreen: View {
             HStack {
               VStack(alignment: .leading) {
                 Text(T("s3.customer")).foregroundStyle(Tokens.ink)
-                if !customerName.isEmpty { Text(customerName).font(.footnote).foregroundStyle(Tokens.inkSoft) }
+                if !customerName.isEmpty { Text(customerName).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft) }
               }
               Spacer()
-              Image(systemName: Tokens.Icon.chevron).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+              SymbolIcon(Tokens.Icon.chevron).foregroundStyle(Tokens.ink).accessibilityHidden(true)
             }
             .frame(minHeight: Tokens.touch)
           }

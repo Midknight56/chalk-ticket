@@ -5,12 +5,43 @@ struct ChalkTicketApp: App {
   @State private var app = AppModel()
   @Environment(\.scenePhase) private var phase
 
+  init() {
+    Fonts.register()
+    Self.styleBars()
+  }
+
+  /// The system bar in the board's type: Hanken words, the Material back arrow, paper fill. Work screens draw their own
+  /// title under it (taskHeader).
+  private static func styleBars() {
+    let ink = Self.dynamic(Tokens.Palette.light.ink, Tokens.Palette.dark.ink)
+    let paper = Self.dynamic(Tokens.Palette.light.paper, Tokens.Palette.dark.paper)
+    let bar = UINavigationBarAppearance()
+    bar.configureWithOpaqueBackground()
+    bar.backgroundColor = paper
+    bar.shadowColor = .clear
+    let metrics = UIFontMetrics(forTextStyle: .largeTitle)
+    let large = UIFont(name: "ZillaSlab-SemiBold", size: 30).map { metrics.scaledFont(for: $0) } ?? .preferredFont(forTextStyle: .largeTitle)
+    bar.largeTitleTextAttributes = [.font: large, .foregroundColor: ink]
+    bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: Fonts.hanken(17, weight: 600)),
+                               .foregroundColor: ink]
+    let back = Sym.image(Tokens.Icon.back, size: 24)
+    bar.setBackIndicatorImage(back, transitionMaskImage: back)
+    UINavigationBar.appearance().standardAppearance = bar
+    UINavigationBar.appearance().scrollEdgeAppearance = bar
+    UINavigationBar.appearance().compactAppearance = bar
+    UINavigationBar.appearance().tintColor = ink
+  }
+
+  nonisolated private static func dynamic(_ light: UInt32, _ dark: UInt32) -> UIColor {
+    let l = UIColor(rgb: light), d = UIColor(rgb: dark)
+    return UIColor { @Sendable trait in trait.userInterfaceStyle == .dark ? d : l }
+  }
+
   var body: some Scene {
     WindowGroup {
       RootView()
         .environment(app)
         .tint(Tokens.ink)
-        .preferredColorScheme(.light)
         .onOpenURL { GoogleSignInReturn.handle($0) }
     }
     // The usage counts go up when the app goes to the background, as the web does when the page is hidden.
@@ -23,8 +54,16 @@ struct RootView: View {
   @Environment(AppModel.self) private var app
   @State private var showGate = false
   @State private var tab = Tab.queue
+  @State private var chrome = Chrome()
+  @State private var keyboardUp = false
 
-  enum Tab: Hashable { case queue, prices, more }
+  enum Tab: Hashable, CaseIterable, Identifiable {
+    case queue, prices, more
+    var id: Self { self }
+    var key: String { switch self { case .queue: "queue"; case .prices: "prices"; case .more: "more" } }
+    var title: String { switch self { case .queue: "Queue"; case .prices: "Prices"; case .more: "More" } }
+    var icon: String { switch self { case .queue: Tokens.Icon.queueTab; case .prices: Tokens.Icon.pricesTab; case .more: Tokens.Icon.moreTab } }
+  }
 
   var body: some View {
     Group {
@@ -46,6 +85,7 @@ struct RootView: View {
       }
     }
     .background(Tokens.paper)
+    .environment(chrome)
     .sheet(isPresented: $showGate) { ModelGateScreen() }
     .sheet(item: Binding(get: { app.asks.current }, set: { if $0 == nil { app.asks.current?.answer(.notNow) } })) { ask in
       WhatGoesUpSheet(ask: ask).interactiveDismissDisabled()
@@ -79,13 +119,28 @@ struct RootView: View {
   }
 
   private var tabs: some View {
-    TabView(selection: $tab) {
-      QueueScreen(showGate: { showGate = true })
-        .tabItem { Label("Queue", systemImage: Tokens.Icon.queueTab) }.tag(Tab.queue)
-      PricesScreen(showGate: { showGate = true })
-        .tabItem { Label("Prices", systemImage: Tokens.Icon.pricesTab) }.tag(Tab.prices)
-      MoreScreen(showGate: { showGate = true })
-        .tabItem { Label("More", systemImage: Tokens.Icon.moreTab) }.tag(Tab.more)
+    Narrow {
+      // The pages keep their own stacks. The system bar is hidden; the kit's bar sits under the pages in a column, so a
+      // page ends where the bar starts. Like most bars, it steps aside while the keyboard is up.
+      VStack(spacing: Tokens.Space.none) {
+        TabView(selection: $tab) {
+          QueueScreen(showGate: { showGate = true })
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .tabItem { Text(Tab.queue.title) }.tag(Tab.queue)
+          PricesScreen(showGate: { showGate = true })
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .tabItem { Text(Tab.prices.title) }.tag(Tab.prices)
+          MoreScreen(showGate: { showGate = true })
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .tabItem { Text(Tab.more.title) }.tag(Tab.more)
+        }
+        if chrome.tabBarShows && !keyboardUp {
+          ChalkTabBar(tab: $tab, name: \.title, icon: \.icon, key: \.key)
+        }
+      }
+      .environment(\.openGate) { showGate = true }
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
   }
 
@@ -97,5 +152,20 @@ struct RootView: View {
     case "More", "S12", "S14", "S15", "S16", "S17", "S19": tab = .more
     default: break
     }
+  }
+}
+
+/// A debug run can make the app 320 points wide (`-width 320`), the smallest phone layout, to check the fit.
+struct Narrow<Content: View>: View {
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    #if DEBUG
+    if let w = Launch.value("-width").flatMap({ Double($0) }) {
+      content.frame(width: w).frame(maxWidth: .infinity).background(Color.gray)
+    } else { content }
+    #else
+    content
+    #endif
   }
 }
