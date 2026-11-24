@@ -1,7 +1,7 @@
 {
   "app": "Chalk Ticket",
   "base": "https://chalk-ticket-mk.web.app",
-  "note": "Screens in docs/submission/screens were taken from live chalk-ticket-mk.web.app in a real Chrome on 24 Nov 2026 (main 30f4cb1), because App Check refuses scripted browsers here. To retake them, walk docs/JUDGES.md in a real Chrome, save each screen there under the same name, then run this script. A layout change alone is one command.",
+  "note": "Screens in docs/submission/screens were taken from live chalk-ticket-mk.web.app in a real Chrome on 24 Nov 2026, because App Check refuses scripted browsers here. To retake them, walk docs/JUDGES.md in a real Chrome, save each screen there under the same name, then run this script. A layout change alone is one command.",
   "walk": null,
   "screens": "docs/submission/screens",
   "colors": {
