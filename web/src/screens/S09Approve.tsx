@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Ask, Empty, PinIcon, Switch, TopBar } from '../ui/parts';
+import { Ask, BottomBar, Empty, PinIcon, Switch, TopBar } from '../ui/parts';
+import { Icon } from '../ui/Icon';
 import { money } from '../ui/format';
 import { whereOf } from '@shared/logic/sentences';
 import { currencyDigits, linePrice } from '@shared/logic/price';
@@ -31,7 +32,7 @@ function HoldToApprove({ disabled, onDone }: { disabled: boolean; onDone: () => 
       onPointerDown={begin} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
       onKeyDown={(e) => { if (e.key === ' ' && !e.repeat) { e.preventDefault(); begin(); } }} onKeyUp={(e) => { if (e.key === ' ') stop(); }}>
       <span class="chalk" style={{ width: `${p * 100}%` }} />
-      <span>{t('s9.hold')}</span>
+      <span class="hold-label"><Icon name="touch_app" />{t('s9.hold')}</span>
     </button>
   );
 }
@@ -160,9 +161,11 @@ export function S09Approve({ id }: { id: string }) {
           <button type="button" class="btn main" onClick={async () => { const n = await a.work.linkedTicket(a.repo.ticket(id)!); a.go(`/t/${n.id}`); }}>{t('s4.linkedFull')}</button>
         )}
         {error && <p class="err" role="alert">{error}</p>}
-        <HoldToApprove disabled={!!block || !draft.totals.capOk} onDone={approve} />
         <p id="hold-help" class="sr">{t('s9.hold')}</p>
-        <button type="button" class="btn" disabled={!!block || !draft.totals.capOk} onClick={() => setAsk(true)}>{t('s9.confirmApprove')}</button>
+        <BottomBar>
+          <HoldToApprove disabled={!!block || !draft.totals.capOk} onDone={approve} />
+          <button type="button" class="btn" disabled={!!block || !draft.totals.capOk} onClick={() => setAsk(true)}>{t('s9.confirmApprove')}</button>
+        </BottomBar>
       </div>
       {ask && <Ask text={t('s9.confirmAsk')} onNo={() => setAsk(false)} onYes={() => { setAsk(false); void approve(); }} />}
     </>

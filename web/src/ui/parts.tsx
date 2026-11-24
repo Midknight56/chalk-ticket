@@ -1,5 +1,5 @@
 // Shared screen parts: top bar with the ruler strip, chips, pins, sheets, fields, the garment drawings.
-import type { ComponentChildren, JSX } from 'preact';
+import type { ComponentChildren, JSX, SelectHTMLAttributes } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { useApp } from '../app/app';
@@ -7,6 +7,7 @@ import { t } from '../strings';
 import { markersFor, type MapLine } from '@shared/logic/garmentMap';
 import anchors from '@shared/garments/anchors.json';
 import { money } from './format';
+import { Icon } from './Icon';
 
 const svgs = import.meta.glob('../../../shared/garments/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 const SVG: Record<string, string> = Object.fromEntries(Object.entries(svgs).map(([p, v]) => [p.replace(/^.*\/(\w+)\.svg$/, '$1'), v]));
@@ -41,7 +42,7 @@ export function ModelChip() {
   const text = m.kind === 'ready' ? t('chip.model.ready') : m.kind === 'downloading'
     ? (m.pct === undefined ? t('chip.model.downloadingNoPct') : t('chip.model.downloading', { pct: m.pct }))
     : m.kind === 'cloudOnly' ? t('chip.model.cloudOnly') : m.kind === 'deviceOnly' ? t('chip.model.deviceOnly') : t('chip.model.none');
-  return <button type="button" class={`chip ${m.kind === 'ready' ? 'device' : ''}`} data-testid="model-chip" onClick={() => go('/model')}>{text}</button>;
+  return <button type="button" class={`chip ${m.kind === 'ready' ? 'device' : m.kind === 'cloudOnly' ? 'cloud' : ''}`} data-testid="model-chip" onClick={() => go('/model')}>{text}</button>;
 }
 
 /**
@@ -68,13 +69,32 @@ export function useTopFit() {
   }, []);
 }
 
-export function TopBar({ title, back, children }: { title: string; back?: string | true; children?: ComponentChildren }) {
+/** A pinned bar higher than a third of the screen (large text) scrolls with the page, so it never covers what the page scrolls to. */
+export function useBarFit() {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((el: HTMLElement | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const fit = () => {
+      const screenH = window.visualViewport?.height ?? window.innerHeight;
+      el.classList.toggle('bar-loose', el.getBoundingClientRect().height > screenH / 3);
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    window.addEventListener('resize', fit);
+    fit();
+    stop.current = () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+  }, []);
+}
+
+export function TopBar({ title, back, onBack, children }: { title: string; back?: string | true; onBack?: () => void; children?: ComponentChildren }) {
   const a = useApp();
   const top = useTopFit();
   return (
     <header class="top" ref={top}>
       <div class="top-row">
-        {back && <button type="button" class="btn" onClick={() => a.back(back === true ? undefined : back)}>{t('common.back')}</button>}
+        {(back || onBack) && <button type="button" class="back" onClick={onBack ?? (() => a.back(back === true ? undefined : back))}><Icon name="arrow_back" />{t('common.back')}</button>}
         <h1>{title}</h1>
         {children}
         <div class="top-chips"><SyncChip /><ModelChip /></div>
@@ -202,8 +222,11 @@ export function Empty({ children }: { children: ComponentChildren }) {
 const PILL: Record<string, string> = {
   draft: 'todo', read: 'todo', fitted: 'todo', approved: 'agreed', in_work: 'agreed', ready: 'ready', picked_up: 'ready', cancelled: 'stopped',
 };
+/** Each state has an icon beside its word, so colour is never the only sign. */
+const PILL_ICON: Record<string, string> = { draft: 'edit', fitted: 'arrow_forward', approved: 'done_all', ready: 'check' };
 export function StatusPill({ state }: { state: string }) {
-  return <span class={`pill pill-${state} pill-${PILL[state] ?? 'todo'}`}>{t(`state.${state}`)}</span>;
+  const icon = PILL_ICON[state];
+  return <span class={`pill pill-${state} pill-${PILL[state] ?? 'todo'}`}>{icon && <Icon name={icon} />}{t(`state.${state}`)}</span>;
 }
 
 /** Price rows: label left, amount right, then a ruled bold total row. Amounts are minor units. */
@@ -220,7 +243,9 @@ export function PriceRows({ rows, total, currency }: { rows: [string, number][];
 
 /** The screen's main action: full width, held at the bottom above the nav bar and the safe area. */
 export function BottomBar({ children }: { children: ComponentChildren }) {
-  return <div class="bottom-bar no-print">{children}</div>;
+  const fit = useBarFit();
+  // data-task: a task screen drops the tab bar (theme.css); its next step is pinned here instead.
+  return <div class="bottom-bar no-print" data-task ref={fit}>{children}</div>;
 }
 
 /** A list card: icon, title, meta lines; the amount top right with the status under it. */
@@ -240,4 +265,9 @@ export function ListCard({ icon, title, lines, amount, status, onOpen, testId }:
       </span>
     </button>
   );
+}
+
+/** A select with the kit's down arrow in place of the browser's; it takes every attribute a select takes. */
+export function Select({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <span class="select-wrap"><select {...props}>{children}</select><Icon name="keyboard_arrow_down" /></span>;
 }

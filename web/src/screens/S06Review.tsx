@@ -16,6 +16,7 @@ import ops from '@shared/rules/ops.json';
 import type { Pin } from '@shared/logic/pins';
 import type { Line } from '@shared/logic/types';
 import type { FittingRec } from '../data/types';
+import { Icon } from '../ui/Icon';
 
 const PART = parts.parts as Record<string, { shown: string }>;
 const OPS = ops.ops as Record<string, { shown: string }>;
@@ -178,7 +179,7 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                 <div class="row"><PinIcon colour="red" /><span class="grow">{f.noteText.slice(c.start, c.end)}</span></div>
                 <p class="err">{t('pin.R6')}</p>
                 <div class="row">
-                  <button type="button" class="btn" disabled={full} onClick={() => setEditor({ clause: c })}>{t('s6.addLine')}</button>
+                  <button type="button" class="btn" disabled={full} onClick={() => setEditor({ clause: c })}><Icon name="add" />{t('s6.addLine')}</button>
                   <button type="button" class="btn" onClick={() => put(a.work.markRemark(f, c.id))}>{t('s6.remark')}</button>
                 </div>
               </div>
@@ -211,8 +212,8 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
                   ))}
                   {!locked && l.status !== 'rejected' && (
                     <div class="row end">
-                      <button type="button" class="btn" onClick={() => setEditor({ line: l })}>{t('common.edit')}</button>
-                      <button type="button" class="btn" onClick={() => put(a.work.removeLine(f, l.id))}>{t('common.remove')}</button>
+                      <button type="button" class="btn" onClick={() => setEditor({ line: l })}><Icon name="edit" />{t('common.edit')}</button>
+                      <button type="button" class="btn" onClick={() => put(a.work.removeLine(f, l.id))}><Icon name="delete" />{t('common.remove')}</button>
                     </div>
                   )}
                 </article>

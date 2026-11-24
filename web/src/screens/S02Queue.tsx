@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Empty, GarmentIcon, ListCard, PinIcon, StatusPill, TopBar } from '../ui/parts';
+import { Icon } from '../ui/Icon';
 import { dueText, money } from '../ui/format';
 import { isOverdue, todayLocal } from '@shared/logic/dates';
 import type { QueueFilter } from '../data/work';
@@ -25,7 +26,9 @@ export function TicketCard({ tk, onOpen }: { tk: Ticket; onOpen: () => void }) {
       lines={<>
         {customer && <strong class="wrap">{customer.name}</strong>}
         <span class="wrap">{tk.label || t(`garment.${tk.garment}`)}</span>
-        <span class={isOverdue(tk.dueDate, today, tk.state) ? 'overdue' : 'soft'}>{dueText(tk.dueDate)}</span>
+        {isOverdue(tk.dueDate, today, tk.state)
+          ? <span class="overdue due"><Icon name="schedule" />{dueText(tk.dueDate)}</span>
+          : <span class="soft">{dueText(tk.dueDate)}</span>}
       </>}
       {...(v ? { amount: money(v.totalMinor, v.currency) } : {})}
       status={<>
@@ -103,14 +106,15 @@ export function S02Queue() {
         ) : (
           <>
             <div class="row">
-              <input ref={search} class="input grow search" type="search" placeholder={t('s2.search')} aria-label={t('s2.search')} value={q}
-                onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAll(false); }} />
-              <button type="button" class="btn main" onClick={() => a.go('/new')}>{t('s2.new')}</button>
+              <span class="search-box grow search"><Icon name="search" />
+                <input ref={search} class="input" type="search" placeholder={t('s2.search')} aria-label={t('s2.search')} value={q}
+                  onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAll(false); }} /></span>
+              <button type="button" class="btn main" onClick={() => a.go('/new')}><Icon name="add" />{t('s2.new')}</button>
             </div>
             <div class="chips scroll" role="toolbar">
               {FILTERS.map(([f, k]) => <button key={f} type="button" class="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(k)}</button>)}
             </div>
-            <div class="stack">
+            <div class="list-group">
               {list.map((tk) => <TicketCard key={tk.id} tk={tk} onOpen={() => a.go(`/t/${tk.id}`)} />)}
             </div>
             {more && <button type="button" class="btn" onClick={() => setShown(shown + PAGE)}>{t('s2.loadMore')}</button>}

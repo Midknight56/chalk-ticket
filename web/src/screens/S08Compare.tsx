@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { printPage, useApp } from '../app/app';
 import { t } from '../strings';
-import { Empty, TopBar } from '../ui/parts';
+import { Empty, Select, TopBar } from '../ui/parts';
 import { compareRows, type CompareRow } from '../data/compare';
 
 const GROUPS: CompareRow['kind'][] = ['changed', 'new', 'carried', 'dropped'];
@@ -28,9 +28,9 @@ export function S08Compare({ id }: { id: string }) {
             <div class="row">
               {([[from, setFrom], [to, setTo]] as const).map(([v, set], i) => (
                 <label key={i} class="field grow">{t('s4.fittingRow', { n: '' }).trim()}
-                  <select value={v} onChange={(e) => set(Number((e.target as HTMLSelectElement).value))}>
+                  <Select value={v} onChange={(e) => set(Number((e.target as HTMLSelectElement).value))}>
                     {confirmed.map((f) => <option key={f.id} value={f.seq}>{t('s4.fittingRow', { n: f.seq })}</option>)}
-                  </select>
+                  </Select>
                 </label>
               ))}
             </div>
