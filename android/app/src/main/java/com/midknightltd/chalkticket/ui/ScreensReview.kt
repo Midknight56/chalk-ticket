@@ -217,9 +217,13 @@ private fun LineCard(
         }
         if (l.quote.isNotBlank()) Text("“${l.quote}”", style = Type.small.copy(textDecoration = strike))
         for (p in pins) PinBox(p, locked) { onAnswer(p, it) }
-        if (!locked && !rejected) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            PaperButton(S("common.edit"), onEdit, Modifier.weight(1f), tag = "edit:${l.id}", icon = "edit")
-            PaperButton(S("common.remove"), onRemove, Modifier.weight(1f), danger = true, tag = "remove:${l.id}", icon = "delete")
+        if (!locked && !rejected) {
+            // At a large text size the two buttons stack, so neither word breaks inside itself.
+            val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+            @Composable fun Edit(m: Modifier) = PaperButton(S("common.edit"), onEdit, m, tag = "edit:${l.id}", icon = "edit")
+            @Composable fun Remove(m: Modifier) = PaperButton(S("common.remove"), onRemove, m, danger = true, tag = "remove:${l.id}", icon = "delete")
+            if (big) Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { Edit(Modifier.fillMaxWidth()); Remove(Modifier.fillMaxWidth()) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) { Edit(Modifier.weight(1f)); Remove(Modifier.weight(1f)) }
         }
     }
 }
