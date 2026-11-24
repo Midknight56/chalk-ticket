@@ -20,7 +20,9 @@ export function keepFieldFocus(event: Event) {
   const release = () => setTimeout(() => {
     if (document.activeElement !== held) return;
     if (pressed?.isConnected) pressed.focus({ preventScroll: true });
-    else held.blur();
+    // If the button cannot take focus (the click removed it or turned it off), the field still lets go, except inside an
+    // open sheet, which covers the bar.
+    if (document.activeElement === held && !held.closest('[role=dialog], [role=alertdialog]')) held.blur();
   }, 0);
   document.addEventListener('pointerup', release, { capture: true, once: true });
   document.addEventListener('pointercancel', release, { capture: true, once: true });

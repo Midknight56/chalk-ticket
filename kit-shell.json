@@ -8,6 +8,6 @@
   "project": "chalk-ticket-mk",
   "ios": false,
   "resolved": {
-    "web/src/ui/tapGuard.ts": "6c4b421e37ff346a7b27b8750f9bb94958265cda"
+    "web/src/ui/tapGuard.ts": "8c44789d66f0f8f2b2c22c0df7c89ef5365897c2"
   }
 }
