@@ -58,13 +58,16 @@ console.log('look read from the live page:', JSON.stringify(look));
 // Crop each walk picture to the phone screen the person saw (the walk saves the whole page).
 async function phoneShot(file) {
   const meta = await page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight }; }, screen(file));
-  if (meta.w > meta.h) return { src: screen(file), w: meta.w, h: meta.h, wide: true }; // a computer screen, kept whole
+  // "crops": { file: [x, y, w, h] } keeps only part of a computer screen (in the screen's own pixels).
+  const c = cfg.crops?.[file];
+  if (meta.w > meta.h) return c ? { src: screen(file), w: c[2], h: c[3], cx: c[0], cy: c[1], fullW: meta.w, wide: true } : { src: screen(file), w: meta.w, h: meta.h, wide: true };
   const scale = meta.w / 390;
   return { src: screen(file), w: meta.w, h: Math.min(meta.h, Math.round(VIEW_H * scale)) };
 }
 const wideBox = (s, width) => {
-  const h = Math.round(s.h * width / s.w);
-  return `<div class="phone wide" style="width:${width}px;height:${h}px"><img src="${s.src}" style="width:${width}px"></div>`;
+  const k = width / s.w; const h = Math.round(s.h * k);
+  const img = `width:${Math.round((s.fullW ?? s.w) * k)}px;margin-left:${-Math.round((s.cx ?? 0) * k)}px;margin-top:${-Math.round((s.cy ?? 0) * k)}px`;
+  return `<div class="phone wide" style="width:${width}px;height:${h}px"><img src="${s.src}" style="${img}"></div>`;
 };
 const phone = (s, height) => {
   const w = Math.round(s.w * height / s.h);
@@ -114,11 +117,11 @@ mkdirSync(outDir, { recursive: true });
 const thumbs = [];
 for (const f of cfg.thumbnail.screens) thumbs.push(await phoneShot(f));
 const thumbTop = cfg.thumbnail.sub ? 330 : 270;
-// Two computer screens: the first large on the right, the second overlapping its left side at the bottom left.
+// Two computer screens: the first large on the right, the second over its left side, high in the left corner.
 const overlap = thumbs.length === 2 && thumbs.every((s) => s.wide);
 const thumbScreens = overlap
-  ? `<div style="position:absolute;right:80px;top:${thumbTop + 10}px">${wideBox(thumbs[0], 1060)}</div>`
-    + `<div style="position:absolute;left:80px;bottom:36px;box-shadow:0 18px 48px rgba(0,0,0,.28);border-radius:18px">${wideBox(thumbs[1], 820)}</div>`
+  ? `<div style="position:absolute;right:80px;${cfg.thumbnail.first?.bottom != null ? `bottom:${cfg.thumbnail.first.bottom}px` : `top:${thumbTop + 10}px`}">${wideBox(thumbs[0], cfg.thumbnail.first?.width ?? 1060)}</div>`
+    + `<div style="position:absolute;left:${cfg.thumbnail.second?.left ?? 80}px;top:${cfg.thumbnail.second?.top ?? 640}px;box-shadow:0 18px 48px rgba(0,0,0,.28);border-radius:18px">${wideBox(thumbs[1], cfg.thumbnail.second?.width ?? 820)}</div>`
   : `<div class="phones" style="top:${thumbTop}px">${thumbs.map((s) => (s.wide ? wideBox(s, Math.floor((1640 - 48 * (thumbs.length - 1)) / thumbs.length)) : phone(s, 1200 - thumbTop - 28))).join('')}</div>`;
 await render(`<div class="wrap"><h1>${esc(cfg.app)}</h1><div class="answer">${esc(cfg.thumbnail.answer)}</div>`
   + (cfg.thumbnail.sub ? `<div class="sub">${esc(cfg.thumbnail.sub)}</div>` : '')

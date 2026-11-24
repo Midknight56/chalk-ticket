@@ -13,7 +13,16 @@
     "screens": [
       "08-unit-pins.jpg",
       "07-ticket-cut.jpg"
-    ]
+    ],
+    "second": {
+      "left": 60,
+      "top": 350,
+      "width": 700
+    },
+    "first": {
+      "width": 1160,
+      "bottom": 36
+    }
   },
   "gallery": [
     {
@@ -41,5 +50,13 @@
       "title": "Compare the fittings",
       "detail": "What changed and what carried over, line by line."
     }
-  ]
+  ],
+  "crops": {
+    "07-ticket-cut.jpg": [
+      200,
+      0,
+      1000,
+      479
+    ]
+  }
 }
