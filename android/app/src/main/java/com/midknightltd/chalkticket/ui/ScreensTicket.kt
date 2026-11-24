@@ -300,11 +300,13 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
                 }
             }
             val readLabel = if (reader == Reader.QUEUE) S("s5.readLater") else S("s5.read")
-            ButtonRow {
-                PaperButton(S("s5.byHand"), { core.addByHand(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, Modifier.weight(1f))
-                TapeButton(readLabel, { core.readNote(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, Modifier.weight(1f),
-                    enabled = field.text.isNotBlank() && reader != Reader.NONE && reader != Reader.DEVICE_ONLY_WAIT)
-            }
+            // Side by side, each with half the row; at a large text size they stack, so neither breaks a word.
+            val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+            @Composable fun ByHand(m: Modifier) = PaperButton(S("s5.byHand"), { core.addByHand(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, m)
+            @Composable fun Read(m: Modifier) = TapeButton(readLabel, { core.readNote(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, m,
+                enabled = field.text.isNotBlank() && reader != Reader.NONE && reader != Reader.DEVICE_ONLY_WAIT)
+            if (big) Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { ByHand(Modifier.fillMaxWidth()); Read(Modifier.fillMaxWidth()) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) { ByHand(Modifier.weight(1f)); Read(Modifier.weight(1f)) }
         }) {
         InkField(field.text, { v ->
             tooLong = v.length > 2000
