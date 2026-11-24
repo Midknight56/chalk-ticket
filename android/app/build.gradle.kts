@@ -95,7 +95,7 @@ android {
             it.systemProperty("kit.fixtures", "${rootDir}/../shared/fixtures")
             it.systemProperty("shared.dir", "${rootDir}/../shared")
             it.systemProperty("captures.dir", "${rootDir}/build/captures")
-            it.maxHeapSize = "2g"
+            it.maxHeapSize = "3g"
         }
     }
 

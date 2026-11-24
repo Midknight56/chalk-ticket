@@ -93,7 +93,7 @@ class ForkTest {
         rule.setContent { ChalkApp(w.core, Route.Ticket(k.id)) }
         rule.waitForIdle()
         val before = w.core.workspace.value.fittingsOf(k.id).size
-        rule.onNodeWithTag("btn:s4:choose").performClick()
+        rule.onNodeWithTag("btn:s4:choose").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("screen:S20").assertExists()
         rule.onNodeWithText(S("s20.branch", "n" to 1)).assertExists()

@@ -113,7 +113,8 @@ class ParityTest {
         val number = w.core.workspace.value.tickets.getValue(id).number
         rule.setContent { ChalkApp(w.core, Route.Queue) }
         rule.waitForIdle()
-        rule.onNodeWithTag("ticket:$number").performTouchInput { longClick() }
+        // Redesign of 24 Nov 2026: the header is taller, so the card is one scroll away.
+        rule.onNodeWithTag("ticket:$number").performScrollTo().performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText(S("s2.cancelTicket")).performClick()
         rule.waitForIdle()
@@ -132,7 +133,8 @@ class ParityTest {
         rule.setContent { ChalkApp(w.core, Route.Queue) }
         rule.waitForIdle()
         rule.onNodeWithText(S("s2.filter.all")).performClick()
-        rule.onNodeWithTag("ticket:$number").performTouchInput { longClick() }
+        // Redesign of 24 Nov 2026: the header is taller, so the card is one scroll away.
+        rule.onNodeWithTag("ticket:$number").performScrollTo().performTouchInput { longClick() }
         rule.waitForIdle()
         rule.onNodeWithText(S("s2.markReady")).performClick()
         rule.waitForIdle()
@@ -148,7 +150,8 @@ class ParityTest {
         rule.setContent { ChalkApp(w.core, Route.Queue) }
         rule.waitForIdle()
         rule.onNodeWithText(S("s2.filter.all")).performClick()
-        rule.onNodeWithTag("ticket:$number").performTouchInput { longClick() }
+        // Redesign of 24 Nov 2026: the header is taller, so the card is one scroll away.
+        rule.onNodeWithTag("ticket:$number").performScrollTo().performTouchInput { longClick() }
         rule.waitForIdle()
         assertEquals(0, rule.onAllNodesWithText(S("s2.markReady")).fetchSemanticsNodes().size)
         assertEquals(0, rule.onAllNodesWithText(S("common.print")).fetchSemanticsNodes().size)

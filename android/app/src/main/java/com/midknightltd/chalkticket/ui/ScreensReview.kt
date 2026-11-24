@@ -93,7 +93,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
             // Its own row, so no word wraps at font 2.0.
             if (f.noteText.isNotBlank() && !readOn) PaperButton(S("s6.readAgain"), { core.readAgain(id, fittingId) }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f), enabled = !full)
+                PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f), enabled = !full, icon = "add")
                 TapeButton(S("s6.confirm"), { if (core.confirmLines(id, fittingId)) nav.back() }, Modifier.weight(1f), enabled = canConfirm)
             }
         })) {
@@ -146,7 +146,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                 }
                 Text("“${f.noteText.substring(c.start, c.end).trim()}”", style = Type.small)
                 if (!f.confirmed) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f), enabled = !full)
+                    PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f), enabled = !full, icon = "add")
                     PaperButton(S("s6.remark"), { answer(p, "remark") }, Modifier.weight(1f))
                 }
             }
@@ -193,10 +193,17 @@ private fun LineCard(
     val ink = if (rejected) Tokens.ink.copy(alpha = 0.5f) else Tokens.ink
     val strike = if (rejected) TextDecoration.LineThrough else TextDecoration.None
     PaperCard(tag = "line:${l.id}") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            Column(Modifier.weight(1f)) {
+        // The words and the tag are two items of one row: at a large size the tag drops under the words as a whole.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Tokens.inner),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
                 Text(listOf(partWord(l.part.name), opWord(l.op.name), if (l.side != Side.none) S("side.${l.side.name}") else null).filterNotNull().joinToString(" · "),
-                    style = Type.bodyStrong.copy(color = ink, textDecoration = strike))
+                    style = Type.heading.copy(color = ink, textDecoration = strike))
                 val amount = l.amount?.let { a -> l.inputText ?: trimNumber(a) }
                 if (amount != null) Text(listOfNotNull(amount, if (l.unit != LineUnit.none) S("ans.unit_${l.unit.name}") else null).joinToString(" "), style = Type.amount.copy(color = ink, textDecoration = strike))
                 if (l.basis != Basis.unstated && l.basis != Basis.total) Text(S("s6.basis.${l.basis.name}"), style = Type.small)
@@ -211,8 +218,8 @@ private fun LineCard(
         if (l.quote.isNotBlank()) Text("“${l.quote}”", style = Type.small.copy(textDecoration = strike))
         for (p in pins) PinBox(p, locked) { onAnswer(p, it) }
         if (!locked && !rejected) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            PaperButton(S("common.edit"), onEdit, Modifier.weight(1f), tag = "edit:${l.id}")
-            PaperButton(S("common.remove"), onRemove, Modifier.weight(1f), danger = true, tag = "remove:${l.id}")
+            PaperButton(S("common.edit"), onEdit, Modifier.weight(1f), tag = "edit:${l.id}", icon = "edit")
+            PaperButton(S("common.remove"), onRemove, Modifier.weight(1f), danger = true, tag = "remove:${l.id}", icon = "delete")
         }
     }
 }

@@ -240,7 +240,7 @@ fun QueueScreen(core: Core, nav: Nav) {
         if (online) scope.launch { runCatching { core.onSignal() } }
     }, modifier = Modifier.fillMaxSize()) {
     Screen(S("s2.title"), barState(core, nav), tab = Tab.QUEUE, onTab = { nav.tab(it) }, tag = "S2",
-        footer = { TapeButton(S("s2.new"), { nav.go(Route.NewTicket()) }, Modifier.fillMaxWidth()) }) {
+        footer = { TapeButton(S("s2.new"), { nav.go(Route.NewTicket()) }, Modifier.fillMaxWidth(), icon = "add") }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             for (f in listOf("toRead", "toApprove", "toSew", "ready", "all")) ChoiceChip(S("s2.filter.$f"), filter == f, { filter = f }, tag = f)
         }
@@ -299,10 +299,14 @@ fun TicketCard(
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Box(Modifier.align(Alignment.CenterVertically)) { GarmentIcon(t.garment) }
             Column(Modifier.weight(1f)) {
-                Text(t.number, style = Type.amount)
+                Text(t.number, style = Type.number)
                 customer?.let { Text(it, style = Type.bodyStrong, modifier = Modifier.testTag("card:customer:${t.number}")) }
                 Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body)
-                Text(dayText(t.dueDate), style = Type.label.copy(color = if (overdue) Tokens.pinRed else Tokens.inkSoft))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.small)) {
+                    // A late date has a clock, so red is not the only sign.
+                    if (overdue) AppIcon("schedule", tint = Tokens.pinRed, size = Type.iconSizeChip)
+                    Text(dayText(t.dueDate), style = Type.small.copy(color = if (overdue) Tokens.pinRed else Tokens.inkSoft, fontWeight = if (overdue) androidx.compose.ui.text.font.FontWeight.SemiBold else null))
+                }
                 if (big) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.inner), itemVerticalAlignment = Alignment.CenterVertically) {
                     Price(); StatusPill(t.state)
                 }

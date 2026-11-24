@@ -45,6 +45,8 @@ object Tokens {
     val tapePressed get() = c("mainPressed")
     val onTape get() = c("onMain")
     val pinRed get() = c("red")
+    /** Words on the red CUT tag. */
+    val onRed get() = c("onRed", "card")
     /** The red at 8% on paper, the wash behind a boxed sentence and a red band. At 14% red text on it measured 4.17 (WCAG 1.4.3 asks 4.5); at 8% it is 4.58 on paper and 4.91 on card (ThemeContrastTest). */
     val pinRedSoft get() = pinRed.copy(alpha = 0.08f)
     /** The unread sentence's tint (redesign of 24 Nov 2026). */
@@ -76,6 +78,9 @@ object Tokens {
     val hair = 1.dp
     val rule = 1.5.dp
     val tight = 4.dp
+    /** The dashes of a dashed edge (a draft pill, the stitched button): 5 on, 3 off. */
+    val dashOn = 5.dp
+    val dashOff = 3.dp
     val small = 6.dp
     val progress = 8.dp
     val holdBar = 56.dp

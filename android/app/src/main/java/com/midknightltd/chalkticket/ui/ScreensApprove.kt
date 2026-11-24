@@ -222,7 +222,7 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(Tokens.holdBar)
-            .background(if (enabled) Tokens.tape else Tokens.paper, RoundedCornerShape(Tokens.corner))
+            .background(if (enabled) Tokens.ink else Tokens.paper, RoundedCornerShape(Tokens.corner))
             .border(Tokens.outline, if (enabled) Tokens.ink else Tokens.inkFaint, RoundedCornerShape(Tokens.corner))
             .semantics { role = Role.Button; contentDescription = S("s9.hold") }
             .testTag("btn:hold")
@@ -249,7 +249,11 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
                 drawLine(Tokens.ink.copy(alpha = 0.25f), Offset(0f, y + 4f), Offset(size.width * p, y - 6f), strokeWidth = Tokens.hair.toPx())
             }
         }
-        Text(S("s9.hold"), style = Type.label.copy(color = if (enabled) Tokens.ink else Tokens.inkFaint))
+        val words = if (enabled) Tokens.paper else Tokens.inkFaint
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon("touch_app", tint = words)
+            Text(S("s9.hold"), style = Type.label.copy(color = words))
+        }
     }
 }
 
@@ -275,7 +279,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
             if (error != null) Band(error!!) { PaperButton(S("common.tryAgain"), { error = null }) }
             if (customer != null) SwitchRow(S("s10.includeName"), includeName, { includeName = it })
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                PaperButton(S("common.print"), { TicketPaper.print(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f), enabled = !stale && !forked)
+                PaperButton(S("common.print"), { TicketPaper.print(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f), enabled = !stale && !forked, icon = "print")
                 PaperButton(S("common.share"), { TicketPaper.share(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f))
             }
             when {
@@ -289,7 +293,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
         if (forked) Band(S("s4.fork"))
         if (stale) Band(S("s10.outOfDate"))
         Column(
-            Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.outline, Tokens.ink).padding(Tokens.edge).testTag("paper"),
+            Modifier.fillMaxWidth().background(Tokens.card, RoundedCornerShape(Tokens.corner)).border(Tokens.hair, Tokens.lineSoft, RoundedCornerShape(Tokens.corner)).padding(Tokens.edge).testTag("paper"),
             verticalArrangement = Arrangement.spacedBy(Tokens.inner),
         ) {
             Text(v.ticketSnapshot.number, style = Type.ticketNumber)
@@ -298,7 +302,14 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
             for (l in v.lines) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                     Text(l.sentence, style = Type.body, modifier = Modifier.weight(1f))
-                    if (l.cut == "cut") Text(S("s10.cutMark"), style = Type.label.copy(color = Tokens.card), modifier = Modifier.background(Tokens.ink).padding(Tokens.badgePad))
+                    if (l.cut == "cut") Row(
+                        Modifier.background(Tokens.pinRed, RoundedCornerShape(Tokens.tight)).padding(Tokens.badgePad),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Tokens.tight),
+                    ) {
+                        AppIcon("content_cut", tint = Tokens.onRed, size = Type.iconSizeChip)
+                        Text(S("s10.cutMark"), style = Type.chip.copy(color = Tokens.onRed))
+                    }
                 }
                 if (l.cut == "turn_up") Text(S("s10.noCut"), style = Type.label)
             }
