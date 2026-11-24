@@ -100,7 +100,7 @@ const kotlinCap = (src, name) => num(src.match(new RegExp(`const val ${name} = (
 const swiftCap = (src, name) => num(src.match(new RegExp(`static let ${name} = (\\d+)`)));
 
 /**
- * Gaps only the iPhone lane can fix, each with its CH-IOS-GAPS row. The gate names them and does not fail on them; it
+ * Gaps that need iPhone changes, each with its CH-IOS-GAPS row. The gate names them and does not fail on them; it
  * fails when one is gone, so the entry is taken out with the fix.
  */
 const KNOWN_GAPS = [];

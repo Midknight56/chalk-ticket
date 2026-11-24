@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 /**
  * Acceptance row R-18, first half (spec C: "First contains no customer fields or references"): a standard backup, the
  * customer box not ticked, holds no customer record, no customerRef on any ticket, and no customer's id, name or phone
- * anywhere in the file. The customer box half (the warning) is lane C's C5.
+ * anywhere in the file. C5 covers the warning for the customer box.
  */
 class BackupNoCustomersTest {
     @BeforeTest fun setUp() = TestShared.install()

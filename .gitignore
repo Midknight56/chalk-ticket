@@ -29,8 +29,7 @@ firestore-debug.log
 ui-debug.log
 *.log
 
-# Vendored kit is written by the kit lane only; it is committed by that lane's vendor step
-# (do not hand edit web/kit/)
+# The kit update writes and commits web/kit/. Do not edit it by hand.
 
 # Editor and tool folders
 .idea/

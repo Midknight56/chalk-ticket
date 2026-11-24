@@ -28,4 +28,4 @@ the same day) while the other two answered in the same project with the same tok
 Published with `firebase deploy --only remoteconfig` from `firebase/` and read back with `firebase remoteconfig:get`:
 version 3, 17 Nov 2026 4:57 PM (UTC -05:00). `cloud_enabled` default `false`, on only under the condition
 `cloud_allow_region` (`device.country in ['us', 'ca', 'au', 'nz', 'jm']`); the model keys hold the order above.
-Version 2 (4:53 PM) had `gemini-3.8-flash` as the second reader; version 1 (4:33 PM, the kit lane) had hydrogen first.
+Version 2 (4:53 PM) had `gemini-3.8-flash` as the second reader. Version 1 (4:33 PM) had hydrogen first.

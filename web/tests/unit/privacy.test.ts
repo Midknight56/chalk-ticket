@@ -1,4 +1,4 @@
-// Usage counts and privacy (spec 4h; the bar lane B set in signed-first 984ced6). PRIVACY.md lists every name; nothing
+// Usage counts and privacy (spec 4h). PRIVACY.md lists every name; nothing
 // is counted outside that table; a count takes no parameter; one write holds whole counts from 0 to 999; nothing that
 // is stored or sent holds a time.
 import { describe, expect, it } from 'vitest';

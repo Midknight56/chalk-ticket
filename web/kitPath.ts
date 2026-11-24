@@ -1,4 +1,4 @@
-// Where the web kit is read from. The kit lane vendors it into web/kit/ (this app never edits that folder).
+// Where the web kit is read from. The kit update copies it into web/kit/.
 // Until it lands, a developer may point KIT_DIR at the kit's own source (hybrid-kit/web/src).
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
