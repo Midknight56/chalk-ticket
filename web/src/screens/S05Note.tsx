@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
-import { Ask, Empty, TopBar, useTopFit } from '../ui/parts';
+import { Ask, BottomBar, Empty, TopBar } from '../ui/parts';
 import limits from '@shared/rules/limits.json';
 import { needsManualReview } from '@shared/logic/chunk';
 
@@ -11,7 +11,6 @@ type Who = 'device' | 'cloud' | 'deviceOnly' | 'deviceOnlyWait' | 'none';
 
 export function S05Note({ id, fid }: { id: string; fid: string }) {
   const a = useApp();
-  const top = useTopFit();
   const tk = a.repo.ticket(id);
   const f = tk ? a.repo.fittings(id).find((x) => x.id === fid) : undefined;
   const [text, setText] = useState(f?.noteText ?? '');
@@ -91,29 +90,27 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
 
   return (
     <>
-      <header class="top" ref={top}>
-        <div class="top-row">
-          <button type="button" class="btn" onClick={back}>{t('common.back')}</button>
-          <h1>{title}</h1>
-          <span class="soft">{saved === 'saving' ? t('s5.saving') : saved === 'saved' ? t('s5.saved') : saved === 'failed' ? t('s5.notSaved') : ''}</span>
-        </div>
-      </header>
+      <TopBar title={title} onBack={back}>
+        <span class="soft saved">{saved === 'saving' ? t('s5.saving') : saved === 'saved' ? t('s5.saved') : saved === 'failed' ? t('s5.notSaved') : ''}</span>
+      </TopBar>
       <div class="page">
-        <div class="chips" role="toolbar" aria-label="Shorthand">
-          {chips.map((c) => <button key={c} type="button" class="chip" onClick={() => insert(c)}>{c}</button>)}
-        </div>
         <textarea ref={box} class="input" aria-label={title} placeholder={t('s5.hint')} value={text} rows={8}
           onInput={(e) => onType((e.target as HTMLTextAreaElement).value)} />
-        <div class="row"><span class="soft grow">{t('s5.count', { n: text.length })}</span>{over && <span class="err">{t('s5.tooLong')}</span>}</div>
+        <div class="row"><span class="soft grow count">{t('s5.count', { n: text.length })}</span>{over && <span class="err">{t('s5.tooLong')}</span>}</div>
+        <div class="chips units" role="toolbar" aria-label="Shorthand">
+          {chips.map((c) => <button key={c} type="button" class="chip" onClick={() => insert(c)}>{c}</button>)}
+        </div>
         {needsManualReview(text) && <p class="band" role="status" data-testid="manual-review">{t('s6.manualReview')}</p>}
         <p class="help">{t('s5.privacy')}</p>
         {whoLine}
-        <div class="row end">
+        <BottomBar>
+          <div class="row actions">
           <button type="button" class="btn" onClick={() => go(false)}>{t('s5.byHand')}</button>
           {who !== 'none' && who !== 'deviceOnlyWait' && <button type="button" class="btn main" disabled={!text.trim()} onClick={() => go(true)}>{t('s5.read')}</button>}
           {queued && <button type="button" class="btn main" disabled={!text.trim()} onClick={async () => { await persist(text); await a.ai.value?.queueRead(id, fid); a.go(`/t/${id}`, true); }}>{t('s5.readLater')}</button>}
           {who === 'none' && !queued && <button type="button" class="btn main" disabled>{t('s5.read')}</button>}
-        </div>
+          </div>
+        </BottomBar>
       </div>
       {ask && (
         <Ask text={t('s5.keepAsk')} yes={t('s5.keep')} no={t('s5.discard')} onClose={() => setAsk(false)}

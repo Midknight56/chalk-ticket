@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useApp, deletedNotice, clearDeleted } from '../app/app';
 import { ShopExistsError } from '../data/work';
 import { t } from '../strings';
-import { Ruler, useTopFit } from '../ui/parts';
+import { Ruler, Select, useTopFit } from '../ui/parts';
 import { CURRENCIES, deviceCurrency } from '../ui/currency';
 
 // Web says "this device": the app may run on a computer (clarity check, 17 Nov).
@@ -63,9 +63,9 @@ export function S01FirstRun() {
               ))}
             </div>
             <label class="field">{t('s1.money')}
-              <select value={currency} onChange={(e) => setCurrency((e.target as HTMLSelectElement).value)}>
+              <Select value={currency} onChange={(e) => setCurrency((e.target as HTMLSelectElement).value)}>
                 {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              </Select>
             </label>
             <p class="help">{t('s1.customerNote')}</p>
             <p class="help">{t('s1.age')}</p>

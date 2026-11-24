@@ -2,7 +2,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { useApp, noteDeleted } from '../app/app';
 import { t } from '../strings';
-import { Ask, Sheet, Switch, TopBar } from '../ui/parts';
+import { Ask, Select, Sheet, Switch, TopBar } from '../ui/parts';
 import { CURRENCIES } from '../ui/currency';
 import { makeBackup, mergeBackup, readBackup, summary, type Backup } from '../data/backup';
 import type { Shop } from '../data/types';
@@ -82,7 +82,7 @@ export function S15Settings() {
             {(['cm', 'in'] as const).map((u) => <button key={u} type="button" class="chip" aria-pressed={shop.unit === u} onClick={() => set({ unit: u })}>{u}</button>)}
           </div>
           <label class="field">{t('s15.currency')}
-            <select value={shop.currency} onChange={(e) => { const c = (e.target as HTMLSelectElement).value; if (c !== shop.currency) setNewCurrency(c); }}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+            <Select value={shop.currency} onChange={(e) => { const c = (e.target as HTMLSelectElement).value; if (c !== shop.currency) setNewCurrency(c); }}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select>
           </label>
           <label class="field">{t('s15.tax')}<input inputMode="decimal" defaultValue={String(shop.taxPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 30); if (n !== null) void set({ taxPct: n }); }} /></label>
           <label class="field">{t('s15.rushPct')}<input inputMode="decimal" defaultValue={String(shop.rushPct)} onChange={(e) => { const n = num((e.target as HTMLInputElement).value, 100); if (n !== null) void set({ rushPct: n }); }} /></label>
