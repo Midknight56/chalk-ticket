@@ -100,8 +100,7 @@ struct TicketScreen: View {
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle("\(T("s10.title")) \(ticket.number)")
-    .navigationBarTitleDisplayMode(.inline)
+    .taskHeader("\(T("s10.title")) \(ticket.number)")
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Menu {
@@ -190,7 +189,7 @@ struct TicketScreen: View {
     HStack {
       Text(label)
       Spacer()
-      Text(Price.formatMoney(minor, currency: currency)).monospacedDigit()
+      Text(Price.formatMoney(minor, currency: currency)).font(Tokens.Fonts.amountRow)
     }
     .foregroundStyle(Tokens.ink)
   }

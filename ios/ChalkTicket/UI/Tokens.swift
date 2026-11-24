@@ -106,12 +106,13 @@ enum Tokens {
     static let noteEditor: CGFloat = 220
     static let pasteBox: CGFloat = 160
     static let priceField: CGFloat = 120
-    static let holdBar: CGFloat = 56
     static let garmentMap: CGFloat = 200
     static let mapMarker: CGFloat = 14
     static let garmentMapIcon: CGFloat = 150
     static let rowIcon: CGFloat = 26
     static let headerIcon: CGFloat = 22
+    /// The garment tile on a queue row.
+    static let rowTile: CGFloat = 48
     static let pdfWidth: CGFloat = 360
     static let paperColumn: CGFloat = 84
     static let paperRule: CGFloat = 2
@@ -151,6 +152,7 @@ enum Tokens {
     static let check = "check"
     static let approved = "done_all"
     static let edit = "edit"
+    static let remove = "delete"
     static let hold = "touch_app"
     static let garment = "checkroom"
     static let tour = ["edit_note", "location_on", "gesture"]
@@ -190,7 +192,7 @@ enum Tokens {
     static let numberSmall = Tokens.number(17)
     static let numberField = Tokens.number(20)
     static let numberLine = Tokens.number(24)
-    static let numberCard = Tokens.number(28)
+    static let numberCard = Tokens.number(22)
     static let numberEntry = Tokens.number(34)
     static let ticketNumber = Tokens.number(40)
     static let amountRow = Tokens.amount(18)

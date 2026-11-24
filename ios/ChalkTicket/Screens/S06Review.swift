@@ -142,8 +142,7 @@ struct ReviewScreen: View {
       .padding(Tokens.edge)
     } }
     .background(Tokens.paper)
-    .navigationTitle(T("s6.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .taskHeader(T("s6.title"))
     .onAppear { if Launch.screen == "S7" && editing == nil { editing = LineDraft(line: fitting.lines.first, clause: nil) } }
     .sheet(isPresented: $showModel) { ModelGateScreen() }
     .sheet(item: $editing) { draft in
@@ -322,6 +321,15 @@ struct LineCard: View {
   var edit: () -> Void
   var remove: () -> Void
 
+  private var editButton: some View {
+    Button(action: edit) { IconLabel(T("common.edit"), icon: Tokens.Icon.edit) }.buttonStyle(StitchButtonStyle(filled: false))
+  }
+
+  private var removeButton: some View {
+    Button(role: .destructive, action: remove) { IconLabel(T("common.remove"), icon: Tokens.Icon.remove) }
+      .buttonStyle(StitchButtonStyle(filled: false))
+  }
+
   var body: some View {
     let rejected = line.status == "rejected"
     CardBox {
@@ -343,12 +351,12 @@ struct LineCard: View {
         Text("\u{201C}\(quote)\u{201D}").font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
       }
       if let remark = line.remark { Text(remark).font(Tokens.text(.footnote)) }
-      HStack {
-        SourceChip(side: SourceChip.side(origin: line.origin))
-        Spacer()
-        if !locked && !rejected {
-          Button(T("common.edit"), action: edit).frame(minHeight: Tokens.touch)
-          Button(T("common.remove"), role: .destructive, action: remove).frame(minHeight: Tokens.touch)
+      SourceChip(side: SourceChip.side(origin: line.origin))
+      if !locked && !rejected {
+        // The board: outlined Edit and Remove with icons, at the right; one above the other when they do not fit.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: Tokens.Space.m) { Spacer(minLength: 0); editButton.fixedSize(); removeButton.fixedSize() }
+          VStack(spacing: Tokens.Space.m) { editButton; removeButton }
         }
       }
       if !locked && !rejected {

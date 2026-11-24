@@ -157,10 +157,13 @@ struct RulerStrip: View {
   }
 }
 
-/// The top bar on every screen, in the board's order: the name, a row of quiet status chips, then the ruler strip.
-/// At phone widths the chips get their own row.
+/// Opens the model screen (S0); set once on the tabs, read by the model chip on every screen.
+extension EnvironmentValues {
+  @Entry var openGate: () -> Void = {}
+}
+
+/// The top bar on a tab's first screen, in the board's order: the name, a row of quiet status chips, then the ruler.
 struct TopBar: View {
-  @Environment(AppModel.self) private var app
   var title: String
   var showGate: () -> Void
 
@@ -169,22 +172,87 @@ struct TopBar: View {
       Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
         .padding(.horizontal, Tokens.edge).padding(.top, Tokens.Space.m)
         .accessibilityAddTraits(.isHeader)
-      // One row when both chips fit on one line each; else each chip takes its own row.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: Tokens.Space.s) {
-          syncChip
-          modelChip
-          Spacer(minLength: 0)
-        }
-        VStack(alignment: .leading, spacing: Tokens.Space.none) {
-          syncChip
-          modelChip
-        }
-      }
-      .padding(.horizontal, Tokens.edge)
+      StatusChips().padding(.horizontal, Tokens.edge)
       RulerStrip()
     }
     .background(Tokens.paper)
+    .environment(\.openGate, showGate)
+  }
+}
+
+/// A pushed work screen's header, as the board: the bar shows only Back; the name in Zilla Slab, the status chips
+/// and the ruler sit under it.
+struct TaskStrip: View {
+  var title: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Tokens.Space.none) {
+      Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
+        .padding(.horizontal, Tokens.edge)
+        .accessibilityAddTraits(.isHeader)
+      StatusChips().padding(.horizontal, Tokens.edge)
+      RulerStrip()
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Tokens.paper)
+  }
+}
+
+extension View {
+  /// The board's work screen header. The bar keeps the title for VoiceOver and the back menu, but shows none.
+  func taskHeader(_ title: String) -> some View {
+    navigationTitle(title)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+      .safeAreaInset(edge: .top, spacing: Tokens.Space.none) { TaskStrip(title: title) }
+  }
+}
+
+extension View {
+  /// The board's pinned action bar: the screen's buttons on paper under a 2 pt ink rule, with no tab bar under it.
+  func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+    safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) {
+      VStack(alignment: .leading, spacing: Tokens.Space.m) { bar() }
+        .padding(.horizontal, Tokens.edge)
+        .padding(.vertical, Tokens.Space.l)
+        .frame(maxWidth: .infinity)
+        .background(Tokens.paper)
+        .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.bold) }
+        .accessibilityIdentifier("pinned-bar")
+    }
+    .toolbar(.hidden, for: .tabBar)
+  }
+}
+
+/// Two buttons side by side when both fit, else one above the other.
+struct ButtonPair<A: View, B: View>: View {
+  @ViewBuilder var first: A
+  @ViewBuilder var second: B
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: Tokens.Space.l) { first; second }
+      VStack(spacing: Tokens.Space.m) { first; second }
+    }
+  }
+}
+
+/// The sync chip and the model chip. One row when both fit; else each takes its own row.
+struct StatusChips: View {
+  @Environment(AppModel.self) private var app
+  @Environment(\.openGate) private var openGate
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: Tokens.Space.s) {
+        syncChip
+        modelChip
+        Spacer(minLength: 0)
+      }
+      VStack(alignment: .leading, spacing: Tokens.Space.none) {
+        syncChip
+        modelChip
+      }
+    }
   }
 
   private var syncChip: some View {
@@ -198,7 +266,7 @@ struct TopBar: View {
     case .missing(.modelDownloading): .quiet
     case .missing: app.shop?.deviceOnly == true ? .quiet : .cloud
     }
-    return Button(action: showGate) {
+    return Button(action: openGate) {
       StatusChip(text: app.modelChipWords, tone: tone).fixedSize()
         .frame(minHeight: Tokens.touch)
         .contentShape(Rectangle())

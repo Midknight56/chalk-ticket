@@ -35,36 +35,38 @@ struct PaperScreen: View {
           Notice(text: T("s10.error"), error: true)
           Button(T("common.tryAgain")) { makePdf(ticket, version) }.buttonStyle(StitchButtonStyle(filled: false))
         }
-        if outOfDate {
-          NavigationLink(T("s10.approveAgain"), value: Route.approve(ticketId: ticket.id)).buttonStyle(StitchButtonStyle())
-        } else {
-          stateButton(ticket)
-        }
         if app.customer(ticket.customerRef) != nil {
           Toggle(T("s10.includeName"), isOn: $includeName)
             .frame(minHeight: Tokens.touch)
             .accessibilityIdentifier("include-name")
             .onChange(of: includeName) { _, _ in makePdf(ticket, version) }
         }
-        HStack(spacing: Tokens.gap) {
-          Button(T("common.print")) { printPage(ticket, version) }
-            .buttonStyle(StitchButtonStyle(filled: false))
-            .disabled(outOfDate)
-            .accessibilityIdentifier("print")
-          if let pdf {
-            ShareLink(item: pdf) { Text(T("s10.pdf")) }.buttonStyle(StitchButtonStyle(filled: false)).disabled(outOfDate)
-          }
-        }
-        // The sheet's own out of date band may be scrolled away; the reason sits under the greyed Print too.
-        if outOfDate { WhyLine(text: T("s10.outOfDate")) }
         NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
           .accessibilityIdentifier("open-copy")
       }
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle("\(T("s10.title")) \(version.ticketSnapshot.number)")
-    .navigationBarTitleDisplayMode(.inline)
+    .pinnedBar {
+      // The board: Print is the stitched button; Save as PDF and the next state sit under it.
+      if outOfDate {
+        NavigationLink(T("s10.approveAgain"), value: Route.approve(ticketId: ticket.id)).buttonStyle(StitchButtonStyle())
+      }
+      Button(T("common.print")) { printPage(ticket, version) }
+        .buttonStyle(StitchButtonStyle(filled: !outOfDate))
+        .disabled(outOfDate)
+        .accessibilityIdentifier("print")
+      // The sheet's own out of date band may be scrolled away; the reason sits under the greyed Print too.
+      if outOfDate { WhyLine(text: T("s10.outOfDate")) }
+      ButtonPair {
+        if let pdf {
+          ShareLink(item: pdf) { Text(T("s10.pdf")) }.buttonStyle(StitchButtonStyle(filled: false)).disabled(outOfDate)
+        }
+      } second: {
+        if !outOfDate { stateButton(ticket) }
+      }
+    }
+    .taskHeader("\(T("s10.title")) \(version.ticketSnapshot.number)")
     .onAppear {
       checkedAt = Date()
       makePdf(ticket, version)
@@ -75,11 +77,11 @@ struct PaperScreen: View {
   private func stateButton(_ ticket: Ticket) -> some View {
     switch ticket.state {
     case .approved:
-      Button(T("s10.startWork")) { app.setState(ticket, .inWork) }.buttonStyle(StitchButtonStyle())
+      Button(T("s10.startWork")) { app.setState(ticket, .inWork) }.buttonStyle(StitchButtonStyle(filled: false))
     case .inWork:
-      Button(T("s10.markReady")) { app.setState(ticket, .ready) }.buttonStyle(StitchButtonStyle())
+      Button(T("s10.markReady")) { app.setState(ticket, .ready) }.buttonStyle(StitchButtonStyle(filled: false))
     case .ready:
-      NavigationLink(T("s10.pickedUp"), value: Route.pickup(ticketId: ticket.id)).buttonStyle(StitchButtonStyle())
+      NavigationLink(T("s10.pickedUp"), value: Route.pickup(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
     default:
       EmptyView()
     }
@@ -294,8 +296,7 @@ struct PickupScreen: View {
     }
     .scrollContentBackground(.hidden)
     .background(Tokens.paper)
-    .navigationTitle(T("s11.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .taskHeader(T("s11.title"))
     .onAppear {
       if paid.isEmpty { paid = ApproveScreen.plain(version?.totalMinor ?? 0, digits: digits) }
     }

@@ -5,7 +5,36 @@ struct ChalkTicketApp: App {
   @State private var app = AppModel()
   @Environment(\.scenePhase) private var phase
 
-  init() { Fonts.register() }
+  init() {
+    Fonts.register()
+    Self.styleBars()
+  }
+
+  /// The system bar in the board's type: Zilla Slab 30 large titles, Hanken words, the Material back arrow, paper fill.
+  private static func styleBars() {
+    let ink = Self.dynamic(Tokens.Palette.light.ink, Tokens.Palette.dark.ink)
+    let paper = Self.dynamic(Tokens.Palette.light.paper, Tokens.Palette.dark.paper)
+    let bar = UINavigationBarAppearance()
+    bar.configureWithOpaqueBackground()
+    bar.backgroundColor = paper
+    bar.shadowColor = .clear
+    let metrics = UIFontMetrics(forTextStyle: .largeTitle)
+    let large = UIFont(name: "ZillaSlab-SemiBold", size: 30).map { metrics.scaledFont(for: $0) } ?? .preferredFont(forTextStyle: .largeTitle)
+    bar.largeTitleTextAttributes = [.font: large, .foregroundColor: ink]
+    bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: Fonts.hanken(17, weight: 600)),
+                               .foregroundColor: ink]
+    let back = Sym.image(Tokens.Icon.back, size: 24)
+    bar.setBackIndicatorImage(back, transitionMaskImage: back)
+    UINavigationBar.appearance().standardAppearance = bar
+    UINavigationBar.appearance().scrollEdgeAppearance = bar
+    UINavigationBar.appearance().compactAppearance = bar
+    UINavigationBar.appearance().tintColor = ink
+  }
+
+  nonisolated private static func dynamic(_ light: UInt32, _ dark: UInt32) -> UIColor {
+    let l = UIColor(rgb: light), d = UIColor(rgb: dark)
+    return UIColor { @Sendable trait in trait.userInterfaceStyle == .dark ? d : l }
+  }
 
   var body: some Scene {
     WindowGroup {
@@ -88,6 +117,7 @@ struct RootView: View {
       MoreScreen(showGate: { showGate = true })
         .tabItem { tabLabel("More", Tokens.Icon.moreTab, .more) }.tag(Tab.more)
     }
+    .environment(\.openGate) { showGate = true }
   }
 
   /// A tab's words and icon; the open tab shows the filled cut.

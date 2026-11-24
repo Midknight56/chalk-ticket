@@ -39,6 +39,11 @@ struct QueueScreen: View {
         TopBar(title: T("s2.title"), showGate: showGate)
         ScrollView {
           VStack(alignment: .leading, spacing: Tokens.gap) {
+            // The board: the search field and New ticket share a row; at narrow widths New ticket goes under it.
+            ViewThatFits(in: .horizontal) {
+              HStack(spacing: Tokens.Space.l) { searchField; newButton.fixedSize() }
+              VStack(spacing: Tokens.Space.l) { searchField; newButton }
+            }
             ScrollView(.horizontal, showsIndicators: false) {
               HStack(spacing: Tokens.gap) {
                 ForEach(Filter.allCases, id: \.self) { f in Chip(title: f.title, chosen: filter == f) { filter = f } }
@@ -50,27 +55,28 @@ struct QueueScreen: View {
               LinearGradient(colors: [Tokens.paper.opacity(0), Tokens.paper], startPoint: .leading, endPoint: .trailing)
                 .frame(width: Tokens.Size.edgeFade).allowsHitTesting(false)
             }
-            TextField(T("s2.search"), text: $search, prompt: Text(T("s2.search")).foregroundStyle(Tokens.inkSoft))
-              .textInputAutocapitalization(.characters)
-              .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
-              .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
-              .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
-              .accessibilityLabel(T("s2.search"))
-              .onChange(of: search) { all = false }
-            Button(T("s2.new")) { newTicket = true }.buttonStyle(StitchButtonStyle())
             if app.tickets.isEmpty {
               emptyState
             } else if typed, all, !app.signal.isOnline {
               // Search all with no signal reads only the tickets saved on this device.
               Notice(text: T("s2.searchOffline"))
             }
-            ForEach(shown) { ticket in
-              NavigationLink(value: ticket.id) { TicketCard(ticket: ticket) }
-                .buttonStyle(.plain)
-                .contextMenu {
-                  if ticket.state == .inWork { Button(T("s2.markReady")) { var t = ticket; t.state = .ready; app.saveTicket(t) } }
-                  Button(T("s2.cancelTicket"), role: .destructive) { cancelling = ticket }
+            if !shown.isEmpty {
+              // One card holds the rows, with soft rules between them.
+              VStack(spacing: Tokens.Space.none) {
+                ForEach(Array(shown.enumerated()), id: \.element.id) { i, ticket in
+                  if i > 0 { Tokens.lineSoft.frame(height: Tokens.Stroke.thin) }
+                  NavigationLink(value: ticket.id) { TicketCard(ticket: ticket) }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                      if ticket.state == .inWork { Button(T("s2.markReady")) { var t = ticket; t.state = .ready; app.saveTicket(t) } }
+                      Button(T("s2.cancelTicket"), role: .destructive) { cancelling = ticket }
+                    }
                 }
+              }
+              .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+              .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.lineSoft, lineWidth: Tokens.Stroke.thin))
+              .clipShape(RoundedRectangle(cornerRadius: Tokens.corner))
             }
             if page.more {
               Button(T("s2.loadMore")) { loaded += QueuePage.size }
@@ -114,6 +120,24 @@ struct QueueScreen: View {
     }
   }
 
+  private var searchField: some View {
+    HStack(spacing: Tokens.Space.m) {
+      SymbolIcon(Tokens.Icon.search).foregroundStyle(Tokens.inkSoft)
+      TextField(T("s2.search"), text: $search, prompt: Text(T("s2.search")).foregroundStyle(Tokens.inkSoft))
+        .textInputAutocapitalization(.characters)
+        .accessibilityLabel(T("s2.search"))
+        .onChange(of: search) { all = false }
+    }
+    .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.Size.stitchButton)
+    .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
+    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.bold))
+  }
+
+  private var newButton: some View {
+    Button { newTicket = true } label: { IconLabel(T("s2.new"), icon: Tokens.Icon.add) }
+      .buttonStyle(StitchButtonStyle())
+  }
+
   private var emptyState: some View {
     VStack(spacing: Tokens.gap) {
       SymbolIcon(Tokens.Icon.ticket, scale: Tokens.IconSize.tour).foregroundStyle(Tokens.ink).accessibilityHidden(true)
@@ -125,33 +149,78 @@ struct QueueScreen: View {
   }
 }
 
-/// One ticket card on the queue.
+/// One queue row, as the board: the garment tile, the number, the label and the due date, and the state chip at the
+/// right.
 struct TicketCard: View {
   @Environment(AppModel.self) private var app
   var ticket: Ticket
 
   var body: some View {
-    CardBox {
-      HStack(alignment: .firstTextBaseline, spacing: Tokens.gap) {
-        Text(ticket.number).font(Tokens.Fonts.numberCard).monospaced().foregroundStyle(Tokens.ink)
-        GarmentIcon(garment: ticket.garment, size: Tokens.Size.headerIcon)
-        Spacer(minLength: 0)
-        if ticket.openPins > 0 {
-          HStack(spacing: Tokens.Space.xs) { PinIcon(); Text("\(ticket.openPins)").foregroundStyle(Tokens.pinRed) }
+    let late = Dates.isOverdue(due: ticket.dueDate, state: ticket.state.rawValue)
+    HStack(alignment: .center, spacing: Tokens.Space.l) {
+      GarmentIcon(garment: ticket.garment, size: Tokens.Size.headerIcon)
+        .frame(width: Tokens.Size.rowTile, height: Tokens.Size.rowTile)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.box).fill(Tokens.paper))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.box).stroke(Tokens.lineSoft, lineWidth: Tokens.Stroke.thin))
+      VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+        HStack(spacing: Tokens.Space.m) {
+          Text(ticket.number).font(Tokens.Fonts.numberCard).foregroundStyle(Tokens.ink)
+          if ticket.openPins > 0 {
+            HStack(spacing: Tokens.Space.xs) { PinIcon(); Text("\(ticket.openPins)").foregroundStyle(Tokens.pinRed) }
+          }
         }
-      }
-      if !ticket.label.isEmpty { Text(ticket.label).foregroundStyle(Tokens.ink) }
-      HStack(spacing: Tokens.gap) {
-        Text(DueText.short(ticket.dueDate))
-          .foregroundStyle(Dates.isOverdue(due: ticket.dueDate, state: ticket.state.rawValue) ? Tokens.pinRed : Tokens.ink)
-        Text(ticket.state.word).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(Tokens.ink)
         if ticket.stale {
           Text(T("s2.outOfDate")).font(Tokens.text(.caption, .bold)).foregroundStyle(Tokens.pinRed)
-            .padding(Tokens.Space.xs).overlay(RoundedRectangle(cornerRadius: Tokens.Radius.small).stroke(Tokens.pinRed, lineWidth: Tokens.Stroke.mid))
+            .padding(.horizontal, Tokens.Space.xs)
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.small).stroke(Tokens.pinRed, lineWidth: Tokens.Stroke.mid))
         }
+        if !ticket.label.isEmpty { Text(ticket.label).foregroundStyle(Tokens.ink) }
+        HStack(spacing: Tokens.Space.xs) {
+          if late { SymbolIcon(Tokens.Icon.late, scale: Tokens.IconSize.chip) }
+          Text(DueText.short(ticket.dueDate))
+        }
+        .font(Tokens.text(.footnote, late ? .semibold : nil))
+        .foregroundStyle(late ? Tokens.pinRed : Tokens.inkSoft)
+      }
+      Spacer(minLength: 0)
+      StateChip(state: ticket.state)
+    }
+    .padding(Tokens.Space.l)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// The state chip on a queue row: Ready is green, To approve is tape, Approved is outlined, To read is dashed.
+struct StateChip: View {
+  var state: TicketState
+
+  var body: some View {
+    let (fg, bg, icon): (Color, Color, String?) = switch state {
+    case .ready: (Tokens.leaf, Tokens.leafWash, Tokens.Icon.check)
+    case .fitted: (Tokens.onTape, Tokens.tape, Tokens.Icon.arrow)
+    case .approved: (Tokens.ink, .clear, Tokens.Icon.approved)
+    case .draft: (Tokens.inkSoft, .clear, Tokens.Icon.edit)
+    default: (Tokens.ink, .clear, nil)
+    }
+    HStack(spacing: Tokens.Space.xs) {
+      if let icon { SymbolIcon(icon, scale: Tokens.IconSize.chip) }
+      Text(state.word)
+    }
+    .font(Tokens.text(.footnote, .semibold))
+    .foregroundStyle(fg)
+    .fixedSize()
+    .padding(.horizontal, Tokens.Space.row)
+    .padding(.vertical, Tokens.Space.xs)
+    .background(Capsule().fill(bg))
+    .overlay {
+      switch state {
+      case .draft: Capsule().strokeBorder(Tokens.inkSoft, style: StrokeStyle(lineWidth: Tokens.Stroke.mid, dash: [4, 3]))
+      case .ready, .fitted: EmptyView()
+      default: Capsule().strokeBorder(Tokens.ink, lineWidth: Tokens.Stroke.mid)
       }
     }
-    .accessibilityElement(children: .combine)
   }
 }
 

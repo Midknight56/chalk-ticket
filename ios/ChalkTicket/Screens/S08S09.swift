@@ -47,8 +47,7 @@ struct CompareScreen: View {
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle(T("s8.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .taskHeader(T("s8.title"))
     .onAppear {
       if a == 0, confirmed.count >= 2 {
         a = confirmed[confirmed.count - 2].seq
@@ -168,25 +167,27 @@ struct ApproveScreen: View {
         Toggle(T("s9.agreed"), isOn: $agreed).tint(Tokens.leaf).frame(minHeight: Tokens.touch)
         NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
           .accessibilityIdentifier("open-copy")
-        if let blocked { Text(blocked).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(Tokens.pinRed) }
         // 16.A15 S9: at 50 versions the work goes on a linked ticket.
         if app.versions(ticket.id).count >= app.rules.limits.versionsPerTicket {
           Button(T("s4.linkedFull")) { if let n = app.linkedTicket(ticket) { path.append(n.id) } }
             .buttonStyle(StitchButtonStyle()).accessibilityIdentifier("s9:linked")
         }
-        if failed { Notice(text: T("s9.error"), error: true) }
-        if !voiceOver {
-          HoldToApprove(enabled: blocked == nil) { press in approve(press, ticket, built, totals) }
-        }
-        Button(T("s9.confirmApprove")) { askApprove = true }
-          .buttonStyle(StitchButtonStyle(filled: voiceOver))
-          .disabled(blocked != nil)
       }
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .navigationTitle(T("s9.title"))
-    .navigationBarTitleDisplayMode(.inline)
+    .pinnedBar {
+      // The board: the reason a press is blocked, then Hold to approve, then the confirm button.
+      if let blocked { Text(blocked).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(Tokens.pinRed) }
+      if failed { Notice(text: T("s9.error"), error: true) }
+      if !voiceOver {
+        HoldToApprove(enabled: blocked == nil) { press in approve(press, ticket, built, totals) }
+      }
+      Button(T("s9.confirmApprove")) { askApprove = true }
+        .buttonStyle(StitchButtonStyle(filled: voiceOver))
+        .disabled(blocked != nil)
+    }
+    .taskHeader(T("s9.title"))
     .confirmationDialog(T("s9.confirmAsk"), isPresented: $askApprove, titleVisibility: .visible) {
       Button(T("common.yes")) { approve(ULID.make(), ticket, built, totals) }
       Button(T("common.no"), role: .cancel) {}
@@ -281,7 +282,7 @@ struct ApproveScreen: View {
     HStack {
       Text(label)
       Spacer()
-      Text(Price.formatMoney(minor, currency: currency)).monospacedDigit()
+      Text(Price.formatMoney(minor, currency: currency)).font(Tokens.Fonts.amountRow)
     }
     .foregroundStyle(Tokens.ink)
   }
@@ -315,20 +316,28 @@ struct HoldToApprove: View {
   @State private var press = ULID.make()
 
   var body: some View {
-    ZStack(alignment: .leading) {
-      RoundedRectangle(cornerRadius: Tokens.corner).fill(enabled ? Tokens.tape : Tokens.card)
-      GeometryReader { geo in
-        Path { p in
-          p.move(to: CGPoint(x: 12, y: geo.size.height * 0.62))
-          p.addLine(to: CGPoint(x: 12 + (geo.size.width - 24) * progress, y: geo.size.height * 0.48))
+    // The board: an ink button with paper words and a hand icon; the held press draws a tape chalk stroke across.
+    IconLabel(T("s9.hold"), icon: Tokens.Icon.hold)
+      .font(Tokens.text(.headline)).foregroundStyle(enabled ? Tokens.paper : Tokens.ink)
+      .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.pad)
+      .frame(maxWidth: .infinity, minHeight: Tokens.Size.stitchButton)
+      .background {
+        ZStack {
+          RoundedRectangle(cornerRadius: Tokens.corner).fill(enabled ? Tokens.ink : Tokens.card)
+          if progress > 0 {
+            GeometryReader { geo in
+              Path { p in
+                p.move(to: CGPoint(x: 12, y: geo.size.height * 0.62))
+                p.addLine(to: CGPoint(x: 12 + (geo.size.width - 24) * progress, y: geo.size.height * 0.48))
+              }
+              .stroke(Tokens.tape, style: StrokeStyle(lineWidth: Tokens.Stroke.chalk, lineCap: .round))
+            }
+          }
         }
-        .stroke(Tokens.card, style: StrokeStyle(lineWidth: Tokens.Stroke.chalk, lineCap: .round))
       }
-      Text(T("s9.hold")).font(Tokens.text(.headline)).foregroundStyle(Tokens.ink).frame(maxWidth: .infinity)
-    }
-    .frame(height: Tokens.Size.holdBar)
-    .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: [6, 4])))
-    .opacity(enabled ? 1 : 0.5)
+      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.bold))
+      .opacity(enabled ? 1 : Tokens.Opacity.greyed)
+      .contentShape(RoundedRectangle(cornerRadius: Tokens.corner))
     .onLongPressGesture(minimumDuration: Self.seconds, maximumDistance: 30) {
       guard enabled else { return }
       done(press)
