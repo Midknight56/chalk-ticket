@@ -6,7 +6,7 @@ struct StitchButtonStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .font(.body.weight(.semibold))
+      .font(Tokens.text(.body, .semibold))
       .foregroundStyle(Tokens.ink)
       .padding(.horizontal, Tokens.edge)
       .frame(minHeight: Tokens.touch + 4)
@@ -40,7 +40,7 @@ struct Chip: View {
   var body: some View {
     Button(action: action) {
       Text(title)
-        .font(.subheadline.weight(chosen ? .semibold : .regular))
+        .font(Tokens.text(.subheadline, chosen ? .semibold : .regular))
         .foregroundStyle(Tokens.ink)
         .padding(.horizontal, Tokens.Space.l)
         .frame(minHeight: Tokens.touch)
@@ -85,7 +85,7 @@ struct SourceChip: View {
     }
     let text = Self.text(side)
     Text(text)
-      .font(.caption.weight(.semibold))
+      .font(Tokens.text(.caption, .semibold))
       .foregroundStyle(fg)
       .padding(.horizontal, Tokens.Space.m)
       .padding(.vertical, Tokens.Space.xs)
@@ -187,7 +187,7 @@ struct StatusChip: View {
 
   var body: some View {
     Label(text, systemImage: systemImage)
-      .font(.caption)
+      .font(Tokens.text(.caption))
       .foregroundStyle(Tokens.ink)
       .lineLimit(2)
       .padding(.horizontal, Tokens.Space.m)
@@ -223,7 +223,7 @@ struct Notice: View {
   var error = false
   var body: some View {
     Label(text, systemImage: error ? "exclamationmark.circle" : "info.circle")
-      .font(.callout)
+      .font(Tokens.text(.callout))
       .foregroundStyle(error ? Tokens.pinRed : Tokens.ink)
       .frame(maxWidth: .infinity, alignment: .leading)
   }

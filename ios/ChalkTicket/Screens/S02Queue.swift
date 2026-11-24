@@ -144,9 +144,9 @@ struct TicketCard: View {
       HStack(spacing: Tokens.gap) {
         Text(DueText.short(ticket.dueDate))
           .foregroundStyle(Dates.isOverdue(due: ticket.dueDate, state: ticket.state.rawValue) ? Tokens.pinRed : Tokens.ink)
-        Text(ticket.state.word).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.ink)
+        Text(ticket.state.word).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(Tokens.ink)
         if ticket.stale {
-          Text(T("s2.outOfDate")).font(.caption.weight(.bold)).foregroundStyle(Tokens.pinRed)
+          Text(T("s2.outOfDate")).font(Tokens.text(.caption, .bold)).foregroundStyle(Tokens.pinRed)
             .padding(Tokens.Space.xs).overlay(RoundedRectangle(cornerRadius: Tokens.Radius.small).stroke(Tokens.pinRed, lineWidth: Tokens.Stroke.mid))
         }
       }

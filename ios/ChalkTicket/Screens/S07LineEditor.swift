@@ -120,7 +120,7 @@ struct LineEditor: View {
 
   @ViewBuilder
   private func fieldError(_ key: String) -> some View {
-    if let e = errors[key] { Text(e).font(.footnote).foregroundStyle(Tokens.pinRed) }
+    if let e = errors[key] { Text(e).font(Tokens.text(.footnote)).foregroundStyle(Tokens.pinRed) }
   }
 
   private func load() {

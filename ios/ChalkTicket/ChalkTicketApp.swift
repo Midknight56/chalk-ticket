@@ -5,6 +5,8 @@ struct ChalkTicketApp: App {
   @State private var app = AppModel()
   @Environment(\.scenePhase) private var phase
 
+  init() { Fonts.register() }
+
   var body: some Scene {
     WindowGroup {
       RootView()

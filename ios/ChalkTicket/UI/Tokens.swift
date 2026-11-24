@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 
 /// The "tape, pressed flat" redesign: paper, ink and tape yellow, with a dark set of dark cloth and chalk ink.
@@ -138,13 +139,23 @@ enum Tokens {
     static let reading = "text.magnifyingglass"
   }
 
-  /// Zilla Slab, Inter and IBM Plex Mono are bundled when shared/fonts lands; until then the system's serif,
-  /// default and mono designs stand in.
-  static func heading(_ size: CGFloat = 22) -> TypeSize { TypeSize(size: size, weight: .semibold, design: .serif) }
-  static func number(_ size: CGFloat = 28) -> TypeSize { TypeSize(size: size, weight: .semibold, design: .serif) }
-  static func amount(_ size: CGFloat = 20) -> TypeSize { TypeSize(size: size, weight: .medium, design: .monospaced) }
-  static let body = Font.body
-  static let small = Font.footnote
+  /// Zilla Slab for headings (600) and numbers (700), IBM Plex Mono 600 for amounts, Hanken Grotesk for words.
+  static func heading(_ size: CGFloat = 30) -> TypeSize { TypeSize(size: size, weight: .semibold, design: .serif) }
+  static func number(_ size: CGFloat = 24) -> TypeSize { TypeSize(size: size, weight: .bold, design: .serif) }
+  static func amount(_ size: CGFloat = 26) -> TypeSize { TypeSize(size: size, weight: .semibold, design: .monospaced) }
+  static let body = text(.body)
+  static let small = text(.footnote)
+
+  /// A system text style at the board's size, in Hanken Grotesk: body 17, small 14, tab 13.
+  static func text(_ style: Font.TextStyle, _ weight: Font.Weight? = nil) -> TypeSize {
+    let sizes: [Font.TextStyle: (CGFloat, Font.Weight)] = [
+      .largeTitle: (34, .regular), .title: (28, .regular), .title2: (22, .regular), .title3: (20, .regular),
+      .headline: (17, .semibold), .body: (17, .regular), .callout: (16, .regular), .subheadline: (15, .regular),
+      .footnote: (14, .regular), .caption: (13, .regular), .caption2: (12, .regular),
+    ]
+    let (size, standard) = sizes[style] ?? (17, .regular)
+    return TypeSize(size: size, weight: weight ?? standard)
+  }
 
   /// Every design size font, by role. Views use these, never a size. Words grow with the reader's text size.
   enum Fonts {
@@ -174,6 +185,24 @@ enum Tokens {
     var weight: Font.Weight
     var design: Font.Design = .default
 
+    func weight(_ w: Font.Weight) -> TypeSize { var t = self; t.weight = w; return t }
+    func monospaced() -> TypeSize { var t = self; t.design = .monospaced; return t }
+
+    /// The weight as a number on the 100 to 900 scale.
+    var number: Int {
+      switch weight {
+      case .ultraLight: 200
+      case .thin: 100
+      case .light: 300
+      case .medium: 500
+      case .semibold: 600
+      case .bold: 700
+      case .heavy: 800
+      case .black: 900
+      default: 400
+      }
+    }
+
     var style: Font.TextStyle {
       let styles: [(CGFloat, Font.TextStyle)] = [(11, .caption2), (12, .caption), (13, .footnote), (15, .subheadline),
                                                  (16, .callout), (17, .body), (20, .title3), (22, .title2), (28, .title),
@@ -198,7 +227,16 @@ private struct ScaledType: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    content.font(.system(size: size, weight: type.weight, design: type.design))
+    content.font(Self.font(type, size))
+  }
+
+  /// The bundled face for a design and weight at a size.
+  static func font(_ type: Tokens.TypeSize, _ size: CGFloat) -> Font {
+    switch type.design {
+    case .serif: .custom(type.number >= 700 ? "ZillaSlab-Bold" : "ZillaSlab-SemiBold", fixedSize: size)
+    case .monospaced: .custom("IBMPlexMono-SemiBold", fixedSize: size)
+    default: Font(Fonts.hanken(size, weight: type.number))
+    }
   }
 }
 
@@ -218,5 +256,30 @@ extension Color {
 extension UIColor {
   nonisolated convenience init(rgb: UInt32) {
     self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+  }
+}
+
+/// The redesign's type, bundled in shared/fonts (registered once at launch): Hanken Grotesk for words (one variable
+/// file, the weight set on its wght axis), Zilla Slab for headings and ticket numbers, IBM Plex Mono for amounts.
+enum Fonts {
+  static let files = ["HankenGrotesk-Variable", "ZillaSlab-SemiBold", "ZillaSlab-Bold", "IBMPlexMono-SemiBold"]
+
+  /// The files that did not register (none in a whole build).
+  @discardableResult static func register() -> [String] {
+    files.filter { name in
+      guard let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "shared/fonts") else { return true }
+      var error: Unmanaged<CFError>?
+      if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) { return false }
+      let code = error.map { CFErrorGetCode($0.takeRetainedValue()) }
+      return code != CTFontManagerError.alreadyRegistered.rawValue
+    }
+  }
+
+  /// Hanken Grotesk at a weight from 100 to 900.
+  static func hanken(_ size: CGFloat, weight: Int) -> UIFont {
+    let wght = NSNumber(value: 0x7767_6874)  // the 'wght' axis tag
+    let variation = UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String)
+    let d = UIFontDescriptor(fontAttributes: [.name: "HankenGrotesk-Regular", variation: [wght: weight]])
+    return UIFont(descriptor: d, size: size)
   }
 }

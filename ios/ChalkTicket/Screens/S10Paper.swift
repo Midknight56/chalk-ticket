@@ -29,7 +29,7 @@ struct PaperScreen: View {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         sheet
         if app.approvedOffline(ticket.id, version.id) {
-          Text(T("s10.offlineApproval")).font(.footnote).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("s10:offlineApproval")
+          Text(T("s10.offlineApproval")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.pinRed).accessibilityIdentifier("s10:offlineApproval")
         }
         if pdfFailed {
           Notice(text: T("s10.error"), error: true)
@@ -133,7 +133,7 @@ struct PaperSheet: View {
     VStack(alignment: .leading, spacing: Tokens.Space.row) {
       if outOfDate {
         Text(T("s10.outOfDate"))
-          .font(.headline.weight(.heavy))
+          .font(Tokens.text(.headline, .heavy))
           .foregroundStyle(.white)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(Tokens.Space.row)
@@ -144,40 +144,40 @@ struct PaperSheet: View {
         Text(s.number).font(Tokens.Fonts.paperNumber)
         Spacer()
         VStack(alignment: .trailing) {
-          Text(T("fixed.ready")).font(.caption.weight(.semibold))
-          Text(DueText.short(s.dueDate)).font(.title3.weight(.bold))
-          if s.rush { Text("Rush").font(.subheadline.weight(.heavy)) }
+          Text(T("fixed.ready")).font(Tokens.text(.caption, .semibold))
+          Text(DueText.short(s.dueDate)).font(Tokens.text(.title3, .bold))
+          if s.rush { Text("Rush").font(Tokens.text(.subheadline, .heavy)) }
         }
       }
       Text([Garment(rawValue: s.garment)?.title ?? s.garment, s.label].filter { !$0.isEmpty }.joined(separator: ", "))
-        .font(.title3.weight(.semibold))
-      if let customerName { Text(customerName).font(.subheadline).accessibilityIdentifier("paper-customer-name") }
+        .font(Tokens.text(.title3, .semibold))
+      if let customerName { Text(customerName).font(Tokens.text(.subheadline)).accessibilityIdentifier("paper-customer-name") }
       Rectangle().fill(Tokens.sheetInk).frame(height: Tokens.Size.paperRule)
-      Text(T("fixed.title")).font(.headline)
+      Text(T("fixed.title")).font(Tokens.text(.headline))
       HStack {
         Spacer()
-        Text(T("s10.right")).font(.caption.weight(.bold)).frame(width: Self.column, alignment: .trailing)
-        Text(T("s10.left")).font(.caption.weight(.bold)).frame(width: Self.column, alignment: .trailing)
+        Text(T("s10.right")).font(Tokens.text(.caption, .bold)).frame(width: Self.column, alignment: .trailing)
+        Text(T("s10.left")).font(Tokens.text(.caption, .bold)).frame(width: Self.column, alignment: .trailing)
       }
       ForEach(groups) { g in
         VStack(alignment: .leading, spacing: Tokens.Space.s) {
-          Text((Words.shared?.parts[g.part]?.shown ?? g.part).capitalizedFirst).font(.headline)
+          Text((Words.shared?.parts[g.part]?.shown ?? g.part).capitalizedFirst).font(Tokens.text(.headline))
           ForEach(g.lines) { line(for: $0) }
         }
         .padding(.vertical, Tokens.Space.xs)
         Rectangle().fill(Tokens.sheetRule).frame(height: Tokens.Size.hairRule)
       }
       if !version.remarks.isEmpty {
-        Text(T("s10.notes")).font(.headline)
+        Text(T("s10.notes")).font(Tokens.text(.headline))
         ForEach(Array(version.remarks.enumerated()), id: \.offset) { _, r in Text(r) }
       }
       HStack {
-        Text(T("s4.total")).font(.headline)
+        Text(T("s4.total")).font(Tokens.text(.headline))
         Spacer()
-        Text(Price.formatMoney(version.totalMinor, currency: version.currency)).font(.headline.monospacedDigit())
+        Text(Price.formatMoney(version.totalMinor, currency: version.currency)).font(Tokens.text(.headline).monospaced())
       }
       VStack(alignment: .leading, spacing: Tokens.Space.tight) {
-        Text(T("s10.version", ["n": "\(version.n)", "code": version.code])).font(.system(.body, design: .monospaced).weight(.bold))
+        Text(T("s10.version", ["n": "\(version.n)", "code": version.code])).font(Tokens.text(.body, .bold).monospaced())
         Text(version.id).font(Tokens.Fonts.paperId)
         Text(T("s10.approvedAt", ["time": Self.time(version.approvedAt)]))
         if version.customerAgreedAt == nil { Text(T("s10.noAgreement")) }
@@ -185,7 +185,7 @@ struct PaperSheet: View {
           : version.secondReader == "differs" ? "s10.sr.differs" : "s10.sr.notRun")]))
         Text(T("s10.lastChecked", ["time": checkedAt.formatted(date: .abbreviated, time: .shortened)]))
       }
-      .font(.footnote)
+      .font(Tokens.text(.footnote))
     }
     .foregroundStyle(Tokens.sheetInk)
     .padding(Tokens.Space.sheet)
@@ -197,7 +197,7 @@ struct PaperSheet: View {
   private func line(for l: VersionLine) -> some View {
     VStack(alignment: .leading, spacing: Tokens.Space.hair) {
       HStack(alignment: .firstTextBaseline) {
-        Text(l.sentence).font(.body).fixedSize(horizontal: false, vertical: true)
+        Text(l.sentence).font(Tokens.text(.body)).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 8)
         if l.side == "none" {
           // A line with no side spans both columns.
@@ -209,7 +209,7 @@ struct PaperSheet: View {
       }
       if l.op == "shorten" && l.cut != "na" {
         Text(l.cut == "cut" ? T("s10.cutMark") : T("s10.noCut"))
-          .font(.subheadline.weight(.heavy))
+          .font(Tokens.text(.subheadline, .heavy))
           .foregroundStyle(l.cut == "cut" ? Tokens.sheet : Tokens.sheetInk)
           .padding(.horizontal, Tokens.Space.m).padding(.vertical, Tokens.Space.tight)
           .background(l.cut == "cut" ? Tokens.sheetInk : Tokens.sheet)
@@ -222,7 +222,7 @@ struct PaperSheet: View {
 
   private func amountCell(_ text: String, width: CGFloat) -> some View {
     Text(text)
-      .font(.system(.body, design: .monospaced).weight(.bold))
+      .font(Tokens.text(.body, .bold).monospaced())
       .lineLimit(1)
       .minimumScaleFactor(0.7)
       .frame(width: width, alignment: .trailing)
@@ -267,7 +267,7 @@ struct PickupScreen: View {
           Text(Self.symbol(currency)).font(Tokens.Fonts.numberField).accessibilityHidden(true)
           TextField(T("s11.paid"), text: $paid).keyboardType(.decimalPad).font(Tokens.Fonts.numberField)
         }
-        if error { Text(T("s11.err")).font(.footnote).foregroundStyle(Tokens.pinRed) }
+        if error { Text(T("s11.err")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.pinRed) }
       }
       Section(T("s7.remark")) {
         TextField(T("s7.remark"), text: $remark, axis: .vertical)

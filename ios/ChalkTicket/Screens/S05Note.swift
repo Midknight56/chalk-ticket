@@ -44,13 +44,13 @@ struct NoteScreen: View {
         .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
         .outlined(point)
         HStack {
-          Text(saved ? (fitting == nil ? "" : T("s5.saved")) : T("s5.saving")).font(.footnote).foregroundStyle(Tokens.leaf)
+          Text(saved ? (fitting == nil ? "" : T("s5.saved")) : T("s5.saving")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.leaf)
           Spacer()
-          Text(T("s5.count", ["n": "\(text.utf16.count)"])).font(.footnote.monospacedDigit()).foregroundStyle(Tokens.inkSoft)
+          Text(T("s5.count", ["n": "\(text.utf16.count)"])).font(Tokens.small.monospaced()).foregroundStyle(Tokens.inkSoft)
         }
         if text.utf16.count >= limit { Notice(text: T("s5.tooLong"), error: true) }
-        Text(T("s5.privacy")).font(.footnote).foregroundStyle(Tokens.ink)
-        Text(whoLine).font(.subheadline).foregroundStyle(Tokens.ink)
+        Text(T("s5.privacy")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.ink)
+        Text(whoLine).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.ink)
         let who = app.read.who
         let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         // An empty note greys the read: a tap on it or on the line under it opens the note box.
@@ -129,7 +129,7 @@ struct NoteScreen: View {
 
   private func chipButton(_ chip: String) -> some View {
     Button(chip) { add(chip) }
-      .font(.subheadline)
+      .font(Tokens.text(.subheadline))
       .padding(.horizontal, Tokens.Space.row).frame(minHeight: Tokens.Size.chipHeight)
       .background(Capsule().fill(Tokens.card))
       .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))

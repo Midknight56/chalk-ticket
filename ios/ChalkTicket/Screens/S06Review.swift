@@ -103,11 +103,11 @@ struct ReviewScreen: View {
           if fitting.lines.count >= app.rules.limits.linesPerFitting { Notice(text: T("s6.cap")) }
         }
         Button(T("s6.droppedTitle")) { showDropped = true }
-          .font(.footnote)
+          .font(Tokens.text(.footnote))
           .opacity((fitting.dropped ?? []).isEmpty ? 0 : 1)
           .disabled((fitting.dropped ?? []).isEmpty)
         Text(T("s6.footer", ["lines": "\(live.count)", "pins": "\(pinsLeft)", "dropped": "\((fitting.dropped ?? []).count)"]))
-          .font(.footnote.monospacedDigit()).foregroundStyle(Tokens.ink)
+          .font(Tokens.small.monospaced()).foregroundStyle(Tokens.ink)
         if locked {
           Label(T("s6.locked"), systemImage: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
         } else {
@@ -159,8 +159,8 @@ struct ReviewScreen: View {
       NavigationStack {
         List(fitting.dropped ?? [], id: \.quote) { d in
           VStack(alignment: .leading) {
-            Text(d.quote).font(.body)
-            Text(T("s6.dropped.\(d.reason)")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+            Text(d.quote).font(Tokens.text(.body))
+            Text(T("s6.dropped.\(d.reason)")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
           }
         }
         .navigationTitle(T("s6.droppedTitle"))
@@ -175,9 +175,9 @@ struct ReviewScreen: View {
     let clauses = fitting.review?.clauses ?? []
     return CardBox {
       HStack {
-        Text(T("s5.title", ["n": "\(fitting.seq)"])).font(.headline)
+        Text(T("s5.title", ["n": "\(fitting.seq)"])).font(Tokens.text(.headline))
         Spacer()
-        Button(noteOpen ? "Less" : "More") { noteOpen.toggle() }.font(.subheadline)
+        Button(noteOpen ? "Less" : "More") { noteOpen.toggle() }.font(Tokens.text(.subheadline))
       }
       if clauses.isEmpty {
         Text(note as String).lineLimit(noteOpen ? nil : 3)
@@ -190,7 +190,7 @@ struct ReviewScreen: View {
             .strikethrough(c.decision == "remark", color: Tokens.inkSoft)
             .foregroundStyle(Tokens.ink)
           if boxed && !locked {
-            Text(T("pin.R6")).font(.footnote.weight(.semibold)).foregroundStyle(Tokens.pinRed)
+            Text(T("pin.R6")).font(Tokens.text(.footnote, .semibold)).foregroundStyle(Tokens.pinRed)
             HStack {
               Button(T("ans.add_line")) {
                 editing = LineDraft(line: nil, clause: (words, c.start, c.end, c.id))
@@ -327,8 +327,8 @@ struct LineCard: View {
     CardBox {
       HStack(alignment: .firstTextBaseline) {
         VStack(alignment: .leading, spacing: Tokens.Space.hair) {
-          Text(Sentences(app.rules).whereOf(part: line.part, side: line.side).capitalizedFirst).font(.headline)
-          Text(app.rules.ops[line.op]?.shown ?? line.op).font(.subheadline)
+          Text(Sentences(app.rules).whereOf(part: line.part, side: line.side).capitalizedFirst).font(Tokens.text(.headline))
+          Text(app.rules.ops[line.op]?.shown ?? line.op).font(Tokens.text(.subheadline))
         }
         Spacer()
         if let amount = line.amount {
@@ -337,12 +337,12 @@ struct LineCard: View {
         }
       }
       if line.basis != "unstated" && line.basis != "total" {
-        Text(T("s6.basis.\(line.basis)")).font(.subheadline.weight(.semibold))
+        Text(T("s6.basis.\(line.basis)")).font(Tokens.text(.subheadline, .semibold))
       }
       if let quote = line.quote, !quote.isEmpty {
-        Text("\u{201C}\(quote)\u{201D}").font(.footnote).foregroundStyle(Tokens.inkSoft)
+        Text("\u{201C}\(quote)\u{201D}").font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
       }
-      if let remark = line.remark { Text(remark).font(.footnote) }
+      if let remark = line.remark { Text(remark).font(Tokens.text(.footnote)) }
       HStack {
         SourceChip(side: SourceChip.side(origin: line.origin))
         Spacer()
@@ -373,7 +373,7 @@ struct PinView: View {
     VStack(alignment: .leading, spacing: Tokens.Space.s) {
       HStack(alignment: .top, spacing: Tokens.Space.s) {
         PinIcon(red: red)
-        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(red ? Tokens.pinRed : Tokens.thread)
+        Text(text).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(red ? Tokens.pinRed : Tokens.thread)
       }
       FlowChips(items: pin.answers.map { ($0, PinAnswers.label($0, pin, line: line, rules: app.rules, units: app.units)) },
                 answer: answer)
@@ -398,7 +398,7 @@ struct FlowChips: View {
     WrapLayout(spacing: Tokens.Space.m) {
       ForEach(items, id: \.code) { item in
         Button(item.label) { answer(item.code) }
-          .font(.subheadline)
+          .font(Tokens.text(.subheadline))
           .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
           .background(Capsule().fill(Tokens.card))
           .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))

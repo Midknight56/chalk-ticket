@@ -68,7 +68,7 @@ struct FirstRunScreen: View {
         .frame(minHeight: Tokens.touch)
         Text(T("s1.customerNote"))
           .foregroundStyle(Tokens.ink)
-        Text(T("s1.age")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+        Text(T("s1.age")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
         if let error = app.lastError { Notice(text: T("s1.error"), error: true).accessibilityHint(error) }
         Button(T("s1.start")) {
           guard let unit else { return }
@@ -78,7 +78,7 @@ struct FirstRunScreen: View {
         .buttonStyle(StitchButtonStyle())
         .disabled(unit == nil)
         .opacity(unit == nil ? 0.6 : 1)
-        if unit == nil { Text(T("s7.err.unit")).font(.footnote).foregroundStyle(Tokens.inkSoft) }
+        if unit == nil { Text(T("s7.err.unit")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft) }
       }
       .padding(Tokens.edge)
     }

@@ -88,7 +88,7 @@ struct SettingsScreen: View {
         } header: { header(T("s15.shop")) }
         Section {
           HStack {
-            Text(app.gateSentence).font(.subheadline)
+            Text(app.gateSentence).font(Tokens.text(.subheadline))
             Spacer()
             Button(T("s15.open"), action: showGate)
           }
@@ -98,7 +98,7 @@ struct SettingsScreen: View {
           LabeledContent(T("s15.cloudSteps"), value: shop.deviceOnly || !app.config.isCloudOn ? T("chip.model.deviceOnly") : T("s15.cloudOn"))
         } header: { header(T("s15.models")) }
         Section {
-          Text(T("s15.whatGoesUp.text")).font(.subheadline)
+          Text(T("s15.whatGoesUp.text")).font(Tokens.text(.subheadline))
           NavigationLink(T("s15.showLast"), value: MoreScreen.Page.sent)
         } header: { header(T("s15.whatGoesUp")) }
         accountSection
@@ -245,7 +245,7 @@ struct SettingsScreen: View {
           .disabled(!online || busy).accessibilityIdentifier("s15:link")
         Button(T("s15.useExisting")) { Task { await flow.useExisting() } }.disabled(!online || busy)
         // Said once: the open question says the same under Open it.
-        if !flow.view.isQuestion { Text(T("s15.useExistingNote")).font(.footnote).foregroundStyle(Tokens.inkSoft) }
+        if !flow.view.isQuestion { Text(T("s15.useExistingNote")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft) }
         SignInWithAppleButton(.signIn) { request in
           appleNonce = AppleNonce.make()
           request.requestedScopes = []
@@ -266,9 +266,9 @@ struct SettingsScreen: View {
       case .inUse:
         Text(T("s21.hasShop"))
         Button(T("s21.openIt")) { Task { await flow.openIt() } }.disabled(!online).accessibilityIdentifier("link:openIt")
-        Text(T("s21.openItNote")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+        Text(T("s21.openItNote")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
         Button(T("s21.move")) { flow.move() }.accessibilityIdentifier("link:move")
-        Text(T("s21.moveNote")).font(.footnote).foregroundStyle(Tokens.inkSoft)
+        Text(T("s21.moveNote")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
       case let .movePreview(n):
         Text(T("s21.movePreview", ["n": "\(n)"]))
         Button(T("s21.move")) { Task { await flow.confirmMove() } }.disabled(!online).accessibilityIdentifier("link:confirmMove")
@@ -290,7 +290,7 @@ struct SettingsScreen: View {
   }
 
   private func header(_ text: String) -> some View {
-    Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Tokens.ink)
+    Text(text).font(Tokens.text(.subheadline, .semibold)).foregroundStyle(Tokens.ink)
   }
 
   private func binding<V>(_ shop: Shop, _ key: WritableKeyPath<Shop, V>) -> Binding<V> {
@@ -362,7 +362,7 @@ struct CustomersScreen: View {
           VStack(alignment: .leading) {
             Text(c.name).foregroundStyle(Tokens.ink)
             Text([c.phone, T("s19.tickets", ["n": "\(app.ticketCount(for: c))"])].compactMap { $0 }.joined(separator: " · "))
-              .font(.footnote).foregroundStyle(Tokens.inkSoft)
+              .font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft)
           }
           .frame(minHeight: Tokens.touch, alignment: .leading)
         }
