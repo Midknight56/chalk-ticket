@@ -25,7 +25,9 @@ export function S16About() {
         </section>
         <section class="card">
           <h2>{t('s16.usage')}</h2>
-          {names.length ? <ul>{names.map((n) => <li key={n} class="mono">{n}</li>)}</ul> : null}
+          {names.length ? <ul class="whole-value" tabIndex={0} aria-label={t('s16.usage')}>
+            {names.map((n) => <li key={n} class="mono">{n}</li>)}
+          </ul> : null}
         </section>
         <section class="card">
           <h2>{t('s16.licences')}</h2>

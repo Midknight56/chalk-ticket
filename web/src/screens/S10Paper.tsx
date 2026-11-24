@@ -61,23 +61,25 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
           <p><strong>{t(`garment.${s.garment}`)}</strong>{s.label ? ` · ${s.label}` : ''}{s.rush ? ` · ${t('s3.rush')}` : ''}</p>
           <p>{t('s3.due')}: <strong>{dueText(s.dueDate)}</strong></p>
           {customer && <p>{customer.name}</p>}
-          <table class="paper-table">
-            <thead><tr><th>{t('s13.col.part')}</th><th>{t('s10.right')}</th><th>{t('s10.left')}</th><th /></tr></thead>
-            <tbody>
-              {[...byPart].flatMap(([part, ls]) => ls.map((l, i) => (
-                <tr key={`${part}${i}`}>
-                  <td>{i === 0 ? PART[part]?.shown : ''}</td>
-                  {l.side === 'left' ? <><td /><td class="mono">{cell(l)}</td></>
-                    : l.side === 'right' ? <><td class="mono">{cell(l)}</td><td /></>
-                      : <td class="mono" colSpan={2}>{cell(l)}</td>}
-                  <td>{l.cut === 'cut' ? <strong class="cutmark">{t('s10.cutMark')}</strong> : l.cut === 'turn_up' ? <strong>{t('s10.noCut')}</strong> : ''}</td>
-                </tr>
-              )))}
-            </tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="paper-table">
+              <thead><tr><th>{t('s13.col.part')}</th><th>{t('s10.right')}</th><th>{t('s10.left')}</th><th /></tr></thead>
+              <tbody>
+                {[...byPart].flatMap(([part, ls]) => ls.map((l, i) => (
+                  <tr key={`${part}${i}`}>
+                    <td>{i === 0 ? PART[part]?.shown : ''}</td>
+                    {l.side === 'left' ? <><td /><td class="mono">{cell(l)}</td></>
+                      : l.side === 'right' ? <><td class="mono">{cell(l)}</td><td /></>
+                        : <td class="mono" colSpan={2}>{cell(l)}</td>}
+                    <td>{l.cut === 'cut' ? <strong class="cutmark">{t('s10.cutMark')}</strong> : l.cut === 'turn_up' ? <strong>{t('s10.noCut')}</strong> : ''}</td>
+                  </tr>
+                )))}
+              </tbody>
+            </table>
+          </div>
           {v.remarks.length > 0 && <div class="stack tight"><h3>{t('s10.notes')}</h3>{v.remarks.map((r, i) => <p key={i}>{r}</p>)}</div>}
           <p class="mono">{t('s10.version', { n: v.n, code: v.code })}</p>
-          <p class="mono soft tiny wrap">{v.id}</p>
+          <p class="mono soft tiny whole-value">{v.id}</p>
           <p class="soft">{t('s10.approvedAt', { time: timeText(v.approvedAt) })}</p>
           {!v.customerAgreedAt && <p>{t('s10.noAgreement')}</p>}
           <p>{t('s10.sr', { state: sr })}</p>

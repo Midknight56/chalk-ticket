@@ -72,7 +72,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 sys
 main { max-width: 820px; margin: 0 auto; padding: 24px 16px 48px; }
 h1 { font-size: 28px; margin: 0 0 12px; } h2 { font-size: 20px; margin: 28px 0 8px; }
 p, li { color: var(--text); } a { color: inherit; }
-code { background: var(--code); padding: 1px 5px; border-radius: 5px; font-size: 14px; overflow-wrap: anywhere; }
+code { background: var(--code); padding: 1px 5px; border-radius: 5px; font-size: 14px; }
 .table { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 6px; }
 th { color: var(--soft); }

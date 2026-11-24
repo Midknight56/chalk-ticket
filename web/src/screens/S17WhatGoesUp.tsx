@@ -13,11 +13,11 @@ function Body({ text, repair, fallback }: { text: string; repair?: string | unde
   return (
     <>
       <p>{t(fallback ? 's17.introFallback' : 's17.intro')}</p>
-      <pre class="payload mono" data-testid="payload">{text}</pre>
+      <pre class="payload mono" tabIndex={0} data-testid="payload">{text}</pre>
       <p>{t('s17.size', { n })}</p>
       {repair && <>
         <p>{t('s17.repair')}</p>
-        <pre class="payload mono" data-testid="payload-repair">{repair}</pre>
+        <pre class="payload mono" tabIndex={0} data-testid="payload-repair">{repair}</pre>
         <p class="help">{t('s17.repairFill')}</p>
       </>}
       <p class="soft">{t('s17.notSent')}</p>

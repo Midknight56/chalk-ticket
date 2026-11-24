@@ -47,7 +47,8 @@ describe('S15 Models (spec S15: the live cloud model names, read only)', () => {
     const b = await boot('/settings');
     await act(async () => { b.app.cloudModels.value = ['gemini-4-hydrogen', 'gemini-3.8-flash']; });
     expect(screen.getByText(t('s15.cloudModels'), { exact: false })).toBeTruthy();
-    expect(screen.getByText('gemini-4-hydrogen, gemini-3.8-flash', { exact: false })).toBeTruthy();
+    expect(screen.getByText('gemini-4-hydrogen')).toBeTruthy();
+    expect(screen.getByText('gemini-3.8-flash')).toBeTruthy();
   });
 });
 

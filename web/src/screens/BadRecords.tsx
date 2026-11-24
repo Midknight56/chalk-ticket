@@ -23,7 +23,7 @@ export function BadRecords() {
         {badRecords.value.map((r) => (
           <div key={r.path} class="card stack">
             <h2>{t('err.cannotOpen')}</h2>
-            <p class="mono">{r.path}</p>
+            <p class="mono whole-value">{r.path}</p>
             <p class="help">{r.problems[0]}</p>
             <button type="button" class="btn" onClick={() => exportRecord(r.path, r.json)}>{t('common.export')}</button>
           </div>
