@@ -115,13 +115,13 @@ enum Tokens {
 
   /// Zilla Slab, Inter and IBM Plex Mono are bundled when shared/fonts lands; until then the system's serif,
   /// default and mono designs stand in.
-  static func heading(_ size: CGFloat = 22) -> Font { .system(size: size, weight: .semibold, design: .serif) }
-  static func number(_ size: CGFloat = 28) -> Font { .system(size: size, weight: .semibold, design: .serif) }
-  static func amount(_ size: CGFloat = 20) -> Font { .system(size: size, weight: .medium, design: .monospaced) }
+  static func heading(_ size: CGFloat = 22) -> TypeSize { TypeSize(size: size, weight: .semibold, design: .serif) }
+  static func number(_ size: CGFloat = 28) -> TypeSize { TypeSize(size: size, weight: .semibold, design: .serif) }
+  static func amount(_ size: CGFloat = 20) -> TypeSize { TypeSize(size: size, weight: .medium, design: .monospaced) }
   static let body = Font.body
   static let small = Font.footnote
 
-  /// Every fixed size font, by role. Views use these, never a size.
+  /// Every design size font, by role. Views use these, never a size. Words grow with the reader's text size.
   enum Fonts {
     static let screenTitle = Tokens.heading(22)
     static let section = Tokens.heading(18)
@@ -134,11 +134,46 @@ enum Tokens {
     static let numberEntry = Tokens.number(34)
     static let ticketNumber = Tokens.number(40)
     static let amountRow = Tokens.amount(18)
-    static let paperNumber = Font.system(size: 64, weight: .heavy, design: .monospaced)
-    static let paperId = Font.system(size: 10, design: .monospaced)
+    static let paperNumber = TypeSize(size: 64, weight: .heavy, design: .monospaced)
+    static let paperId = TypeSize(size: 10, weight: .regular, design: .monospaced)
+    /// The ruler's marks and the icons are drawings, not words, so they keep their size.
     static let rulerMark = Font.system(size: 8, design: .monospaced)
     static let emptyIcon = Font.system(size: 64)
     static let tourIcon = Font.system(size: 72)
+  }
+
+  /// A design size that grows with the reader's text size (Dynamic Type) the way the text style nearest it does, so
+  /// 22 points at the default size is 22 points and larger at the accessibility sizes.
+  struct TypeSize: Equatable {
+    var size: CGFloat
+    var weight: Font.Weight
+    var design: Font.Design = .default
+
+    var style: Font.TextStyle {
+      let styles: [(CGFloat, Font.TextStyle)] = [(11, .caption2), (12, .caption), (13, .footnote), (15, .subheadline),
+                                                 (16, .callout), (17, .body), (20, .title3), (22, .title2), (28, .title),
+                                                 (34, .largeTitle)]
+      return styles.min { abs($0.0 - size) < abs($1.0 - size) }!.1
+    }
+  }
+}
+
+extension View {
+  func font(_ type: Tokens.TypeSize) -> some View { modifier(ScaledType(type)) }
+}
+
+/// Reads the reader's text size, so the type is sized again when they change it.
+private struct ScaledType: ViewModifier {
+  let type: Tokens.TypeSize
+  @ScaledMetric private var size: CGFloat
+
+  init(_ type: Tokens.TypeSize) {
+    self.type = type
+    _size = ScaledMetric(wrappedValue: type.size, relativeTo: type.style)
+  }
+
+  func body(content: Content) -> some View {
+    content.font(.system(size: size, weight: type.weight, design: type.design))
   }
 }
 

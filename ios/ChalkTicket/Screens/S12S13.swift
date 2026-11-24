@@ -4,6 +4,7 @@ import SwiftUI
 /// S12. Find a closed ticket. Picked up and cancelled tickets, newest first, 50 at a time.
 struct HistoryScreen: View {
   @Environment(AppModel.self) private var app
+  @Environment(\.dynamicTypeSize) private var textSize
   @State private var search = ""
   @State private var shown = 50
 
@@ -15,8 +16,11 @@ struct HistoryScreen: View {
     }
     ScrollView {
       LazyVStack(alignment: .leading, spacing: Tokens.gap) {
-        TextField(T("s12.search"), text: $search)
-          .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
+        // The hint and the words typed wrap at large text sizes instead of being cut. Return ends the search, so a
+        // line break never goes into it.
+        TextField(T("s12.search"), text: $search, axis: .vertical)
+          .onChange(of: search) { if search.contains("\n") { search = search.replacingOccurrences(of: "\n", with: "") } }
+          .padding(.horizontal, Tokens.Space.l).padding(.vertical, Tokens.Space.s).frame(minHeight: Tokens.touch)
           .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
           .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
         if all.isEmpty { Text(T("s12.empty")).foregroundStyle(Tokens.inkSoft) }
@@ -24,12 +28,14 @@ struct HistoryScreen: View {
           NavigationLink(value: t.id) {
             RowBox {
               GarmentIcon(garment: t.garment, size: Tokens.Size.rowIcon).accessibilityHidden(true)
+              // At the accessibility text sizes the state goes under the label, so each word keeps a whole line.
               VStack(alignment: .leading, spacing: Tokens.Space.hair) {
                 Text(t.number).font(Tokens.Fonts.numberField).monospaced()
-                Text(t.label.isEmpty ? t.garment.title : t.label).font(.subheadline).lineLimit(1)
+                Text(t.label.isEmpty ? t.garment.title : t.label).font(.subheadline).lineLimit(textSize.isAccessibilitySize ? nil : 1)
+                if textSize.isAccessibilitySize { Text(t.state.word).font(.subheadline) }
               }
               Spacer()
-              Text(t.state.word).font(.subheadline)
+              if !textSize.isAccessibilitySize { Text(t.state.word).font(.subheadline) }
             }
           }
           .buttonStyle(.plain)
