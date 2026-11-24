@@ -1,0 +1,45 @@
+{
+  "app": "Chalk Ticket",
+  "base": "https://chalk-ticket-mk.web.app",
+  "note": "Screens in docs/submission/screens were taken from live chalk-ticket-mk.web.app in a real Chrome on 24 Nov 2026 (main 30f4cb1), because App Check refuses scripted browsers here. To retake them, walk docs/JUDGES.md in a real Chrome, save each screen there under the same name, then run this script. A layout change alone is one command.",
+  "walk": null,
+  "screens": "docs/submission/screens",
+  "colors": {
+    "accent": "#22201c"
+  },
+  "thumbnail": {
+    "answer": "Last time: 2 cm. Now: 1 in (2.54 cm).",
+    "sub": "A typed fitting note becomes checked lines, and a ticket you hold to approve.",
+    "screens": [
+      "08-unit-pins.jpg",
+      "07-ticket-cut.jpg"
+    ]
+  },
+  "gallery": [
+    {
+      "screen": "05-review.jpg",
+      "title": "Each line beside its words",
+      "detail": "Read In the cloud, with a pin when left and right differ."
+    },
+    {
+      "screen": "06-ticket.jpg",
+      "title": "The ticket, side by side",
+      "detail": "Take in the waist 2 cm. Shorten the left leg hem 1.5 cm, the right 2 cm."
+    },
+    {
+      "screen": "07-approve.jpg",
+      "title": "Cut, or turn up and keep cloth",
+      "detail": "A cut cannot be made longer again, so you choose it per line."
+    },
+    {
+      "screen": "08-unit-pins.jpg",
+      "title": "A new fitting in another unit",
+      "detail": "Last time: 2 cm. Now: 1 in (2.54 cm). You decide."
+    },
+    {
+      "screen": "08-compare.jpg",
+      "title": "Compare the fittings",
+      "detail": "What changed and what carried over, line by line."
+    }
+  ]
+}

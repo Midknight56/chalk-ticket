@@ -1,0 +1,39 @@
+{
+  "base": "https://chalk-ticket-mk.web.app",
+  "colors": {
+    "bg": "rgb(251, 247, 236)",
+    "text": "rgb(30, 26, 22)",
+    "accent": "#22201c"
+  },
+  "thumbnail": [
+    "08-unit-pins.jpg",
+    "07-ticket-cut.jpg"
+  ],
+  "gallery": [
+    {
+      "file": "gallery-01.png",
+      "from": "05-review.jpg",
+      "title": "Each line beside its words"
+    },
+    {
+      "file": "gallery-02.png",
+      "from": "06-ticket.jpg",
+      "title": "The ticket, side by side"
+    },
+    {
+      "file": "gallery-03.png",
+      "from": "07-approve.jpg",
+      "title": "Cut, or turn up and keep cloth"
+    },
+    {
+      "file": "gallery-04.png",
+      "from": "08-unit-pins.jpg",
+      "title": "A new fitting in another unit"
+    },
+    {
+      "file": "gallery-05.png",
+      "from": "08-compare.jpg",
+      "title": "Compare the fittings"
+    }
+  ]
+}
