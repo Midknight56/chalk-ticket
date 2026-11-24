@@ -121,7 +121,7 @@ final class CopyDeleteTests: XCTestCase {
     shot(app, "S15-delete-ask2")
     confirm.tap()
     XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 10), "the first run tour did not come back")
-    XCTAssertFalse(app.tabBars.firstMatch.exists)
+    XCTAssertFalse(app.otherElements["tab-bar"].exists)
     checkNoSlots(app, "S1 after delete")
     shot(app, "S01-after-delete")
   }

@@ -56,12 +56,8 @@ struct NoteScreen: View {
     }
     .background(Tokens.paper)
     .pinnedBar { actions(ticket) }
-    .taskHeader(T("s5.title", ["n": "\(fitting?.seq ?? (app.fittings(ticketId).count + 1))"]))
-    .navigationBarBackButtonHidden(true)
+    .taskHeader(T("s5.title", ["n": "\(fitting?.seq ?? (app.fittings(ticketId).count + 1))"]), back: { back() }, swipeBack: false)
     .toolbar {
-      ToolbarItem(placement: .cancellationAction) {
-        Button { back() } label: { IconLabel(T("common.back"), icon: Tokens.Icon.back) }
-      }
       ToolbarItemGroup(placement: .keyboard) {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: Tokens.Space.m) {

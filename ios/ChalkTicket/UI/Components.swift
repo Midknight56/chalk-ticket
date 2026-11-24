@@ -1,40 +1,55 @@
 import SwiftUI
 
+/// What a stitch button looks like on or off, as plain values so a test can read them. The shared rule: a control that
+/// is off is not faded; it has a dashed outline, the raised (card) fill and the quiet words.
+struct ButtonLook: Equatable {
+  /// The outline's dash lengths; empty is a solid line.
+  var dash: [CGFloat]
+  /// Whether the whole button is faded (an off control never is).
+  var faded: Bool
+  /// Whether the stitched tape fill and its inner stitch show.
+  var tape: Bool
+
+  static let offDash: [CGFloat] = [6, 4]
+
+  static func look(filled: Bool, enabled: Bool) -> ButtonLook {
+    enabled ? ButtonLook(dash: [], faded: false, tape: filled) : ButtonLook(dash: offDash, faded: false, tape: false)
+  }
+}
+
 /// The board's two buttons. `filled`: the one stitched tape button a screen has (52 high, 2 pt ink edge, tape fill,
 /// dark words, a dashed stitch 6 pt inside). Else outlined: 44 high, 2 pt ink edge, no fill.
 struct StitchButtonStyle: ButtonStyle {
   var filled = true
+  @Environment(\.isEnabled) private var enabled
 
   func makeBody(configuration: Configuration) -> some View {
+    let look = ButtonLook.look(filled: filled, enabled: enabled)
+    let shape = RoundedRectangle(cornerRadius: Tokens.corner)
+    let fill: Color = !enabled ? Tokens.card
+      : filled ? (configuration.isPressed ? Tokens.tapePressed : Tokens.tape)
+      : (configuration.isPressed ? Tokens.lineSoft : .clear)
+    let words: Color = !enabled ? Tokens.inkSoft : (filled ? Tokens.onTape : Tokens.ink)
+    let edge: Color = enabled ? Tokens.ink : Tokens.inkSoft
     configuration.label
       .font(Tokens.text(.body, .semibold))
-      .foregroundStyle(filled ? Tokens.onTape : Tokens.ink)
+      .foregroundStyle(words)
       .multilineTextAlignment(.center)
       .padding(.horizontal, Tokens.edge)
       .padding(.vertical, Tokens.pad)
       .frame(minHeight: filled ? Tokens.Size.stitchButton : Tokens.touch)
       .frame(maxWidth: .infinity)
-      .background(
-        RoundedRectangle(cornerRadius: Tokens.corner)
-          .fill(filled ? (configuration.isPressed ? Tokens.tapePressed : Tokens.tape) : (configuration.isPressed ? Tokens.lineSoft : .clear))
-      )
-      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.bold))
+      .background(shape.fill(fill))
+      .overlay(shape.strokeBorder(edge, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: look.dash)))
       .overlay {
-        if filled {
+        if look.tape {
           RoundedRectangle(cornerRadius: Tokens.corner - Tokens.Space.s)
             .stroke(Tokens.onTape, style: StrokeStyle(lineWidth: Tokens.Stroke.mid, dash: [6, 4]))
             .padding(Tokens.Space.s)
         }
       }
-      .contentShape(RoundedRectangle(cornerRadius: Tokens.corner))
-      .modifier(Greyed())
+      .contentShape(shape)
   }
-}
-
-/// A disabled button reads as greyed, as on the web (`.btn:disabled`).
-private struct Greyed: ViewModifier {
-  @Environment(\.isEnabled) private var enabled
-  func body(content: Content) -> some View { content.opacity(enabled ? 1 : Tokens.Opacity.greyed) }
 }
 
 /// A filter or choice pill, as the board's queue filters: 2 pt ink edge on the card colour; `chosen` fills it with
@@ -176,17 +191,44 @@ struct TopBar: View {
       RulerStrip()
     }
     .background(Tokens.paper)
+    .background(SwipeBack())
     .environment(\.openGate, showGate)
   }
 }
 
-/// A pushed work screen's header, as the board: the bar shows only Back; the name in Zilla Slab, the status chips
-/// and the ruler sit under it.
-struct TaskStrip: View {
+/// "← Back": the arrow and the word, for the top row of a work screen (the kit's Back).
+struct BackButton: View {
+  var action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      IconLabel(T("common.back"), icon: Tokens.Icon.back)
+        .font(Tokens.text(.callout, .semibold))
+        .foregroundStyle(Tokens.ink)
+        .frame(minHeight: Tokens.touch, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(T("common.back"))
+    .accessibilityIdentifier("back")
+  }
+}
+
+/// A pushed work screen's header, as the board: Back (with the screen's own button at the right, if any), the name in
+/// Zilla Slab, the status chips and the ruler.
+struct TaskStrip<Trailing: View>: View {
   var title: String
+  var back: () -> Void
+  @ViewBuilder var trailing: () -> Trailing
 
   var body: some View {
     VStack(alignment: .leading, spacing: Tokens.Space.none) {
+      HStack(spacing: Tokens.gap) {
+        BackButton(action: back)
+        Spacer(minLength: 0)
+        trailing()
+      }
+      .padding(.horizontal, Tokens.edge)
       Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
         .padding(.horizontal, Tokens.edge)
         .accessibilityAddTraits(.isHeader)
@@ -198,20 +240,135 @@ struct TaskStrip: View {
   }
 }
 
+/// The system's edge swipe back stays on while the system bar is hidden. It is on only where there is a screen to go
+/// back to.
+struct SwipeBack: UIViewControllerRepresentable {
+  /// A screen that asks before it leaves (the note) turns the swipe off, so the question is never skipped.
+  var allowed = true
+
+  func makeUIViewController(context: Context) -> Probe { Probe() }
+  func updateUIViewController(_ controller: Probe, context: Context) { controller.allowed = allowed }
+
+  final class Probe: UIViewController, UIGestureRecognizerDelegate {
+    var allowed = true
+
+    override func didMove(toParent parent: UIViewController?) {
+      super.didMove(toParent: parent)
+      attach()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      attach()
+    }
+
+    private func attach() {
+      guard let pop = navigationController?.interactivePopGestureRecognizer else { return }
+      pop.delegate = self
+      pop.isEnabled = true
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+      allowed && (navigationController?.viewControllers.count ?? 0) > 1
+    }
+  }
+}
+
 extension View {
-  /// The board's work screen header. The bar keeps the title for VoiceOver and the back menu, but shows none.
-  func taskHeader(_ title: String) -> some View {
-    navigationTitle(title)
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
-      .safeAreaInset(edge: .top, spacing: Tokens.Space.none) { TaskStrip(title: title) }
+  /// The board's work screen header. The system bar is hidden; Back is drawn here and the edge swipe still goes back.
+  /// `back` defaults to leaving the screen; a screen that asks first passes its own.
+  func taskHeader(_ title: String, back: (() -> Void)? = nil, swipeBack: Bool = true) -> some View {
+    taskHeader(title, back: back, swipeBack: swipeBack) { EmptyView() }
+  }
+
+  func taskHeader<Trailing: View>(_ title: String, back: (() -> Void)? = nil, swipeBack: Bool = true,
+                                  @ViewBuilder trailing: @escaping () -> Trailing) -> some View {
+    modifier(TaskHeader(title: title, back: back, swipeBack: swipeBack, trailing: trailing))
+  }
+}
+
+private struct TaskHeader<Trailing: View>: ViewModifier {
+  var title: String
+  var back: (() -> Void)?
+  var swipeBack: Bool
+  @ViewBuilder var trailing: () -> Trailing
+  @Environment(\.dismiss) private var dismiss
+
+  func body(content: Content) -> some View {
+    content
+      .navigationTitle(title)
+      .navigationBarBackButtonHidden(true)
+      .toolbar(.hidden, for: .navigationBar)
+      .background(SwipeBack(allowed: swipeBack))
+      .safeAreaInset(edge: .top, spacing: Tokens.Space.none) {
+        TaskStrip(title: title, back: back ?? { dismiss() }, trailing: trailing)
+      }
+  }
+}
+
+/// How many screens hide the tab bar right now (the ones with a pinned action bar).
+@MainActor @Observable
+final class Chrome {
+  var pinned = 0
+  var tabBarShows: Bool { pinned == 0 }
+}
+
+/// The tab bar, as the kit's: full width on paper with a 2 pt ink rule on top; icon over label; the open tab has the
+/// filled icon and a tape tile. The tabs keep at least 52 points and stay readable at the largest text.
+struct ChalkTabBar<Tab: Hashable & CaseIterable & Identifiable>: View where Tab.AllCases: RandomAccessCollection {
+  @Binding var tab: Tab
+  var name: (Tab) -> String
+  var icon: (Tab) -> String
+  var key: (Tab) -> String
+  @ScaledMetric(relativeTo: .caption) private var height = Tokens.Size.tab
+
+  var body: some View {
+    HStack(spacing: Tokens.gap) {
+      ForEach(Tab.allCases) { t in
+        let selected = tab == t
+        Button { tab = t } label: {
+          VStack(spacing: Tokens.Space.xs) {
+            SymbolIcon(icon(t), filled: selected)
+            Text(name(t)).font(Tokens.text(.caption, selected ? .bold : .semibold)).lineLimit(1)
+          }
+          .foregroundStyle(selected ? Tokens.onTape : Tokens.inkSoft)
+          .frame(maxWidth: .infinity, minHeight: min(max(height, Tokens.Size.tab), Tokens.Size.tab * 2))
+          .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(selected ? Tokens.tape : .clear))
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name(t))
+        .accessibilityIdentifier("tab.\(key(t))")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }
+    .padding(.horizontal, Tokens.edge)
+    .padding(.top, Tokens.Space.m)
+    .padding(.bottom, Tokens.Space.s)
+    // Like the system bar, the labels stop growing at the first accessibility size, so they are never cut.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .background { Tokens.paper.ignoresSafeArea(.container, edges: .bottom) }
+    .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.bold) }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("tab-bar")
+  }
+}
+
+/// Tells the tab bar to hide while a screen with a pinned action bar is up.
+private struct HidesTabBar: ViewModifier {
+  @Environment(Chrome.self) private var chrome
+
+  func body(content: Content) -> some View {
+    content
+      .onAppear { chrome.pinned += 1 }
+      .onDisappear { chrome.pinned -= 1 }
   }
 }
 
 extension View {
   /// The board's pinned action bar: the screen's buttons on paper under a 2 pt ink rule, with no tab bar under it.
   func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-    safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) {
+    modifier(HidesTabBar()).safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) {
       VStack(alignment: .leading, spacing: Tokens.Space.m) { bar() }
         .padding(.horizontal, Tokens.edge)
         .padding(.vertical, Tokens.Space.l)
@@ -222,7 +379,6 @@ extension View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pinned-bar")
     }
-    .toolbar(.hidden, for: .tabBar)
   }
 }
 

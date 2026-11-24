@@ -77,8 +77,6 @@ enum Tokens {
     /// The wash on the place a greyed button points to. At 12% the red pin line on it was 4.30 to 1; at 8% it passes,
     /// as Android's red wash (ThemeContrastTests).
     static let point: Double = 0.08
-    /// A disabled button, as the web's `.btn:disabled`.
-    static let greyed: Double = 0.55
   }
 
   enum Stroke {
@@ -103,6 +101,8 @@ enum Tokens {
     static let chipHeight: CGFloat = 36
     /// The stitched tape button.
     static let stitchButton: CGFloat = 52
+    /// The tab bar's tabs, at the least.
+    static let tab: CGFloat = 52
     static let noteEditor: CGFloat = 220
     static let pasteBox: CGFloat = 160
     static let priceField: CGFloat = 120

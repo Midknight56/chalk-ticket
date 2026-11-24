@@ -15,7 +15,7 @@ final class RealModelProofTests: XCTestCase {
     app.launchEnvironment["FIRAAppCheckDebugToken"] = token
     app.launchArguments = ["-seed", "-screen", "S5", "-realModel", "-AppleLocale", "en_CA", "-AppleLanguages", "(en)"] + extra
     app.launch()
-    XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
+    XCTAssertTrue(waitForBars(app))
     return app
   }
 

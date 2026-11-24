@@ -58,8 +58,13 @@ final class KeyboardTapTests: XCTestCase {
     return app
   }
 
+  /// The kit tab bar's buttons.
+  private func tabButtons(_ app: XCUIApplication) -> XCUIElementQuery {
+    app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tab.'"))
+  }
+
   private func selectedTab(_ app: XCUIApplication) -> String? {
-    let tab = app.tabBars.buttons.matching(NSPredicate(format: "selected == true")).firstMatch
+    let tab = tabButtons(app).matching(NSPredicate(format: "selected == true")).firstMatch
     return tab.exists ? tab.label : nil
   }
 
@@ -67,7 +72,7 @@ final class KeyboardTapTests: XCTestCase {
   private func buttonsAboveTheKeyboard(_ app: XCUIApplication) -> [XCUIElement] {
     let window = app.windows.firstMatch.frame
     let keyboardTop = app.keyboards.firstMatch.frame.minY
-    let tabNames = app.tabBars.buttons.allElementsBoundByIndex.map(\.label)
+    let tabNames = tabButtons(app).allElementsBoundByIndex.map(\.label)
     return app.windows.firstMatch.buttons.allElementsBoundByIndex.filter { button in
       let frame = button.frame
       return !tabNames.contains(button.label) && !frame.isEmpty && frame.minY >= window.minY && frame.maxY <= keyboardTop
@@ -83,7 +88,7 @@ final class KeyboardTapTests: XCTestCase {
 
   /// A button that the tab bar, on top, covers in part or whole.
   private func underTheTabBar(_ app: XCUIApplication) -> [String] {
-    let tabs = app.tabBars.buttons.allElementsBoundByIndex
+    let tabs = tabButtons(app).allElementsBoundByIndex
       .filter(\.isHittable).map(\.frame)
     return buttonsAboveTheKeyboard(app).filter { button in
       !button.isHittable && tabs.contains { $0.intersects(button.frame) }

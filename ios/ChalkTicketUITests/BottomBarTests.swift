@@ -10,7 +10,7 @@ final class BottomBarTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-seed", "-screen", screen]
     app.launch()
-    let tabs = app.tabBars.firstMatch
+    let tabs = app.otherElements["tab-bar"]
     let pinned = app.otherElements["pinned-bar"]
     XCTAssertTrue(waitForBars(app), "\(screen): no tab bar or pinned bar", file: file, line: line)
     sleep(2)

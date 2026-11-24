@@ -54,8 +54,15 @@ struct RootView: View {
   @Environment(AppModel.self) private var app
   @State private var showGate = false
   @State private var tab = Tab.queue
+  @State private var chrome = Chrome()
 
-  enum Tab: Hashable { case queue, prices, more }
+  enum Tab: Hashable, CaseIterable, Identifiable {
+    case queue, prices, more
+    var id: Self { self }
+    var key: String { switch self { case .queue: "queue"; case .prices: "prices"; case .more: "more" } }
+    var title: String { switch self { case .queue: "Queue"; case .prices: "Prices"; case .more: "More" } }
+    var icon: String { switch self { case .queue: Tokens.Icon.queueTab; case .prices: Tokens.Icon.pricesTab; case .more: Tokens.Icon.moreTab } }
+  }
 
   var body: some View {
     Group {
@@ -77,6 +84,7 @@ struct RootView: View {
       }
     }
     .background(Tokens.paper)
+    .environment(chrome)
     .sheet(isPresented: $showGate) { ModelGateScreen() }
     .sheet(item: Binding(get: { app.asks.current }, set: { if $0 == nil { app.asks.current?.answer(.notNow) } })) { ask in
       WhatGoesUpSheet(ask: ask).interactiveDismissDisabled()
@@ -110,20 +118,27 @@ struct RootView: View {
   }
 
   private var tabs: some View {
-    TabView(selection: $tab) {
-      Narrow { QueueScreen(showGate: { showGate = true }) }
-        .tabItem { tabLabel("Queue", Tokens.Icon.queueTab, .queue) }.tag(Tab.queue)
-      Narrow { PricesScreen(showGate: { showGate = true }) }
-        .tabItem { tabLabel("Prices", Tokens.Icon.pricesTab, .prices) }.tag(Tab.prices)
-      Narrow { MoreScreen(showGate: { showGate = true }) }
-        .tabItem { tabLabel("More", Tokens.Icon.moreTab, .more) }.tag(Tab.more)
+    Narrow {
+      // The pages keep their own stacks; the system bar is hidden and the kit's bar is drawn under them.
+      TabView(selection: $tab) {
+        QueueScreen(showGate: { showGate = true })
+          .toolbarVisibility(.hidden, for: .tabBar)
+          .tabItem { Text(Tab.queue.title) }.tag(Tab.queue)
+        PricesScreen(showGate: { showGate = true })
+          .toolbarVisibility(.hidden, for: .tabBar)
+          .tabItem { Text(Tab.prices.title) }.tag(Tab.prices)
+        MoreScreen(showGate: { showGate = true })
+          .toolbarVisibility(.hidden, for: .tabBar)
+          .tabItem { Text(Tab.more.title) }.tag(Tab.more)
+      }
+      .safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) {
+        if chrome.tabBarShows {
+          ChalkTabBar(tab: $tab, name: \.title, icon: \.icon, key: \.key)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+      }
+      .environment(\.openGate) { showGate = true }
     }
-    .environment(\.openGate) { showGate = true }
-  }
-
-  /// A tab's words and icon; the open tab shows the filled cut.
-  private func tabLabel(_ title: String, _ icon: String, _ which: Tab) -> some View {
-    Label { Text(title) } icon: { Image(uiImage: Sym.image(icon, filled: tab == which)) }
   }
 
   /// Screen tests open a screen directly: `-screen S0` and so on.

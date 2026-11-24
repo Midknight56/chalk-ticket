@@ -317,13 +317,16 @@ struct HoldToApprove: View {
 
   var body: some View {
     // The board: an ink button with paper words and a hand icon; the held press draws a tape chalk stroke across.
+    // Off, it takes the shared off look: a dashed outline, the card fill, quiet words, no fade.
+    let look = ButtonLook.look(filled: false, enabled: enabled)
+    let shape = RoundedRectangle(cornerRadius: Tokens.corner)
     IconLabel(T("s9.hold"), icon: Tokens.Icon.hold)
-      .font(Tokens.text(.headline)).foregroundStyle(enabled ? Tokens.paper : Tokens.ink)
+      .font(Tokens.text(.headline)).foregroundStyle(enabled ? Tokens.paper : Tokens.inkSoft)
       .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.pad)
       .frame(maxWidth: .infinity, minHeight: Tokens.Size.stitchButton)
       .background {
         ZStack {
-          RoundedRectangle(cornerRadius: Tokens.corner).fill(enabled ? Tokens.ink : Tokens.card)
+          shape.fill(enabled ? Tokens.ink : Tokens.card)
           if progress > 0 {
             GeometryReader { geo in
               Path { p in
@@ -335,9 +338,8 @@ struct HoldToApprove: View {
           }
         }
       }
-      .overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(Tokens.ink, lineWidth: Tokens.Stroke.bold))
-      .opacity(enabled ? 1 : Tokens.Opacity.greyed)
-      .contentShape(RoundedRectangle(cornerRadius: Tokens.corner))
+      .overlay(shape.strokeBorder(enabled ? Tokens.ink : Tokens.inkSoft, style: StrokeStyle(lineWidth: Tokens.Stroke.bold, dash: look.dash)))
+      .contentShape(shape)
     .onLongPressGesture(minimumDuration: Self.seconds, maximumDistance: 30) {
       guard enabled else { return }
       done(press)

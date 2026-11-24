@@ -100,19 +100,16 @@ struct TicketScreen: View {
       .padding(Tokens.edge)
     }
     .background(Tokens.paper)
-    .taskHeader("\(T("s10.title")) \(ticket.number)")
-    .toolbar {
-      ToolbarItem(placement: .primaryAction) {
-        Menu {
-          Button(T("s4.menu.editGarment")) { editing = true }
-          if !closed { Button(T("s4.menu.cancel"), role: .destructive) { askCancel = true } }
-          // R17: only the later of two open tickets with one number.
-          if app.needsRenumber(ticket) { Button(T("s4.menu.renumber")) { _ = app.renumber(ticket) } }
-        } label: {
-          SymbolIcon(Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
-        }
-        .accessibilityLabel("More")
+    .taskHeader("\(T("s10.title")) \(ticket.number)") {
+      Menu {
+        Button(T("s4.menu.editGarment")) { editing = true }
+        if !closed { Button(T("s4.menu.cancel"), role: .destructive) { askCancel = true } }
+        // R17: only the later of two open tickets with one number.
+        if app.needsRenumber(ticket) { Button(T("s4.menu.renumber")) { _ = app.renumber(ticket) } }
+      } label: {
+        SymbolIcon(Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
       }
+      .accessibilityLabel("More")
     }
     .sheet(isPresented: $editing) {
       NewTicketScreen(editing: ticket) { _, _ in editing = false }

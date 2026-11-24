@@ -13,7 +13,7 @@ extension XCTestCase {
   /// The app is on screen: its tab bar, or the pinned action bar on the screens that hide the tab bar.
   @MainActor
   func waitForBars(_ app: XCUIApplication, timeout: TimeInterval = 15) -> Bool {
-    let tabs = app.tabBars.firstMatch, pinned = app.otherElements["pinned-bar"]
+    let tabs = app.otherElements["tab-bar"], pinned = app.otherElements["pinned-bar"]
     let seen = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in tabs.exists || pinned.exists }, object: nil)
     return XCTWaiter().wait(for: [seen], timeout: timeout) == .completed
   }

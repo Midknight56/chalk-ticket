@@ -11,7 +11,7 @@ final class AccountScreenTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-seed", "-screen", "S15", "-fakeLinker"] + extra
     app.launch()
-    XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
+    XCTAssertTrue(waitForBars(app))
     return app
   }
 

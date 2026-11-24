@@ -63,7 +63,7 @@ import XCTest
   /// The kit tab bar, the system tab bar, or a bottom row of buttons with one selected.
   private func atTabs() -> Bool {
     if app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tab.'")).firstMatch.exists { return true }
-    if app.tabBars.buttons.firstMatch.exists { return true }
+    if app.buttons["tab.queue"].exists { return true }
     let bottom = app.windows.firstMatch.frame.maxY - 140
     return app.buttons.allElementsBoundByIndex.contains { $0.exists && $0.isSelected && $0.frame.minY > bottom }
   }

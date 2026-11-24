@@ -18,7 +18,11 @@ Accessibility L, light mode.
 
 ## What differs from the board, on purpose
 
-- The system tab bar and the system back button stay. The board draws a flat tab bar and a Back word. The system bars keep
-  swipe back and the tab behaviour people know. On work screens the back button shows its arrow only.
+- Back is the kit header's: the arrow and the word, drawn in the screen. The system bar is hidden there and the edge swipe
+  back still works (ChromeTests.testSwipeBackStillWorks). The note screen turns the swipe off, because it asks "keep or
+  discard" before it leaves.
+- The tab bar is the kit's: full width, the open tab on a tape tile. Its labels stop growing at the first accessibility
+  size, as the system bar's do. It hides on the screens with a pinned action bar.
+- A control that is off has a dashed outline, the card fill and quiet words, not a faded look (ButtonLookTests).
 - The model chip shows the state of the simulator's model ("On this device ready"). The board shows "Cloud only".
 - The job ticket page stays black on white in dark mode. It is the printed page, the same on screen and on paper.
