@@ -1,20 +1,45 @@
 import SwiftUI
 
-/// Palette A, "Tape", the default until the owner picks. One file, so a swap is one edit.
-/// No grey anywhere: quiet states use ink at lower strength on paper.
+/// The "tape, pressed flat" redesign: paper, ink and tape yellow, with a dark set of dark cloth and chalk ink.
+/// Each colour reads the light or dark value from `Palette`, so a swap is one edit. No grey anywhere.
 enum Tokens {
-  static let paper = Color(hex: 0xFBF7EC)
-  static let card = Color(hex: 0xFFFFFF)
-  static let ink = Color(hex: 0x1E1A16)
-  static let tape = Color(hex: 0xF5C83B)
-  static let tapePressed = Color(hex: 0xE0B22E)
-  static let pinRed = Color(hex: 0xC8281E)
-  static let thread = Color(hex: 0x1F4E9E)
-  static let threadWash = Color(hex: 0xDCE8FB)
-  static let leaf = Color(hex: 0x1F6B3A)
-  static let leafWash = Color(hex: 0xE2F3DF)
-  /// Ink for secondary text. A solid colour (not opacity) so contrast on paper is known: 6.9 to 1 on #FBF7EC.
-  static let inkSoft = Color(hex: 0x5A5048)
+  /// One full set of colours, as the redesign's chalk-ticket-tokens.json.
+  struct Palette: Equatable {
+    var paper, card, ink, inkSoft, tape, tapePressed, onTape, pinRed, onRed, redWash, thread, threadWash, leaf, leafWash,
+        lineSoft: UInt32
+
+    static let light = Palette(paper: 0xFBF7EC, card: 0xFFFFFF, ink: 0x1E1A16, inkSoft: 0x5A4E40, tape: 0xF5C83B,
+                               tapePressed: 0xE0B22E, onTape: 0x1E1A16, pinRed: 0xC8281E, onRed: 0xFFFFFF, redWash: 0xFBE3DF,
+                               thread: 0x1F4E9E, threadWash: 0xDCE8FB, leaf: 0x1F6B3A, leafWash: 0xE2F3DF, lineSoft: 0xD8CDB8)
+    static let dark = Palette(paper: 0x17130F, card: 0x231D17, ink: 0xF6F0E2, inkSoft: 0xC9BDA8, tape: 0xF5C83B,
+                              tapePressed: 0xE0B22E, onTape: 0x1E1A16, pinRed: 0xFF8A7D, onRed: 0x1E1A16, redWash: 0x47201B,
+                              thread: 0x9CC2F5, threadWash: 0x1B2C47, leaf: 0x9FD9A8, leafWash: 0x1D3324, lineSoft: 0x4A3F33)
+  }
+
+  private static func shade(_ key: KeyPath<Palette, UInt32>) -> Color {
+    Color(light: Palette.light[keyPath: key], dark: Palette.dark[keyPath: key])
+  }
+
+  static let paper = shade(\.paper)
+  static let card = shade(\.card)
+  static let ink = shade(\.ink)
+  static let tape = shade(\.tape)
+  static let tapePressed = shade(\.tapePressed)
+  /// Words and ticks on tape yellow: dark ink in both modes.
+  static let onTape = shade(\.onTape)
+  static let pinRed = shade(\.pinRed)
+  /// Words on a red fill (the out of date band, CUT).
+  static let onRed = shade(\.onRed)
+  /// The unread sentence tint.
+  static let redWash = shade(\.redWash)
+  static let thread = shade(\.thread)
+  static let threadWash = shade(\.threadWash)
+  static let leaf = shade(\.leaf)
+  static let leafWash = shade(\.leafWash)
+  /// Ink for secondary text. A solid colour (not opacity) so contrast is known.
+  static let inkSoft = shade(\.inkSoft)
+  /// Card edges and the lines between rows.
+  static let lineSoft = shade(\.lineSoft)
 
   /// The job ticket paper: black on white, the same on screen and when printed.
   static let sheet = Color(hex: 0xFFFFFF)
@@ -178,8 +203,20 @@ private struct ScaledType: ViewModifier {
 }
 
 extension Color {
+  /// A colour that follows the system's light or dark mode. SwiftUI resolves it on its render thread too, so the
+  /// closure belongs to no actor and only picks between two colours made here.
+  nonisolated init(light: UInt32, dark: UInt32) {
+    let l = UIColor(rgb: light), d = UIColor(rgb: dark)
+    self.init(uiColor: UIColor { @Sendable trait in trait.userInterfaceStyle == .dark ? d : l })
+  }
+
   init(hex: UInt32) {
     self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
   }
 }
 
+extension UIColor {
+  nonisolated convenience init(rgb: UInt32) {
+    self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+  }
+}

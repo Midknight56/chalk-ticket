@@ -10,7 +10,6 @@ struct ChalkTicketApp: App {
       RootView()
         .environment(app)
         .tint(Tokens.ink)
-        .preferredColorScheme(.light)
         .onOpenURL { GoogleSignInReturn.handle($0) }
     }
     // The usage counts go up when the app goes to the background, as the web does when the page is hidden.
