@@ -42,17 +42,27 @@ object Faces {
 }
 
 object Type {
-    val title get() = TextStyle(fontFamily = Faces.heading, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, color = Tokens.ink)
-    val heading get() = TextStyle(fontFamily = Faces.heading, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, color = Tokens.ink)
-    val number get() = TextStyle(fontFamily = Faces.heading, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, color = Tokens.ink)
-    val body get() = TextStyle(fontFamily = Faces.body, fontSize = 16.sp, lineHeight = 22.sp, color = Tokens.ink)
+    val title get() = TextStyle(fontFamily = Faces.heading, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 33.sp, color = Tokens.ink)
+    val heading get() = TextStyle(fontFamily = Faces.heading, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 24.sp, color = Tokens.ink)
+    val number get() = TextStyle(fontFamily = Faces.heading, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 27.sp, color = Tokens.ink)
+    val body get() = TextStyle(fontFamily = Faces.body, fontSize = 17.sp, lineHeight = 24.sp, color = Tokens.ink)
     val bodyStrong get() = body.copy(fontWeight = FontWeight.SemiBold)
-    val small get() = TextStyle(fontFamily = Faces.body, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.inkSoft)
-    val label get() = TextStyle(fontFamily = Faces.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, color = Tokens.ink)
-    val amount get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, color = Tokens.ink)
-    val monoSmall get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.ink)
-    val ticketNumber get() = number.copy(fontSize = 48.sp, lineHeight = 54.sp)
+    val small get() = TextStyle(fontFamily = Faces.body, fontSize = 14.sp, lineHeight = 19.sp, color = Tokens.inkSoft)
+    /** A button's words: Hanken Grotesk 600 at 17. */
+    val label get() = TextStyle(fontFamily = Faces.body, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp, color = Tokens.ink)
+    /** A chip's words: 600 at 14. */
+    val chip get() = label.copy(fontSize = 14.sp, lineHeight = 17.sp)
+    /** A tab's label: 600 at 13. */
+    val tab get() = label.copy(fontSize = 13.sp, lineHeight = 15.sp)
+    /** A tab label grows with the phone's font size up to 1.1 times, so a long label still fits a 320 dp phone. */
+    fun tabFit(scale: Float): TextStyle = tab.let { it.copy(fontSize = it.fontSize * (minOf(scale, 1.1f) / scale)) }
+    val amount get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 30.sp, color = Tokens.ink)
+    val monoSmall get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp, color = Tokens.ink)
+    val ticketNumber get() = number.copy(fontSize = 52.sp, lineHeight = 56.sp)
     val idTiny get() = monoSmall.copy(fontSize = 10.sp)
     val amountBody get() = amount.copy(fontSize = body.fontSize)
     val monoBody get() = monoSmall.copy(fontSize = body.fontSize)
+    /** The icon size: 22 sp, and 17.6 sp (80%) inside a chip. */
+    val iconSize get() = 22.sp
+    val iconSizeChip get() = 17.6.sp
 }

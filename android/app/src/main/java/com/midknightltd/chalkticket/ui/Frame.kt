@@ -32,40 +32,66 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 
 /** What the two top bar chips say. */
-data class BarState(val sync: String, val syncWarn: Boolean, val model: String, val onModel: () -> Unit)
+data class BarState(val sync: String, val syncWarn: Boolean, val model: String, val onModel: () -> Unit, val modelSide: String = "quiet")
 
-/** The top bar: back, the screen name, the sync chip and the model chip, then the ruler strip. */
+/** Back: an icon and the word, a 48 high target with 8 of padding each side. */
+@Composable
+fun BackButton(onBack: () -> Unit) {
+    val label = S("common.back")
+    Row(
+        Modifier
+            .testTag("btn:back")
+            .heightIn(min = Tokens.touch)
+            .clip(RoundedCornerShape(Tokens.corner))
+            .clickable(role = Role.Button, onClick = onBack)
+            .semantics { contentDescription = label }
+            .padding(horizontal = Tokens.inner),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Tokens.small),
+    ) {
+        AppIcon("arrow_back", tint = Tokens.ink, modifier = Modifier.clearAndSetSemantics {})
+        Text(label, style = Type.label, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+/**
+ * The header (redesign of 24 Nov 2026): row 1 Back, row 2 the large title (with the menu button beside it), row 3 the two
+ * tags (sync state and model state), then the ruler strip. A tag that does not fit beside the other goes to the next row.
+ */
 @Composable
 fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().background(Tokens.paper)) {
+        if (onBack != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = Tokens.inner)) { BackButton(onBack) }
+        }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge),
+            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = if (onBack == null) Tokens.edge else Tokens.tight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
-            if (onBack != null) {
-                Box(
-                    Modifier.testTag("btn:back").size(Tokens.touch).clickable(role = Role.Button, onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) { Text("‹", style = Type.title) }
-            }
-            Text(title, style = Type.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack == null) Tokens.tight else Tokens.none))
+            FitTitle(title, modifier = Modifier.weight(1f), maxLines = 3)
             menu?.invoke()
         }
-        // The two status chips get their own row, so the screen name never loses its room on a small phone.
-        // A chip that does not fit beside the other goes to the next row, so no chip is ever cut short.
-        // With a menu button above, the chips keep 12 dp below it, so the model chip is never pressed by mistake.
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = if (menu != null) Tokens.gap else Tokens.none),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
-            verticalArrangement = Arrangement.spacedBy(Tokens.small),
+            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = if (menu != null) Tokens.gap else Tokens.none, bottom = Tokens.small),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
+            verticalArrangement = Arrangement.spacedBy(Tokens.none),
         ) {
-            BarChip(bar.sync, null, tag = "chip:sync", tone = if (bar.syncWarn) Tokens.thread else Tokens.leaf)
-            BarChip(bar.model, bar.onModel, tag = "chip:model")
+            BarChip(bar.sync, null, tag = "chip:sync", tone = Tokens.inkSoft, icon = if (bar.syncWarn) "schedule" else "check")
+            val side = when (bar.modelSide) { "cloud" -> Tokens.thread; "device" -> Tokens.leaf; else -> Tokens.inkSoft }
+            BarChip(bar.model, bar.onModel, tag = "chip:model", tone = side, icon = when (bar.modelSide) { "cloud" -> "cloud"; "device" -> "mobile"; else -> null })
         }
         RulerStrip()
     }
@@ -73,36 +99,34 @@ fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composab
 
 enum class Tab { QUEUE, PRICES, MORE }
 
-/** Three tabs at the bottom: Queue, Prices, More. */
+/** Three tabs at the bottom: Queue, Prices, More. Icon over label; the active tab is tape yellow with the filled icon. */
 @Composable
 fun BottomTabs(current: Tab?, onTab: (Tab) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Tokens.card)
-            .border(Tokens.hair, Tokens.ink.copy(alpha = 0.25f))
-            .navigationBarsPadding()
-            .padding(horizontal = Tokens.edge, vertical = Tokens.small),
-        horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
-    ) {
-        for ((tab, key) in listOf(Tab.QUEUE to "nav.queue", Tab.PRICES to "nav.prices", Tab.MORE to "nav.more")) {
-            val on = tab == current
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = Tokens.touch)
-                    .background(if (on) Tokens.tape else Tokens.card, RoundedCornerShape(Tokens.corner))
-                    .border(if (on) Tokens.rule else Tokens.none, Tokens.ink, RoundedCornerShape(Tokens.corner))
-                    .clickable(role = Role.Tab) { onTab(tab) }
-                    .testTag("tab:${tab.name.lowercase()}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Three tabs share 328 dp: at the largest font (2.0) one word no longer fits with 8 dp each side, so
-                // the tab label grows to 1.8 at most. Everything else on screen grows to the full size.
-                val d = androidx.compose.ui.platform.LocalDensity.current
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1.8f)),
-                ) { Text(S(key), style = Type.label, textAlign = TextAlign.Center) }
+    val label = Type.tabFit(LocalDensity.current.fontScale)
+    Column(Modifier.fillMaxWidth().background(Tokens.card).navigationBarsPadding()) {
+        Spacer(Modifier.fillMaxWidth().height(Tokens.rule).background(Tokens.lineSoft))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = Tokens.gap, bottom = Tokens.small),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+        ) {
+            for ((tab, key, icon) in listOf(Triple(Tab.QUEUE, "nav.queue", "confirmation_number"), Triple(Tab.PRICES, "nav.prices", "sell"), Triple(Tab.MORE, "nav.more", "more_horiz"))) {
+                val on = tab == current
+                val tint = if (on) Tokens.onTape else Tokens.inkSoft
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = Tokens.rowMin)
+                        .background(if (on) Tokens.tape else Color.Transparent, RoundedCornerShape(Tokens.corner))
+                        .semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
+                        .clickable(role = Role.Tab) { onTab(tab) }
+                        .testTag("tab:${tab.name.lowercase()}")
+                        .padding(horizontal = Tokens.inner, vertical = Tokens.tight),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    AppIcon(icon, tint = tint, fill = on)
+                    Text(S(key), style = label.copy(color = tint), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -135,7 +159,7 @@ fun Screen(
         )
         if (footer != null) {
             Column(
-                Modifier.fillMaxWidth().background(Tokens.paper).border(Tokens.hair, Tokens.ink.copy(alpha = 0.15f))
+                Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.hair, Tokens.lineSoft)
                     .padding(horizontal = Tokens.edge, vertical = Tokens.gap).let { if (tab == null) it.navigationBarsPadding() else it },
                 verticalArrangement = Arrangement.spacedBy(Tokens.gap),
                 content = footer,

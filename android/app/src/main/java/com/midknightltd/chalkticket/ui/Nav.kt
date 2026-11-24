@@ -112,5 +112,13 @@ fun barState(core: Core, nav: Nav): BarState {
             else -> S("chip.model.none")
         }
     }
-    return remember(sync, model, waiting) { BarState(sync, waiting > 0, model) { nav.go(Route.Gate) } }
+    // Which side the model tag shows: the phone (green), the cloud (blue), or neither (quiet).
+    val side = when {
+        gate is GateState.Ready -> "device"
+        gate is GateState.Downloading -> "quiet"
+        w.shop?.deviceOnly == true -> "device"
+        cloud && online -> "cloud"
+        else -> "quiet"
+    }
+    return remember(sync, model, waiting, side) { BarState(sync, waiting > 0, model, { nav.go(Route.Gate) }, side) }
 }

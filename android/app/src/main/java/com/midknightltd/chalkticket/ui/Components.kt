@@ -49,15 +49,100 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val shape = RoundedCornerShape(Tokens.corner)
 
-/** The main button: tape yellow, ink outline, and a dashed stitch line 4 dp inside the edge. */
+// ---------- Icons ----------
+
+private val iconCache = HashMap<String, ImageVector>()
+
+/** Material Symbols Outlined 400 path data from Icons.kt (made by hybrid-kit tools/icons.mjs), as a vector in one colour. */
+internal fun iconVector(key: String, color: Color): ImageVector? {
+    val d = IconPaths[key] ?: return null
+    return iconCache.getOrPut("$key@${color.value}") {
+        ImageVector.Builder(name = key, defaultWidth = Tokens.iconBox, defaultHeight = Tokens.iconBox, viewportWidth = 960f, viewportHeight = 960f)
+            .apply { group(translationY = 960f) { addPath(pathData = PathParser().parsePathString(d).toNodes(), fill = SolidColor(color)) } }
+            .build()
+    }
+}
+
+/** An icon, sized with the text (22 sp at normal text, so it grows with the phone's font size). A word sits beside it. */
 @Composable
-fun TapeButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, tag: String = text) {
+fun AppIcon(name: String, tint: Color, modifier: Modifier = Modifier, fill: Boolean = false, size: TextUnit = Type.iconSize) {
+    val key = if (fill && IconPaths.containsKey("$name-fill")) "$name-fill" else name
+    val vector = iconVector(key, tint) ?: return
+    val side = with(LocalDensity.current) { size.toDp() }
+    Image(
+        painter = rememberVectorPainter(vector),
+        contentDescription = null,
+        modifier = modifier.size(side).testTag("icon:$key"),
+    )
+}
+
+/** The page title: Zilla Slab 600 at 30, never wider than 14% of the screen once the text has grown (the board's cap). */
+@Composable
+fun pageTitleStyle(): TextStyle {
+    val scale = LocalDensity.current.fontScale
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    val dp = minOf(30f * scale, widthDp * 0.14f)
+    val sp = dp / scale
+    return Type.title.copy(fontSize = sp.sp, lineHeight = (sp * 1.1f).sp)
+}
+
+/**
+ * The page title. It never breaks inside a word: when its longest word is wider than the room (a long word at 320 dp with
+ * the largest text), the title gets smaller until that word fits. Two words may still wrap between them.
+ */
+@Composable
+fun FitTitle(title: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
+    val style = pageTitleStyle()
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val longest = title.split(' ').maxByOrNull { it.length }.orEmpty()
+        val wide = measurer.measure(longest, style, softWrap = false, maxLines = 1).size.width
+        val room = constraints.maxWidth
+        val shrink = if (wide > room && wide > 0) room.toFloat() / wide * 0.98f else 1f
+        val fitted = if (shrink < 1f) style.copy(fontSize = style.fontSize * shrink, lineHeight = style.lineHeight * shrink) else style
+        Text(text = title, style = fitted, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+    }
+}
+
+/** Lets a control reach [h] past each side of its slot, so a tap area can have padding while its words keep their place. */
+fun Modifier.bleed(h: Dp): Modifier = this.layout { measurable, constraints ->
+    val px = h.roundToPx()
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = constraints.minWidth + 2 * px,
+            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * px else constraints.maxWidth,
+        ),
+    )
+    layout(placeable.width - 2 * px, placeable.height) { placeable.place(-px, 0) }
+}
+
+
+/** The main button: tape yellow, a 2 dp ink outline, and a dashed stitch line 6 dp inside the edge; 52 tall. */
+@Composable
+fun TapeButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, tag: String = text, icon: String? = null) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val fill = when {
@@ -65,18 +150,19 @@ fun TapeButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         pressed -> Tokens.tapePressed
         else -> Tokens.tape
     }
-    val ink = if (enabled) Tokens.ink else Tokens.inkFaint
+    val words = if (enabled) Tokens.onTape else Tokens.inkFaint
+    val edge = if (enabled) Tokens.ink else Tokens.inkFaint
     Box(
         modifier
             .testTag("btn:$tag")
-            .heightIn(min = Tokens.touch)
+            .heightIn(min = Tokens.bigButton)
             .widthIn(min = Tokens.touch)
             .background(fill, shape)
-            .border(Tokens.outline, ink, shape)
+            .border(Tokens.outline, edge, shape)
             .drawBehind {
-                val inset = 4.dp.toPx()
+                val inset = 6.dp.toPx()
                 drawRoundRect(
-                    color = ink,
+                    color = words,
                     topLeft = Offset(inset, inset),
                     size = Size(size.width - inset * 2, size.height - inset * 2),
                     cornerRadius = CornerRadius(6.dp.toPx()),
@@ -84,16 +170,19 @@ fun TapeButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
                 )
             }
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = Tokens.inner),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.label.copy(color = ink), textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.inner, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) AppIcon(icon, tint = words)
+            Text(text, style = Type.label.copy(color = words), textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+        }
     }
 }
 
-/** The quiet button: paper fill and an ink outline. */
+/** The quiet button: a 2 dp ink outline on the card colour; 48 tall (52 for a page's main choices). */
 @Composable
-fun PaperButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, tag: String = text) {
+fun PaperButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, tag: String = text, icon: String? = null) {
     val ink = when {
         !enabled -> Tokens.inkFaint
         danger -> Tokens.pinRed
@@ -105,12 +194,15 @@ fun PaperButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .heightIn(min = Tokens.touch)
             .widthIn(min = Tokens.touch)
             .background(Tokens.card, shape)
-            .border(1.5.dp, ink, shape)
+            .border(Tokens.outline, ink, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = Tokens.inner),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.label.copy(color = ink), textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.small, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) AppIcon(icon, tint = ink)
+            Text(text, style = Type.label.copy(color = ink), textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+        }
     }
 }
 
@@ -126,7 +218,7 @@ fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .padding(horizontal = Tokens.inner, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(text, style = Type.label.copy(color = Tokens.thread))
+        Text(text, style = Type.label.copy(color = Tokens.thread, textDecoration = TextDecoration.Underline))
     }
 }
 
@@ -139,13 +231,13 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
             .semantics { contentDescription = if (selected) "$text, chosen" else text }
             .heightIn(min = Tokens.touch)
             .widthIn(min = Tokens.touch)
-            .background(if (selected) Tokens.tape else Tokens.card, RoundedCornerShape(24.dp))
-            .border(1.5.dp, Tokens.ink, RoundedCornerShape(24.dp))
+            .background(if (selected) Tokens.tape else Tokens.card, RoundedCornerShape(percent = 50))
+            .border(Tokens.outline, Tokens.ink, RoundedCornerShape(percent = 50))
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = Tokens.gap, vertical = Tokens.inner),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.label, textAlign = TextAlign.Center)
+        Text(text, style = Type.chip.copy(color = if (selected) Tokens.onTape else Tokens.ink), textAlign = TextAlign.Center)
     }
 }
 
@@ -160,14 +252,19 @@ fun SourceChip(side: AnswerSide, modifier: Modifier = Modifier) {
         AnswerSide.MANUAL -> Triple(Tokens.ink, Tokens.paper, "chip.source.manual")
         AnswerSide.UNKNOWN -> Triple(Tokens.ink, Tokens.paper, "chip.source.unknown") // R40: never cloud or device
     }
-    Box(
+    val icon = when (side) { AnswerSide.DEVICE -> "mobile"; AnswerSide.CLOUD -> "cloud"; else -> null }
+    val pill = RoundedCornerShape(percent = 50)
+    Row(
         modifier
-            .background(bg, RoundedCornerShape(6.dp))
-            .border(1.dp, fg, RoundedCornerShape(6.dp))
-            .padding(horizontal = Tokens.inner, vertical = 4.dp)
+            .background(bg, pill)
+            .then(if (bg == Tokens.paper) Modifier.border(Tokens.rule, Tokens.inkSoft, pill) else Modifier)
+            .padding(start = if (icon != null) Tokens.inner else Tokens.gap, end = Tokens.gap, top = Tokens.small, bottom = Tokens.small)
             .testTag("source:${side.name.lowercase()}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Tokens.small),
     ) {
-        Text(S(key), style = Type.small.copy(color = fg, fontSize = 12.sp))
+        if (icon != null) AppIcon(icon, tint = fg, size = Type.iconSizeChip)
+        Text(S(key), style = Type.chip.copy(color = fg))
     }
 }
 
@@ -205,17 +302,29 @@ fun RulerStrip(modifier: Modifier = Modifier) {
     }
 }
 
-/** A small chip in the top bar (sync state or model state). */
+/** A tag under the title (sync state or model state): quiet with a 1.5 dp ring, or filled blue (cloud) or green (device). */
 @Composable
-fun BarChip(text: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier, tag: String, tone: Color = Tokens.ink) {
+fun BarChip(text: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier, tag: String, tone: Color = Tokens.inkSoft, icon: String? = null) {
     var m = modifier.testTag(tag).heightIn(min = Tokens.touch)
     if (onClick != null) m = m.clickable(role = Role.Button, onClick = onClick)
-    Box(m, contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.background(Tokens.card, RoundedCornerShape(18.dp)).border(1.dp, tone, RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center,
+    val pill = RoundedCornerShape(percent = 50)
+    val fill = when (tone) {
+        Tokens.thread -> Tokens.threadSoft
+        Tokens.leaf -> Tokens.leafSoft
+        else -> Tokens.card
+    }
+    val quiet = fill == Tokens.card
+    Box(m, contentAlignment = Alignment.CenterStart) {
+        Row(
+            Modifier
+                .background(fill, pill)
+                .then(if (quiet) Modifier.border(Tokens.rule, Tokens.inkSoft, pill) else Modifier)
+                .padding(start = if (icon != null) Tokens.inner else Tokens.gap, end = Tokens.gap, top = Tokens.tight, bottom = Tokens.tight),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Tokens.small),
         ) {
-            Text(text, style = Type.small.copy(color = tone, fontSize = 12.sp), textAlign = TextAlign.Center)
+            if (icon != null) AppIcon(icon, tint = if (quiet) Tokens.ink else tone, size = Type.iconSizeChip)
+            Text(text, style = Type.chip.copy(color = if (quiet) Tokens.ink else tone))
         }
     }
 }
@@ -227,12 +336,12 @@ fun PaperCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, tag:
     if (tag != null) m = m.testTag(tag)
     m = m.fillMaxWidth()
         .background(Tokens.card, shape)
-        .border(1.dp, Tokens.ink.copy(alpha = 0.35f), shape)
+        .border(Tokens.hair, Tokens.lineSoft, shape)
     if (onClick != null) m = m.heightIn(min = Tokens.touch).let {
         if (onLongClick == null) it.clickable(role = Role.Button, onClick = onClick)
         else it.combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
     }
-    Column(m.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    Column(m.padding(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.inner), content = content)
 }
 
 @Composable

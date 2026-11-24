@@ -1,5 +1,8 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.midknightltd.chalkticket.logic.Shared
@@ -12,31 +15,47 @@ import kotlinx.serialization.json.jsonPrimitive
  * tailor's table). Web, Android and iPhone read the same file, so a palette swap is one value there. No grey anywhere.
  */
 object Tokens {
-    private val p: JsonObject by lazy {
-        val file = Shared.json("rules/tokens.json")
-        val ships = file.getValue("ships").jsonPrimitive.content
-        file.getValue("palettes").jsonObject.getValue(ships).jsonObject
+    /** True when the phone is in dark mode: the colours then come from the palette named tapeDark. MainActivity writes it. */
+    var dark by mutableStateOf(false)
+
+    private val palettes: JsonObject by lazy { Shared.json("rules/tokens.json").getValue("palettes").jsonObject }
+    private val light: JsonObject by lazy {
+        val ships = Shared.json("rules/tokens.json").getValue("ships").jsonPrimitive.content
+        palettes.getValue(ships).jsonObject
+    }
+    /** The dark palette; until a palette file has one, the light colours stand in. */
+    private val night: JsonObject? by lazy { palettes["tapeDark"]?.jsonObject }
+    private val parsed = HashMap<String, Color>()
+
+    private fun c(key: String, fallback: String? = null): Color {
+        val from = if (dark) night ?: light else light
+        val raw = from[key]?.jsonPrimitive?.content ?: light[key]?.jsonPrimitive?.content
+            ?: fallback?.let { light[it]?.jsonPrimitive?.content }
+            ?: error("palette has no colour named $key")
+        return parsed.getOrPut(raw) { Color(("FF" + raw.removePrefix("#")).toLong(16)) }
     }
 
-    private fun c(key: String): Color = Color(("FF" + p.getValue(key).jsonPrimitive.content.removePrefix("#")).toLong(16))
-
-    val paper by lazy { c("paper") }
-    val card by lazy { c("card") }
-    val ink by lazy { c("ink") }
-    val inkSoft by lazy { c("inkSoft") }
+    val paper get() = c("paper")
+    val card get() = c("card")
+    val ink get() = c("ink")
+    val inkSoft get() = c("inkSoft")
     /** Ink at 32%, only for struck through text and empty marks, never for words a person must read. */
-    val inkFaint by lazy { ink.copy(alpha = 0.32f) }
-    val tape by lazy { c("main") }
-    val tapePressed by lazy { c("mainPressed") }
-    val onTape by lazy { c("onMain") }
-    val pinRed by lazy { c("red") }
+    val inkFaint get() = ink.copy(alpha = 0.32f)
+    val tape get() = c("main")
+    val tapePressed get() = c("mainPressed")
+    val onTape get() = c("onMain")
+    val pinRed get() = c("red")
     /** The red at 8% on paper, the wash behind a boxed sentence and a red band. At 14% red text on it measured 4.17 (WCAG 1.4.3 asks 4.5); at 8% it is 4.58 on paper and 4.91 on card (ThemeContrastTest). */
-    val pinRedSoft by lazy { pinRed.copy(alpha = 0.08f) }
-    val thread by lazy { c("blue") }
-    val threadSoft by lazy { c("blueBg") }
-    val leaf by lazy { c("leaf") }
-    val leafSoft by lazy { c("leafBg") }
-    val line by lazy { c("line") }
+    val pinRedSoft get() = pinRed.copy(alpha = 0.08f)
+    /** The unread sentence's tint (redesign of 24 Nov 2026). */
+    val redBg: Color get() = if ((night ?: light)["redBg"] != null || light["redBg"] != null) c("redBg") else pinRedSoft
+    val thread get() = c("blue")
+    val threadSoft get() = c("blueBg")
+    val leaf get() = c("leaf")
+    val leafSoft get() = c("leafBg")
+    val line get() = c("line")
+    /** The edge of a card and the line between rows. */
+    val lineSoft get() = c("lineSoft", "line")
     val chalk = Color(0xFFFFFFFF)
 
     // Spacing rules measured by the spacing test: 8 inside, 16 from the edge, 12 between, 48 to touch.
@@ -44,7 +63,12 @@ object Tokens {
     val edge = 16.dp
     val gap = 12.dp
     val touch = 48.dp
-    val corner by lazy { (p["corner"]?.jsonPrimitive?.content?.toIntOrNull() ?: 10).coerceAtMost(28).dp }
+    /** Filled and outlined buttons are 52 tall (the board). */
+    val bigButton = 52.dp
+    val rowMin = 56.dp
+    val iconBox = 24.dp
+    val leadMax = 200.dp
+    val corner by lazy { (light["corner"]?.jsonPrimitive?.content?.toIntOrNull() ?: 10).coerceAtMost(28).dp }
     val outline = 2.dp
 
     // Every other size a screen uses. A redesign changes them here, never in a screen file.

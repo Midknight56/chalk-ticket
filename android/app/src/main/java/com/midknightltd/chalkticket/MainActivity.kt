@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.midknightltd.chalkticket.ui.Faces.load(assets) // Zilla Slab, Inter, IBM Plex Mono from shared/fonts
         val core = DebugHook.core(this, lifecycleScope) ?: realCore()
+        // The palette follows the phone's light or dark setting. A change recreates the activity, so this runs again.
+        com.midknightltd.chalkticket.ui.Tokens.dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         setContent { ChalkApp(core) }
     }
 
