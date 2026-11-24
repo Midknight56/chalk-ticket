@@ -1,0 +1,11 @@
+{
+  "kit_commit": "9e8a4039f6dd3219f7cbf5232b617e4490416808",
+  "name": "Chalk Ticket",
+  "short": "Chalk",
+  "slug": "chalk-ticket",
+  "pkg": "chalkticket",
+  "class": "ChalkTicket",
+  "project": "chalk-ticket-mk",
+  "ios": false,
+  "resolved": {}
+}

@@ -6,6 +6,7 @@
   "scripts": {
     "build": "npm --prefix web run build",
     "typecheck": "npm --prefix web run typecheck",
-    "test": "npm --prefix web test"
+    "test": "npm --prefix web test",
+    "gates": "node tools/run-gates.mjs"
   }
 }
