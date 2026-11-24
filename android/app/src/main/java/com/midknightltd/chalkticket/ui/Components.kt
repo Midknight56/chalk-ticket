@@ -206,6 +206,21 @@ fun PaperButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
+/**
+ * Buttons side by side that share the row's room (each with Modifier.weight(1f)). A button that cannot keep its words
+ * whole in its share goes to the next line, so no word breaks inside itself at the largest text size.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ButtonRow(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+        verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+        content = content,
+    )
+}
+
 /** A link in thread blue, still 48 dp tall to touch. */
 @Composable
 fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, tag: String = text) {

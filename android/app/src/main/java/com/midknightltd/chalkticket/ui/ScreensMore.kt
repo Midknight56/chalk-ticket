@@ -152,7 +152,7 @@ fun PricesScreen(core: Core, nav: Nav) {
     fun blank() = PriceRowRec(id = core.newId(), label = "", op = "shorten", priceMinor = 0, currency = core.shop?.currency ?: "USD", createdAt = "", updatedAt = "")
     Screen(S("s13.title"), barState(core, nav), tab = Tab.PRICES, onTab = { nav.tab(it) }, tag = "S13",
         footer = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 PaperButton(S("s13.paste"), { paste = "" }, Modifier.weight(1f), enabled = !deviceOnly)
                 TapeButton(S("s13.add"), { if (core.priceRoomFor(1)) edit = blank() else note = S("s13.cap") }, Modifier.weight(1f))
             }
@@ -261,7 +261,7 @@ private fun PriceSheet(core: Core, r: PriceRowRec, onDone: () -> Unit, onRemove:
                 for (s in listOf("each_side", "both", "whole_garment")) ChoiceChip(S("chargeScope.$s"), scopeWord == s, { scopeWord = s }, tag = "ps:$s")
             }
             InkField(price, { price = it.take(12) }, S("s13.col.price"), keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), error = if (err) S("s11.err") else null, style = Type.amount, tag = "price")
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 if (r.createdAt.isNotEmpty()) PaperButton(S("common.remove"), onRemove, Modifier.weight(1f), danger = true)
                 TapeButton(S("common.save"), {
                     val minor = (Units.parsePriceField(price, digits) as? com.midknightltd.chalkticket.logic.PriceResult.Ok)?.minor
@@ -314,7 +314,7 @@ fun LedgerScreen(core: Core, nav: Nav) {
                 JobStatus.BLOCKED -> Text(S("s14.blocked"), style = Type.small.copy(color = Tokens.pinRed))
                 else -> {}
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 val again = if (j.status == JobStatus.BLOCKED) "s14.tryNow" else "s14.runNow"
                 PaperButton(S(again), { scope.launch { core.queue.runNow(j.id); core.queue.runDue(online); tick++ } }, Modifier.weight(1f), enabled = online, tag = "${again.replace('.', ':')}:${j.id}")
                 PaperButton(S("common.remove"), { scope.launch { core.queue.remove(j.id); tick++ } }, Modifier.weight(1f), danger = true, tag = "s14:remove:${j.id}")
@@ -326,7 +326,7 @@ fun LedgerScreen(core: Core, nav: Nav) {
             Text(S(featureKey(kindToFeature(j.kind))), style = Type.label)
             Text(S("s14.superseded"), style = Type.small)
             val target = j.target?.split('/')?.takeIf { it.size == 2 }
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 if (j.result != null && target != null && proposals[target[1]] != null) {
                     PaperButton(S("s14.reviewReturned"), { nav.go(Route.Review(target[0], target[1])) }, Modifier.weight(1f), tag = "s14:review:${j.id}")
                 }
@@ -651,7 +651,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
             Text(S("s17.appText", "n" to req.payload.textBytes + (repair?.toByteArray()?.size ?: 0)), style = Type.small)
             if (allowSkip) SwitchRow(S("s17.dontShow"), dontShow, { dontShow = it })
             TapeButton(S(if (fallback) "s17.sendIfNeeded" else "s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 PaperButton(S("s17.notThisTime"), { answer(Decision.NOT_NOW) }, Modifier.weight(1f))
                 PaperButton(S("s0.deviceOnly"), { answer(Decision.PRIVATE) }, Modifier.weight(1f))
             }

@@ -119,7 +119,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
             when {
                 closed && t.state == "cancelled" && fittings.isEmpty() -> TapeButton(S("s4.openAgain"), { core.updateTicket(id) { it.copy(state = "draft") } }, Modifier.fillMaxWidth())
                 closed -> TapeButton(S("s4.startAnother"), { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }, Modifier.fillMaxWidth())
-                else -> Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                else -> ButtonRow {
                     PaperButton(if (draftOpen) S("s4.resume") else if (full) S("s4.linkedFull") else S("s4.newFitting"), {
                         when {
                             draftOpen && newest!!.readBy != "none" -> nav.go(Route.Review(id, newest.id))
@@ -300,7 +300,7 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
                 }
             }
             val readLabel = if (reader == Reader.QUEUE) S("s5.readLater") else S("s5.read")
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 PaperButton(S("s5.byHand"), { core.addByHand(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, Modifier.weight(1f))
                 TapeButton(readLabel, { core.readNote(id, field.text)?.let { nav.replace(Route.Review(id, it.id)) } }, Modifier.weight(1f),
                     enabled = field.text.isNotBlank() && reader != Reader.NONE && reader != Reader.DEVICE_ONLY_WAIT)

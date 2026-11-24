@@ -92,7 +92,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
             // "Read again" (spec S6): reads the same note again; the new lines wait for "Use new lines" (16.A1 step 12).
             // Its own row, so no word wraps at font 2.0.
             if (f.noteText.isNotBlank() && !readOn) PaperButton(S("s6.readAgain"), { core.readAgain(id, fittingId) }, Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 PaperButton(S("s6.addLine"), { nav.go(Route.LineEdit(id, fittingId)) }, Modifier.weight(1f), enabled = !full, icon = "add")
                 TapeButton(S("s6.confirm"), { if (core.confirmLines(id, fittingId)) nav.back() }, Modifier.weight(1f), enabled = canConfirm)
             }
@@ -121,7 +121,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                 // or lines by hand.
                 com.midknightltd.hybridkit.core.FailureKind.DEVICE_QUOTA -> {
                     Band(failureText(progress.lastFailure))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    ButtonRow {
                         if (core.cloudState() == com.midknightltd.hybridkit.base.CloudState.ON) {
                             PaperButton(S("s6.useCloud"), { core.readInCloud(id, fittingId) }, Modifier.weight(1f))
                         }
@@ -145,7 +145,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                     Text(S("pin.R6"), style = Type.label.copy(color = Tokens.pinRed))
                 }
                 Text("“${f.noteText.substring(c.start, c.end).trim()}”", style = Type.small)
-                if (!f.confirmed) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                if (!f.confirmed) ButtonRow {
                     PaperButton(S("s6.addLine"), { answer(p, "add_line") }, Modifier.weight(1f), enabled = !full, icon = "add")
                     PaperButton(S("s6.remark"), { answer(p, "remark") }, Modifier.weight(1f))
                 }
@@ -324,7 +324,7 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
     }
     Screen(S("s7.title"), barState(core, nav), onBack = { nav.back() }, tag = "S7",
         footer = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 PaperButton(S("common.cancel"), { nav.back() }, Modifier.weight(1f))
                 TapeButton(S("common.save"), { save() }, Modifier.weight(1f), enabled = acked)
             }

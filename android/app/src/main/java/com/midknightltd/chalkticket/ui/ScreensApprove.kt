@@ -201,7 +201,7 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
                     Text(if (missing) S("s9.sr.missing") else S("pin.R16", "diff" to text), style = Type.label.copy(color = Tokens.thread), modifier = Modifier.weight(1f))
                 }
                 if (quote.isNotBlank() && !text.contains(quote)) Text("“$quote”", style = Type.small)
-                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                ButtonRow {
                     PaperButton(S("ans.keep_mine"), { core.keepSecondReaderDiff(id, fit.id, diffId) }, Modifier.weight(1f), tag = "keep:$diffId")
                     PaperButton(S("ans.fix_new_fitting"), { nav.go(Route.Note(id)) }, Modifier.weight(1f), tag = "fix:$diffId")
                 }
@@ -278,7 +278,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
         footer = {
             if (error != null) Band(error!!) { PaperButton(S("common.tryAgain"), { error = null }) }
             if (customer != null) SwitchRow(S("s10.includeName"), includeName, { includeName = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 PaperButton(S("common.print"), { TicketPaper.print(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f), enabled = !stale && !forked, icon = "print")
                 PaperButton(S("common.share"), { TicketPaper.share(context, core, t, v, includeName) { ok -> if (!ok) error = S("s10.error") } }, Modifier.weight(1f))
             }

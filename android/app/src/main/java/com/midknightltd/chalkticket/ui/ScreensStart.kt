@@ -125,7 +125,7 @@ fun TourScreen(core: Core, nav: Nav) {
                 TourCard(card)
             } else {
                 SectionTitle(S("s1.unit"))
-                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                ButtonRow {
                     for (u in listOf("cm", "in")) {
                         if (unit == u) TapeButton(u, { unit = u }, Modifier.weight(1f), tag = "unit:$u")
                         else PaperButton(u, { unit = u }, Modifier.weight(1f), tag = "unit:$u")
@@ -140,7 +140,7 @@ fun TourScreen(core: Core, nav: Nav) {
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             if (card < 3) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                ButtonRow {
                     PaperButton(S("common.skip"), { card = 3 }, Modifier.weight(1f))
                     TapeButton(S("common.next"), { card++ }, Modifier.weight(1f))
                 }
@@ -358,7 +358,7 @@ fun NewTicketScreen(core: Core, nav: Nav, editId: String?) {
     Screen(if (existing != null) S("s4.menu.editGarment") else S("s3.title"), barState(core, nav), onBack = { nav.back() }, tag = "S3",
         footer = {
             if (existing == null) TapeButton(S("s3.saveAndWrite"), { save()?.let { nav.replace(Route.Ticket(it)); nav.go(Route.Note(it)) } }, Modifier.fillMaxWidth(), enabled = garment != null)
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            ButtonRow {
                 PaperButton(S("common.cancel"), { nav.back() }, Modifier.weight(1f))
                 (if (existing == null) PaperButton(S("common.save"), { save()?.let { nav.replace(Route.Ticket(it)) } }, Modifier.weight(1f), enabled = garment != null)
                 else TapeButton(S("common.save"), { if (save() != null) nav.back() }, Modifier.weight(1f), enabled = garment != null))
