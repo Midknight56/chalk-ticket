@@ -1,5 +1,5 @@
 {
-  "kit_commit": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+  "kit_commit": "91ad9d99217e870ed550ae1d353729227e93ac25",
   "name": "Chalk Ticket",
   "short": "Chalk",
   "slug": "chalk-ticket",
@@ -12,7 +12,6 @@
     "NOTICE": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
     "android/app/src/main/java/com/midknightltd/chalkticket/ui/App.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
     "android/app/src/main/java/com/midknightltd/chalkticket/ui/Components.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
-    "android/app/src/main/java/com/midknightltd/chalkticket/ui/Frame.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
     "android/app/src/main/java/com/midknightltd/chalkticket/ui/Nav.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
     "android/app/src/main/java/com/midknightltd/chalkticket/ui/Tokens.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
     "android/app/src/test/java/com/midknightltd/chalkticket/ui/ThemeContrastTest.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
@@ -29,6 +28,10 @@
     "web/src/screens/S23About.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
     "web/src/ui/fit.ts": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
     "web/src/ui/parts.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
-    "web/src/ui/tokens.css": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46"
+    "android/app/src/main/java/com/midknightltd/chalkticket/ui/Frame.kt": "91ad9d99217e870ed550ae1d353729227e93ac25",
+    "android/app/src/test/java/com/midknightltd/chalkticket/ui/CaptureKit.kt": "91ad9d99217e870ed550ae1d353729227e93ac25",
+    "android/app/src/test/java/com/midknightltd/chalkticket/ui/FrameTest.kt": "91ad9d99217e870ed550ae1d353729227e93ac25",
+    "web/src/ui/tokens.css": "91ad9d99217e870ed550ae1d353729227e93ac25",
+    "web/tests/unit/frame-spacing.test.ts": "91ad9d99217e870ed550ae1d353729227e93ac25"
   }
 }
