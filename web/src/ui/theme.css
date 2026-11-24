@@ -391,3 +391,5 @@ textarea.input, .field textarea { border-radius: var(--corner); }
 .money-table td { border-bottom: 0; }
 .money-table td:last-child { margin-left: auto; text-align: right; }
 .money-table tr:last-child { border-bottom: 0; }
+/* The ticket's id wraps on the paper (the board does), instead of scrolling inside it. */
+.paper .whole-value { white-space: normal; overflow-wrap: anywhere; overflow-x: visible; }

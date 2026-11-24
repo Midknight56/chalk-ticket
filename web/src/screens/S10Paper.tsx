@@ -5,6 +5,7 @@ import { printTicket, ticketHtml } from '../print/ticketPrint';
 import { t } from '../strings';
 import { BottomBar, Empty, Switch, TopBar } from '../ui/parts';
 import { Icon } from '../ui/Icon';
+import { useFitWord } from '../ui/fit';
 import { dueText, money, timeText } from '../ui/format';
 import { amountText } from '@shared/logic/units';
 import parts from '@shared/rules/parts.json';
@@ -23,6 +24,7 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
   // Spec 16.A15: only "Print dialog opened", never "printed".
   const [opened, setOpened] = useState(false);
   const a = useApp();
+  const fitNumber = useFitWord<HTMLDivElement>();
   const tk = a.repo.ticket(id);
   const v = tk ? a.repo.versions(id).find((x) => x.id === vid) : undefined;
   const [checked] = useState(() => a.work.stamp());
@@ -61,7 +63,7 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
         )}
         <div class="ticket-print" data-testid="ticket-print" ref={box} />
         <article class="card paper" data-testid="paper">
-          <div class="big-num mono num-paper">{s.number}</div>
+          <div class="big-num mono num-paper" ref={fitNumber}>{s.number}</div>
           <p><strong>{t(`garment.${s.garment}`)}</strong>{s.label ? ` · ${s.label}` : ''}{s.rush ? ` · ${t('s3.rush')}` : ''}</p>
           <p>{t('s3.due')}: <strong>{dueText(s.dueDate)}</strong></p>
           {customer && <p>{customer.name}</p>}
