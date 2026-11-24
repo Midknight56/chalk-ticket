@@ -10,9 +10,9 @@ struct FirstRunScreen: View {
   @State private var currency = Locale.current.currency?.identifier ?? "CAD"
 
   private let cards: [(String, String)] = [
-    ("square.and.pencil", T("s1.card1")),
-    ("mappin.and.ellipse", T("s1.card2")),
-    ("scribble.variable", T("s1.card3")),
+    (Tokens.Icon.tour[0], T("s1.card1")),
+    (Tokens.Icon.tour[1], T("s1.card2")),
+    (Tokens.Icon.tour[2], T("s1.card3")),
   ]
 
   var body: some View {
@@ -27,7 +27,7 @@ struct FirstRunScreen: View {
           ForEach(cards.indices, id: \.self) { i in
             VStack(spacing: Tokens.Space.huge) {
               Spacer()
-              Image(systemName: cards[i].0).font(Tokens.Fonts.tourIcon).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+              SymbolIcon(cards[i].0, scale: Tokens.IconSize.tour).foregroundStyle(Tokens.ink).accessibilityHidden(true)
               Text(cards[i].1).font(Tokens.Fonts.tourTitle).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
               Spacer()
             }

@@ -110,7 +110,7 @@ struct TicketScreen: View {
           // R17: only the later of two open tickets with one number.
           if app.needsRenumber(ticket) { Button(T("s4.menu.renumber")) { _ = app.renumber(ticket) } }
         } label: {
-          Image(systemName: Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
+          SymbolIcon(Tokens.Icon.more).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
         }
         .accessibilityLabel("More")
       }
@@ -226,7 +226,7 @@ struct RowBox<Content: View>: View {
   var body: some View {
     HStack {
       content
-      Image(systemName: Tokens.Icon.chevron).font(Tokens.text(.footnote, .semibold))
+      SymbolIcon(Tokens.Icon.chevron)
     }
     .foregroundStyle(Tokens.ink)
     .padding(.horizontal, Tokens.Space.l)

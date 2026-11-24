@@ -11,7 +11,7 @@ struct ModelGateScreen: View {
       ScrollView {
         VStack(alignment: .leading, spacing: Tokens.gap) {
           HStack(alignment: .top, spacing: Tokens.gap) {
-            Image(systemName: app.gateState == .ready ? "checkmark.seal" : "exclamationmark.circle")
+            SymbolIcon(app.gateState == .ready ? Tokens.Icon.ready : Tokens.Icon.error)
               .font(Tokens.text(.title))
               .foregroundStyle(app.gateState == .ready ? Tokens.leaf : Tokens.pinRed)
               .accessibilityHidden(true)

@@ -87,7 +87,7 @@ struct NewTicketScreen: View {
                 if !customerName.isEmpty { Text(customerName).font(Tokens.text(.footnote)).foregroundStyle(Tokens.inkSoft) }
               }
               Spacer()
-              Image(systemName: Tokens.Icon.chevron).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+              SymbolIcon(Tokens.Icon.chevron).foregroundStyle(Tokens.ink).accessibilityHidden(true)
             }
             .frame(minHeight: Tokens.touch)
           }

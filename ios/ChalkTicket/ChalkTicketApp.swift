@@ -82,12 +82,17 @@ struct RootView: View {
   private var tabs: some View {
     TabView(selection: $tab) {
       QueueScreen(showGate: { showGate = true })
-        .tabItem { Label("Queue", systemImage: Tokens.Icon.queueTab) }.tag(Tab.queue)
+        .tabItem { tabLabel("Queue", Tokens.Icon.queueTab, .queue) }.tag(Tab.queue)
       PricesScreen(showGate: { showGate = true })
-        .tabItem { Label("Prices", systemImage: Tokens.Icon.pricesTab) }.tag(Tab.prices)
+        .tabItem { tabLabel("Prices", Tokens.Icon.pricesTab, .prices) }.tag(Tab.prices)
       MoreScreen(showGate: { showGate = true })
-        .tabItem { Label("More", systemImage: Tokens.Icon.moreTab) }.tag(Tab.more)
+        .tabItem { tabLabel("More", Tokens.Icon.moreTab, .more) }.tag(Tab.more)
     }
+  }
+
+  /// A tab's words and icon; the open tab shows the filled cut.
+  private func tabLabel(_ title: String, _ icon: String, _ which: Tab) -> some View {
+    Label { Text(title) } icon: { Image(uiImage: Sym.image(icon, filled: tab == which)) }
   }
 
   /// Screen tests open a screen directly: `-screen S0` and so on.

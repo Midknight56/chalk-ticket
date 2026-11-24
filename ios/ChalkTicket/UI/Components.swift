@@ -260,7 +260,7 @@ struct Notice: View {
   var text: String
   var error = false
   var body: some View {
-    Label(text, systemImage: error ? "exclamationmark.circle" : "info.circle")
+    IconLabel(text, icon: error ? Tokens.Icon.error : Tokens.Icon.info)
       .font(Tokens.text(.callout))
       .foregroundStyle(error ? Tokens.pinRed : Tokens.ink)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -276,7 +276,7 @@ struct WhyLine: View {
       Button(action: go) {
         HStack(spacing: Tokens.Space.s) {
           Text(text).fixedSize(horizontal: false, vertical: true)
-          Image(systemName: Tokens.Icon.chevron)
+          SymbolIcon(Tokens.Icon.chevron)
         }
         .font(Tokens.small).foregroundStyle(Tokens.pinRed)
         .frame(maxWidth: .infinity, minHeight: Tokens.touch, alignment: .leading)

@@ -73,7 +73,7 @@ struct ReviewScreen: View {
         noteCard(ticket, fitting, pins: pins, locked: locked)
         if let p = progress {
           HStack {
-            Label(T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), systemImage: Tokens.Icon.reading)
+            IconLabel(T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), icon: Tokens.Icon.reading)
               .foregroundStyle(Tokens.ink)
               .frame(maxWidth: .infinity, alignment: .leading)
             Button(T("s6.stop")) { app.read.stop(fittingId) }
@@ -109,7 +109,7 @@ struct ReviewScreen: View {
         Text(T("s6.footer", ["lines": "\(live.count)", "pins": "\(pinsLeft)", "dropped": "\((fitting.dropped ?? []).count)"]))
           .font(Tokens.small.monospaced()).foregroundStyle(Tokens.ink)
         if locked {
-          Label(T("s6.locked"), systemImage: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
+          IconLabel(T("s6.locked"), icon: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
         } else {
           let why = confirmWhy(fitting, pins: pins, progress: progress, nothing: nothing, scroll: scroll)
           Button(T("s6.confirm")) {

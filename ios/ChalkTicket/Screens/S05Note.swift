@@ -85,7 +85,7 @@ struct NoteScreen: View {
     .navigationBarBackButtonHidden(true)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button { back() } label: { Label(T("common.back"), systemImage: Tokens.Icon.back) }
+        Button { back() } label: { IconLabel(T("common.back"), icon: Tokens.Icon.back) }
       }
       ToolbarItemGroup(placement: .keyboard) {
         ScrollView(.horizontal, showsIndicators: false) {

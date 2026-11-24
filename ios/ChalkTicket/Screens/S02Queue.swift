@@ -116,7 +116,7 @@ struct QueueScreen: View {
 
   private var emptyState: some View {
     VStack(spacing: Tokens.gap) {
-      Image(systemName: Tokens.Icon.ticket).font(Tokens.Fonts.emptyIcon).foregroundStyle(Tokens.ink).accessibilityHidden(true)
+      SymbolIcon(Tokens.Icon.ticket, scale: Tokens.IconSize.tour).foregroundStyle(Tokens.ink).accessibilityHidden(true)
       Text(T("s2.empty"))
         .font(Tokens.Fonts.section).foregroundStyle(Tokens.ink).multilineTextAlignment(.center)
     }

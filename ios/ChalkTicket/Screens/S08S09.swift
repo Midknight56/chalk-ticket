@@ -24,7 +24,7 @@ struct CompareScreen: View {
         } else {
           HStack {
             Picker("A", selection: $a) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
-            Image(systemName: Tokens.Icon.arrow).accessibilityHidden(true)
+            SymbolIcon(Tokens.Icon.arrow).accessibilityHidden(true)
             Picker("B", selection: $b) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
           }
           .tint(Tokens.ink)

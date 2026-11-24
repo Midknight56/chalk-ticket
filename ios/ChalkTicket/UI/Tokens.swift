@@ -128,19 +128,39 @@ enum Tokens {
   }
 
   /// Every icon the app shows, by role.
+  /// Material Symbols names (UI/symbols.txt); ".fill" picks the filled cut.
   enum Icon {
-    static let chevron = "chevron.right"
-    static let back = "chevron.left"
-    static let more = "ellipsis.circle"
-    static let arrow = "arrow.right"
-    static let ticket = "ticket"
-    static let queueTab = "list.bullet.rectangle"
-    static let pricesTab = "tag"
-    static let moreTab = "ellipsis.circle"
-    static let sync = "tray.and.arrow.up"
-    static let model = "cpu"
+    static let chevron = "chevron_right"
+    static let back = "arrow_back"
+    static let more = "more_horiz"
+    static let arrow = "arrow_forward"
+    static let ticket = "confirmation_number"
+    static let queueTab = "confirmation_number"
+    static let pricesTab = "sell"
+    static let moreTab = "more_horiz"
+    static let sync = "cloud_upload"
+    static let model = "memory"
     static let locked = "lock"
-    static let reading = "text.magnifyingglass"
+    static let reading = "document_search"
+    static let error = "error"
+    static let info = "info"
+    static let ready = "verified"
+    static let search = "search"
+    static let add = "add"
+    static let late = "schedule"
+    static let check = "check"
+    static let approved = "done_all"
+    static let edit = "edit"
+    static let hold = "touch_app"
+    static let garment = "checkroom"
+    static let tour = ["edit_note", "location_on", "gesture"]
+  }
+
+  /// Icon size: grows from `base` with the text size; a chip shows it smaller, the tour larger.
+  enum IconSize {
+    static let base: CGFloat = 11
+    static let chip: CGFloat = 0.8
+    static let tour: CGFloat = 3
   }
 
   /// Zilla Slab for headings (600) and numbers (700), IBM Plex Mono 600 for amounts, Hanken Grotesk for words.
@@ -178,8 +198,6 @@ enum Tokens {
     static let paperId = TypeSize(size: 10, weight: .regular, design: .monospaced)
     /// The ruler's marks and the icons are drawings, not words, so they keep their size.
     static let rulerMark = Font.system(size: 8, design: .monospaced)
-    static let emptyIcon = Font.system(size: 64)
-    static let tourIcon = Font.system(size: 72)
   }
 
   /// A design size that grows with the reader's text size (Dynamic Type) the way the text style nearest it does, so
@@ -267,15 +285,17 @@ extension UIColor {
 /// file, the weight set on its wght axis), Zilla Slab for headings and ticket numbers, IBM Plex Mono for amounts.
 enum Fonts {
   static let files = ["HankenGrotesk-Variable", "ZillaSlab-SemiBold", "ZillaSlab-Bold", "IBMPlexMono-SemiBold"]
+  /// The icon subsets (Material Symbols Outlined 400, made by tools/symbols.py), in the app's own folder.
+  static let iconFiles = ["AppSymbols", "AppSymbolsFill"]
 
   /// The files that did not register (none in a whole build).
   @discardableResult static func register() -> [String] {
-    files.filter { name in
-      guard let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "shared/fonts") else { return true }
+    (files.map { ($0, "shared/fonts") } + iconFiles.map { ($0, nil) }).compactMap { name, folder in
+      guard let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: folder) else { return name }
       var error: Unmanaged<CFError>?
-      if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) { return false }
+      if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) { return nil }
       let code = error.map { CFErrorGetCode($0.takeRetainedValue()) }
-      return code != CTFontManagerError.alreadyRegistered.rawValue
+      return code == CTFontManagerError.alreadyRegistered.rawValue ? nil : name
     }
   }
 
