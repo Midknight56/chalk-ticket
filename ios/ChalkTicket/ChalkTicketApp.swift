@@ -55,6 +55,7 @@ struct RootView: View {
   @State private var showGate = false
   @State private var tab = Tab.queue
   @State private var chrome = Chrome()
+  @State private var keyboardUp = false
 
   enum Tab: Hashable, CaseIterable, Identifiable {
     case queue, prices, more
@@ -119,25 +120,27 @@ struct RootView: View {
 
   private var tabs: some View {
     Narrow {
-      // The pages keep their own stacks; the system bar is hidden and the kit's bar is drawn under them.
-      TabView(selection: $tab) {
-        QueueScreen(showGate: { showGate = true })
-          .toolbarVisibility(.hidden, for: .tabBar)
-          .tabItem { Text(Tab.queue.title) }.tag(Tab.queue)
-        PricesScreen(showGate: { showGate = true })
-          .toolbarVisibility(.hidden, for: .tabBar)
-          .tabItem { Text(Tab.prices.title) }.tag(Tab.prices)
-        MoreScreen(showGate: { showGate = true })
-          .toolbarVisibility(.hidden, for: .tabBar)
-          .tabItem { Text(Tab.more.title) }.tag(Tab.more)
-      }
-      .safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) {
-        if chrome.tabBarShows {
+      // The pages keep their own stacks. The system bar is hidden; the kit's bar sits under the pages in a column, so a
+      // page ends where the bar starts. Like most bars, it steps aside while the keyboard is up.
+      VStack(spacing: Tokens.Space.none) {
+        TabView(selection: $tab) {
+          QueueScreen(showGate: { showGate = true })
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .tabItem { Text(Tab.queue.title) }.tag(Tab.queue)
+          PricesScreen(showGate: { showGate = true })
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .tabItem { Text(Tab.prices.title) }.tag(Tab.prices)
+          MoreScreen(showGate: { showGate = true })
+            .toolbarVisibility(.hidden, for: .tabBar)
+            .tabItem { Text(Tab.more.title) }.tag(Tab.more)
+        }
+        if chrome.tabBarShows && !keyboardUp {
           ChalkTabBar(tab: $tab, name: \.title, icon: \.icon, key: \.key)
-            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
       }
       .environment(\.openGate) { showGate = true }
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
   }
 
