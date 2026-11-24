@@ -23,7 +23,7 @@ struct CopyDateTests {
   }
 }
 
-/// The copy date comes from the copy file's own lists (lane C copy-date 20b6162), so iPhone, web and Android cannot drift.
+/// The copy date comes from the copy file's own lists (20b6162), so iPhone, web and Android cannot drift.
 @MainActor
 struct CopyDateListTests {
   nonisolated static let shared = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../shared/rules")
