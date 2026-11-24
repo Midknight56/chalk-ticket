@@ -1,0 +1,11 @@
+{
+  "name": "chalk-ticket",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "npm --prefix web run build",
+    "typecheck": "npm --prefix web run typecheck",
+    "test": "npm --prefix web test"
+  }
+}
