@@ -10,7 +10,7 @@ final class IncludeNameTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-seed", "-screen", screen]
     app.launch()
-    XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15))
+    XCTAssertTrue(waitForBars(app))
     return app
   }
 
@@ -21,9 +21,7 @@ final class IncludeNameTests: XCTestCase {
     add(a)
   }
 
-  private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) {
-    for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp() }
-  }
+  private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) { reach(app, e) }
 
   func testThePaperPrintsTheNameOnlyAfterTheSwitch() {
     let app = launch("S10")

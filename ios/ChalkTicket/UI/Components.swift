@@ -218,6 +218,8 @@ extension View {
         .frame(maxWidth: .infinity)
         .background(Tokens.paper)
         .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.bold) }
+        // Contain keeps each button's own identifier; the bar's id names only the bar.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pinned-bar")
     }
     .toolbar(.hidden, for: .tabBar)

@@ -10,7 +10,8 @@ struct ChalkTicketApp: App {
     Self.styleBars()
   }
 
-  /// The system bar in the board's type: Zilla Slab 30 large titles, Hanken words, the Material back arrow, paper fill.
+  /// The system bar in the board's type: Hanken words, the Material back arrow, paper fill. Work screens draw their own
+  /// title under it (taskHeader).
   private static func styleBars() {
     let ink = Self.dynamic(Tokens.Palette.light.ink, Tokens.Palette.dark.ink)
     let paper = Self.dynamic(Tokens.Palette.light.paper, Tokens.Palette.dark.paper)
@@ -38,7 +39,7 @@ struct ChalkTicketApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootView()
+      Narrow { RootView() }
         .environment(app)
         .tint(Tokens.ink)
         .onOpenURL { GoogleSignInReturn.handle($0) }
@@ -133,5 +134,20 @@ struct RootView: View {
     case "More", "S12", "S14", "S15", "S16", "S17", "S19": tab = .more
     default: break
     }
+  }
+}
+
+/// A debug run can make the app 320 points wide (`-width 320`), the smallest phone layout, to check the fit.
+struct Narrow<Content: View>: View {
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    #if DEBUG
+    if let w = Launch.value("-width").flatMap({ Double($0) }) {
+      content.frame(width: w).frame(maxWidth: .infinity).background(Color.gray)
+    } else { content }
+    #else
+    content
+    #endif
   }
 }
