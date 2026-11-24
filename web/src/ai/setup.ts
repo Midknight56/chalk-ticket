@@ -18,8 +18,9 @@ import { ledgerView } from '../screens/S14Ledger';
 export const ALLOWED = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
 export const DEFAULTS = {
   cloud_enabled: false, second_reader_enabled: true,
-  model_read_cloud: 'gemini-4-hydrogen', model_second_reader: 'gemini-3.8-flash', model_long: 'gemini-3.8-flash',
-  model_copy: 'gemini-3.5-flash-lite', model_step_down: 'gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite',
+  // As shared/rules/models.allow.json and the live template (web-defaults.test.ts).
+  model_read_cloud: 'gemini-3.5-flash-lite', model_second_reader: 'gemini-4-hydrogen', model_long: 'gemini-3.5-flash-lite',
+  model_copy: 'gemini-3.5-flash-lite', model_step_down: 'gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash',
   android_model_option: 'PREVIEW', copy_languages: 'es,fr',
 };
 const LIST_KEYS = ['model_read_cloud', 'model_second_reader', 'model_long', 'model_copy', 'model_step_down'];
