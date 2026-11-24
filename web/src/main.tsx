@@ -10,6 +10,7 @@ import { openOrShowError } from './app/openStore';
 import { startFirebase } from './app/firebase';
 import { startServiceWorker } from './app/sw';
 import './ui/theme.css';
+import './ui/tapGuard';
 
 async function start() {
   applyPalette();

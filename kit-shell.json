@@ -7,5 +7,7 @@
   "class": "ChalkTicket",
   "project": "chalk-ticket-mk",
   "ios": false,
-  "resolved": {}
+  "resolved": {
+    "web/src/ui/tapGuard.ts": "6c4b421e37ff346a7b27b8750f9bb94958265cda"
+  }
 }
