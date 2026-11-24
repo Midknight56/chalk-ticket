@@ -123,10 +123,16 @@ struct QueueScreen: View {
   private var searchField: some View {
     HStack(spacing: Tokens.Space.m) {
       SymbolIcon(Tokens.Icon.search).foregroundStyle(Tokens.inkSoft)
-      TextField(T("s2.search"), text: $search, prompt: Text(T("s2.search")).foregroundStyle(Tokens.inkSoft))
+      // The words wrap at the largest text sizes, so the placeholder is never cut off. Return ends the entry, not a line.
+      TextField(T("s2.search"), text: $search, prompt: Text(T("s2.search")).foregroundStyle(Tokens.inkSoft), axis: .vertical)
+        .lineLimit(1...3)
         .textInputAutocapitalization(.characters)
+        .submitLabel(.search)
         .accessibilityLabel(T("s2.search"))
-        .onChange(of: search) { all = false }
+        .onChange(of: search) { _, new in
+          all = false
+          if new.contains("\n") { search = new.replacingOccurrences(of: "\n", with: ""); UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
     }
     .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.Size.stitchButton)
     .background(RoundedRectangle(cornerRadius: Tokens.corner).fill(Tokens.card))
