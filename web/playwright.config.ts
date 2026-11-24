@@ -1,10 +1,16 @@
-// End to end runs: headless Chromium against the dev server on port 4172, with the Auth and Firestore emulators.
+// End to end runs: headless Chromium against the dev server on a free port, with the Auth and Firestore emulators.
 // Muted, no window. The emulators use the demo project, so nothing here reaches the live project.
+import { execFileSync } from 'node:child_process';
 import { defineConfig, devices } from '@playwright/test';
 import { delimiter, join } from 'node:path';
 
 const java = process.env.JAVA21_HOME ?? 'C:/Users/adria/Tools/jdk21/jdk-21.0.13.0.2+1';
-const PORT = 4172;
+// A free port of this run's own, so two apps' browser tests can run at once. It is kept in E2E_PORT, so Playwright's
+// worker processes (which load this file again) use the same port. Set E2E_PORT to choose one.
+process.env.E2E_PORT ||= execFileSync(process.execPath, ['-e',
+  "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{process.stdout.write(String(s.address().port));s.close()})"],
+{ encoding: 'utf8' });
+const PORT = Number(process.env.E2E_PORT);
 
 export default defineConfig({
   testDir: 'tests/e2e',
