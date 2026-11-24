@@ -18,8 +18,8 @@ on "Device model only". Each line shows which side read it, from the SDK's own `
 and `modelVersion` on iPhone. If the SDK does not say which side answered, the chip says "Source not reported" and never guesses. Plain code checks every line: its quote must be in the note, a line twice is dropped, and
 each dropped line is listed with why. App Check guards every cloud call: on 18 Nov a call with no token got HTTP 401
 and a call with a token got HTTP 200. Sign in is quiet and anonymous, Cloud Firestore keeps tickets with no signal,
-and Remote Config holds the model names. Proof: 33 of 33 Firestore rules tests pass, and 29 of them fail against a
-rules file that allows everything; 787 web and shared logic, 581 Android and 12 browser tests pass.
+and Remote Config holds the model names. Proof: 41 of 41 Firestore rules tests pass, and 33 of them fail against a
+rules file that allows everything; 794 web and shared logic, 592 Android and 17 browser tests pass.
 
 **Design:** "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?"
 It is a full shop tool. A work queue, a ticket for each garment, a note for each fitting, a review screen with each
