@@ -143,8 +143,8 @@ struct PaperSheet: View {
       }
       let s = version.ticketSnapshot
       HStack(alignment: .firstTextBaseline) {
-        Text(s.number).font(Tokens.Fonts.paperNumber)
-        Spacer()
+        Text(s.number).font(Tokens.Fonts.paperNumber).lineLimit(1).minimumScaleFactor(0.5)
+        Spacer(minLength: Tokens.Space.m)
         VStack(alignment: .trailing) {
           Text(T("fixed.ready")).font(Tokens.text(.caption, .semibold))
           Text(DueText.short(s.dueDate)).font(Tokens.text(.title3, .bold))

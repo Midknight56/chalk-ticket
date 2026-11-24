@@ -157,6 +157,18 @@ struct TicketCard: View {
 
   var body: some View {
     let late = Dates.isOverdue(due: ticket.dueDate, state: ticket.state.rawValue)
+    // Wide: the chip sits at the right. Narrow or large text: it drops under the words, so the words keep the width.
+    ViewThatFits(in: .horizontal) {
+      rowBody(late, chipBeside: true)
+      rowBody(late, chipBeside: false)
+    }
+    .padding(Tokens.Space.l)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
+  }
+
+  private func rowBody(_ late: Bool, chipBeside: Bool) -> some View {
     HStack(alignment: .center, spacing: Tokens.Space.l) {
       GarmentIcon(garment: ticket.garment, size: Tokens.Size.headerIcon)
         .frame(width: Tokens.Size.rowTile, height: Tokens.Size.rowTile)
@@ -181,14 +193,13 @@ struct TicketCard: View {
         }
         .font(Tokens.text(.footnote, late ? .semibold : nil))
         .foregroundStyle(late ? Tokens.pinRed : Tokens.inkSoft)
+        if !chipBeside { StateChip(state: ticket.state) }
       }
-      Spacer(minLength: 0)
-      StateChip(state: ticket.state)
+      if chipBeside {
+        Spacer(minLength: 0)
+        StateChip(state: ticket.state)
+      }
     }
-    .padding(Tokens.Space.l)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .contentShape(Rectangle())
-    .accessibilityElement(children: .combine)
   }
 }
 

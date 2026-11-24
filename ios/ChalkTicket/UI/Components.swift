@@ -246,30 +246,31 @@ struct StatusChips: View {
   var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: Tokens.Space.s) {
-        syncChip
-        modelChip
+        syncChip()
+        modelChip()
         Spacer(minLength: 0)
       }
+      // Narrow: each chip takes a row and its words wrap, so nothing runs past the screen edge.
       VStack(alignment: .leading, spacing: Tokens.Space.none) {
-        syncChip
-        modelChip
+        syncChip(wraps: true)
+        modelChip(wraps: true)
       }
     }
   }
 
-  private var syncChip: some View {
-    StatusChip(text: app.syncWords, tone: .quiet).fixedSize()
+  private func syncChip(wraps: Bool = false) -> some View {
+    StatusChip(text: app.syncWords, tone: .quiet).fixedSize(horizontal: !wraps, vertical: true)
       .frame(minHeight: Tokens.touch)
   }
 
-  private var modelChip: some View {
+  private func modelChip(wraps: Bool = false) -> some View {
     let tone: StatusChip.Tone = switch app.gateState {
     case .ready: .device
     case .missing(.modelDownloading): .quiet
     case .missing: app.shop?.deviceOnly == true ? .quiet : .cloud
     }
     return Button(action: openGate) {
-      StatusChip(text: app.modelChipWords, tone: tone).fixedSize()
+      StatusChip(text: app.modelChipWords, tone: tone).fixedSize(horizontal: !wraps, vertical: true)
         .frame(minHeight: Tokens.touch)
         .contentShape(Rectangle())
     }
@@ -293,7 +294,6 @@ struct StatusChip: View {
     Text(text)
       .font(Tokens.text(.caption, .semibold))
       .foregroundStyle(fg)
-      .lineLimit(2)
       .padding(.horizontal, Tokens.Space.row)
       .padding(.vertical, Tokens.Space.xs)
       .background(RoundedRectangle(cornerRadius: Tokens.Radius.pill).fill(bg))

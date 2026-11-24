@@ -190,10 +190,11 @@ struct ReviewScreen: View {
             .foregroundStyle(Tokens.ink)
           if boxed && !locked {
             Text(T("pin.R6")).font(Tokens.text(.footnote, .semibold)).foregroundStyle(Tokens.pinRed)
-            HStack {
+            ButtonPair {
               Button(T("ans.add_line")) {
                 editing = LineDraft(line: nil, clause: (words, c.start, c.end, c.id))
               }
+            } second: {
               Button(T("ans.remark")) { remark(ticket, fitting, c, words) }
             }
             .buttonStyle(StitchButtonStyle(filled: false))

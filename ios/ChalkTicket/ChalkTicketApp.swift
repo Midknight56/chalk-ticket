@@ -39,7 +39,7 @@ struct ChalkTicketApp: App {
 
   var body: some Scene {
     WindowGroup {
-      Narrow { RootView() }
+      RootView()
         .environment(app)
         .tint(Tokens.ink)
         .onOpenURL { GoogleSignInReturn.handle($0) }
@@ -111,11 +111,11 @@ struct RootView: View {
 
   private var tabs: some View {
     TabView(selection: $tab) {
-      QueueScreen(showGate: { showGate = true })
+      Narrow { QueueScreen(showGate: { showGate = true }) }
         .tabItem { tabLabel("Queue", Tokens.Icon.queueTab, .queue) }.tag(Tab.queue)
-      PricesScreen(showGate: { showGate = true })
+      Narrow { PricesScreen(showGate: { showGate = true }) }
         .tabItem { tabLabel("Prices", Tokens.Icon.pricesTab, .prices) }.tag(Tab.prices)
-      MoreScreen(showGate: { showGate = true })
+      Narrow { MoreScreen(showGate: { showGate = true }) }
         .tabItem { tabLabel("More", Tokens.Icon.moreTab, .more) }.tag(Tab.more)
     }
     .environment(\.openGate) { showGate = true }
