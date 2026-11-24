@@ -94,11 +94,15 @@ enum Tokens {
     static let chip: CGFloat = 6
     static let box: CGFloat = 8
     static let card: CGFloat = 10
+    /// The header status chips.
+    static let pill: CGFloat = 14
   }
 
   /// Fixed sizes of particular parts.
   enum Size {
     static let chipHeight: CGFloat = 36
+    /// The stitched tape button.
+    static let stitchButton: CGFloat = 52
     static let noteEditor: CGFloat = 220
     static let pasteBox: CGFloat = 160
     static let priceField: CGFloat = 120
@@ -115,7 +119,7 @@ enum Tokens {
     static let ticketNumber: CGFloat = 40
     static let pinWidth: CGFloat = 14
     static let pinHeight: CGFloat = 22
-    static let rulerHeight: CGFloat = 18
+    static let rulerHeight: CGFloat = 16
     static let rulerStep: CGFloat = 8
     static let edgeFade: CGFloat = 40
     static let pickerIcon: CGFloat = 30
