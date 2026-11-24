@@ -1,5 +1,5 @@
 {
-  "kit_commit": "ff52b28cdb526f9fdbbc3f6f30a988f8c10ba1de",
+  "kit_commit": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
   "name": "Chalk Ticket",
   "short": "Chalk",
   "slug": "chalk-ticket",
@@ -8,6 +8,27 @@
   "project": "chalk-ticket-mk",
   "ios": false,
   "resolved": {
-    "web/src/ui/tapGuard.ts": "8c44789d66f0f8f2b2c22c0df7c89ef5365897c2"
+    "web/src/ui/tapGuard.ts": "8c44789d66f0f8f2b2c22c0df7c89ef5365897c2",
+    "NOTICE": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/main/java/com/midknightltd/chalkticket/ui/App.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/main/java/com/midknightltd/chalkticket/ui/Components.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/main/java/com/midknightltd/chalkticket/ui/Frame.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/main/java/com/midknightltd/chalkticket/ui/Nav.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/main/java/com/midknightltd/chalkticket/ui/Tokens.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/test/java/com/midknightltd/chalkticket/ui/ThemeContrastTest.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/test/java/com/midknightltd/chalkticket/ui/TopBarWrapTest.kt": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "tools/theme.mjs": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/app/App.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/main.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/screens/Conflicts.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/screens/S03Home.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/screens/S19More.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/screens/S20Model.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/screens/S21Up.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/screens/S22Ledger.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/screens/S23About.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/ui/fit.ts": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/ui/parts.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "web/src/ui/tokens.css": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46"
   }
 }
