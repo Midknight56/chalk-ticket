@@ -1,4 +1,5 @@
 import ChalkLogic
+import HybridKit
 import SwiftUI
 
 /// S12. Find a closed ticket. Picked up and cancelled tickets, newest first, 50 at a time.
@@ -209,7 +210,8 @@ struct PricesScreen: View {
   private func foundCard(_ f: FoundRow, _ i: Int) -> some View {
     CardBox {
       Text("\u{201C}\(f.row.quote)\u{201D}").font(Tokens.small)
-      Text("\(f.row.label) · \(Price.formatMoney(f.row.priceMinor, currency: app.shop?.currency ?? "CAD"))").font(Tokens.text(.headline))
+      let label = displayPriceLabel(f.row.label, quote: f.row.quote)
+      Text("\(label) · \(Price.formatMoney(f.row.priceMinor, currency: app.shop?.currency ?? "CAD"))").font(Tokens.text(.headline))
       if f.row.pins.contains(.twoPrices) { pin(T("s13.pin.twoPrices")) }
       if f.row.pins.contains(.check) { pin(T("s13.pin.check")) }
       Toggle(T("s13.keep"), isOn: Binding(get: { found?[i].keep ?? f.keep }, set: { found?[i].keep = $0 }))
@@ -239,10 +241,11 @@ struct PricesScreen: View {
 
   private func card(_ r: PriceRow) -> some View {
     let rules = app.rules
+    let label = r.displayedLabel.flatMap { $0.isEmpty ? nil : $0 }
     return Button { editing = r } label: {
       VStack(alignment: .leading, spacing: Tokens.Space.s) {
         HStack(alignment: .firstTextBaseline) {
-          Text(r.label?.isEmpty == false ? r.label! : (rules.ops[r.op]?.shown ?? r.op).capitalizedFirst).font(Tokens.text(.headline))
+          Text(label ?? (rules.ops[r.op]?.shown ?? r.op).capitalizedFirst).font(Tokens.text(.headline))
           Spacer()
           Text(Price.formatMoney(r.priceMinor, currency: r.currency ?? app.shop?.currency ?? "CAD"))
             .font(Tokens.Fonts.amountRow)
@@ -321,7 +324,8 @@ struct PriceRowSheet: View {
               return
             }
             var r = row
-            r.label = label.isEmpty ? nil : label
+            // Editing another field keeps the original label.
+            if label != (row.displayedLabel ?? "") { r.label = label.isEmpty ? nil : label }
             r.garment = garment
             r.part = part
             r.op = op
@@ -332,7 +336,7 @@ struct PriceRowSheet: View {
         }
       }
       .onAppear {
-        label = row.label ?? ""
+        label = row.displayedLabel ?? ""
         garment = row.garment
         part = row.part
         op = row.op
@@ -341,4 +345,17 @@ struct PriceRowSheet: View {
       }
     }
   }
+}
+
+extension PriceRow {
+  var displayedLabel: String? {
+    guard origin == "cloud", let label else { return label }
+    return displayPriceLabel(label, quote: quote)
+  }
+}
+
+private func displayPriceLabel(_ label: String, quote: String?) -> String {
+  // The importer can use the source excerpt as the label when the answer leaves it blank.
+  if let quote, label == PriceList.shortLabel("", quote) { return label }
+  return plainAnswer(label)
 }

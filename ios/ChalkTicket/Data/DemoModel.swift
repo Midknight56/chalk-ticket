@@ -61,8 +61,10 @@ extension AppModel {
       // One step per call: the stand in keeps to the row limit, so no answer is refused and asked again.
       fake.push(step)
     }
+    let markedAnswer = Launch.has("-markedAnswer")
     copy.beforeCall = { [copyTable] prompt, device in
-      let text = copyFail ? Demo.copy(prompt, copyTable).replacingOccurrences(of: "1", with: "99") : Demo.copy(prompt, copyTable)
+      let scripted = Demo.copy(prompt, copyTable, marked: markedAnswer)
+      let text = copyFail ? scripted.replacingOccurrences(of: "1", with: "99") : scripted
       var step: FakeBackend.Step = .answer(text, source: device ? .onDevice : .inCloud)
       if slow { step = .slow(.seconds(60), step) }
       fake.push(step)
@@ -92,13 +94,14 @@ enum Demo {
   /// A stand in copy: each numbered English sentence read back into its part, work, side and amount, then said again
   /// with the language's own table words only ("Acortar manga, ambos: 1 cm."). Every number and unit stays, so the copy
   /// check passes. A sentence it cannot read keeps the old word swap.
-  static func copy(_ prompt: String, _ table: CopyTable) -> String {
+  static func copy(_ prompt: String, _ table: CopyTable, marked: Bool = false) -> String {
     let lang: CopyLang = prompt.contains("into French") ? .fr : .es
     let en = table.dict(.en), to = table.dict(lang)
     let body = prompt.components(separatedBy: "Sentences:\n").last ?? ""
     let sentences = body.split(separator: "\n").map { line -> String in
       let s = String(line).replacingOccurrences(of: #"^\d+\.\s*"#, with: "", options: .regularExpression)
-      return said(s, en, to) ?? swapped(s, en, to)
+      let translation = said(s, en, to) ?? swapped(s, en, to)
+      return marked ? "**\(translation)**" : translation
     }
     let data = try! JSONSerialization.data(withJSONObject: ["sentences": sentences])
     return String(decoding: data, as: UTF8.self)
