@@ -175,6 +175,8 @@ export interface SecondInput {
   newId: () => string;
   now: string;
   consentGiven?: boolean;
+  /** Why the reading is left waiting. */
+  onWait?: (kind: string) => void;
 }
 
 const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'declined', 'cloud_off', 'unauthenticated']);
@@ -200,7 +202,7 @@ export async function secondRead(router: Router, i: SecondInput): Promise<Second
       };
     } catch (e) {
       const kind = e instanceof HybridError ? e.kind : 'other';
-      if (WAIT.has(kind)) return { ...i.f.secondReader, status: 'waiting' };
+      if (WAIT.has(kind)) { i.onWait?.(kind); return { ...i.f.secondReader, status: 'waiting' }; }
       // Spec 5c App Check refused: the saved reading stays waiting and the caller holds it until the next app start.
       if (kind === 'app_check') throw e;
       if (kind !== 'bad_output') return { status: 'failed', at: i.now, diffs: [] };

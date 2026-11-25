@@ -19,14 +19,15 @@ export const ALLOWED = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.
 export const DEFAULTS = {
   cloud_enabled: false, second_reader_enabled: true,
   // As shared/rules/models.allow.json and the live template (web-defaults.test.ts).
-  model_read_cloud: 'gemini-3.5-flash-lite', model_second_reader: 'gemini-4-hydrogen', model_long: 'gemini-3.5-flash-lite',
+  model_read_cloud: 'gemini-3.5-flash-lite', model_second_reader: 'gemini-4-hydrogen,gemini-3.5-flash-lite', model_long: 'gemini-3.5-flash-lite',
   model_copy: 'gemini-3.5-flash-lite', model_step_down: 'gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash',
   android_model_option: 'PREVIEW', copy_languages: 'es,fr',
 };
 const LIST_KEYS = ['model_read_cloud', 'model_second_reader', 'model_long', 'model_copy', 'model_step_down'];
 
-/** The read chain starts with model_read_cloud and steps down the list on a 429; the second reader never uses the
- *  first reader's model while another is left (spec 5e). */
+/** The read chain starts with model_read_cloud and steps down the list on a 429. The second reader never uses the
+ *  first reader's model while another is left (spec 5e). When model_second_reader also names that model, it is the
+ *  last resort: asked after every other one, and the app says it is a repeat reading with the same model. */
 export function withChains(c: KitConfig): KitConfig {
   const uniq = (xs: string[]) => [...new Set(xs)];
   return {
@@ -38,8 +39,10 @@ export function withChains(c: KitConfig): KitConfig {
       if (key === 'copy_chain') return uniq([...c.modelList('model_copy'), ...down]);
       if (key === 'second_chain') {
         const first = c.modelList('model_read_cloud')[0];
-        const rest = uniq([...c.modelList('model_second_reader'), ...down]).filter((m) => m !== first);
-        return rest.length ? rest : [first];
+        const second = c.modelList('model_second_reader');
+        const rest = uniq([...second, ...down]).filter((m) => m !== first);
+        if (!rest.length) return [first];
+        return second.includes(first) ? [...rest, first] : rest;
       }
       return c.modelList(key);
     },

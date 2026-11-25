@@ -11,12 +11,12 @@ import type { SecondReaderRec, VersionRec } from '../../src/data/types';
 
 type Status = SecondReaderRec['status'];
 
-async function paper(recorded: Status, now: Status = recorded) {
+async function paper(recorded: Status, now: Status = recorded, sameModel = false) {
   let s!: Awaited<ReturnType<typeof seed>>;
   const b = await boot('/queue', async (work, repo) => { s = await seed({ work, repo }); });
   const tk = b.repo.ticket(s.approved.id)!;
   const v: VersionRec = { ...b.repo.versions(tk.id).find((x) => x.id === tk.currentVersionId)!, secondReader: recorded };
-  const fittings = b.repo.fittings(tk.id).map((f) => (f.id === v.fittingId ? { ...f, secondReader: { status: now, diffs: [] } } : f));
+  const fittings = b.repo.fittings(tk.id).map((f) => (f.id === v.fittingId ? { ...f, secondReader: { status: now, diffs: [], ...(sameModel ? { sameModel: true } : {}) } } : f));
   expect(fittings.some((f) => f.id === v.fittingId)).toBe(true);
   vi.spyOn(b.repo, 'fittings').mockImplementation((id: string) => (id === tk.id ? fittings : []));
   vi.spyOn(b.repo, 'versions').mockImplementation((id: string) => (id === tk.id ? [v] : []));
@@ -40,6 +40,13 @@ describe('the ticket tells the truth about the second reader', { timeout: 20_000
   it.each(cases)('a reader that %s', async (_, recorded, now, words) => {
     const { line } = await paper(recorded, now);
     // The printed page and the screen say the same words.
+    expect(line).toBe(words);
+    expect(screen.getByText(words)).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+  it.each([['agreed', 's10.sr.agrees'], ['differs', 's10.sr.differs']] as const)('a repeat reading with the same model that %s says so', async (status, key) => {
+    const { line } = await paper('waiting', status, true);
+    const words = `${state(key)}. ${t('s9.sr.sameModel')}`;
     expect(line).toBe(words);
     expect(screen.getByText(words)).toBeTruthy();
     vi.restoreAllMocks();

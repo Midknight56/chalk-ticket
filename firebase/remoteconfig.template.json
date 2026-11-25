@@ -35,7 +35,7 @@
     },
     "model_second_reader": {
       "defaultValue": {
-        "value": "gemini-4-hydrogen"
+        "value": "gemini-4-hydrogen,gemini-3.5-flash-lite"
       },
       "description": "The second reader.",
       "valueType": "STRING"
