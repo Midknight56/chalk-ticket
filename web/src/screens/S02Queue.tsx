@@ -114,7 +114,7 @@ export function S02Queue() {
                   onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAll(false); }} /></span>
               <button type="button" class="btn main" onClick={() => a.go('/new')}><Icon name="add" />{t('s2.new')}</button>
             </div>
-            <div class="chips scroll" role="toolbar">
+            <div class="chips" role="toolbar">
               {FILTERS.map(([f, k]) => <button key={f} type="button" class="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(k)}</button>)}
             </div>
             <div class="list-group">

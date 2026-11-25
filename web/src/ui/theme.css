@@ -108,14 +108,13 @@ a { color: var(--blue); }
   border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: 600 13px/1.2 var(--font-body); white-space: nowrap;
   /* R-44: a chip wider than its space (320 px, largest text) wraps instead of pushing the page sideways. */
 }
-.chips:not(.scroll) .chip, .top-chips .chip { white-space: normal; max-width: 100%; }
+.chips .chip, .top-chips .chip { white-space: normal; max-width: 100%; }
 button.chip, a.chip { min-height: var(--touch); padding: var(--pad) 14px; font-size: 15px; cursor: pointer; text-decoration: none; }
 .chip[aria-pressed='true'] { background: var(--main); color: var(--onMain); }
 .chip.device { background: var(--leafBg); color: var(--leaf); border-color: var(--leaf); }
 .chip.cloud { background: var(--blueBg); color: var(--blue); border-color: var(--blue); }
 .chip.red { background: var(--card); color: var(--red); border-color: var(--red); }
 .chips { display: flex; gap: var(--gap); flex-wrap: wrap; }
-.chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 /* A chip row under a button row in a snug stack (S9 price picks, cut choices): 12 px between the two rows, not 8. */
 .snug > .chips { margin-top: calc(var(--gap) - var(--pad)); }
 
