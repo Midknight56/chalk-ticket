@@ -6,33 +6,34 @@
     "accent": "#22201c"
   },
   "thumbnail": [
-    "08-unit-pins.jpg",
-    "07-ticket-cut.jpg"
+    "06-review-pins.png",
+    "08-unit-pins.png",
+    "07-ticket-cut.png"
   ],
   "gallery": [
     {
       "file": "gallery-01.png",
-      "from": "05-review.jpg",
+      "from": "06-review-pins-close.png",
       "title": "Each line beside its words"
     },
     {
       "file": "gallery-02.png",
-      "from": "06-ticket.jpg",
-      "title": "The ticket, side by side"
-    },
-    {
-      "file": "gallery-03.png",
-      "from": "07-approve.jpg",
+      "from": "07-approve-close.png",
       "title": "Cut, or turn up and keep cloth"
     },
     {
+      "file": "gallery-03.png",
+      "from": "07-ticket-cut-close.png",
+      "title": "A ticket you can print"
+    },
+    {
       "file": "gallery-04.png",
-      "from": "08-unit-pins.jpg",
+      "from": "08-unit-pins-close.png",
       "title": "A new fitting in another unit"
     },
     {
       "file": "gallery-05.png",
-      "from": "08-compare.jpg",
+      "from": "08-compare.png",
       "title": "Compare the fittings"
     }
   ]
