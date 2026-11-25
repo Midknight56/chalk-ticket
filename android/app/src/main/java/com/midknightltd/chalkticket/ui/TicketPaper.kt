@@ -52,6 +52,21 @@ object TicketPaper {
         return shown("ops", l.op) + if (amt.isNotEmpty()) " $amt" else ""
     }
 
+    /**
+     * The second reader's line on the ticket, on screen and on paper (as web ticketPrint.ts). A version approved while
+     * the reading was still on its way records "waiting"; the ticket then says what the reading of that fitting says
+     * now, so it never calls a reading that is coming, or came, "not run". "Not run" stays for a reader that is off.
+     */
+    fun secondReaderLine(core: Core, ticketId: String, v: Version): String {
+        val now = if (v.secondReader != "waiting") v.secondReader else {
+            val reading = core.workspace.value.fittingsOf(ticketId).firstOrNull { it.id == v.fittingId }?.secondReader
+            (reading?.get("status") as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "waiting"
+        }
+        if (now == "failed") return S("s9.sr.failed")
+        val state = when (now) { "agreed" -> "s10.sr.agrees"; "differs" -> "s10.sr.differs"; "waiting" -> "s6.waitingCloud"; else -> "s10.sr.notRun" }
+        return S("s10.sr", "state" to S(state))
+    }
+
     /** The one data object the page is filled from, as web's ticketData. Number, garment, label and due date come from the snapshot. */
     fun ticketData(core: Core, t: Ticket, v: Version, includeName: Boolean, checked: String, online: Boolean): JsonObject = buildJsonObject {
         val s = v.ticketSnapshot
@@ -93,7 +108,7 @@ object TicketPaper {
         put("versionId", v.id)
         put("approved", S("s10.approvedAt", "time" to timeText(v.approvedAt)))
         if (v.customerAgreedAt == null) put("agreement", S("s10.noAgreement"))
-        put("secondReader", S("s10.sr", "state" to S(when (v.secondReader) { "agreed" -> "s10.sr.agrees"; "differs" -> "s10.sr.differs"; else -> "s10.sr.notRun" })))
+        put("secondReader", secondReaderLine(core, t.id, v))
         put("lastChecked", S("s10.lastChecked", "time" to timeText(checked)))
         if (!online) put("offline", S("s10.offline"))
         if (core.approvedOffline(t.id, v.id)) put("offlineApproval", S("s10.offlineApproval"))
