@@ -148,7 +148,11 @@ fun PricesScreen(core: Core, nav: Nav) {
             context.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) }
         }
     }
-    val deviceOnly = w.shop?.deviceOnly == true || core.cloudState() != CloudState.ON
+    // Why Paste is off, said truly: the person's own switch, no settings fetched yet (it needs signal once), or a region
+    // with no cloud steps.
+    val cloud = core.cloudState()
+    val ownSwitch = w.shop?.deviceOnly == true
+    val deviceOnly = ownSwitch || cloud != CloudState.ON
     fun blank() = PriceRowRec(id = core.newId(), label = "", op = "shorten", priceMinor = 0, currency = core.shop?.currency ?: "USD", createdAt = "", updatedAt = "")
     Screen(S("s13.title"), barState(core, nav), tab = Tab.PRICES, onTab = { nav.tab(it) }, tag = "S13",
         footer = {
@@ -156,7 +160,10 @@ fun PricesScreen(core: Core, nav: Nav) {
                 PaperButton(S("s13.paste"), { paste = "" }, Modifier.weight(1f), enabled = !deviceOnly)
                 TapeButton(S("s13.add"), { if (core.priceRoomFor(1)) edit = blank() else note = S("s13.cap") }, Modifier.weight(1f))
             }
-            if (deviceOnly) Text(S("s13.deviceOnly"), style = Type.small)
+            if (deviceOnly) Text(
+                S(if (ownSwitch) "s13.deviceOnly" else if (cloud == CloudState.NOT_CHECKED) "common.needsSignal" else "s15.cloudOffRegion"),
+                style = Type.small,
+            )
         }) {
         if (note != null) Band(note!!, red = false)
         if (loading) Text(S("s13.loading"), style = Type.bodyStrong, modifier = Modifier.testTag("s13:loading"))
