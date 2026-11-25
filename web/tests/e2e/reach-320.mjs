@@ -137,12 +137,21 @@ const seeded = (screen, ...clicks) => ({
   steps: [{ eval: screen }, ...clicks.flatMap((c) => (c.startsWith('wait:') ? [{ waitFor: c.slice(5) }] : [{ click: c }]))],
 });
 const button = (name) => `role=button[name="${name}"] >> nth=0`;
+/** The first customer renamed to one long word, then [clicks]: a sheet title made of the user's own words. */
+const renamed = (...clicks) => {
+  const r = seeded("window.__chalkSeed('customers')", button('Edit'), 'wait:[role=dialog] input');
+  r.steps.push({ fill: ['[role=dialog] input >> nth=0', 'Aacounterrevolutionaries'] }, { click: '[role=dialog] >> role=button[name="Save"]' }, { wait: 500 });
+  r.steps.push(...clicks.map((c) => (c.startsWith('wait:') ? { waitFor: c.slice(5) } : { click: c })));
+  return r;
+};
 const EXTRA_SHEETS = [
   { name: 'sheet: ticket customer', ...seeded("window.__chalkSeed('ticket')", 'wait:[data-testid=garment-map]', button('More actions'), button('Customer'), 'wait:[role=dialog] input') },
   { name: 'sheet: cancel ticket ask', ...seeded("window.__chalkSeed('ticket')", 'wait:[data-testid=garment-map]', button('More actions'), button('Cancel ticket'), 'wait:[role=dialog]') },
   { name: 'sheet: remove all customers ask', ...seeded("window.__chalkSeed('customers')", button('Remove all'), 'wait:[role=dialog]') },
   { name: 'sheet: remove a customer ask', ...seeded("window.__chalkSeed('customers')", button('Remove'), 'wait:[role=dialog]') },
   { name: 'sheet: what goes up, a long link', path: '/', steps: [{ eval: "window.__chalkSeed('', { empty: true, path: '/prices' })" }, { click: button('Paste your price list') }, { fill: ['[role=dialog] textarea', 'Hem 18.00 see https://example.test/price-lists/alterations-and-repairs-2026-winter-edition/a1b2c3d4e5f6a1b2c3d4e5f6'] }, { click: button('Read the list') }, { waitFor: '[data-testid=payload]' }] },
+  { name: 'sheet: a long customer name', ...renamed(button('Edit'), 'wait:[role=dialog] input') },
+  { name: 'sheet: remove a long customer name', ...renamed(button('Remove'), 'wait:[role=dialog]') },
   { name: 'sheet: older shops', ...seeded("window.__chalkSeed('settings')", button('Older shops'), 'wait:[role=dialog]') },
 ];
 
