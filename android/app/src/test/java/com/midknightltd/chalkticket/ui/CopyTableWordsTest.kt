@@ -44,7 +44,8 @@ class CopyTableWordsTest(private val width: Int, private val scale: Float, priva
     @After fun tearDown() = LinearFont.off()
 
     @Test fun noWordBreaksInsideItself() {
-        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), online = false)
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        w.core.whatGoesUp.presenter = com.midknightltd.hybridkit.preview.PreviewPresenter { com.midknightltd.hybridkit.preview.Decision.SEND }
         Seed.shop(w.core)
         runBlocking { w.core.start() }
         val (id, _) = Seed.approved(w.core)
