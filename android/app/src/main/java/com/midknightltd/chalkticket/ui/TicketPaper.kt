@@ -173,7 +173,8 @@ object TicketPaper {
     private fun webView(context: Context): WebView {
         // A PDF draws the whole page, not only the part on screen; this must come before the first WebView.
         if (!slowDrawOn) { runCatching { WebView.enableSlowWholeDocumentDraw() }; slowDrawOn = true }
-        return WebView(context).also { keep(it) }
+        // The paper has a fixed size: the phone's text size is not applied to it, so a large size spills no second page.
+        return WebView(context).also { it.settings.textZoom = 100; keep(it) }
     }
 
     private fun load(view: WebView, html: String, ready: (WebView) -> Unit) {
