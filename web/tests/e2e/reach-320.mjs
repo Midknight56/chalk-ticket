@@ -5,6 +5,9 @@
 // high (568 less a 260 px keyboard). Each control that shows is scrolled to, and must then sit inside the screen with
 // nothing on top of it. The page must not scroll sideways.
 //
+// Also: words and headings stay whole, no text is cut, the text to be sent hides nothing to the side, a sheet's title
+// keeps 12 px from the sheet's top, and a button that is off says why. Sheets the screen list does not open are added.
+//
 // Usage: node web/tests/e2e/reach-320.mjs [--only <route name>] [--no-build]
 // Exit: 0 pass, 1 fail, 2 setup error, 3 not run (a game is up, or free memory under 8 GB).
 // Headless and muted. Builds the test build, starts its own preview server on a free port, and stops it.
@@ -49,6 +52,54 @@ async function reach(page) {
       const what = widest ? `${widest.tagName.toLowerCase()}${widest.className ? `.${String(widest.className).trim().split(/\s+/).join('.')}` : ''} "${(widest.textContent || '').trim().slice(0, 40)}"` : 'unknown';
       out.push(`page scrolls sideways: ${doc.scrollWidth} px wide on a ${doc.clientWidth} px screen, from ${what}`);
     }
+    // Words stay whole (one of 14 or more characters, a model name or a link, may wrap), no heading splits a word, no text
+    // is cut by the screen or by a box that hides what overflows it, the text to be sent hides nothing to the side, and a
+    // sheet's title keeps 12 px from the sheet's top.
+    {
+      const width = doc.clientWidth;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const el = node.parentElement;
+        if (!node.data.trim() || el.closest('textarea, option, select, script, style, [hidden], [inert], [aria-hidden=true], .sr-only, .print-only')) continue;
+        const style = getComputedStyle(el);
+        if (style.visibility === 'hidden' || !el.getClientRects().length || el.getBoundingClientRect().width <= 1) continue;
+        const heading = el.closest('h1, h2, h3');
+        for (const match of node.data.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+          if (!rects.length) continue;
+          if ((heading || match[0].length < 14) && new Set(rects.map((r) => Math.round(r.top))).size > 1) out.push(`split ${heading ? 'heading' : 'word'} "${match[0]}"`);
+          for (let box = el; box; box = box.parentElement) {
+            const cs = getComputedStyle(box);
+            if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') break;
+            const clips = cs.overflowX === 'hidden' || cs.overflowX === 'clip';
+            const edge = box === document.body || box === doc ? { left: 0, right: width } : clips ? box.getBoundingClientRect() : null;
+            if (edge && rects.some((r) => r.right > edge.right + 1 || r.left < edge.left - 1)) { out.push(`cut text "${match[0]}"`); break; }
+          }
+        }
+      }
+      for (const box of document.querySelectorAll('.payload')) {
+        if (box.closest('[inert]') || !box.getClientRects().length) continue;
+        if (box.scrollWidth > box.clientWidth + 1) out.push(`the text to be sent hides ${box.scrollWidth - box.clientWidth} px to the side`);
+      }
+      const sheet = [...document.querySelectorAll('[role=dialog]')].at(-1);
+      const title = sheet?.querySelector('h2');
+      if (sheet && title) {
+        const body = sheet.querySelector('.sheet-body') ?? sheet;
+        body.scrollTop = 0;
+        const gap = title.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+        if (gap < 11.5) out.push(`the sheet title sits ${Math.round(gap)} px under the sheet's top`);
+      }
+    }
+    // A button that is off says why: its aria-describedby names words that show (a loading button is marked aria-busy).
+    for (const b of (([...document.querySelectorAll('[role=dialog]')].at(-1)) ?? document).querySelectorAll('button:disabled')) {
+      if (b.closest('[inert]') || !b.getClientRects().length || b.getAttribute('aria-busy') === 'true') continue;
+      const why = (b.getAttribute('aria-describedby') ?? '').split(' ').map((id) => id && document.getElementById(id)).filter(Boolean)
+        .some((el) => el.textContent.trim() && el.getClientRects().length && el.getBoundingClientRect().width > 1);
+      if (!why) out.push(`off with no reason: "${b.textContent.trim()}"`);
+    }
     const sel = 'button, a[href], input:not([type=hidden]), textarea, select, [role=button], [role=switch], [role=tab], summary';
     // With a sheet open, only the sheet is in use: the page behind it is not.
     const dialogs = [...document.querySelectorAll('[role=dialog], [role=alertdialog]')];
@@ -79,13 +130,28 @@ async function reach(page) {
   });
 }
 
+/** Sheets the screen list (layout.routes.json) does not open: each is reached by real taps from a seeded screen. */
+const seeded = (screen, ...clicks) => ({
+  path: '/',
+  steps: [{ eval: screen }, ...clicks.flatMap((c) => (c.startsWith('wait:') ? [{ waitFor: c.slice(5) }] : [{ click: c }]))],
+});
+const button = (name) => `role=button[name="${name}"] >> nth=0`;
+const EXTRA_SHEETS = [
+  { name: 'sheet: ticket customer', ...seeded("window.__chalkSeed('ticket')", 'wait:[data-testid=garment-map]', button('More actions'), button('Customer'), 'wait:[role=dialog] input') },
+  { name: 'sheet: cancel ticket ask', ...seeded("window.__chalkSeed('ticket')", 'wait:[data-testid=garment-map]', button('More actions'), button('Cancel ticket'), 'wait:[role=dialog]') },
+  { name: 'sheet: remove all customers ask', ...seeded("window.__chalkSeed('customers')", button('Remove all'), 'wait:[role=dialog]') },
+  { name: 'sheet: remove a customer ask', ...seeded("window.__chalkSeed('customers')", button('Remove'), 'wait:[role=dialog]') },
+  { name: 'sheet: what goes up, a long link', path: '/', steps: [{ eval: "window.__chalkSeed('', { empty: true, path: '/prices' })" }, { click: button('Paste your price list') }, { fill: ['[role=dialog] textarea', 'Hem 18.00 see https://example.test/price-lists/alterations-and-repairs-2026-winter-edition/a1b2c3d4e5f6a1b2c3d4e5f6'] }, { click: button('Read the list') }, { waitFor: '[data-testid=payload]' }] },
+  { name: 'sheet: older shops', ...seeded("window.__chalkSeed('settings')", button('Older shops'), 'wait:[role=dialog]') },
+];
+
 async function main() {
   holdIfGameUp('reach_320');
   if (process.exitCode) return;
   const notRun = await waitForMemory('reach_320', 8, 10);
   if (notRun) { console.log(notRun); process.exitCode = 3; return; }
   const cfg = JSON.parse(readFileSync(join(root, 'layout.routes.json'), 'utf8'));
-  const routes = cfg.routes.filter((r) => !only || r.name === only);
+  const routes = [...cfg.routes, ...EXTRA_SHEETS].filter((r) => !only || r.name === only);
   const { chromium, error } = loadChromium(join(root, 'web'));
   if (error) { console.log(`reach_320: SETUP ERROR: ${error}`); process.exitCode = 2; return; }
   if (!argv.includes('--no-build')) execSync('npm --prefix web run build:test', { cwd: root, stdio: 'ignore', windowsHide: true });
