@@ -1,6 +1,6 @@
 // C6 price list import (spec 5f): the masked list goes to the cloud in blocks of at most 4000 characters, one call
 // per block, in order. Shared code keeps only rows grounded in the block (checkPrices).
-import { HybridError, type FeatureSpec, type Router } from '@kit/index';
+import { HybridError, plainAnswer, type FeatureSpec, type Router } from '@kit/index';
 import { mask } from '@shared/logic/mask';
 import { checkPrices, importLines, priceBlocks, type ImportLine, type PriceCandidate, type WirePrice } from '@shared/logic/priceList';
 import pricesTxt from '@shared/prompts/prices.txt?raw';
@@ -22,7 +22,9 @@ export async function importPriceList(router: Router, text: string, o: { digits:
     if (!block.trim()) continue;
     try {
       const r = await router.run<{ rows: WirePrice[] }>('c6_prices', { prompt: pricePrompt(block) }, o.consentGiven ? { consentGiven: true } : {});
-      const c = checkPrices(r.value ?? { rows: [] }, { block, digits: o.digits, newId: o.newId });
+      // The model's job names as plain text. Quotes stay as the shop's list has them: they are checked word for word.
+      const found = (r.value?.rows ?? []).map((row) => ({ ...row, label: plainAnswer(row.label) }));
+      const c = checkPrices({ rows: found }, { block, digits: o.digits, newId: o.newId });
       out.rows.push(...c.rows);
       out.dropped += c.dropped;
     } catch (e) {
