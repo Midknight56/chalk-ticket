@@ -149,6 +149,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const second = new Set<string>();
   // Spec 5c: a second reader refused by App Check stays saved (waiting) and is not tried again in this run of the app.
   const checkRefused = new Set<string>();
+  // "Not this time" on What goes up: opening the ticket does not show the sheet for that reading again in this run.
+  const saidNo = new Set<string>();
   async function runSecond(tid: string, fid: string) {
     if (checkRefused.has(fid)) return;
     const tk = app.repo.ticket(tid);
@@ -162,7 +164,10 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     try {
       const firstModel = f.readBy === 'cloud' || f.readBy === 'mixed' ? o.config?.modelList('read_chain')[0] ?? null : null;
       const earlier = app.work.stateLines(tid, f.seq - 1).map(earlierOf);
-      const sr = await secondRead(router, { f, garment: tk.garment, earlier, unit: shopUnit(), firstModel, newId: o.newId, now: now() });
+      const sr = await secondRead(router, {
+        f, garment: tk.garment, earlier, unit: shopUnit(), firstModel, newId: o.newId, now: now(),
+        onWait: (kind) => { if (kind === 'declined') saidNo.add(fid); },
+      });
       const latest = app.repo.fittings(tid).find((x) => x.id === fid)!;
       if (JSON.stringify(sr) !== JSON.stringify(latest.secondReader)) await app.work.saveFitting(tk, { ...latest, secondReader: sr });
       // 4h: end only for a finished reading; a reading left waiting (quota, signal, consent) is neither (as Android).
@@ -208,6 +213,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     },
     takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
+    ticketOpened(tid) { for (const f of app.repo.fittings(tid)) if (!saidNo.has(f.id)) void runSecond(tid, f.id); },
     startRead(tid, fid, opts) { void run(tid, fid, 0, !!opts?.cloud); },
     rest: (fid) => restOf.value[fid] !== undefined,
     readRest(tid, fid) { void run(tid, fid, restOf.value[fid] ?? 0); },

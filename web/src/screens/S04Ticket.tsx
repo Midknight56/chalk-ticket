@@ -34,6 +34,12 @@ export function S04Ticket({ id }: { id: string }) {
     : draft ? 's4.why.draft' : confirmed.length === 0 ? 's4.why.noFitting' : null;
   const lines = tk ? a.work.stateLines(id) : [];
 
+  // A second reading still waiting is asked again when the ticket opens, and when the signal, the cloud setting or the
+  // waiting reading itself arrives while it is open.
+  const ai = a.ai.value;
+  const waiting = confirmed.filter((f) => f.secondReader.status === 'waiting').length;
+  useEffect(() => { if (waiting) ai?.ticketOpened?.(id); }, [ai, id, waiting, a.cloudAllowed.value, a.online.value]);
+
   async function linked(target: Ticket) {
     const n = await a.work.linkedTicket(target);
     a.go(`/t/${n.id}`);
