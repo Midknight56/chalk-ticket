@@ -14,12 +14,16 @@ const NOW = '2026-11-17T16:00:00.000Z';
 const wire = (lines: object[]) => JSON.stringify({ lines });
 const gate = { current: () => ({ kind: 'no_api' }), refresh: async () => ({ kind: 'no_api' }), get: async () => ({ kind: 'no_api' }), check: async () => ({ kind: 'no_api' }), subscribe: () => () => {} } as never;
 
-async function rig() {
+const LIVE = 'gemini-4-hydrogen';
+/** The second reader value that names the first reader's model as the last resort. */
+const LAST_RESORT = 'gemini-4-hydrogen,gemini-3.5-flash-lite';
+
+async function rig(second = LIVE) {
   const backend = createFakeBackend();
   backend.setDeviceState('unavailable');
   // The live Remote Config values (24 Nov 2026).
   const config = withChains(createKitConfig({
-    defaults: { cloud_enabled: true, model_read_cloud: 'gemini-3.5-flash-lite', model_second_reader: 'gemini-4-hydrogen',
+    defaults: { cloud_enabled: true, model_read_cloud: 'gemini-3.5-flash-lite', model_second_reader: second,
       model_step_down: 'gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash' },
     allowList: ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash'],
     source: { fetchAndActivate: async () => true, getString: () => undefined, hasFetched: () => true },
@@ -83,5 +87,44 @@ describe('second reader on a busy or slow model', () => {
       expect(done).toMatchObject({ status: 'waiting' });
       await pending;
     } finally { vi.useRealTimers(); }
+  });
+});
+
+// Hydrogen's free limit is about 20 a day, so the judges can use it up. When model_second_reader also names the first
+// reader's model, that model is the last resort: asked only after every other one, and the app says it is a repeat.
+describe('the last resort of the second chain', () => {
+  const quota = { error: { status: 429, message: 'quota' } };
+  const order = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  it('with both other models out of their free limit the first reader model reads again, and says so', async () => {
+    const { backend, router, f } = await rig(LAST_RESORT);
+    backend.answer('Take in waist', [quota, quota, { text: SAME, source: 'cloud' }]);
+    const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: 'gemini-3.5-flash-lite', newId, now: NOW });
+    expect(backend.calls.map((c) => c.cloudModel)).toEqual(order);
+    expect(sr).toMatchObject({ status: 'agreed', model: 'gemini-3.5-flash-lite', sameModel: true });
+  });
+  it('with both other models silent it answers after 40 seconds', async () => {
+    const { backend, router, f } = await rig(LAST_RESORT);
+    backend.answer('Take in waist', [{ hang: true }, { hang: true }, { text: SAME, source: 'cloud' }]);
+    vi.useFakeTimers();
+    try {
+      const pending = secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: 'gemini-3.5-flash-lite', newId, now: NOW });
+      await vi.advanceTimersByTimeAsync(41_000);
+      expect(backend.calls.map((c) => c.cloudModel)).toEqual(order);
+      expect(await pending).toMatchObject({ status: 'agreed', sameModel: true });
+    } finally { vi.useRealTimers(); }
+  });
+  it('a first model that answers is not called a repeat', async () => {
+    const { backend, router, f } = await rig(LAST_RESORT);
+    backend.answer('Take in waist', [{ text: SAME, source: 'cloud' }]);
+    const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: 'gemini-3.5-flash-lite', newId, now: NOW });
+    expect(backend.calls.map((c) => c.cloudModel)).toEqual(['gemini-4-hydrogen']);
+    expect(sr.sameModel).toBeUndefined();
+  });
+  it('with the value as it is now the first reader model is never asked', async () => {
+    const { backend, router, f } = await rig();
+    backend.answer('Take in waist', [quota, quota, { text: SAME, source: 'cloud' }]);
+    const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: 'gemini-3.5-flash-lite', newId, now: NOW });
+    expect(backend.calls.map((c) => c.cloudModel)).toEqual(order.slice(0, 2));
+    expect(sr.status).toBe('waiting');
   });
 });

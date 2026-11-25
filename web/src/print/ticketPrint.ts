@@ -28,12 +28,13 @@ export interface TicketPageOpts { includeName: boolean; checked: string }
  * reading that is coming, or came, "not run". "Not run" stays for a reader that is off.
  */
 export function secondReaderLine(a: App, ticketId: string, v: VersionRec): string {
-  const now = v.secondReader === 'waiting'
-    ? a.repo.fittings(ticketId).find((f) => f.id === v.fittingId)?.secondReader.status ?? 'waiting'
-    : v.secondReader;
+  const read = a.repo.fittings(ticketId).find((f) => f.id === v.fittingId)?.secondReader;
+  const now = v.secondReader === 'waiting' ? read?.status ?? 'waiting' : v.secondReader;
   if (now === 'failed') return t('s9.sr.failed');
   const state = { agreed: 's10.sr.agrees', differs: 's10.sr.differs', waiting: 's6.waitingCloud', off: 's10.sr.notRun' }[now];
-  return t('s10.sr', { state: t(state) });
+  const line = t('s10.sr', { state: t(state) });
+  // The last resort reads with the model of the first reading; the ticket says so.
+  return read?.sameModel && (now === 'agreed' || now === 'differs') ? `${line}. ${t('s9.sr.sameModel')}` : line;
 }
 
 /** The one data object the page is filled from. Number, garment, label and due date come from the snapshot. */

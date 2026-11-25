@@ -25,8 +25,9 @@ export const DEFAULTS = {
 };
 const LIST_KEYS = ['model_read_cloud', 'model_second_reader', 'model_long', 'model_copy', 'model_step_down'];
 
-/** The read chain starts with model_read_cloud and steps down the list on a 429; the second reader never uses the
- *  first reader's model while another is left (spec 5e). */
+/** The read chain starts with model_read_cloud and steps down the list on a 429. The second reader never uses the
+ *  first reader's model while another is left (spec 5e). When model_second_reader also names that model, it is the
+ *  last resort: asked after every other one, and the app says it is a repeat reading with the same model. */
 export function withChains(c: KitConfig): KitConfig {
   const uniq = (xs: string[]) => [...new Set(xs)];
   return {
@@ -38,8 +39,10 @@ export function withChains(c: KitConfig): KitConfig {
       if (key === 'copy_chain') return uniq([...c.modelList('model_copy'), ...down]);
       if (key === 'second_chain') {
         const first = c.modelList('model_read_cloud')[0];
-        const rest = uniq([...c.modelList('model_second_reader'), ...down]).filter((m) => m !== first);
-        return rest.length ? rest : [first];
+        const second = c.modelList('model_second_reader');
+        const rest = uniq([...second, ...down]).filter((m) => m !== first);
+        if (!rest.length) return [first];
+        return second.includes(first) ? [...rest, first] : rest;
       }
       return c.modelList(key);
     },
