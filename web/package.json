@@ -13,6 +13,7 @@
     "test:rules": "node tools/test-rules.mjs",
     "e2e": "node ../tools/gates/game_guard.mjs e2e && playwright test",
     "reach320": "node tests/e2e/reach-320.mjs",
+    "keyboard320": "node tests/e2e/keyboard-320.mjs",
     "schemas": "node ../tools/build_schemas.mjs --check",
     "build:test": "vite build --mode testbuild",
     "offline:check": "node tools/offline-check.mjs",
