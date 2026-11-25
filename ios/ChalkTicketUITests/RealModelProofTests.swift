@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// One real read on Apple's device model and one real read in the cloud, through the real screens. It runs only when
@@ -10,6 +11,11 @@ final class RealModelProofTests: XCTestCase {
   private var token: String? { ProcessInfo.processInfo.environment["FIRAAppCheckDebugToken"] }
 
   private func launch(_ extra: [String]) throws -> XCUIApplication {
+    #if targetEnvironment(simulator)
+    guard ProcessInfo.processInfo.environment["PHONE_FAKE"] == "1" else {
+      throw XCTSkip("Real model proof runs require a physical device by default")
+    }
+    #endif
     guard let token, !token.isEmpty else { throw XCTSkip("no App Check debug token in the environment") }
     let app = XCUIApplication()
     app.launchEnvironment["FIRAAppCheckDebugToken"] = token
@@ -19,12 +25,25 @@ final class RealModelProofTests: XCTestCase {
     return app
   }
 
-  private func shot(_ app: XCUIApplication, _ name: String) {
+  private func shot(_ app: XCUIApplication, _ name: String) throws {
     checkNoSlots(app, name)
-    let a = XCTAttachment(screenshot: app.screenshot())
-    a.name = name
-    a.lifetime = .keepAlways
-    add(a)
+    let screenshot = XCUIScreen.main.screenshot()
+    let image = try XCTUnwrap(screenshot.image.cgImage, "Could not read the screen screenshot")
+    let scale = UIScreen.main.scale
+    let frame = app.windows.firstMatch.frame
+    let screen = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+    let crop = frame.applying(CGAffineTransform(scaleX: scale, y: scale)).integral.intersection(screen)
+
+    let attachment: XCTAttachment
+    if crop == screen {
+      attachment = XCTAttachment(screenshot: screenshot)
+    } else {
+      let window = try XCTUnwrap(image.cropping(to: crop), "Could not crop the screenshot to the app window")
+      attachment = XCTAttachment(image: UIImage(cgImage: window))
+    }
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
   }
 
   func testOneRealReadOnTheDevice() throws {
@@ -35,7 +54,7 @@ final class RealModelProofTests: XCTestCase {
     let failed = app.descendants(matching: .any)["read-error"]
     let start = Date()
     while !chip.exists && !failed.exists && Date().timeIntervalSince(start) < 120 { sleep(1) }
-    shot(app, "proof-device")
+    try shot(app, "proof-device")
     XCTAssertFalse(failed.exists, "the device read failed: \(failed.label)")
     XCTAssertTrue(chip.exists, "no line read on this device")
   }
@@ -57,7 +76,7 @@ final class RealModelProofTests: XCTestCase {
     let start = Date()
     while (progress.exists || app.descendants(matching: .any).matching(identifier: "line-card").count == 0) && !failed.exists
       && Date().timeIntervalSince(start) < 120 { sleep(1) }
-    shot(app, "proof-device-four")
+    try shot(app, "proof-device-four")
     XCTAssertFalse(failed.exists, "the device read failed: \(failed.label)")
     // The model may give fewer lines; a cut off answer would show read-error. 4 lines came back on 3 of 4 runs.
     let cards = app.descendants(matching: .any).matching(identifier: "line-card").count
@@ -81,7 +100,7 @@ final class RealModelProofTests: XCTestCase {
     let failed = app.descendants(matching: .any)["read-error"]
     let start = Date()
     while !chip.exists && !failed.exists && Date().timeIntervalSince(start) < 120 { sleep(1) }
-    shot(app, "proof-cloud")
+    try shot(app, "proof-cloud")
     XCTAssertFalse(failed.exists, "the cloud read failed: \(failed.label)")
     XCTAssertTrue(chip.exists, "no line read in the cloud")
   }
@@ -114,7 +133,7 @@ final class RealModelProofTests: XCTestCase {
     send.tap()
     XCTAssertTrue(waitForCopy(app), "no checked Spanish copy from the cloud")
     XCTAssertFalse(app.staticTexts["Translated on this device. Read it before you hand it over."].exists)
-    shot(app, "proof-copy-cloud")
+    try shot(app, "proof-copy-cloud")
     // The app goes to the background: the counts go up once.
     XCUIDevice.shared.press(.home)
     sleep(8)
@@ -126,9 +145,9 @@ final class RealModelProofTests: XCTestCase {
     sleep(10)
     app.buttons["lang-fr"].tap()
     let ok = waitForCopy(app)
-    shot(app, "proof-copy-device-end")
+    try shot(app, "proof-copy-device-end")
     XCTAssertTrue(ok, "no checked French copy from the device")
     XCTAssertTrue(app.staticTexts["Translated on this device. Read it before you hand it over."].exists)
-    shot(app, "proof-copy-device")
+    try shot(app, "proof-copy-device")
   }
 }
