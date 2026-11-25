@@ -142,14 +142,19 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     return () => { layers.splice(layers.indexOf(layer), 1); layer.remove(); setInert(); if (prev?.isConnected) prev.focus(); };
   }, []);
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus();
+    // The first control takes the focus when it shows as the sheet opens. A long sheet keeps its top instead and takes
+    // the focus itself, so the title and the words are read before the buttons under them.
+    const box = ref.current;
+    const first = box?.querySelector<HTMLElement>('input,select,textarea,button');
+    if (box && first && first.getBoundingClientRect().bottom <= Math.min(window.innerHeight, box.getBoundingClientRect().bottom)) first.focus();
+    else box?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && layers[layers.length - 1] === layer) onClose(); };
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('keydown', key); };
   }, []);
   return createPortal(
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
         <div class="sheet-body">
           <h2>{title}</h2>
           {children}
