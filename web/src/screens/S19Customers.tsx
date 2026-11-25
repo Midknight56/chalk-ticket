@@ -47,18 +47,24 @@ export function S19Customers() {
   );
 }
 
+/** The longest each field may be (customer.schema.json). */
+const LIMITS = { name: 80, phone: 40, email: 120 } as const;
+
 function EditSheet({ c, onClose }: { c: Customer; onClose: () => void }) {
   const a = useApp();
   const [v, setV] = useState({ name: c.name, phone: c.phone ?? '', email: c.email ?? '' });
   return (
     <Sheet title={c.name} onClose={onClose}>
       {(['name', 'phone', 'email'] as const).map((k) => (
-        <label key={k} class="field">{t(`s3.customer.${k}`)}<input value={v[k]} onInput={(e) => setV({ ...v, [k]: (e.target as HTMLInputElement).value })} /></label>
+        <label key={k} class="field">{t(`s3.customer.${k}`)}<input value={v[k]} maxLength={LIMITS[k]} onInput={(e) => setV({ ...v, [k]: (e.target as HTMLInputElement).value })} /></label>
       ))}
       <div class="row end">
         <button type="button" class="btn" onClick={onClose}>{t('common.cancel')}</button>
         <button type="button" class="btn main" disabled={!v.name.trim()} onClick={async () => {
-          await a.repo.saveCustomer({ ...c, name: v.name.trim(), ...(v.phone ? { phone: v.phone } : { phone: undefined }), ...(v.email ? { email: v.email } : { email: undefined }), updatedAt: a.work.stamp() });
+          // An empty field is left out: the record takes no empty phone or email, and a key set to nothing fails its check.
+          const next: Customer = { ...c, name: v.name.trim(), updatedAt: a.work.stamp() };
+          for (const k of ['phone', 'email'] as const) { if (v[k]) next[k] = v[k]; else delete next[k]; }
+          await a.repo.saveCustomer(next);
           onClose();
         }}>{t('common.save')}</button>
       </div>

@@ -308,7 +308,7 @@ fun TicketCard(
             Box(Modifier.align(Alignment.CenterVertically)) { GarmentIcon(t.garment) }
             Column(Modifier.weight(1f)) {
                 FitText(t.number, Type.number, Modifier.fillMaxWidth())
-                customer?.let { Text(it, style = Type.bodyStrong, modifier = Modifier.testTag("card:customer:${t.number}")) }
+                customer?.let { NameText(it, Type.bodyStrong, Modifier.testTag("card:customer:${t.number}")) }
                 Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.small)) {
                     // A late date has a clock, so red is not the only sign.

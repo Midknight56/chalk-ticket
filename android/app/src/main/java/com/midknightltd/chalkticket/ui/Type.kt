@@ -54,8 +54,11 @@ object Type {
     val chip get() = label.copy(fontSize = 14.sp, lineHeight = 17.sp)
     /** A tab's label: 600 at 13. */
     val tab get() = label.copy(fontSize = 13.sp, lineHeight = 15.sp)
-    /** A tab label grows with the phone's font size up to 1.1 times, so a long label still fits a 320 dp phone. */
-    fun tabFit(scale: Float): TextStyle = tab.let { it.copy(fontSize = it.fontSize * (minOf(scale, 1.1f) / scale)) }
+    /**
+     * A tab label: up to 1.3 times the phone's font size the three tabs share one row and a label grows to 1.1 times; above
+     * that the tabs sit in rows of two and the labels grow in full.
+     */
+    fun tabFit(scale: Float): TextStyle = if (scale > 1.3f) tab else tab.let { it.copy(fontSize = it.fontSize * (minOf(scale, 1.1f) / scale)) }
     val amount get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 30.sp, color = Tokens.ink)
     val monoSmall get() = TextStyle(fontFamily = Faces.mono, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp, color = Tokens.ink)
     val ticketNumber get() = number.copy(fontSize = 52.sp, lineHeight = 56.sp)

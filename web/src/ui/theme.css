@@ -271,6 +271,10 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 body { font: 400 var(--fs-body)/1.45 var(--font-body); }
 h1 { font-size: var(--fs-h1); line-height: 1.1; overflow-wrap: anywhere; }
 h2 { font-size: var(--fs-h3); line-height: 1.25; } h3 { font-size: var(--fs-body); }
+/* A sheet title made of a person's words never widens the sheet; useFitWord then shrinks it to fit whole. */
+.sheet h2 { overflow-wrap: anywhere; }
+/* So does a name in a card: one long word wraps in its card and the page never widens. */
+.card strong { overflow-wrap: anywhere; }
 .icon { display: inline-block; font-size: 22px; width: calc(11px + 0.5em); height: calc(11px + 0.5em); flex: none; vertical-align: middle; }
 .chip .icon, .pill .icon { font-size: 17.6px; }
 

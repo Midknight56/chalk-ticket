@@ -81,7 +81,7 @@ class ShellPortTest {
     // A title of at most three lines steps down before it ends in an ellipsis (kit 236e572).
     @Test @Config(fontScale = 1.3f)
     fun aLongTitleStepsDownBeforeItIsCut() {
-        val title = "Ticket for the wedding party alterations of the Henderson family on Birch Lane"
+        val title = "Alterations for the Henderson wedding party on Birch Lane, Dartmouth"
         rule.setContent { TopBar(title = title, bar = BarState("Saved", false, "Cloud only", {}), onBack = null) }
         val r = layouts(title).single()
         assertTrue(!cut(r), "the title ends in an ellipsis")

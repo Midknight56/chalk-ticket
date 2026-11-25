@@ -219,7 +219,7 @@ fun PricesScreen(core: Core, nav: Nav) {
         for (r in w.priceRows.sortedBy { it.label.lowercase() }) {
             PaperCard(onClick = { edit = r }, tag = "row:${r.id}") {
                 Row {
-                    Text(r.label, style = Type.bodyStrong, modifier = Modifier.weight(1f))
+                    NameText(r.label, Type.bodyStrong, Modifier.weight(1f))
                     Text(money(core, r.priceMinor), style = Type.amountBody)
                 }
                 Text(listOf(if (r.garment == "any") S("s13.any") else S("garment.${r.garment}"), if (r.part == "any") S("s13.any") else partWord(r.part), opWord(r.op), S("chargeScope.${r.chargeScope}")).joinToString(" · "), style = Type.small)
@@ -791,7 +791,7 @@ fun CustomersScreen(core: Core, nav: Nav) {
                 }
             } else {
                 PaperCard(onClick = { edit = c }, tag = "customer:${c.id}") {
-                    Text(c.name, style = Type.bodyStrong)
+                    NameText(c.name, Type.bodyStrong)
                     Text(listOfNotNull(c.phone, S("s19.tickets", "n" to core.ticketsFor(c.id))).joinToString(" · "), style = Type.small)
                     PaperButton(S("common.remove"), { ask = c.id }, Modifier.fillMaxWidth(), danger = true)
                 }

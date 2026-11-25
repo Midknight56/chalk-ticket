@@ -110,27 +110,36 @@ fun BottomTabs(current: Tab?, onTab: (Tab) -> Unit) {
     val label = Type.tabFit(LocalDensity.current.fontScale)
     Column(Modifier.fillMaxWidth().background(Tokens.card).navigationBarsPadding()) {
         Spacer(Modifier.fillMaxWidth().height(Tokens.rule).background(Tokens.lineSoft))
-        Row(
+        val tabs = listOf(Triple(Tab.QUEUE, "nav.queue", "confirmation_number"), Triple(Tab.PRICES, "nav.prices", "sell"), Triple(Tab.MORE, "nav.more", "more_horiz"))
+        // Above 1.3 times the text size the tabs sit in rows of two, so each label draws at full size.
+        val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else tabs.size
+        Column(
             Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = Tokens.gap, bottom = Tokens.small),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
-            for ((tab, key, icon) in listOf(Triple(Tab.QUEUE, "nav.queue", "confirmation_number"), Triple(Tab.PRICES, "nav.prices", "sell"), Triple(Tab.MORE, "nav.more", "more_horiz"))) {
-                val on = tab == current
-                val tint = if (on) Tokens.onTape else Tokens.inkSoft
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = Tokens.rowMin)
-                        .background(if (on) Tokens.tape else Color.Transparent, RoundedCornerShape(Tokens.corner))
-                        .semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
-                        .clickable(role = Role.Tab) { onTab(tab) }
-                        .testTag("tab:${tab.name.lowercase()}")
-                        .padding(horizontal = Tokens.inner, vertical = Tokens.tight),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    AppIcon(icon, tint = tint, fill = on)
-                    Text(S(key), style = label.copy(color = tint), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            for (row in tabs.chunked(perRow)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    for ((tab, key, icon) in row) {
+                        val on = tab == current
+                        val tint = if (on) Tokens.onTape else Tokens.inkSoft
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .heightIn(min = Tokens.rowMin)
+                                .background(if (on) Tokens.tape else Color.Transparent, RoundedCornerShape(Tokens.corner))
+                                .semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
+                                .clickable(role = Role.Tab) { onTab(tab) }
+                                .testTag("tab:${tab.name.lowercase()}")
+                                .padding(horizontal = Tokens.inner, vertical = Tokens.tight),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            AppIcon(icon, tint = tint, fill = on)
+                            Text(S(key), style = label.copy(color = tint), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    // A row with one tab keeps the width its neighbours have.
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

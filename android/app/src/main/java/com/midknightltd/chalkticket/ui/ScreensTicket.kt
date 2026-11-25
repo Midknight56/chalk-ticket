@@ -144,7 +144,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
             }
             Text("${S("garment.${t.garment}")}${if (t.label.isNotBlank()) " · ${t.label}" else ""}", style = Type.body)
             Text("${S("s3.due")} ${dayText(t.dueDate)}${if (t.rush) " · ${S("s3.rush")}" else ""}", style = Type.body.copy(color = Tokens.inkSoft))
-            core.customerOf(t)?.let { Text(it.name, style = Type.body.copy(color = Tokens.inkSoft)) }
+            core.customerOf(t)?.let { NameText(it.name, Type.body.copy(color = Tokens.inkSoft)) }
         }
         if (notCached) Band(S("s4.notCached"), red = false)
         if (forked) Band(S("s4.fork")) { TapeButton(S("s20.title"), { nav.go(Route.Choose(id)) }, tag = "s4:choose") }

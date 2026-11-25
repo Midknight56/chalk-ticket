@@ -131,6 +131,8 @@ function setInert() {
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
+  // The sheet's title keeps its longest word whole (a customer's name can be one long word).
+  const fitTitle = useFitWord<HTMLHeadingElement>();
   const [layer] = useState(() => { const d = document.createElement('div'); d.className = 'layer'; return d; });
   useLayoutEffect(() => {
     // Keep the opener before the layers below go inert (inert takes focus off it); focus goes back to it on close,
@@ -156,7 +158,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
         <div class="sheet-body">
-          <h2>{title}</h2>
+          <h2 ref={fitTitle}>{title}</h2>
           {children}
         </div>
       </div>
