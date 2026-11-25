@@ -2,6 +2,8 @@ package com.midknightltd.chalkticket.ui
 
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Two things the release APK walk found (25 Nov). Prices said "Device model only" was on when the person never chose it
@@ -89,5 +92,25 @@ class WalkFaultsTest {
         open(w, Route.Ticket(id))
         rule.onNodeWithTag("btn:${S("s4.approve")}").assertIsNotEnabled()
         assertEquals(1, shown(S("s4.why.noFitting")))
+    }
+
+    /** Settings on a phone that never had signal: the region is not known, so nothing says it is off and nothing is on. */
+    @Test fun settingsOnAPhoneThatNeverHadSignalSaysItNeedsSignal() {
+        open(world(online = false), Route.Settings)
+        assertEquals(0, shown(S("s15.cloudOffRegion")), "the region is not known yet")
+        assertEquals(0, shown(S("s15.cloudNotOffered")))
+        rule.onNodeWithTag("switch:${S("s15.deviceOnly")}").assertIsOff().assertIsNotEnabled()
+        // Under the switch, and beside Cloud steps.
+        assertTrue(rule.onAllNodes(hasText(S("common.needsSignal"), substring = true), useUnmergedTree = true).fetchSemanticsNodes().size >= 2)
+    }
+
+    @Test fun settingsInARegionWithNoCloudStepsSaysSo() {
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), config = mutableMapOf("cloud_enabled" to "false"))
+        Seed.shop(w.core)
+        runBlocking { w.core.start() }
+        open(w, Route.Settings)
+        rule.onNodeWithTag("switch:${S("s15.deviceOnly")}").assertIsOn()
+        assertTrue(rule.onAllNodes(hasText(S("s15.cloudOffRegion"), substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(0, shown(S("common.needsSignal")))
     }
 }
