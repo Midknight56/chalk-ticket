@@ -1,7 +1,7 @@
 // The second reader is a different cloud model from the first reader. When that model is busy or too slow, the read
 // moves to the next model on the second chain (never the first reader's model) in the same call. Before, a busy
 // gemini-4-hydrogen left the second reading "waiting", and it was tried again only when the signal came back.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createKitConfig, createRouter, createMemoryStore, createManualSignal, newId } from '@kit/index';
 import { createFakeBackend } from '@kit/testing';
 import { guard } from '../../src/data/schemas';
@@ -55,5 +55,33 @@ describe('second reader on a busy or slow model', () => {
     backend.answer('Take in waist', [{ error: { status: 504, message: 'Deadline expired before operation could complete.' } }, { text: SAME, source: 'cloud' }]);
     const sr = await secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: 'gemini-3.5-flash-lite', newId, now: NOW });
     expect(sr).toMatchObject({ status: 'agreed', model: 'gemini-3.8-flash' });
+  });
+  // Live, 25 Nov 2026: gemini-4-hydrogen answered in 7.0, 7.5 and 8.6 s, or not at all (nothing after 90 and 150 s).
+  // The next model is asked after 20 s, while the tailor is still on Approve, not after a minute and a half.
+  it('a gemini-4-hydrogen that does not answer is left after 20 seconds', async () => {
+    const { backend, router, f } = await rig();
+    backend.answer('Take in waist', [{ hang: true }, { text: SAME, source: 'cloud' }]);
+    vi.useFakeTimers();
+    try {
+      const pending = secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: 'gemini-3.5-flash-lite', newId, now: NOW });
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(backend.calls.map((c) => c.cloudModel)).toEqual(['gemini-4-hydrogen']);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(backend.calls.map((c) => c.cloudModel)).toEqual(['gemini-4-hydrogen', 'gemini-3.8-flash']);
+      expect(await pending).toMatchObject({ status: 'agreed', model: 'gemini-3.8-flash' });
+    } finally { vi.useRealTimers(); }
+  });
+  it('with both models silent the reading stays waiting after 40 seconds', async () => {
+    const { backend, router, f } = await rig();
+    backend.answer('Take in waist', [{ hang: true }, { hang: true }]);
+    vi.useFakeTimers();
+    try {
+      let done: unknown = null;
+      const pending = secondRead(router, { f, garment: 'trousers', earlier: [], unit: 'cm', firstModel: 'gemini-3.5-flash-lite', newId, now: NOW })
+        .then((r) => { done = r; return r; });
+      await vi.advanceTimersByTimeAsync(41_000);
+      expect(done).toMatchObject({ status: 'waiting' });
+      await pending;
+    } finally { vi.useRealTimers(); }
   });
 });

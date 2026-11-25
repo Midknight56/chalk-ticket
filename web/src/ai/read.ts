@@ -25,7 +25,9 @@ export const FEATURES: FeatureSpec[] = [
   { id: 'c4_read_whole', mode: 'ONLY_IN_CLOUD', modelListKey: 'model_read_cloud', output: 'json', schemaId: 'ai/read-whole.wire.json' },
   // C5: the second reader, a different cloud model, same whole shape.
   // A second reader answer took 29.5 s on Android (17 Nov), so it gets 90 s.
-  { id: 'c5_second', mode: 'ONLY_IN_CLOUD', modelListKey: 'model_second_reader', output: 'json', schemaId: 'ai/read-whole.wire.json', cloudTimeoutMs: 90_000 },
+  // 20 s: the heavy model answers in 7 to 9 s or not at all (timed live, 25 Nov), and the tailor approves soon after
+  // Confirm lines, so a silent model is left while the next one can still answer in time.
+  { id: 'c5_second', mode: 'ONLY_IN_CLOUD', modelListKey: 'model_second_reader', output: 'json', schemaId: 'ai/read-whole.wire.json', cloudTimeoutMs: 20_000 },
 ];
 
 /** [earlier] is the filled {EARLIER} block (shared/logic/earlier.ts, spec line 1315). */
