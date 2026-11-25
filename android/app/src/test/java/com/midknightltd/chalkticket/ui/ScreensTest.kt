@@ -37,7 +37,8 @@ class ScreensTest(private val phone: Phone) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun phones(): List<Array<Any>> = (PHONES + NARROW_TRUE_200 + SHORT_TRUE_200).map { arrayOf<Any>(it) }
+        // Every screen in the dark set too: the same rules, the contrast one measured on the dark pixels.
+        fun phones(): List<Array<Any>> = (PHONES + NARROW_TRUE_200 + SHORT_TRUE_200 + Phone("pixel4a-393x851-dark", 393, 851)).map { arrayOf<Any>(it) }
     }
 
     @get:Rule val rule = createComposeRule()
@@ -45,12 +46,18 @@ class ScreensTest(private val phone: Phone) {
     @Before fun setUp() {
         TestShared.install()
         Faces.load(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().assets) // measured with the fonts the phone shows
-        RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
+        val dark = phone.name.endsWith("-dark")
+        RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-${if (dark) "night" else "notnight"}-xxhdpi")
+        // The app takes the phone's setting in MainActivity, which these screens do not start.
+        Tokens.dark = dark
         RuntimeEnvironment.setFontScale(phone.fontScale)
         if (phone == NARROW_TRUE_200 || phone == SHORT_TRUE_200) LinearFont.on(phone.fontScale)
     }
 
-    @org.junit.After fun tearDown() = LinearFont.off()
+    @org.junit.After fun tearDown() {
+        LinearFont.off()
+        Tokens.dark = false
+    }
 
     private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
