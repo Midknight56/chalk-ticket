@@ -327,7 +327,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
             if (core.approvedOffline(id, v.id)) Text(S("s10.offlineApproval"), style = Type.small.copy(color = Tokens.pinRed))
             if (v.customerAgreedAt == null) Text(S("s10.noAgreement"), style = Type.small)
             Text(S("s10.approvedAt", "time" to timeText(v.approvedAt)), style = Type.small)
-            Text(S("s10.sr", "state" to S(when (v.secondReader) { "agreed" -> "s10.sr.agrees"; "differs" -> "s10.sr.differs"; else -> "s10.sr.notRun" })), style = Type.small)
+            Text(TicketPaper.secondReaderLine(core, id, v), style = Type.small)
             MoneyRow(S("s4.total"), money(core, v.totalMinor), strong = true)
             if (includeName) customer?.let { Text(it.name, style = Type.body) }
         }
