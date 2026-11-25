@@ -135,7 +135,9 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
         }) {
         // Design batch: the state as a pill before the number, then garment, due date and customer, on the paper card.
         PaperCard(tag = "s4:head") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            // The number goes under the pill when both do not fit on one row; it never breaks.
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), itemVerticalAlignment = Alignment.CenterVertically) {
                 StatusPill(t.state)
                 Text(t.number, style = Type.number)
             }
@@ -202,9 +204,15 @@ fun PriceRows(core: Core, sub: Long, rush: Long, tax: Long, total: Long, showRus
 
 @Composable
 fun MoneyRow(label: String, value: String, strong: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = if (strong) Type.bodyStrong else Type.body, modifier = Modifier.weight(1f))
-        Text(value, style = if (strong) Type.amount else Type.monoBody, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+    // Label at the left, value at the right; a value that does not fit beside the label goes under it, whole.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = if (strong) Type.bodyStrong else Type.body, modifier = Modifier.padding(end = Tokens.gap))
+        Text(value, style = if (strong) Type.amount else Type.monoBody, textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 

@@ -297,7 +297,7 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
             Modifier.fillMaxWidth().background(Tokens.card, RoundedCornerShape(Tokens.corner)).border(Tokens.hair, Tokens.lineSoft, RoundedCornerShape(Tokens.corner)).padding(Tokens.edge).testTag("paper"),
             verticalArrangement = Arrangement.spacedBy(Tokens.inner),
         ) {
-            Text(v.ticketSnapshot.number, style = Type.ticketNumber)
+            FitText(v.ticketSnapshot.number, Type.ticketNumber, Modifier.fillMaxWidth())
             Text("${S("garment.${v.ticketSnapshot.garment}")}${if (v.ticketSnapshot.label.isNotBlank()) " · ${v.ticketSnapshot.label}" else ""}", style = Type.bodyStrong)
             Text("${S("fixed.ready")} ${dayText(v.ticketSnapshot.dueDate)}", style = Type.body)
             for (l in v.lines) {

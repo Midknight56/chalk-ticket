@@ -207,8 +207,8 @@ fun PaperButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 /**
- * Buttons side by side that share the row's room (each with Modifier.weight(1f)). A button that cannot keep its words
- * whole in its share goes to the next line, so no word breaks inside itself at the largest text size.
+ * Buttons side by side that share the row's room (each with Modifier.weight(1f)). At a large text size each takes its own
+ * full row, so no word breaks inside itself.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -217,8 +217,29 @@ fun ButtonRow(modifier: Modifier = Modifier, content: @Composable androidx.compo
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
         verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+        maxItemsInEachRow = if (largeText()) 1 else Int.MAX_VALUE,
         content = content,
     )
+}
+
+/** Large text (the phone's font size 1.3 or more): parts that sit side by side stack instead. */
+@Composable
+fun largeText(): Boolean = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+
+/**
+ * A short code or number that must stay whole (a ticket number): when its longest word is wider than the room, the size
+ * shrinks until it fits.
+ */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val longest = text.split(' ').maxByOrNull { it.length }.orEmpty()
+        val wide = measurer.measure(longest, style, softWrap = false, maxLines = 1).size.width
+        val room = constraints.maxWidth
+        val shrink = if (wide > room && wide > 0) room.toFloat() / wide * 0.98f else 1f
+        Text(text, style = if (shrink < 1f) style.copy(fontSize = style.fontSize * shrink, lineHeight = style.lineHeight * shrink) else style)
+    }
 }
 
 /** A link in thread blue, still 48 dp tall to touch. */

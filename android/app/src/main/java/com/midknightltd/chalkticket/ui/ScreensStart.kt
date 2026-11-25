@@ -301,7 +301,7 @@ fun TicketCard(
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Box(Modifier.align(Alignment.CenterVertically)) { GarmentIcon(t.garment) }
             Column(Modifier.weight(1f)) {
-                Text(t.number, style = Type.number)
+                FitText(t.number, Type.number, Modifier.fillMaxWidth())
                 customer?.let { Text(it, style = Type.bodyStrong, modifier = Modifier.testTag("card:customer:${t.number}")) }
                 Text(t.label.ifBlank { S("garment.${t.garment}") }, style = Type.body)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.small)) {
@@ -366,8 +366,10 @@ fun NewTicketScreen(core: Core, nav: Nav, editId: String?) {
                 else TapeButton(S("common.save"), { if (save() != null) nav.back() }, Modifier.weight(1f), enabled = garment != null))
             }
         }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            Text(S("s3.number", "number" to number), style = Type.number, modifier = Modifier.weight(1f).testTag("s3:number"))
+        // "New number" goes under the number when both do not fit on one row.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(S("s3.number", "number" to number), style = Type.number, modifier = Modifier.padding(end = Tokens.gap).testTag("s3:number"))
             if (existing == null) LinkButton(S("s3.newNumber"), { number = core.newNumber() })
         }
         if (garment == null) Text(S("s3.pickGarment"), style = Type.small)

@@ -298,7 +298,12 @@ fun LedgerScreen(core: Core, nav: Nav) {
         for (c in counts) {
             PaperCard(tag = "count:${c.feature}") {
                 Text(S(featureKey(c.feature)), style = Type.label)
-                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                // Three counts side by side; at a large text size one under the other, so no label breaks inside a word.
+                if (largeText()) Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    Count(S("s14.device"), c.onDevice, Tokens.leaf, Modifier.fillMaxWidth())
+                    Count(S("s14.cloud"), c.inCloud, Tokens.thread, Modifier.fillMaxWidth())
+                    Count(S("s14.waiting"), c.waiting, Tokens.ink, Modifier.fillMaxWidth())
+                } else Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     Count(S("s14.device"), c.onDevice, Tokens.leaf, Modifier.weight(1f))
                     Count(S("s14.cloud"), c.inCloud, Tokens.thread, Modifier.weight(1f))
                     Count(S("s14.waiting"), c.waiting, Tokens.ink, Modifier.weight(1f))
@@ -435,7 +440,11 @@ fun SettingsScreen(core: Core, nav: Nav) {
         SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || core.cloudNotOffered, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } }, enabled = !core.cloudNotOffered,
             note = if (core.cloudNotOffered) S("s15.cloudOffRegion") else null)
         SwitchRow(S("s15.secondReader"), shop.secondReader, { on -> core.updateShop { it.copy(secondReader = on) } }, enabled = cloud == CloudState.ON)
-        MoneyRow(S("s15.cloudModels"), core.config.models("model_step_down").joinToString(", "))
+        val models = core.config.models("model_step_down")
+        if (largeText()) Column(Modifier.fillMaxWidth()) {
+            Text(S("s15.cloudModels"), style = Type.body)
+            models.forEach { FitText(it, Type.monoBody, Modifier.fillMaxWidth()) }
+        } else MoneyRow(S("s15.cloudModels"), models.joinToString(", "))
         MoneyRow(S("s15.cloudSteps"), if (cloud == CloudState.ON) S("s15.cloudOn") else if (core.cloudNotOffered) S("s15.cloudOffRegion") else S("chip.model.deviceOnly"))
         if (core.cloudNotOffered) Text(S("s15.cloudNotOffered"), style = Type.small, modifier = Modifier.testTag("s15:notOffered"))
         HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
@@ -583,7 +592,8 @@ fun AboutScreen(core: Core, nav: Nav) {
         Text(S("app.maker"), style = Type.body)
         for (k in listOf("s16.model", "s16.code", "s16.you", "s16.appCheck", "s16.data", "s16.terms")) Text(S(k), style = Type.body)
         SectionTitle(S("s16.usage"))
-        for (e in com.midknightltd.chalkticket.logic.Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }) Text(e, style = Type.monoSmall)
+        // An event name is one long word: drawn smaller when it is wider than the screen, never broken.
+        for (e in com.midknightltd.chalkticket.logic.Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }) FitText(e, Type.monoSmall, Modifier.fillMaxWidth())
         NavRow(S("s16.licences"), { licences = !licences })
         if (licences) Text(LICENCES, style = Type.small)
         NavRow(S("s16.codeLink"), { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CODE_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })

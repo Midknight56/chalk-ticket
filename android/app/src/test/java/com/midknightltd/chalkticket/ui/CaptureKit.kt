@@ -40,7 +40,13 @@ object CaptureKit {
             val text = r.layoutInput.text.text
             for (i in 0 until r.lineCount - 1) {
                 val end = r.getLineEnd(i, visibleEnd = false)
-                if (end !in 1 until text.length || !text[end - 1].isLetterOrDigit() || !text[end].isLetterOrDigit()) continue
+                if (end !in 1 until text.length) continue
+                // A number split after its point or comma ("$58." over "00") is a broken word too.
+                if (end >= 2 && text[end - 1] in ".," && text[end - 2].isDigit() && text[end].isDigit()) {
+                    out += "\"${text.substring(maxOf(0, end - 8), end)}|${text.substring(end, minOf(text.length, end + 4))}\""
+                    continue
+                }
+                if (!text[end - 1].isLetterOrDigit() || !text[end].isLetterOrDigit()) continue
                 var from = end
                 while (from > 0 && text[from - 1].isLetterOrDigit()) from--
                 var to = end
