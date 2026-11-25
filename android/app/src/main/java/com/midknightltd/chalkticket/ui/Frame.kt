@@ -169,7 +169,8 @@ fun Screen(
         Column(
             Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.hair, Tokens.lineSoft)
                 .padding(horizontal = if (inPage) Tokens.gap else Tokens.edge, vertical = Tokens.gap)
-                .let { if (tab == null && !inPage) it.navigationBarsPadding() else it },
+                .let { if (tab == null && !inPage) it.navigationBarsPadding() else it }
+                .testTag("footer"),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
             content = footer!!,
         )

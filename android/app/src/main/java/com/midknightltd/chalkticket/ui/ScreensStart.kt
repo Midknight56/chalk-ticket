@@ -115,7 +115,7 @@ fun TourScreen(core: Core, nav: Nav) {
     Column(Modifier.fillMaxSize().background(Tokens.paper).navigationBarsPadding().testTag("screen:S1")) {
         RulerStrip()
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
+            Modifier.weight(1f).testTag("body:S1").verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
             Text(S("app.name"), style = Type.number)
@@ -138,7 +138,7 @@ fun TourScreen(core: Core, nav: Nav) {
                 if (error != null) Text(error!!, style = Type.small.copy(color = Tokens.pinRed))
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.gap).testTag("footer"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             if (card < 3) {
                 ButtonRow {
                     PaperButton(S("common.skip"), { card = 3 }, Modifier.weight(1f))
