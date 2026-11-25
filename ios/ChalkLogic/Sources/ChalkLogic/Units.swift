@@ -279,6 +279,31 @@ public struct Units: Sendable {
     return regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)) != nil
   }
 
+  /// The tailor's side words as written: from the first side word to the last one ("both sides", "Left and Right"), with
+  /// a following "side" or "sides"; nil when the text names none. At most 120 characters, the length of a remark.
+  public func sideWordsAsWritten(_ text: String) -> String? {
+    let lower = text.lowercased() as NSString
+    let all = ["both", "bothPlurals", "left", "right"].flatMap { words.sideWords[$0] ?? [] }
+    var from = -1
+    var to = -1
+    for w in all {
+      let pattern = "(?<![\\p{L}0-9])\(NSRegularExpression.escapedPattern(for: w))(?![\\p{L}0-9])"
+      guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+      for m in regex.matches(in: lower as String, range: NSRange(location: 0, length: lower.length)) {
+        if from < 0 || m.range.location < from { from = m.range.location }
+        to = max(to, m.range.location + m.range.length)
+      }
+    }
+    if from < 0 { return nil }
+    if let tail = try? NSRegularExpression(pattern: "^\\s+sides?(?![\\p{L}0-9])"),
+       let m = tail.firstMatch(in: lower as String, range: NSRange(location: to, length: lower.length - to)),
+       m.range.location == to {
+      to += m.range.length
+    }
+    let said = (text as NSString).substring(with: NSRange(location: from, length: min(to, (text as NSString).length) - from))
+    return String(said.prefix(120))
+  }
+
   /// Side words in a text.
   public func sideIn(_ text: String) -> Side {
     let lower = text.lowercased()

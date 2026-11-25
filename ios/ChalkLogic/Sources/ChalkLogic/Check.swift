@@ -185,6 +185,8 @@ public struct Checker: Sendable {
       line.quoteStart = quoteStart
       line.quoteEnd = quoteEnd
       line.sourceClauseIds = sourceClauseIds
+      // A part with no side (a waist) drops the side word from the line: the tailor's own words go into the remark.
+      if sided == "never", let said = units.sideWordsAsWritten(quote) { line.remark = said }
       if basis != "same_as_before" {
         let nums = units.parseNumbers(quote)
         let distinct = Set(nums.map(\.value))
