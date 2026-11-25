@@ -27,6 +27,20 @@ import java.util.concurrent.TimeUnit
  */
 @RunWith(AndroidJUnit4::class)
 class TicketPdfTest {
+    /** The paper is a fixed size, so the phone's own text size never spills the ticket onto a second page. */
+    @Test fun theTicketStaysOnePageAtDoubleTextSize() {
+        fun shell(command: String) = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+            .let { ParcelFileDescriptor.AutoCloseInputStream(it).use { out -> out.readBytes().toString(Charsets.UTF_8).trim() } }
+        val before = shell("settings get system font_scale")
+        shell("settings put system font_scale 2.0")
+        try {
+            Thread.sleep(1_000) // the new size reaches the app's resources
+            theFilledTicketPageBecomesAOnePageA6Pdf()
+        } finally {
+            shell(if (before.toFloatOrNull() != null) "settings put system font_scale $before" else "settings delete system font_scale")
+        }
+    }
+
     @Test fun theFilledTicketPageBecomesAOnePageA6Pdf() {
         val inst = InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
