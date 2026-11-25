@@ -32,7 +32,7 @@ export function S00ModelGate() {
           )}
           <h3>{t('s0.whatThisMeans')}</h3>
           <p>{t('s16.model')}</p>
-          {g.kind === 'missing' && g.reason !== 'hardware' && <p class="soft">{t('s0.web.nano4')}</p>}
+          {g.kind === 'missing' && g.reason !== 'hardware' && <p class="soft link-wrap">{t('s0.web.nano4')}</p>}
         </div>
         <div class="row">
           {(g.kind === 'canDownload' || g.kind === 'error') && a.ai.value && (

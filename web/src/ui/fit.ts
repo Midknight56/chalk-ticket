@@ -56,3 +56,25 @@ export function useFitHint() {
     stop.current = () => { ro?.disconnect(); window.removeEventListener('resize', fit); };
   }, []);
 }
+
+/** A table wider than its box (the largest text) stacks: a block for each line, each value under its column's words
+ *  (the td's data-head), so no column sits off the side. A callback ref for the box around the table. */
+export function useStackTable() {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((el: HTMLDivElement | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el) return;
+    const fit = () => {
+      el.classList.remove('stacked');
+      if (el.scrollWidth > el.clientWidth + 1) el.classList.add('stacked');
+    };
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    ro?.observe(el);
+    const table = el.querySelector('table');
+    if (table) ro?.observe(table);
+    window.addEventListener('resize', fit);
+    fit();
+    stop.current = () => { ro?.disconnect(); window.removeEventListener('resize', fit); };
+  }, []);
+}

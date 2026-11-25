@@ -4,6 +4,7 @@ import { useApp } from '../app/app';
 import { t } from '../strings';
 import { TopBar } from '../ui/parts';
 import { timeText } from '../ui/format';
+import { useStackTable } from '../ui/fit';
 
 export interface LedgerRow { feature: 'read' | 'second' | 'prices' | 'copy'; device: number; cloud: number; waiting: number }
 export interface LedgerCall { at: string; feature: string; source: 'device' | 'cloud'; model?: string; ms: number }
@@ -16,6 +17,7 @@ export const ledgerView = signal<LedgerView>({
 
 export function S14Ledger() {
   const a = useApp();
+  const stack = useStackTable();
   const ai = a.ai.value;
   const superseded = ai?.superseded?.() ?? [];
   const v = ledgerView.value;
@@ -26,11 +28,11 @@ export function S14Ledger() {
       <div class="page">
         <p class="card">{t('s14.card')}</p>
         {empty && <p class="soft">{t('s14.empty')}</p>}
-        <div class="table-wrap">
+        <div class="table-wrap" ref={stack}>
           <table class="price-table">
             <thead><tr><th /><th>{t('s14.device')}</th><th>{t('s14.cloud')}</th><th>{t('s14.waiting')}</th></tr></thead>
             <tbody>{v.rows.map((r) => (
-              <tr key={r.feature} data-testid="ledger-row"><td>{t(`s14.f.${r.feature}`)}</td><td class="mono">{r.device}</td><td class="mono">{r.cloud}</td><td class="mono">{r.waiting}</td></tr>
+              <tr key={r.feature} data-testid="ledger-row"><td>{t(`s14.f.${r.feature}`)}</td><td class="mono" data-head={t('s14.device')}>{r.device}</td><td class="mono" data-head={t('s14.cloud')}>{r.cloud}</td><td class="mono" data-head={t('s14.waiting')}>{r.waiting}</td></tr>
             ))}</tbody>
           </table>
         </div>
@@ -55,7 +57,7 @@ export function S14Ledger() {
             <h2>{t('s14.last')}</h2>
             {v.last.slice(0, 20).map((c, i) => (
               <p key={i} class="row"><span class="soft">{timeText(c.at)}</span><span>{c.feature}</span>
-                <span class={`chip ${c.source}`}>{t(`chip.source.${c.source}`)}</span>{c.model && <span class="mono whole-value">{c.model}</span>}<span class="mono">{c.ms} ms</span></p>
+                <span class={`chip ${c.source}`}>{t(`chip.source.${c.source}`)}</span>{c.model && <span class="mono name-wrap">{c.model}</span>}<span class="mono">{c.ms} ms</span></p>
             ))}
           </section>
         )}

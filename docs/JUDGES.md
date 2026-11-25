@@ -1,18 +1,14 @@
 # Testing Chalk Ticket
 
-DRAFT, 17 Nov 2026. Lines marked **OWED** are not true yet. Every other line was read from the code on `main`.
-
 Chalk Ticket is for alteration tailors. You type the fitting note the way you always do. The model on your device
 turns it into lines, each one beside your own words. Code checks every line and pins what looks wrong. You approve
 with a held press and print the ticket.
 
 ## Open it
 
-- Web: `https://chalk-ticket-mk.web.app` in Chrome on a computer or a phone. **OWED: the site is not live yet.**
+- Web: `https://chalk-ticket-mk.web.app` in Chrome on a computer or a phone.
   On a phone the steps are the same, and the cloud reads the notes.
 - Android: The `chalk-ticket.apk` file is uploaded with the entry. It runs on Android 8 or newer. See **Install on Android** below.
-- iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
-  this app.
 
 ## Logins
 
@@ -82,5 +78,5 @@ The cloud steps are on in the United States, Canada, Australia, New Zealand and 
 - Android: On a phone on Google's Gemini Nano list the model screen
   says the phone can read notes by itself; on any other phone it says "This phone is not on the list for Gemini
   Nano." and notes are read in the cloud.
-- iPhone: **OWED: the TestFlight link.** On an iPhone with Apple Intelligence the note is read on the phone. If it is
+- iPhone: On an iPhone with Apple Intelligence the note is read on the phone. If it is
   off, the model screen says "Apple Intelligence is off. Turn it on in Settings, then come back."
