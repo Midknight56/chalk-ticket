@@ -107,6 +107,16 @@ class CustomerCopyTest {
         assertEquals(1, calls(w).filter { it.spec.feature == Features.COPY }.size)
     }
 
+    /** A phone model writes markdown ("**Tomar**"); the customer copy is plain text (kit plainAnswer). */
+    @Test
+    fun theCopysSentencesArePlain() = runTest {
+        val marked = FakeAnswer(feature = Features.COPY, text = """{"sentences":["**Tomar** en cintura 3 cm.","Acortar el _bajo_ izquierdo 2 cm."]}""", times = 0)
+        val w = world(answers = listOf(marked))
+        val res = w.core.copyIn(ticketWithTwoLines(w.core), "es")
+        assertIs<CopyResult.Ready>(res)
+        assertEquals(listOf("Tomar en cintura 3 cm.", "Acortar el bajo izquierdo 2 cm."), res.sentences)
+    }
+
     @Test
     fun noDeviceFallbackAfterCloudAnswerFailsCheck() = runTest {
         // Cloud returns an answer that fails check (numbers changed)
