@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,5 +36,16 @@ class ContrastCheckTest {
         val named = CaptureKit.contrastProblems(rule)
         assertTrue(named.size == 2 && "Pale words" in named[0] && "Gone words" in named[1],
             "the pale and the white on white words are named, the dark words and the dark \"!\" are not: $named")
+    }
+
+    /** A hold button that is off says so, as every other button does: the screen reader hears it, and the contrast
+     *  rule leaves its faint words alone. It said nothing, so it read as a button with words at 2.04 to 1. */
+    @Test fun theHoldButtonThatIsOffSaysSo() {
+        com.midknightltd.chalkticket.logic.TestShared.install()
+        val on = androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent { HoldToApprove(enabled = on.value) {} }
+        rule.onNodeWithTag("btn:hold").assertIsNotEnabled()
+        rule.runOnIdle { on.value = true }
+        rule.onNodeWithTag("btn:hold").assertIsEnabled()
     }
 }
