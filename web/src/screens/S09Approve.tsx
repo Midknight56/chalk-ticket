@@ -10,7 +10,7 @@ import { currencyDigits, linePrice } from '@shared/logic/price';
 import { parsePriceField } from '@shared/logic/units';
 import { MOTION } from '../ui/tokens';
 
-function HoldToApprove({ disabled, onDone }: { disabled: boolean; onDone: () => void }) {
+function HoldToApprove({ disabled, why, onDone }: { disabled: boolean; why?: string; onDone: () => void }) {
   const [p, setP] = useState(0);
   const raf = useRef(0);
   const start = useRef(0);
@@ -28,7 +28,7 @@ function HoldToApprove({ disabled, onDone }: { disabled: boolean; onDone: () => 
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   return (
-    <button type="button" class="btn hold" disabled={disabled} aria-describedby="hold-help"
+    <button type="button" class="btn hold" disabled={disabled} aria-describedby={disabled ? why : 'hold-help'}
       onPointerDown={begin} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
       onKeyDown={(e) => { if (e.key === ' ' && !e.repeat) { e.preventDefault(); begin(); } }} onKeyUp={(e) => { if (e.key === ' ') stop(); }}>
       <span class="chalk" style={{ width: `${p * 100}%` }} />
@@ -138,7 +138,7 @@ export function S09Approve({ id }: { id: string }) {
             <tr><td>{t('s4.tax')}</td><td>{money(draft.totals.taxMinor, shop.currency)}</td></tr>
             <tr><td><strong>{t('s4.total')}</strong></td><td class="amount">{money(draft.totals.totalMinor, shop.currency)}</td></tr>
           </tbody></table>
-          {!draft.totals.capOk && <p class="err">{t('s9.capTotal')}</p>}
+          {!draft.totals.capOk && <p class="err" id="approve-cap">{t('s9.capTotal')}</p>}
         </section>
         <section class="card">
           <div class="row"><PinIcon colour="blue" /><span data-testid="second-reader">{srText}</span></div>
@@ -156,15 +156,15 @@ export function S09Approve({ id }: { id: string }) {
           <Switch label={t('s9.agreed')} checked={agreed} onChange={setAgreed} />
           <button type="button" class="btn" onClick={() => a.go(`/t/${id}/copy`)}>{t('s9.copy')}</button>
         </section>
-        {block && <p class="err" role="status" data-testid="approve-block">{block}</p>}
+        {block && <p class="err" role="status" id="approve-block" data-testid="approve-block">{block}</p>}
         {block === t('s4.linkedFull') && (
           <button type="button" class="btn main" onClick={async () => { const n = await a.work.linkedTicket(a.repo.ticket(id)!); a.go(`/t/${n.id}`); }}>{t('s4.linkedFull')}</button>
         )}
         {error && <p class="err" role="alert">{error}</p>}
         <p id="hold-help" class="sr">{t('s9.hold')}</p>
         <BottomBar>
-          <HoldToApprove disabled={!!block || !draft.totals.capOk} onDone={approve} />
-          <button type="button" class="btn" disabled={!!block || !draft.totals.capOk} onClick={() => setAsk(true)}>{t('s9.confirmApprove')}</button>
+          <HoldToApprove disabled={!!block || !draft.totals.capOk} why={block ? 'approve-block' : 'approve-cap'} onDone={approve} />
+          <button type="button" class="btn" disabled={!!block || !draft.totals.capOk} aria-describedby={block ? 'approve-block' : !draft.totals.capOk ? 'approve-cap' : undefined} onClick={() => setAsk(true)}>{t('s9.confirmApprove')}</button>
         </BottomBar>
       </div>
       {ask && <Ask text={t('s9.confirmAsk')} onNo={() => setAsk(false)} onYes={() => { setAsk(false); void approve(); }} />}

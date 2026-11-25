@@ -71,10 +71,11 @@ export function S03NewTicket({ id }: { id?: string }) {
         </label>
         <Switch label={t('s3.rush')} checked={rush} onChange={setRush} />
         {!old && <button type="button" class="btn" onClick={() => setSheet(true)}>{t('s3.customer')}{cust.name ? `: ${cust.name}` : ''}</button>}
+        {!garment && <p class="help" id="s3-why">{t('s3.why.garment')}</p>}
         <div class="row end">
           <button type="button" class="btn" onClick={() => a.back()}>{t('common.cancel')}</button>
-          <button type="button" class="btn" disabled={!garment || busy} onClick={() => save(false)}>{t('common.save')}</button>
-          {!old && <button type="button" class="btn main" disabled={!garment || busy} onClick={() => save(true)}>{t('s3.saveAndWrite')}</button>}
+          <button type="button" class="btn" disabled={!garment || busy} aria-describedby={!garment ? 's3-why' : undefined} aria-busy={busy} onClick={() => save(false)}>{t('common.save')}</button>
+          {!old && <button type="button" class="btn main" disabled={!garment || busy} aria-describedby={!garment ? 's3-why' : undefined} aria-busy={busy} onClick={() => save(true)}>{t('s3.saveAndWrite')}</button>}
         </div>
       </div>
       {sheet && (

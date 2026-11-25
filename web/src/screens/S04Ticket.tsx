@@ -118,10 +118,11 @@ export function S04Ticket({ id }: { id: string }) {
               ) : (
                 <button type="button" class="btn main" onClick={() => newFitting(tk)}>{draft ? t('s4.resume') : full ? t('s4.linkedFull') : t('s4.newFitting')}</button>
               )}
-              <button type="button" class="btn" disabled={confirmed.length < 2} onClick={() => a.go(`/t/${id}/compare`)}>{t('s4.compare')}</button>
+              <button type="button" class="btn" disabled={confirmed.length < 2} aria-describedby={confirmed.length < 2 ? 'compare-why' : undefined} onClick={() => a.go(`/t/${id}/compare`)}>{t('s4.compare')}</button>
               <button type="button" class="btn" disabled={!canApprove} aria-describedby={approveWhy ? 'approve-why' : undefined}
                 onClick={() => a.go(`/t/${id}/approve`)}>{t('s4.approve')}</button>
             </div>
+            {confirmed.length < 2 && <p id="compare-why" class="help">{t('s4.why.compare')}</p>}
             {approveWhy && <p id="approve-why" class="help">{t(approveWhy)}</p>}
           </div>
           <div class="stack">

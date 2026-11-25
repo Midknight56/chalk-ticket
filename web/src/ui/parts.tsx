@@ -1,4 +1,5 @@
 // Shared screen parts: top bar with the ruler strip, chips, pins, sheets, fields, the garment drawings.
+import { useFitWord } from './fit';
 import type { ComponentChildren, JSX, SelectHTMLAttributes } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
@@ -91,11 +92,12 @@ export function useBarFit() {
 export function TopBar({ title, back, onBack, children }: { title: string; back?: string | true; onBack?: () => void; children?: ComponentChildren }) {
   const a = useApp();
   const top = useTopFit();
+  const fitTitle = useFitWord<HTMLHeadingElement>();
   return (
     <header class="top" ref={top}>
       <div class="top-row">
         {(back || onBack) && <button type="button" class="back" onClick={onBack ?? (() => a.back(back === true ? undefined : back))}><Icon name="arrow_back" />{t('common.back')}</button>}
-        <h1>{title}</h1>
+        <h1 ref={fitTitle}>{title}</h1>
         {children}
         <div class="top-chips"><SyncChip /><ModelChip /></div>
       </div>

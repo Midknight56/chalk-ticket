@@ -228,11 +228,12 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
             </div>
             {error && <p class="err" role="alert">{error}</p>}
             {!locked && full && <p class="notice" role="status" data-testid="line-cap">{t('s6.cap')}</p>}
+            {!locked && !canConfirm && !progress && <p id="confirm-why" class="help">{t(pins && !pins.canConfirm ? 's6.why.pins' : 's6.why.noLines')}</p>}
             {!locked && (
               <div class="row end">
                 <button type="button" class="btn" disabled={full} onClick={() => setEditor({})}>{t('s6.addLine')}</button>
                 {ai && f.noteText && <button type="button" class="btn" onClick={() => ai.startRead(id, fid)}>{t('s6.readAgain')}</button>}
-                <button type="button" class="btn main" disabled={!canConfirm} onClick={confirm}>{t('s6.confirm')}</button>
+                <button type="button" class="btn main" disabled={!canConfirm} aria-busy={!!progress} aria-describedby={!canConfirm && !progress ? 'confirm-why' : undefined} onClick={confirm}>{t('s6.confirm')}</button>
               </div>
             )}
           </div>

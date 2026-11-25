@@ -164,9 +164,10 @@ export function S13Prices() {
         <Sheet title={t('s13.paste')} onClose={() => setPaste(false)}>
           <textarea class="input" aria-label={t('s13.paste')} maxLength={20000} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           {!a.online.value && <p class="soft">{t('common.needsSignal')}</p>}
+          {!text.trim() && <p class="help" id="paste-why">{t('s13.why.empty')}</p>}
           <div class="row end">
             <button type="button" class="btn" onClick={() => setPaste(false)}>{t('common.cancel')}</button>
-            <button type="button" class="btn main" disabled={!text.trim() || !ai?.readPrices || busy} onClick={() => void readList()}>{a.online.value ? t('s13.read') : t('s5.readLater')}</button>
+            <button type="button" class="btn main" disabled={!text.trim() || !ai?.readPrices || busy} aria-busy={busy || !ai?.readPrices} aria-describedby={!text.trim() ? 'paste-why' : undefined} onClick={() => void readList()}>{a.online.value ? t('s13.read') : t('s5.readLater')}</button>
           </div>
           {busy && <p class="help" role="status">{t('s13.loading')}</p>}
         </Sheet>

@@ -116,8 +116,8 @@ export function S15Settings() {
             </div>
           ) : (
             <div class="row">
-              <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.link()}>{a.online.value ? t('s15.link') : t('common.needsSignal')}</button>
-              <button type="button" class="btn" disabled={!a.online.value || !flow || busy} onClick={() => void flow?.useExisting()}>{t('s15.useExisting')}</button>
+              <button type="button" class="btn" id="link-shop" disabled={!a.online.value || !flow || busy} aria-busy={a.online.value && (!flow || busy)} aria-describedby={!a.online.value ? 'link-shop' : undefined} onClick={() => void flow?.link()}>{a.online.value ? t('s15.link') : t('common.needsSignal')}</button>
+              <button type="button" class="btn" disabled={!a.online.value || !flow || busy} aria-busy={a.online.value && (!flow || busy)} aria-describedby={!a.online.value ? 'link-shop' : undefined} onClick={() => void flow?.useExisting()}>{t('s15.useExisting')}</button>
             </div>
           )}
           {/* Said once: the open question says the same under Open it. */}

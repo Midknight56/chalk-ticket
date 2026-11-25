@@ -54,11 +54,11 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
       <TopBar title={t('s10.title')} back={`/t/${id}`} />
       <div class="page">
         {out && (
-          <div class="band" role="alert"><span>{t('s10.outOfDate')}</span>
+          <div class="band" role="alert"><span id="held-old">{t('s10.outOfDate')}</span>
             <button type="button" class="btn" onClick={() => a.go(`/t/${id}/approve`)}>{t('s10.approveAgain')}</button></div>
         )}
         {forked && (
-          <div class="band" role="alert"><span>{t('s4.fork')}</span>
+          <div class="band" role="alert"><span id="held-fork">{t('s4.fork')}</span>
             <button type="button" class="btn" onClick={() => a.go(`/t/${id}/choose`)}>{t('s20.title')}</button></div>
         )}
         <div class="ticket-print" data-testid="ticket-print" ref={box} />
@@ -96,8 +96,8 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
         {tk.customerRef && <div class="no-print"><Switch label={t('s10.includeName')} checked={includeName} onChange={setIncludeName} /></div>}
         <BottomBar>
          <div class="row actions">
-          <button type="button" class="btn main print" disabled={held} onClick={print}><Icon name="print" />{t('common.print')}</button>
-          <button type="button" class="btn" disabled={held} onClick={print}>{t('s10.pdf')}</button>
+          <button type="button" class="btn main print" disabled={held} aria-describedby={held ? (out ? 'held-old' : 'held-fork') : undefined} onClick={print}><Icon name="print" />{t('common.print')}</button>
+          <button type="button" class="btn" disabled={held} aria-describedby={held ? (out ? 'held-old' : 'held-fork') : undefined} onClick={print}>{t('s10.pdf')}</button>
           {canShare && <button type="button" class="btn" onClick={() => navigator.share({ title: `${t('app.name')} ${s.number}`, text: v.lines.map((l) => l.sentence).join('\n') }).catch(() => {})}>{t('common.share')}</button>}
           {next && !held && (
             <button type="button" class="btn" onClick={() => (next[0] === 'pickup' ? a.go(`/t/${id}/pickup`) : a.work.setState(tk, next[0] as 'in_work' | 'ready'))}>{t(next[1])}</button>

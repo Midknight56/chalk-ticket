@@ -14,7 +14,9 @@ export function useFitWord<T extends HTMLElement>() {
       const cs = getComputedStyle(el);
       const size = parseFloat(cs.fontSize);
       ctx.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
-      const word = Math.max(0, ...(el.textContent ?? '').split(/\s+/).map((w) => ctx.measureText(w).width)) + parseFloat(cs.letterSpacing || '0') * (el.textContent ?? '').length;
+      // Letter spacing reads "normal" when none is set: that is 0, not a number that spoils the sum.
+      const spacing = parseFloat(cs.letterSpacing) || 0;
+      const word = Math.max(0, ...(el.textContent ?? '').split(/\s+/).map((w) => ctx.measureText(w).width + spacing * w.length));
       const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       if (word > room && room > 0) el.style.setProperty('font-size', `${Math.floor(size * room / word * 0.98)}px`, 'important');
     };

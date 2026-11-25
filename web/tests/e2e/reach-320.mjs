@@ -83,6 +83,7 @@ async function reach(page) {
       for (const box of document.querySelectorAll('.payload')) {
         if (box.closest('[inert]') || !box.getClientRects().length) continue;
         if (box.scrollWidth > box.clientWidth + 1) out.push(`the text to be sent hides ${box.scrollWidth - box.clientWidth} px to the side`);
+        if (box.scrollHeight > box.clientHeight + 1) out.push(`the text to be sent shows ${box.clientHeight} of its ${box.scrollHeight} px: the box is squashed or scrolls inside the sheet`);
       }
       const sheet = [...document.querySelectorAll('[role=dialog]')].at(-1);
       const title = sheet?.querySelector('h2');
