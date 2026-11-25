@@ -9,4 +9,5 @@ Test: `web/tests/e2e/keyboard-320.mjs` (`npm --prefix web run keyboard320`).
 
 No change to the app. Control (in the same run): with the bars forced to stay on screen, 4 of 6 screens fail.
 
-Seen in the pictures, not a fault this check measures: the queue search box shows "Number or la" of its grey hint at 200%.
+Fixed after (red first in reach-320, all screens): three grey hints were cut at 200% and are now drawn smaller to fit
+(`hints.png`). Android hints wrap and show whole.
