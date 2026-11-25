@@ -66,6 +66,8 @@ export interface App {
   route: Signal<string>;
   /** Cloud steps offered here (Remote Config cloud_enabled for this region). */
   cloudAllowed: Signal<boolean>;
+  /** The settings were fetched in this run, so a false cloudAllowed means "not in this region". Before that it is not known. */
+  cloudKnown: Signal<boolean>;
   ai: Signal<AiHooks | null>;
   /** "Search all tickets" with signal: adds the account's matching tickets this device lacks. Set once Firebase starts. */
   searchAccount?: (search: string) => Promise<void>;
@@ -117,6 +119,7 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     model: signal<ModelChip>({ kind: 'none' }),
     sync: signal<SyncChip>({ kind: 'notYet' }),
     cloudAllowed: signal(false),
+    cloudKnown: signal(false),
     ai: signal<AiHooks | null>(null),
     offlineApprovals: signal<string[]>(readOffline(win)),
     noteApproval(versionId) {

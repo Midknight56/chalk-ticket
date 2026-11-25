@@ -8,7 +8,9 @@ export function S00ModelGate() {
   const g = a.gate.value;
   const shop = a.repo.shop()!;
   const first = a.route.value.includes('first=1');
-  const locked = !a.cloudAllowed.value;
+  // Before the settings are fetched the region is not known: the shop's own switch stays, and the words say why.
+  const unknown = !a.cloudKnown.value && !a.cloudAllowed.value;
+  const locked = !unknown && !a.cloudAllowed.value;
   const done = () => (first ? a.go('/queue', true) : a.back('/queue'));
 
   let state: string;
@@ -41,7 +43,7 @@ export function S00ModelGate() {
           {g.kind !== 'ready' && !shop.deviceOnly && a.cloudAllowed.value && <button type="button" class="btn" onClick={done}>{t('s0.useCloud')}</button>}
         </div>
         <div class="card">
-          <Switch label={t('s0.deviceOnly')} help={locked ? t('s15.cloudOffRegion') : t('s0.deviceOnlyExplain')} checked={shop.deviceOnly || locked} disabled={locked}
+          <Switch label={t('s0.deviceOnly')} help={locked ? t('s15.cloudOffRegion') : unknown ? t('common.needsSignal') : t('s0.deviceOnlyExplain')} checked={shop.deviceOnly || locked} disabled={locked}
             onChange={(v) => { if (v) a.usage.count('private_on'); else a.usage.count('private_off'); void a.work.updateShop({ deviceOnly: v }); }} />
         </div>
         <div class="row end"><button type="button" class="btn main" onClick={done}>{t('common.done')}</button></div>

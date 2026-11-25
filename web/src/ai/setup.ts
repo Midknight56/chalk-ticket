@@ -68,7 +68,15 @@ export interface AiSetup { hooks: Hooks; gate: ModelGate; config: KitConfig; pre
 export const canRememberFeature = (feature: string) => feature === 'c7_copy';
 
 export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource; languageModel?: unknown; testing?: boolean; account?: () => string | null }): AiSetup {
-  const base = createKitConfig({ defaults: DEFAULTS, allowList: ALLOWED, modelListKeys: LIST_KEYS, ...(o.source ? { source: o.source } : {}) });
+  // A fetch that answered in this run: only then is "cloud off" a fact about the region.
+  let answered = false;
+  const from = o.source;
+  const source: RemoteSource | undefined = from && {
+    fetchAndActivate: async () => { const fresh = await from.fetchAndActivate(); answered = true; return fresh; },
+    getString: (k) => from.getString(k),
+    hasFetched: () => from.hasFetched(),
+  };
+  const base = createKitConfig({ defaults: DEFAULTS, allowList: ALLOWED, modelListKeys: LIST_KEYS, ...(source ? { source } : {}) });
   const config = withChains(base);
   const chainOf: Record<string, string> = { c5_second: 'second_chain', c6_prices: 'long_chain', c7_copy: 'copy_chain' };
   const features = [...FEATURES, ...PRICE_FEATURES, ...COPY_FEATURES].map((f) => ({ ...f, modelListKey: chainOf[f.id] ?? 'read_chain' }));
@@ -128,6 +136,7 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   const fetchConfig = async () => {
     await base.fetch().catch(() => false);
     app.cloudAllowed.value = base.cloudEnabled();
+    app.cloudKnown.value = answered;
     app.cloudModels.value = base.modelList('model_step_down');
   };
   app.cloudModels.value = base.modelList('model_step_down');
