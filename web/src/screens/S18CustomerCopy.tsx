@@ -5,6 +5,7 @@ import { printPage, useApp } from '../app/app';
 import { t } from '../strings';
 import { BottomBar, Empty, Switch, TopBar } from '../ui/parts';
 import { dueText } from '../ui/format';
+import { useStackTable } from '../ui/fit';
 import { copyDate, copyRows, DICT, type CopyLine, type Lang } from '../data/copy';
 import { sentenceFor } from '@shared/logic/sentences';
 
@@ -18,6 +19,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
   // 16.A4: the name only after "Include customer name" in this share step; off each time the copy opens.
   const [includeName, setIncludeName] = useState(false);
   const ai = a.ai.value;
+  const stack = useStackTable();
   if (!tk) return <><TopBar title={t('s18.title')} /><div class="page"><Empty><p>{t('s4.error')}</p></Empty></div></>;
   const v = tk.currentVersionId && !tk.stale ? a.repo.versions(id).find((x) => x.id === tk.currentVersionId) : undefined;
   const lines: CopyLine[] = v ? v.lines : a.work.stateLines(id).map((l) => ({ ...l, unit: l.unit === 'none' ? undefined : l.unit, sentence: sentenceFor(l) }));
@@ -60,12 +62,12 @@ export function S18CustomerCopy({ id }: { id: string }) {
             {customer && <p>{customer.name}</p>}
           </header>
           {!v && <p class="err">{d.fixed.notApproved}</p>}
-          <div class="table-wrap">
+          <div class="table-wrap" ref={stack}>
             <table class="price-table">
               <thead><tr><th>{d.fields.part}</th><th>{d.fields.action}</th><th>{d.fields.side}</th><th>{d.fields.amount}</th></tr></thead>
               <tbody>{rows.map((r, i) => (
                 <>
-                  <tr key={i}><td>{r.part}</td><td>{r.op}</td><td>{r.side}</td><td class="mono">{r.amount}</td></tr>
+                  <tr key={i}><td data-head={d.fields.part}>{r.part}</td><td data-head={d.fields.action}>{r.op}</td><td data-head={d.fields.side}>{r.side}</td><td class="mono" data-head={d.fields.amount}>{r.amount}</td></tr>
                   {r.warning && <tr key={`w${i}`}><td colSpan={4} class="err">{r.warning}</td></tr>}
                 </>
               ))}</tbody>

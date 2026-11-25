@@ -95,7 +95,7 @@ export function S15Settings() {
           {a.cloudModels.value.length > 0 && (
             <div class="stack tight">
               <p>{t('s15.cloudModels')}:</p>
-              {a.cloudModels.value.map((model) => <p key={model} class="mono whole-value">{model}</p>)}
+              {a.cloudModels.value.map((model) => <p key={model} class="mono name-wrap">{model}</p>)}
             </div>
           )}
           <p>{t('s15.cloudSteps')}: {cloudOff ? t('s15.cloudNotOffered') : t('s15.cloudOn')}</p>

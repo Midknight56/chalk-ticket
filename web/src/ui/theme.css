@@ -254,6 +254,27 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 @media (min-width: 900px) { .bottom-bar { bottom: 0; padding-bottom: var(--edge); } }
 .list-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--gap); align-items: start; }
 .list-icon { align-self: center; }
+/* Wider than a small phone, the status moves under the words rather than squeeze them (the largest text at 390 px). The
+   words' share is in em, so it follows the person's text size. */
+@media (min-width: 341px) {
+  .list-card { display: flex; flex-flow: row wrap; justify-content: flex-start; align-content: flex-start; }
+  .list-card > .list-main { flex: 1 1 0; min-width: 6em; }
+  .list-card > .list-side { flex: 0 0 auto; margin-left: auto; }
+}
+/* A settings address in a sentence breaks where it must: it never pushes the page sideways. */
+.link-wrap { overflow-wrap: anywhere; }
+/* A model name or a usage count name wraps in its box rather than sit off the side. */
+.name-wrap { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+/* A table that does not fit stacks (useStackTable). On screen only: a printed page has the width for its columns. */
+@media screen {
+  .table-wrap.stacked table, .table-wrap.stacked tbody, .table-wrap.stacked tr, .table-wrap.stacked td { display: block; width: auto; }
+  .table-wrap.stacked thead { display: none; }
+  .table-wrap.stacked tr { border-bottom: 1px solid var(--lineSoft); padding: var(--gap) 0; }
+  .table-wrap.stacked td { border-bottom: 0; padding: 0; overflow-wrap: anywhere; }
+  .table-wrap.stacked td:empty { display: none; }
+  .table-wrap.stacked td:not([data-head]):not([colspan]) { font-weight: 700; }
+  .table-wrap.stacked td[data-head]::before { content: attr(data-head); display: block; color: var(--inkSoft); font-family: var(--font-body); font-weight: 400; }
+}
 .list-side { align-self: stretch; justify-content: space-between; }
 .list-amount { font-size: 18px; font-weight: 600; }
 @media (max-width: 340px) {
