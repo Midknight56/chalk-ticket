@@ -70,7 +70,8 @@ export function S01FirstRun() {
             <p class="help">{t('s1.customerNote')}</p>
             <p class="help">{t('s1.age')}</p>
             {error && <p class="err" role="alert">{error}</p>}
-            <button type="button" class="btn main" disabled={!unit || busy} onClick={start}>{t('s1.start')}</button>
+            <button type="button" class="btn main" disabled={!unit || busy} onClick={start} aria-describedby={!unit ? 's1-pick-unit' : undefined}>{t('s1.start')}</button>
+            {!unit && <p class="help" id="s1-pick-unit">{t('s1.pickUnit')}</p>}
           </div>
         )}
       </div>
