@@ -15,9 +15,12 @@ private fun key(jobId: String) = "job.receipt.$jobId"
 /** Keeps the receipt of the text the person said Send to, for the job that will send it later. */
 internal fun Core.keepJobReceipt(jobId: String, payload: Payload) = env.prefs.putString(key(jobId), whatGoesUp.receipt(payload))
 
+/** True when the person's yes is held for this job and exactly this [payload]. Never asks. */
+internal fun Core.jobHasYes(jobId: String, payload: Payload) = env.prefs.getString(key(jobId)) == whatGoesUp.receipt(payload)
+
 /** True when [payload] is the text approved for this job, or the person says Send to it on a new sheet now. */
 internal suspend fun Core.jobStillApproved(jobId: String, payload: Payload): Boolean {
-    if (env.prefs.getString(key(jobId)) == whatGoesUp.receipt(payload)) return true
+    if (jobHasYes(jobId, payload)) return true
     if (whatGoesUp.ask(payload, alwaysAsk = true) != Decision.SEND) return false
     keepJobReceipt(jobId, payload)
     saveRaw({ it.copy(lastSent = SentRecord(payload.feature, payload.text, payload.totalBytes, now())) })

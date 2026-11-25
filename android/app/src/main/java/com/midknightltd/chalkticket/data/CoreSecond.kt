@@ -44,27 +44,34 @@ fun Core.secondReaderAllowed(): Boolean =
         config.models("model_second_reader").isNotEmpty()
 
 /**
- * The ticket is open (web c493ae2): a second reading still waiting is asked again. Its queued job runs now, with the yes
- * already given; a waiting reading with no job on this phone (it came from another device) asks on What goes up, and
- * "Not this time" there sets it off, so nothing asks it again.
+ * The ticket is open: a second reading still waiting is asked again, and opening never shows What goes up. Only a queued
+ * job whose yes is held for this exact text runs now. A reading with no yes held on this phone (the app closed on the
+ * sheet, or it came from another device) stays waiting.
  */
 fun Core.ticketOpened(ticketId: String) {
     if (!online || !secondReaderAllowed()) return
     env.scope.launch {
-        val waiting = workspace.value.fittingsOf(ticketId).filter {
-            it.confirmed && (it.secondReader?.get("status") as? JsonPrimitive)?.content == "waiting"
+        val jobs = env.jobStore.all()
+        val approved = workspace.value.fittingsOf(ticketId).filter {
+            // One that is being read, or whose sheet is up, is not asked a second time.
+            it.confirmed && it.id !in secondRunning && (it.secondReader?.get("status") as? JsonPrimitive)?.content == "waiting"
+        }.mapNotNull { f ->
+            jobs.firstOrNull { it.kind == Features.SECOND && it.target == "$ticketId/${f.id}" }
+                ?.takeIf { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA }
+                ?.takeIf { jobHasYes(it.id, Payload(Features.SECOND, secondReaderPrompt(ticketId, f))) }
         }
-        var queued = false
-        // One that is being read, or whose sheet is up, is not asked a second time.
-        for (f in waiting.filter { it.id !in secondRunning }) {
-            val job = env.jobStore.all().firstOrNull { it.kind == Features.SECOND && it.target == "$ticketId/${f.id}" }
-            when (job?.status) {
-                null -> runSecondRead(ticketId, f.id, ask = true)
-                JobStatus.WAITING, JobStatus.WAITING_QUOTA -> { queue.runNow(job.id); queued = true }
-                else -> Unit
-            }
+        if (approved.isEmpty()) return@launch
+        // The queue runs every due job, and another one may need to ask (its text changed): then none runs from here, and
+        // the next signal or app start takes them all.
+        val now = env.clock.nowMs()
+        val ids = approved.map { it.id }.toSet()
+        val otherDue = jobs.any {
+            it.id !in ids && ((it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA) && it.nextTryAt <= now ||
+                it.status == JobStatus.RUNNING && it.leaseUntil <= now)
         }
-        if (queued) queue.runDue(true)
+        if (otherDue) return@launch
+        for (job in approved) queue.runNow(job.id)
+        queue.runDue(true)
     }
 }
 
