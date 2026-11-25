@@ -110,7 +110,15 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     val forked = core.forkOf(id).forked
     val draftOpen = newest != null && !newest.confirmed
     val full = !draftOpen && core.fittingsFull(id)
-    val canApprove = newest != null && newest.confirmed && t.openPins == 0 && !closed && state.lines.isNotEmpty() && !notCached && !forked
+    // As web S04Ticket: only a ticket waiting for approval is approved here (an out of date one has its own band), and
+    // one line under the buttons says why Approve is off. The bands above explain "not saved" and "two devices".
+    val canApprove = newest != null && newest.confirmed && t.state == "fitted" && t.openPins == 0 && state.lines.isNotEmpty() && !notCached && !forked
+    val approveWhy = if (canApprove || notCached || forked || closed) null else when {
+        t.state in listOf("approved", "in_work", "ready") -> "s4.why.approved"
+        draftOpen -> "s4.why.draft"
+        newest == null -> "s4.why.noFitting"
+        else -> null
+    }
     fun linked() { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }
     Screen(t.number, barState(core, nav), onBack = { nav.back() }, tag = "S4",
         menu = {
@@ -141,6 +149,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
                     TapeButton(S("s4.approve"), { nav.go(Route.Approve(id)) }, Modifier.weight(1f), enabled = canApprove)
                 }
             }
+            if (approveWhy != null) Text(S(approveWhy), style = Type.small)
         }) {
         // Design batch: the state as a pill before the number, then garment, due date and customer, on the paper card.
         PaperCard(tag = "s4:head") {
