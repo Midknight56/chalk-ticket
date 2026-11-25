@@ -187,9 +187,36 @@ val typedAnswerNames by tasks.registering {
 }
 tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(typedAnswerNames) }
 
+// ML Kit genai-prompt 1.0.0-beta5 loads com.google.gson.internal.bind.JavaTimeTypeAdapters by name from its own copy
+// of Gson. Gson 2.14.0 has such a class. R8 opens its constructor, so the load works and the cast then throws
+// ClassCastException: every typed read on the phone fails, in release builds only. Gson 2.13.2 has no such class, so
+// the load fails safely (the constraint under dependencies). This task checks the release build holds no such class.
+val onPhoneModelGson by tasks.registering {
+    description = "Checks the release build holds no Gson class the on device model library would load by name."
+    val mappingFile = layout.buildDirectory.file("outputs/mapping/release/mapping.txt")
+    doLast {
+        val mapping = mappingFile.get().asFile
+        if (!mapping.exists()) throw GradleException("onPhoneModelGson: no $mapping. Run assembleRelease first.")
+        val clash = "com.google.gson.internal.bind.JavaTimeTypeAdapters -> "
+        if (mapping.useLines { lines -> lines.any { it.startsWith(clash) } }) {
+            throw GradleException("onPhoneModelGson FAIL: the release holds JavaTimeTypeAdapters. Hold Gson at 2.13.2.")
+        }
+        println("onPhoneModelGson PASS: no JavaTimeTypeAdapters in the release")
+    }
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(onPhoneModelGson) }
+
 dependencies {
     implementation(project(":kit"))
     ksp("com.google.firebase:firebase-ai-ksp-processor:17.0.0")
+
+    // See onPhoneModelGson above. gRPC (Firestore) asks for 2.14.0 and uses only Gson's JSON reader.
+    constraints {
+        implementation("com.google.code.gson:gson") {
+            version { strictly("2.13.2") }
+            because("2.14.0 breaks typed reads on the phone model in release builds")
+        }
+    }
 
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
