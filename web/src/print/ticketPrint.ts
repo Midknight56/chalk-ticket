@@ -22,6 +22,20 @@ export function lineCell(l: VersionLine): string {
 
 export interface TicketPageOpts { includeName: boolean; checked: string }
 
+/**
+ * The second reader's line on the ticket, on screen and on paper. A version approved while the reading was still on
+ * its way records "waiting"; the ticket then says what the reading of that fitting says now, so it never calls a
+ * reading that is coming, or came, "not run". "Not run" stays for a reader that is off.
+ */
+export function secondReaderLine(a: App, ticketId: string, v: VersionRec): string {
+  const now = v.secondReader === 'waiting'
+    ? a.repo.fittings(ticketId).find((f) => f.id === v.fittingId)?.secondReader.status ?? 'waiting'
+    : v.secondReader;
+  if (now === 'failed') return t('s9.sr.failed');
+  const state = { agreed: 's10.sr.agrees', differs: 's10.sr.differs', waiting: 's6.waitingCloud', off: 's10.sr.notRun' }[now];
+  return t('s10.sr', { state: t(state) });
+}
+
 /** The one data object the page is filled from. Number, garment, label and due date come from the snapshot. */
 export function ticketData(a: App, tk: Ticket, v: VersionRec, o: TicketPageOpts): Record<string, unknown> {
   const s = v.ticketSnapshot;
@@ -33,7 +47,6 @@ export function ticketData(a: App, tk: Ticket, v: VersionRec, o: TicketPageOpts)
     ...(l.cut === 'cut' ? { cut: t('s10.cutMark') } : l.cut === 'turn_up' ? { turn: t('s10.noCut') } : {}),
   })));
   const customer = o.includeName && tk.customerRef ? a.repo.customer(tk.customerRef)?.name : undefined;
-  const sr = v.secondReader === 'agreed' ? t('s10.sr.agrees') : v.secondReader === 'differs' ? t('s10.sr.differs') : t('s10.sr.notRun');
   return {
     lang: 'en',
     title: `${t('app.name')} ${s.number}`,
@@ -52,7 +65,7 @@ export function ticketData(a: App, tk: Ticket, v: VersionRec, o: TicketPageOpts)
     versionId: v.id,
     approved: t('s10.approvedAt', { time: timeText(v.approvedAt) }),
     ...(!v.customerAgreedAt ? { agreement: t('s10.noAgreement') } : {}),
-    secondReader: t('s10.sr', { state: sr }),
+    secondReader: secondReaderLine(a, tk.id, v),
     lastChecked: t('s10.lastChecked', { time: timeText(o.checked) }),
     ...(!a.online.value ? { offline: t('s10.offline') } : {}),
     ...(a.offlineApprovals.value.includes(v.id) ? { offlineApproval: t('s10.offlineApproval') } : {}),

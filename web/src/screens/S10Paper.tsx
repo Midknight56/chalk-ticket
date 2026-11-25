@@ -1,7 +1,7 @@
 // S10. Job ticket: the paper that goes on the garment. Everything comes from the version, never the live ticket.
 import { useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
-import { printTicket, ticketHtml } from '../print/ticketPrint';
+import { printTicket, secondReaderLine, ticketHtml } from '../print/ticketPrint';
 import { t } from '../strings';
 import { BottomBar, Empty, Switch, TopBar } from '../ui/parts';
 import { Icon } from '../ui/Icon';
@@ -45,7 +45,6 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
   // Right before Left, as the paper reads (a line for both sides, or for none, keeps its place first).
   const SIDE: Record<string, number> = { right: 1, left: 2 };
   for (const [part, ls] of byPart) byPart.set(part, [...ls].sort((x, y) => (SIDE[x.side ?? ''] ?? 0) - (SIDE[y.side ?? ''] ?? 0)));
-  const sr = v.secondReader === 'agreed' ? t('s10.sr.agrees') : v.secondReader === 'differs' ? t('s10.sr.differs') : t('s10.sr.notRun');
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
   const next = tk.state === 'approved' ? ['in_work', 's10.startWork'] : tk.state === 'in_work' ? ['ready', 's10.markReady'] : tk.state === 'ready' ? ['pickup', 's10.pickedUp'] : null;
 
@@ -85,7 +84,7 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
           {v.remarks.length > 0 && <div class="stack tight"><h3>{t('s10.notes')}</h3>{v.remarks.map((r, i) => <p key={i}>{r}</p>)}</div>}
           <p class="approved-at"><Icon name="check_circle" />{t('s10.approvedAt', { time: timeText(v.approvedAt) })}</p>
           {!v.customerAgreedAt && <p>{t('s10.noAgreement')}</p>}
-          <p>{t('s10.sr', { state: sr })}</p>
+          <p>{secondReaderLine(a, tk.id, v)}</p>
           <p class="amount"><span>{t('s4.total')}:</span> <span>{money(v.totalMinor, v.currency)}</span></p>
           <p class="soft">{t('s10.lastChecked', { time: timeText(checked) })}</p>
           <p class="mono">{t('s10.version', { n: v.n, code: v.code })}</p>
