@@ -42,6 +42,9 @@ class KeyboardRoomTest(private val phone: Phone) {
 
     @Before fun setUp() {
         TestShared.install()
+        // The phone's own fonts, as MainActivity loads them: they are taller than the test runner's, and the loaded fonts stay
+        // for the whole test run, so without this the answer depended on which test ran before.
+        Faces.load(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().assets)
         RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
     }
 
