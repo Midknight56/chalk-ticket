@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -116,7 +117,13 @@ abstract class BadJourney : PathKit() {
         assertTrue(w.core.workspace.value.fittings[id]!!.single().noteText == note, "the note is kept")
         // Boxed sentences and the footer each offer "Add line"; the footer's is the last one drawn.
         val adds = rule.onAllNodesWithTag("btn:${S("s6.addLine")}", useUnmergedTree = true)
-        adds[adds.fetchSemanticsNodes().size - 1].performClick()
+        // At a large text size the footer is at the end of the page: a person scrolls to it, and it must then show.
+        val add = adds[adds.fetchSemanticsNodes().size - 1]
+        runCatching { add.performScrollTo() } // at normal text the footer is pinned and has nothing to scroll
+        add.assertIsDisplayed()
+        val shown = add.fetchSemanticsNode()
+        assertTrue(shown.boundsInRoot.height + 1f >= shown.size.height, "the Add line button shows whole: ${shown.boundsInRoot.height} of ${shown.size.height} px")
+        add.performClick()
         waitFor("the add line screen") { has("screen:S7") }
     }
 
