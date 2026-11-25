@@ -121,6 +121,16 @@ async function reach(page) {
       }
       probe.remove();
     }
+    // No row hides a control off to its side: a row of chips or buttons wraps, so each is seen without a sideways drag
+    // that nothing on the screen asks for.
+    for (const row of document.querySelectorAll('body *')) {
+      if (row.closest('[inert], [hidden], .payload, .table-wrap') || !row.getClientRects().length) continue;
+      if (!['auto', 'scroll'].includes(getComputedStyle(row).overflowX) || row.scrollWidth <= row.clientWidth + 1) continue;
+      const box = row.getBoundingClientRect();
+      const hidden = [...row.querySelectorAll('button, a[href], input, select, [role=button], [role=tab]')]
+        .filter((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); });
+      if (hidden.length) out.push(`off to the side of its row: ${hidden.map((c) => `"${c.textContent.trim().slice(0, 24)}"`).join(', ')}`);
+    }
     const sel = 'button, a[href], input:not([type=hidden]), textarea, select, [role=button], [role=switch], [role=tab], summary';
     // With a sheet open, only the sheet is in use: the page behind it is not.
     const dialogs = [...document.querySelectorAll('[role=dialog], [role=alertdialog]')];
