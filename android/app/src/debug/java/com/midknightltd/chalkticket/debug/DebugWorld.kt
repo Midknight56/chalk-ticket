@@ -24,10 +24,13 @@ import kotlinx.coroutines.flow.flow
 /** A phone's on device model state, set by tests and the debug build's fake mode. */
 class FakeDeviceControl(var status: DeviceStatus = DeviceStatus.UNAVAILABLE, var name: String? = "nano-v4-full") : DeviceModelControl {
     var downloadPercents: List<Int> = listOf(25, 60, 100)
+    /** When set, the download waits here after its progress, so a test can read a screen while it runs. */
+    var holdAfterProgress: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun status(option: DeviceOption): DeviceStatus = if (option == DeviceOption.PREVIEW) status else DeviceStatus.UNAVAILABLE
     override fun download(option: DeviceOption): Flow<DownloadEvent> = flow {
         emit(DownloadEvent.Started(100))
         for (p in downloadPercents) emit(DownloadEvent.Progress(p.toLong()))
+        holdAfterProgress?.await()
         status = DeviceStatus.AVAILABLE
         emit(DownloadEvent.Completed)
     }

@@ -1,5 +1,8 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,39 +110,41 @@ enum class Tab { QUEUE, PRICES, MORE }
 /** Three tabs at the bottom: Queue, Prices, More. Icon over label; the active tab is tape yellow with the filled icon. */
 @Composable
 fun BottomTabs(current: Tab?, onTab: (Tab) -> Unit) {
-    val label = Type.tabFit(LocalDensity.current.fontScale)
+    val tabs = listOf(Triple(Tab.QUEUE, "nav.queue", "confirmation_number"), Triple(Tab.PRICES, "nav.prices", "sell"), Triple(Tab.MORE, "nav.more", "more_horiz"))
     Column(Modifier.fillMaxWidth().background(Tokens.card).navigationBarsPadding()) {
         Spacer(Modifier.fillMaxWidth().height(Tokens.rule).background(Tokens.lineSoft))
-        val tabs = listOf(Triple(Tab.QUEUE, "nav.queue", "confirmation_number"), Triple(Tab.PRICES, "nav.prices", "sell"), Triple(Tab.MORE, "nav.more", "more_horiz"))
-        // Above 1.3 times the text size the tabs sit in rows of two, so each label draws at full size.
-        val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else tabs.size
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = Tokens.gap, bottom = Tokens.small),
-            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
-        ) {
-            for (row in tabs.chunked(perRow)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                    for ((tab, key, icon) in row) {
-                        val on = tab == current
-                        val tint = if (on) Tokens.onTape else Tokens.inkSoft
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .heightIn(min = Tokens.rowMin)
-                                .background(if (on) Tokens.tape else Color.Transparent, RoundedCornerShape(Tokens.corner))
-                                .semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
-                                .clickable(role = Role.Tab) { onTab(tab) }
-                                .testTag("tab:${tab.name.lowercase()}")
-                                .padding(horizontal = Tokens.inner, vertical = Tokens.tight),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            AppIcon(icon, tint = tint, fill = on)
-                            Text(S(key), style = label.copy(color = tint), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
+        // Three tabs share one row at every text size. The labels grow with the phone's text size as far as the widest one
+        // still fits whole in its third, and all three share that size.
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = Tokens.gap, bottom = Tokens.small)) {
+            val measurer = rememberTextMeasurer()
+            // Measured with the theme's text style under it, as the label is drawn.
+            val style = LocalTextStyle.current.merge(Type.tab)
+            val labels = tabs.map { S(it.second) }
+            val room = with(LocalDensity.current) { (constraints.maxWidth - 2 * Tokens.gap.roundToPx()) / tabs.size - 2 * Tokens.inner.roundToPx() }
+            val widest = labels.maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+            // Text widths do not scale exactly with the size, so the first step is checked and taken down until it fits.
+            var fit = if (widest > room) room.toFloat() / widest else 1f
+            while (fit > 0.4f && labels.any { measurer.measure(it, Type.scaled(style, fit), softWrap = false, maxLines = 1).size.width > room }) fit -= 0.01f
+            val label = if (fit < 1f) Type.scaled(style, fit) else style
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                for ((tab, key, icon) in tabs) {
+                    val on = tab == current
+                    val tint = if (on) Tokens.onTape else Tokens.inkSoft
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = Tokens.rowMin)
+                            .background(if (on) Tokens.tape else Color.Transparent, RoundedCornerShape(Tokens.corner))
+                            .semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
+                            .clickable(role = Role.Tab) { onTab(tab) }
+                            .testTag("tab:${tab.name.lowercase()}")
+                            .padding(horizontal = Tokens.inner, vertical = Tokens.tight),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        AppIcon(icon, tint = tint, fill = on)
+                        Text(S(key), style = label.copy(color = tint), textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth())
                     }
-                    // A row with one tab keeps the width its neighbours have.
-                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

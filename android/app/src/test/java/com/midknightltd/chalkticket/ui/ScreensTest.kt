@@ -25,6 +25,9 @@ import kotlin.test.fail
 /** The narrow phone at a true 200% text size (every size doubles, as on Android 13 and older): checked for broken words. */
 private val NARROW_TRUE_200 = Phone("narrow-320-true200", 320, 2400, 2f)
 
+/** The short phone at a true 200% text size: every area that scrolls keeps at least a quarter of the screen's height. */
+private val SHORT_TRUE_200 = Phone("short-320x568-true200", 320, 568, 2f)
+
 /**
  * Every screen and state, on every phone size: a picture, and the layout rules measured on the live tree. On
  * [NARROW_TRUE_200] (a tall screen, so a whole page is drawn) the check is that no word breaks inside itself.
@@ -34,7 +37,7 @@ class ScreensTest(private val phone: Phone) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun phones(): List<Array<Any>> = (PHONES + NARROW_TRUE_200).map { arrayOf<Any>(it) }
+        fun phones(): List<Array<Any>> = (PHONES + NARROW_TRUE_200 + SHORT_TRUE_200).map { arrayOf<Any>(it) }
     }
 
     @get:Rule val rule = createComposeRule()
@@ -44,7 +47,7 @@ class ScreensTest(private val phone: Phone) {
         Faces.load(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().assets) // measured with the fonts the phone shows
         RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
         RuntimeEnvironment.setFontScale(phone.fontScale)
-        if (phone == NARROW_TRUE_200) LinearFont.on(phone.fontScale)
+        if (phone == NARROW_TRUE_200 || phone == SHORT_TRUE_200) LinearFont.on(phone.fontScale)
     }
 
     @org.junit.After fun tearDown() = LinearFont.off()
@@ -52,11 +55,25 @@ class ScreensTest(private val phone: Phone) {
     private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private fun shoot(name: String, world: DebugWorld, start: Route, act: () -> Unit = {}) {
-        rule.setContent { ChalkApp(world.core, start) }
+        var view: android.view.View? = null
+        rule.setContent {
+            view = androidx.compose.ui.platform.LocalView.current
+            ChalkApp(world.core, start)
+        }
         rule.waitForIdle()
+        // The short phone has the phone's own bars too: they take the same room from the page.
+        if (phone == SHORT_TRUE_200) SystemBars.show(rule, view!!)
         act()
         rule.waitForIdle()
         CaptureKit.save(rule, "${phone.name}/$name")
+        if (phone == SHORT_TRUE_200) {
+            // A scroll area squeezed by the bars around it leaves its rows out of reach, though every button keeps its size.
+            val areas = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
+                .fetchSemanticsNodes().filter { !it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.EditableText) }
+            val low = areas.map { it.boundsInRoot.height / rule.density.density }.filter { it < phone.h / 4f }
+            if (low.isNotEmpty()) fail("$name at 320 x 568 dp, 200% text: scroll areas of $low dp, under a quarter of the screen (${areas.size} areas)")
+            return
+        }
         if (phone == NARROW_TRUE_200) {
             val broken = CaptureKit.brokenWords(rule)
             if (broken.isNotEmpty()) fail("$name at 320 dp, 200% text: words break inside themselves: ${broken.joinToString(", ")}")
