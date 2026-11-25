@@ -408,9 +408,11 @@ textarea.input, .field textarea { border-radius: var(--corner); }
 .money-table td.amount { font-size: 22px; }
 .bottom-bar.bar-loose { position: static; }
 /* A select draws the kit's down arrow in place of the browser's. */
-.select-wrap { position: relative; display: block; }
-.select-wrap > select { appearance: none; padding-right: 48px; }
-.select-wrap > .icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.select-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.select-wrap > select { appearance: none; padding-right: 48px; grid-area: 1 / 1; }
+.select-wrap > .icon { grid-area: 1 / 1 / 2 / 2; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+/* The whole of a choice too long for its box, in the value's own weight. */
+.select-whole[data-select-whole] { grid-area: 2 / 1; overflow-wrap: anywhere; font-weight: 400; }
 /* A money row wraps its amount under the label when the two do not fit (the board does the same at 320 wide with text at 200%). */
 .money-table, .money-table tbody { display: block; }
 .money-table tr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--gap); border-bottom: 1px solid var(--lineSoft); }
