@@ -165,7 +165,8 @@ sealed interface PinOutcome {
 /** The second reader's state for the approval sheet and the version record. */
 data class SecondReader(val word: String, val line: String)
 
-fun Core.secondReaderState(ticketId: String): SecondReader {
+/** [signal]: with it a waiting reading waits for the cloud (a busy model, a spent limit), as the ticket says. */
+fun Core.secondReaderState(ticketId: String, signal: Boolean = online): SecondReader {
     val s = shop
     // T-37: with Device model only on, the second reader is off, as web S09 says.
     if (s?.secondReader != true || s.deviceOnly || config.models("model_second_reader").isEmpty()) return SecondReader("off", S("s9.sr.off"))
@@ -176,7 +177,7 @@ fun Core.secondReaderState(ticketId: String): SecondReader {
         "agreed" -> SecondReader("agreed", if (same) S("s9.sr.sameModel") else S("s9.sr.matches"))
         "differs" -> SecondReader("differs", S("s9.sr.differs", "n" to ((f.secondReader?.get("diffs") as? JsonArray)?.size ?: 1)))
         "failed" -> SecondReader("failed", S("s9.sr.failed"))
-        "waiting" -> SecondReader("waiting", S("s9.sr.waiting"))
+        "waiting" -> SecondReader("waiting", if (signal) S("s10.sr", "state" to S("s6.waitingCloud")) else S("s9.sr.waiting"))
         else -> SecondReader("off", S("s9.sr.notChecked"))
     }
 }

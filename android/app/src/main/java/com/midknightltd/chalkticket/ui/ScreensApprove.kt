@@ -140,7 +140,9 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
     val lines = core.sheetLines(id, prices)
     val totals = core.totalsFor(id, lines)
     val blocker = core.approveBlocker(id, cuts, prices)
-    val sr = core.secondReaderState(id)
+    // Collected here so the line follows the signal while Approve is open.
+    val signalOn by core.env.signal.online.collectAsState()
+    val sr = core.secondReaderState(id, signalOn)
     fun doApprove() {
         val v = core.approve(id, versionId, cuts, prices, agreed, sr.word)
         if (v == null) error = S("s9.error") else nav.replace(Route.JobTicket(id, v.id))
