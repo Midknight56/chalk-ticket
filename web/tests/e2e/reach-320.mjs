@@ -170,6 +170,13 @@ async function main() {
         await page.waitForSelector(route.waitFor ?? cfg.waitFor ?? 'main', { timeout: 15_000 });
         for (const step of route.steps ?? []) await runStep(page, step);
         await page.waitForTimeout(route.settleMs ?? cfg.settleMs ?? 300);
+        // A sheet opens at its title, at normal size: a focus on a button far down would scroll the words away unread.
+        const past = await page.evaluate(() => {
+          const sheet = [...document.querySelectorAll('[role=dialog]')].at(-1);
+          const title = sheet?.querySelector('h2');
+          return sheet && title ? Math.round(Math.max(sheet.getBoundingClientRect().top, 0) - title.getBoundingClientRect().top) : 0;
+        });
+        if (past > 1) fails.push(`${route.name}: the sheet opens ${past} px past its title`);
         await page.evaluate(bigText, TEXT);
         const inSheet = (await page.$('[role=dialog], [role=alertdialog]')) ? '[role=dialog] ' : '';
         const field = await page.$(inSheet ? `${inSheet}textarea, ${inSheet}input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])` : 'textarea:not([disabled]), input[type=text]:not([disabled]), input[type=search], input[type=tel], input[type=email], input[type=number]:not([disabled]), input:not([type]):not([disabled])');
