@@ -183,6 +183,8 @@ class Core(env0: Env) {
     private val sheetLock = kotlinx.coroutines.sync.Mutex()
     /** A price list that waited for signal and has now been read: its rows wait for review on S13. */
     val queuedPrices = MutableStateFlow<ImportResult.Rows?>(null)
+    /** Fittings whose second reading is running or asking now. */
+    internal val secondRunning: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     private val lock = Mutex()
     private val readJobs = mutableMapOf<String, Job>()

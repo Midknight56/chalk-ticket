@@ -1,5 +1,7 @@
 package com.midknightltd.chalkticket.ui
 
+import com.midknightltd.chalkticket.data.secondReaderAllowed
+import com.midknightltd.chalkticket.data.ticketOpened
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.Canvas
@@ -93,6 +95,12 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     val closed = t.state == "picked_up" || t.state == "cancelled"
     val fittings = w.fittingsOf(id)
     val versions = w.versionsOf(id)
+    // A second reading still waiting is asked again when the ticket opens, and when the signal, the cloud setting or the
+    // waiting reading itself arrives while it is open.
+    val waitingReads = fittings.count { it.confirmed && (it.secondReader?.get("status") as? kotlinx.serialization.json.JsonPrimitive)?.content == "waiting" }
+    val signalOn by core.env.signal.online.collectAsState()
+    val secondOn = core.secondReaderAllowed()
+    LaunchedEffect(id, waitingReads, signalOn, secondOn) { if (waitingReads > 0) core.ticketOpened(id) }
     val state = core.state(id)
     val lines = core.sheetLines(id)
     val totals = core.totalsFor(id, lines)

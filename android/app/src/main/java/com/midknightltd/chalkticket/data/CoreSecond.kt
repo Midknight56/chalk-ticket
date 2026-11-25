@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.data
 
+import com.midknightltd.hybridkit.queue.JobStatus
 import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.chalkticket.ai.ReadWholeAnswer
 import com.midknightltd.chalkticket.ai.firebaseAISchema
@@ -42,10 +43,37 @@ fun Core.secondReaderAllowed(): Boolean =
         config.cloudOn(userSwitch = true) && config.cloudOn(userSwitch = true, enabledKey = "second_reader_enabled") &&
         config.models("model_second_reader").isNotEmpty()
 
+/**
+ * The ticket is open (web c493ae2): a second reading still waiting is asked again. Its queued job runs now, with the yes
+ * already given; a waiting reading with no job on this phone (it came from another device) asks on What goes up, and
+ * "Not this time" there sets it off, so nothing asks it again.
+ */
+fun Core.ticketOpened(ticketId: String) {
+    if (!online || !secondReaderAllowed()) return
+    env.scope.launch {
+        val waiting = workspace.value.fittingsOf(ticketId).filter {
+            it.confirmed && (it.secondReader?.get("status") as? JsonPrimitive)?.content == "waiting"
+        }
+        var queued = false
+        // One that is being read, or whose sheet is up, is not asked a second time.
+        for (f in waiting.filter { it.id !in secondRunning }) {
+            val job = env.jobStore.all().firstOrNull { it.kind == Features.SECOND && it.target == "$ticketId/${f.id}" }
+            when (job?.status) {
+                null -> runSecondRead(ticketId, f.id, ask = true)
+                JobStatus.WAITING, JobStatus.WAITING_QUOTA -> { queue.runNow(job.id); queued = true }
+                else -> Unit
+            }
+        }
+        if (queued) queue.runDue(true)
+    }
+}
+
 /** Called once a fitting is confirmed. Marks it waiting and starts the read; the "what goes up" sheet comes first. */
 fun Core.startSecondRead(ticketId: String, fittingId: String) {
     if (!secondReaderAllowed()) return
     setSecondReader(ticketId, fittingId, status = "waiting")
+    // Marked here, before the launch: a ticket opened in the same moment does not ask too.
+    secondRunning.add(fittingId)
     env.scope.launch { runSecondRead(ticketId, fittingId, ask = true) }
 }
 
@@ -58,7 +86,8 @@ fun Core.secondReaderPrompt(ticketId: String, f: StoredFitting): String = prompt
  */
 suspend fun Core.runSecondRead(ticketId: String, fittingId: String, ask: Boolean, jobId: String? = null): HandlerResult {
     usage.count("second_read_start")
-    val r = runSecondReadRaw(ticketId, fittingId, ask, jobId)
+    secondRunning.add(fittingId)
+    val r = try { runSecondReadRaw(ticketId, fittingId, ask, jobId) } finally { secondRunning.remove(fittingId) }
     val st = workspace.value.fittings[ticketId]?.firstOrNull { it.id == fittingId }?.secondReader?.get("status")?.let { (it as? JsonPrimitive)?.content }
     if (st == "agreed" || st == "differs") usage.count("second_read_end") else if (st == "failed") usage.count("second_read_fail")
     return r
