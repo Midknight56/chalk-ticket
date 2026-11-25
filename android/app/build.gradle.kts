@@ -165,6 +165,28 @@ tasks.matching { Regex("^connected\\w*AndroidTest$").matches(it.name) }.configur
     }
 }
 
+// A typed answer on the phone: the on device library builds the name of X_MlKitCompanion from the run time name of X.
+// So a release build must keep the name of every such X (proguard-rules.pro). Renamed, the read on the phone fails
+// before the model is asked, and only in a release build.
+val typedAnswerNames by tasks.registering {
+    description = "Checks R8 kept the name of every class the on device model answers with."
+    val mappingFile = layout.buildDirectory.file("outputs/mapping/release/mapping.txt")
+    doLast {
+        val mapping = mappingFile.get().asFile
+        if (!mapping.exists()) throw GradleException("typedAnswerNames: no $mapping. Run assembleRelease first.")
+        val names = Regex("""^(\S+) -> (\S+):""", RegexOption.MULTILINE).findAll(mapping.readText())
+            .associate { it.groupValues[1] to it.groupValues[2] }
+        val answers = names.keys.filter { it.endsWith("_MlKitCompanion") }.map { it.removeSuffix("_MlKitCompanion") }.sorted()
+        if (answers.isEmpty()) throw GradleException("typedAnswerNames: no _MlKitCompanion class in $mapping")
+        val renamed = answers.filter { names[it] != it }
+        if (renamed.isNotEmpty()) {
+            throw GradleException("typedAnswerNames FAIL: R8 renamed " + renamed.joinToString { "$it -> ${names[it]}" })
+        }
+        println("typedAnswerNames PASS: ${answers.size} answer classes keep their names")
+    }
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(typedAnswerNames) }
+
 dependencies {
     implementation(project(":kit"))
     ksp("com.google.firebase:firebase-ai-ksp-processor:17.0.0")
