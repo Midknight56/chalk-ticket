@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -229,7 +230,8 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
             .heightIn(min = Tokens.holdBar)
             .background(if (enabled) Tokens.ink else Tokens.paper, RoundedCornerShape(Tokens.corner))
             .border(Tokens.outline, if (enabled) Tokens.ink else Tokens.inkFaint, RoundedCornerShape(Tokens.corner))
-            .semantics { role = Role.Button; contentDescription = S("s9.hold") }
+            // Off, it says so, as every other button does.
+            .semantics { role = Role.Button; contentDescription = S("s9.hold"); if (!enabled) disabled() }
             .testTag("btn:hold")
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
