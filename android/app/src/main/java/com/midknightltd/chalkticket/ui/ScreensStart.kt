@@ -156,6 +156,8 @@ fun TourScreen(core: Core, nav: Nav) {
                         error = S("s1.error")
                     }
                 }, Modifier.fillMaxWidth(), enabled = unit != null)
+                // Start is off until a unit is picked: say so, where the eye is.
+                if (unit == null) Text(S("s1.pickUnit"), style = Type.small, modifier = Modifier.testTag("s1:unitHint"))
             }
         }
     }

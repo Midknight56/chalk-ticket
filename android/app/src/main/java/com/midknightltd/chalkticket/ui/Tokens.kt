@@ -86,6 +86,8 @@ object Tokens {
     val holdBar = 56.dp
     /** Room above the keyboard under which a screen's footer goes to the end of the page (header about 160, footer up to 160, page 96). */
     val roomAboveKeyboard = 340.dp
+    /** The same for a screen whose footer is tall (Approve: the hold bar over a second button, with the app's own fonts). */
+    val roomAboveKeyboardTallFooter = 420.dp
     val holdStroke = 14.dp
     val garmentTile = 76.dp
     val garmentIcon = 32.dp

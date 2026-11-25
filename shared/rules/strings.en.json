@@ -64,6 +64,7 @@
   "s1.customerNote": "Customer fields stay on this device. You can choose to include them in a backup or a printed copy.",
   "s1.age": "For shop owners aged 18 or over.",
   "s1.start": "Start",
+  "s1.pickUnit": "Pick cm or in to start.",
   "s1.error": "Could not start your account. Your work is kept on this device.",
   "s2.title": "Queue",
   "s2.filter.toRead": "To read",

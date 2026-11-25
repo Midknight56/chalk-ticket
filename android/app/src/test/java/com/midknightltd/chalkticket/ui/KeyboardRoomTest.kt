@@ -35,14 +35,18 @@ class KeyboardRoomTest(private val phone: Phone) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun phones(): List<Array<Any>> = listOf(Phone("small-360x640", 360, 640), Phone("narrow-320x568", 320, 568)).map { arrayOf<Any>(it) }
+        fun phones(): List<Array<Any>> = listOf(Phone("small-360x640", 360, 640), Phone("narrow-320x568", 320, 568), Phone("tall-390x844-font200", 390, 844, fontScale = 2f)).map { arrayOf<Any>(it) }
     }
 
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Before fun setUp() {
         TestShared.install()
+        // The phone's own fonts, as MainActivity loads them: they are taller than the test runner's, and the loaded fonts stay
+        // for the whole test run, so without this the answer depended on which test ran before.
+        Faces.load(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().assets)
         RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
+        RuntimeEnvironment.setFontScale(phone.fontScale)
     }
 
     @Test fun theApprovePageKeepsRoomWithTheKeyboardUp() {

@@ -122,6 +122,17 @@ object Check {
         return if (want.size == 1) want[0] else part
     }
 
+    /**
+     * The tailor's word "hem" on trousers or jeans means the leg hem: those garments have leg_hem and no plain hem (parts of
+     * the garment, spec 6k), and the words of leg_hem include "hem". Any other part, and any other garment, is left as it is
+     * (a leg hem on a skirt still gets pin R18).
+     */
+    fun fitToGarment(part: String, garment: Garment): String {
+        if (part != "hem" || garment == Garment.other) return part
+        val own = strs(Shared.json("rules/garments.json").getValue("garments").jsonObject[garment.name]?.jsonObject?.get("parts"))
+        return if ("hem" !in own && "leg_hem" in own) "leg_hem" else part
+    }
+
     fun checkRead(input: CheckInput): CheckResult {
         val chunk = input.chunk
         val note = input.note
@@ -161,7 +172,7 @@ object Check {
             }
 
             val opName = settleOp(w.op, quote)
-            val partName = settlePart(w.part, opName, quote)
+            val partName = fitToGarment(settlePart(w.part, opName, quote), input.garment)
             val part = Part.fromString(partName)
             val partsObj = parts.getValue("parts").jsonObject
             val sided = partsObj[partName]?.jsonObject?.get("sided")?.jsonPrimitive?.content ?: "may"
