@@ -215,11 +215,15 @@ object Check {
                 }
             }
 
+            // A part with no side (a waist) drops the side word from the line: the tailor's own words go into the remark.
+            val saidSide = if (sided == "never") Units.sideWordsAsWritten(quote) else null
+
             val line = Line(
                 id = input.newId(),
                 part = part,
                 op = Op.fromString(opName),
                 side = side,
+                remark = saidSide,
                 amount = amount,
                 inputText = inputText,
                 valueConfirmed = valueConfirmed,

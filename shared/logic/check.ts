@@ -4,7 +4,7 @@ import parts from '../rules/parts.json';
 import words from '../rules/words.json';
 import garments from '../rules/garments.json';
 import type { Basis, Clause, Garment, Line, LineUnit, Op, Part, Side } from './types';
-import { hasWord, nmOf, parseAmountField, parseNumbers, sideIn, unitAfter } from './units';
+import { hasWord, nmOf, parseAmountField, parseNumbers, sideIn, sideWordsAsWritten, unitAfter } from './units';
 
 export interface WireLine { part: string; op: string; side: string; amount?: number; unit: string; basis: string; quote: string }
 export interface Dropped { reason: 'quote_not_in_note' | 'bad_shape' | 'duplicate'; quote: string }
@@ -143,6 +143,11 @@ export function checkRead(input: CheckInput): CheckResult {
       id: input.newId(), part, op, side, unit: 'none', basis,
       quote, quoteStart, quoteEnd, status: 'proposed', origin: input.origin, sourceClauseIds,
     };
+    // A part with no side (a waist) drops the side word from the line: the tailor's own words go into the remark.
+    if (sided === 'never') {
+      const said = sideWordsAsWritten(quote);
+      if (said) line.remark = said;
+    }
     if (basis !== 'same_as_before') {
       const nums = parseNumbers(quote);
       const distinct = new Set(nums.map((n) => n.value));

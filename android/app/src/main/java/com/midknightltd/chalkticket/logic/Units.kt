@@ -234,6 +234,27 @@ object Units {
         }
     }
 
+    /**
+     * The tailor's side words as written: from the first side word to the last one ("both sides", "Left and Right"), with a
+     * following "side" or "sides"; null when the text names none. At most 120 characters, the length of a remark.
+     */
+    fun sideWordsAsWritten(text: String): String? {
+        val lower = text.lowercase()
+        val sw = words.getValue("sideWords").jsonObject
+        val all = listOf("both", "bothPlurals", "left", "right").flatMap { list(sw, it) }
+        var from = -1
+        var to = -1
+        for (w in all) {
+            for (m in Regex("(?<![\\p{L}\\d])" + Regex.escape(w) + "(?![\\p{L}\\d])").findAll(lower)) {
+                if (from < 0 || m.range.first < from) from = m.range.first
+                to = maxOf(to, m.range.last + 1)
+            }
+        }
+        if (from < 0) return null
+        to += Regex("^\\s+sides?(?![\\p{L}\\d])").find(lower.substring(to))?.value?.length ?: 0
+        return text.substring(from, to).take(120)
+    }
+
     /** A full amount field: exactly one positive token, at most 4 decimals, at most 500 (16.A5). */
     fun parseAmountField(raw: String): FieldResult {
         val t = raw.trim()

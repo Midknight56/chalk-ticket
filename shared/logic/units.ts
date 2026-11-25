@@ -160,6 +160,27 @@ export function sideIn(text: string): 'left' | 'right' | 'both' | 'none' {
   return 'none';
 }
 
+/**
+ * The tailor's side words as written: from the first side word to the last one ("both sides", "Left and Right"), with a
+ * following "side" or "sides"; undefined when the text names none. At most 120 characters, the length of a remark.
+ */
+export function sideWordsAsWritten(text: string): string | undefined {
+  const lower = text.toLowerCase();
+  const all = [...words.sideWords.both, ...words.sideWords.bothPlurals, ...words.sideWords.left, ...words.sideWords.right];
+  let from = -1;
+  let to = -1;
+  for (const w of all) {
+    const esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const m of lower.matchAll(new RegExp(`(?<![\\p{L}\\d])${esc}(?![\\p{L}\\d])`, 'gu'))) {
+      if (from < 0 || m.index < from) from = m.index;
+      to = Math.max(to, m.index + w.length);
+    }
+  }
+  if (from < 0) return undefined;
+  to += /^\s+sides?(?![\p{L}\d])/u.exec(lower.slice(to))?.[0].length ?? 0;
+  return text.slice(from, to).slice(0, 120);
+}
+
 export { hasWord };
 
 export type FieldResult = { ok: true; value: Rational } | { ok: false; reason: string };
