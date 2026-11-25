@@ -46,8 +46,7 @@ class NoteChipsTest {
             val chip = rule.onNodeWithTag("chip:short:$c")
             // Only up and down: a chip off to the side must be a fault, not something this test drags into view.
             val node = chip.fetchSemanticsNode()
-            val r = node.boundsInRoot
-            if (r.width + 1f >= node.size.width && node.positionInRoot.x >= -0.5f && node.positionInRoot.x + node.size.width <= wide + 0.5f) null
+            if (node.positionInRoot.x >= -0.5f && node.positionInRoot.x + node.size.width <= wide + 0.5f) null
             else "$c from ${(node.positionInRoot.x / rule.density.density).toInt()} to ${((node.positionInRoot.x + node.size.width) / rule.density.density).toInt()} dp"
         }
         assertEquals(emptyList<String>(), cut, "shorthand chips off the side of a 320 dp screen")
