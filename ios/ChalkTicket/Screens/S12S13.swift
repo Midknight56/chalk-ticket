@@ -67,11 +67,12 @@ struct PricesScreen: View {
   var body: some View {
     let rows = app.priceRows
     VStack(spacing: Tokens.Space.none) {
-      TopBar(title: T("s13.title"), showGate: showGate)
       ScrollView {
+        FlowPage {
         LazyVStack(alignment: .leading, spacing: Tokens.gap) {
-          HStack(spacing: Tokens.gap) {
+          ButtonPair {
             Button(T("s13.paste")) { paste = "" }.buttonStyle(StitchButtonStyle(filled: false)).disabled(!cloudOpen)
+          } second: {
             Button(T("s13.add")) { editing = blank() }.buttonStyle(StitchButtonStyle())
           }
           if app.shop?.deviceOnly == true { Notice(text: T("s13.deviceOnly")) }
@@ -81,9 +82,10 @@ struct PricesScreen: View {
           if rows.isEmpty && found == nil && paste == nil { Notice(text: T("s13.empty")) }
           ForEach(rows, id: \.id) { r in card(r) }
         }
-        .padding(Tokens.edge)
+        }
       }
     }
+    .tabHeader(T("s13.title"), showGate: showGate)
     .background(Tokens.paper)
     .sheet(item: Binding(get: { editing.map(EditBox.init) }, set: { editing = $0?.row })) { box in
       PriceRowSheet(row: box.row) { saved in

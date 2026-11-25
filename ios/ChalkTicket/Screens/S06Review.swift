@@ -69,6 +69,7 @@ struct ReviewScreen: View {
     let readNothing = !["none", "manual"].contains(fitting.readBy ?? "none") && fitting.lines.isEmpty && progress == nil
     let nothing = live.isEmpty && (fitting.remarks ?? []).isEmpty
     return ScrollViewReader { scroll in ScrollView {
+      FlowPage {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         noteCard(ticket, fitting, pins: pins, locked: locked)
         if let p = progress {
@@ -139,7 +140,7 @@ struct ReviewScreen: View {
           }
         }
       }
-      .padding(Tokens.edge)
+      }
     } }
     .background(Tokens.paper)
     .taskHeader(T("s6.title"))
@@ -406,12 +407,18 @@ struct FlowChips: View {
   var body: some View {
     WrapLayout(spacing: Tokens.Space.m) {
       ForEach(items, id: \.code) { item in
-        Button(item.label) { answer(item.code) }
-          .font(Tokens.text(.subheadline))
-          .padding(.horizontal, Tokens.Space.l).frame(minHeight: Tokens.touch)
-          .background(Capsule().fill(Tokens.card))
-          .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
-          .foregroundStyle(Tokens.ink)
+        // The padding and the 44 point minimum are inside the label, so the whole chip is the button (a short word such as
+        // "in" was 34 points wide with the frame outside it).
+        Button { answer(item.code) } label: {
+          Text(item.label)
+            .font(Tokens.text(.subheadline))
+            .padding(.horizontal, Tokens.Space.l).frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
+            .background(Capsule().fill(Tokens.card))
+            .overlay(Capsule().stroke(Tokens.ink, lineWidth: Tokens.Stroke.thin))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Tokens.ink)
       }
     }
     // A full width proposal: measured at the width it is drawn at, so a wrapped row never falls below the box.

@@ -39,6 +39,7 @@ struct CustomerCopyScreen: View {
                         english: lines.map(\.sentence), state: lang == .en ? nil : made[lang],
                         customerName: includeName ? app.customer(ticket.customerRef)?.name : nil)
     return ScrollView {
+      FlowPage {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         HStack(spacing: Tokens.Space.m) {
           ForEach(CopyLang.allCases, id: \.self) { l in
@@ -56,17 +57,18 @@ struct CustomerCopyScreen: View {
             .frame(minHeight: Tokens.touch)
             .accessibilityIdentifier("include-name")
         }
-        HStack(spacing: Tokens.gap) {
+        ButtonPair {
           Button(T("common.print")) { printCopy(card) }
             .buttonStyle(StitchButtonStyle())
             .accessibilityIdentifier("print-copy")
+        } second: {
           // Spec C S18 controls "Print", "Share" (Platform: Same): the same card, as a PDF, through the share sheet.
           Button(T("common.share")) { sharing = card.pdf().map(SharedFile.init) }
             .buttonStyle(StitchButtonStyle(filled: false))
             .accessibilityIdentifier("share-copy")
         }
       }
-      .padding(Tokens.edge)
+      }
     }
     .background(Tokens.paper)
     .taskHeader(T("s18.title"))

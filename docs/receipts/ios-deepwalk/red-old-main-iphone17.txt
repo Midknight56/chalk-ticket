@@ -1,0 +1,50 @@
+Old main (origin/main b2382a0, ios identical to 37cb0af), new walk tests, iPhone 17 size simulator, largest text, dark mode.
+
+passed testEveryTabAtTheLargestTextInDarkMode
+failed testQueueKeepsItsMarginsAt320AtTheLargestText
+passed testScreenMoreAtTheLargestTextInDarkMode
+failed testScreenS0AtTheLargestTextInDarkMode
+passed testScreenS10AtTheLargestTextInDarkMode
+passed testScreenS10oAtTheLargestTextInDarkMode
+failed testScreenS11AtTheLargestTextInDarkMode
+passed testScreenS12AtTheLargestTextInDarkMode
+failed testScreenS13AtTheLargestTextInDarkMode
+passed testScreenS13eAtTheLargestTextInDarkMode
+failed testScreenS13pAtTheLargestTextInDarkMode
+failed testScreenS14AtTheLargestTextInDarkMode
+failed testScreenS15AtTheLargestTextInDarkMode
+passed testScreenS16AtTheLargestTextInDarkMode
+passed testScreenS17AtTheLargestTextInDarkMode
+failed testScreenS18AtTheLargestTextInDarkMode
+failed testScreenS19AtTheLargestTextInDarkMode
+failed testScreenS3AtTheLargestTextInDarkMode
+failed testScreenS4AtTheLargestTextInDarkMode
+failed testScreenS5AtTheLargestTextInDarkMode
+passed testScreenS5eAtTheLargestTextInDarkMode
+passed testScreenS6AtTheLargestTextInDarkMode
+passed testScreenS6eAtTheLargestTextInDarkMode
+failed testScreenS6rAtTheLargestTextInDarkMode
+failed testScreenS7AtTheLargestTextInDarkMode
+failed testScreenS8AtTheLargestTextInDarkMode
+failed testScreenS9AtTheLargestTextInDarkMode
+failed testScreenS9dAtTheLargestTextInDarkMode
+passed testScreensUnderTheTabsAtTheLargestTextInDarkMode
+
+Failure text:
+testQueueKeepsItsMarginsAt320AtTheLargestText: ("["\'Green silk, take in\' runs from 72 to 307 of 320", "\'Not saved to your account yet\' runs from 10 to 298 of 320", "\'Number or label\' runs from 62 to 307 of 320", "\'Queue\' runs from 0 to 170 of 320"]") is not equal to ("[]")
+testScreenS0AtTheLargestTextInDarkMode: ("["screen S0: XCUIElementType(rawValue: 40)  has no name"]") is not equal to ("[]")
+testScreenS11AtTheLargestTextInDarkMode: ("["screen S11: Label not human-readable on \'$25.30\'", "screen S11: \'Pickup\' is over \'Paid\'", "screen S11: \'Not saved to your account yet\' is over \'Paid\'", "screen S11: \'\' is over \'Total\'", "screen S11: \'Back\' is over \'Total\'"]") is not equal to ("[]")
+testScreenS13AtTheLargestTextInDarkMode: ("["screen S13: Text clipped on \'Add price\'", "screen S13: Text clipped on \'Paste your price list\'"]") is not equal to ("[]")
+testScreenS13pAtTheLargestTextInDarkMode: ("["screen S13p: XCUIElementType(rawValue: 40)  has no name"]") is not equal to ("[]")
+testScreenS14AtTheLargestTextInDarkMode: ("["screen S14: \'Ledger\' is over \'0\'"]") is not equal to ("[]")
+testScreenS15AtTheLargestTextInDarkMode: ("["screen S15: \'Tax % 15, Decrement\' is 47 by 32 points", "screen S15: \'Tax % 15, Increment\' is 47 by 32 points", "screen S15: Text clipped on \'\'", "screen S15: \'Rush % 25, Decrement\' is 47 by 32 points", "screen S15: \'Rush % 25, Increment\' is 47 by 32 points"]") is not equal to ("[]")
+testScreenS18AtTheLargestTextInDarkMode: ("["screen S18: XCUIElementType(rawValue: 40)  has no name", "screen S18: \'Customer copy\' is over \'sleeve length\'", "screen S18: \'Not saved to your account yet\' is over \'sleeve length\'", "screen S18: \'Not saved to your account yet\' is over \'The cloth is turned up, not cu\'", "screen S18: \'\' is over \'sleeve length\'", "screen S18: \'Back\' is over \'Work\'", "screen S18: \'Back\' is over \'sleeve length\'"]") is not equal to ("[]")
+testScreenS19AtTheLargestTextInDarkMode: ("["screen S19: Dynamic Type font sizes are partially unsupported on \'Remove all\'"]") is not equal to ("[]")
+testScreenS3AtTheLargestTextInDarkMode: ("["screen S3: XCUIElementType(rawValue: 40)  has no name", "screen S3: \'New ticket\' is over \'Other\'"]") is not equal to ("[]")
+testScreenS4AtTheLargestTextInDarkMode: ("["screen S4: \'Ticket K4D5\' is over \'Now\'", "screen S4: \'Not saved to your account yet\' is over \'Fittings\'", "screen S4: \'\' is over \'Now\'", "screen S4: \'Back\' is over \'Now\'"]") is not equal to ("[]")
+testScreenS5AtTheLargestTextInDarkMode: ("["screen S5: \'\' is over \'Use garment instructions only.\'", "screen S5: \'Back\' is over \'Saved on this device\'", "screen S5: \'Back\' is over \'Use garment instructions only.\'"]") is not equal to ("[]")
+testScreenS6rAtTheLargestTextInDarkMode: ("["screen S6r: \'in\' is 34 by 56 points", "screen S6r: \'Not saved to your account yet\' is over \'1 line. 1 pin left. 0 dropped.\'", "screen S6r: \'Review lines\' is over \'1 line. 1 pin left. 0 dropped.\'"]") is not equal to ("[]")
+testScreenS7AtTheLargestTextInDarkMode: ("["screen S7: \'Left\' is 82 by 32 points", "screen S7: \'Right\' is 82 by 32 points", "screen S7: \'Both\' is 82 by 32 points", "screen S7: \'None\' is 82 by 32 points", "screen S7: XCUIElementType(rawValue: 37)  has no name", "screen S7: \'Choose\' is 110 by 32 points", "screen S7: \'cm\' is 110 by 32 points", "screen S7: \'in\' is 110 by 32 points"]") is not equal to ("[]")
+testScreenS8AtTheLargestTextInDarkMode: ("["screen S8: \'Not saved to your account yet\' is over \'Shorten the hem by 5 cm.\n4 cm,\'", "screen S8: \'Not saved to your account yet\' is over \'Fitting 1\'", "screen S8: \'Not saved to your account yet\' is over \'Fitting 2\'", "screen S8: \'Back\' is over \'Fitting 1\'", "screen S8: \'Changed\' is over \'Fitting 1\'", "screen S8: \'Shorten the hem by 5 cm.\n4 cm,\' is over \'Fitting 1\'", "screen S8: \'Shorten the hem by 5 cm.\n4 cm,\' is over \'Fitting 2\'"]") is not equal to ("[]")
+testScreenS9AtTheLargestTextInDarkMode: ("["screen S9: \'Keep confirmed lines\' is over \'What we will do\'", "screen S9: \'Keep confirmed lines\' is over \'Shorten the hem by 5 cm.\'", "screen S9: \'Hold to approve\' is over \'Shorten the hem by 5 cm.\'", "screen S9: \'Shorten the hem by 5 cm.\' is over \'Hold to approve\'", "screen S9: \'Shorten the hem by 5 cm.\' is over \'\'", "screen S9: no swipe reaches srdiff; srdiff; open-copy"]") is not equal to ("[]")
+testScreenS9dAtTheLargestTextInDarkMode: ("["screen S9d: \'Keep confirmed lines\' is over \'What we will do\'", "screen S9d: \'Keep confirmed lines\' is over \'Shorten the hem by 5 cm.\'", "screen S9d: \'Hold to approve\' is over \'Shorten the hem by 5 cm.\'", "screen S9d: \'Shorten the hem by 5 cm.\' is over \'Hold to approve\'", "screen S9d: \'Shorten the hem by 5 cm.\' is over \'\'", "screen S9d: no swipe reaches srdiff; srdiff; open-copy"]") is not equal to ("[]")

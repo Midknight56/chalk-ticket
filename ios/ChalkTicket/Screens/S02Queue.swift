@@ -36,8 +36,8 @@ struct QueueScreen: View {
   var body: some View {
     NavigationStack(path: $path) {
       VStack(spacing: Tokens.Space.none) {
-        TopBar(title: T("s2.title"), showGate: showGate)
         ScrollView {
+          FlowPage {
           VStack(alignment: .leading, spacing: Tokens.gap) {
             // The board: the search field and New ticket share a row; at narrow widths New ticket goes under it.
             ViewThatFits(in: .horizontal) {
@@ -90,10 +90,11 @@ struct QueueScreen: View {
               .buttonStyle(StitchButtonStyle(filled: false)).accessibilityIdentifier("s2:searchAll")
             }
           }
-          .padding(Tokens.edge)
+          }
         }
         .refreshable { app.reload() }
       }
+      .tabHeader(T("s2.title"), showGate: showGate)
       .background(Tokens.paper)
       .toolbar(.hidden, for: .navigationBar)
       .workRoutes($path, showGate: showGate)
@@ -174,7 +175,20 @@ struct TicketCard: View {
     .accessibilityElement(children: .combine)
   }
 
-  private func rowBody(_ late: Bool, chipBeside: Bool) -> some View {
+  /// Narrow: the chip goes under the whole row. Beside the tile and the words it set the row's least width, and at the
+  /// largest text on a 320 point phone that was wider than the screen, so the page lost its side margins.
+  @ViewBuilder private func rowBody(_ late: Bool, chipBeside: Bool) -> some View {
+    if chipBeside {
+      rowContent(late, chipBeside: true)
+    } else {
+      VStack(alignment: .leading, spacing: Tokens.Space.m) {
+        rowContent(late, chipBeside: false)
+        StateChip(state: ticket.state)
+      }
+    }
+  }
+
+  private func rowContent(_ late: Bool, chipBeside: Bool) -> some View {
     HStack(alignment: .center, spacing: Tokens.Space.l) {
       GarmentIcon(garment: ticket.garment, size: Tokens.Size.headerIcon)
         .frame(width: Tokens.Size.rowTile, height: Tokens.Size.rowTile)
@@ -199,7 +213,6 @@ struct TicketCard: View {
         }
         .font(Tokens.text(.footnote, late ? .semibold : nil))
         .foregroundStyle(late ? Tokens.pinRed : Tokens.inkSoft)
-        if !chipBeside { StateChip(state: ticket.state) }
       }
       if chipBeside {
         Spacer(minLength: 0)

@@ -44,6 +44,7 @@ struct TicketScreen: View {
     let closed = ticket.state == .pickedUp || ticket.state == .cancelled
     let state = app.currentState(ticket.id)
     return ScrollView {
+      FlowPage {
       VStack(alignment: .leading, spacing: Tokens.Space.xl) {
         header(ticket)
         // 16.A15 S4: the summary counts a fitting this device does not hold yet; approval stays off.
@@ -97,7 +98,7 @@ struct TicketScreen: View {
         SectionTitle(text: T("s4.price"))
         priceSection(ticket, versions: versions)
       }
-      .padding(Tokens.edge)
+      }
     }
     .background(Tokens.paper)
     .taskHeader("\(T("s10.title")) \(ticket.number)") {

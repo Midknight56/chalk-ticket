@@ -8,6 +8,7 @@ struct CompareScreen: View {
   var ticketId: String
   @State private var a = 0
   @State private var b = 0
+  @Environment(\.dynamicTypeSize) private var size
 
   struct Row: Identifiable {
     var id: String
@@ -18,13 +19,16 @@ struct CompareScreen: View {
   var body: some View {
     let confirmed = app.fittings(ticketId).filter { $0.status == "confirmed" }
     ScrollView {
+      FlowPage {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         if confirmed.count < 2 {
           Text(T("s8.empty")).foregroundStyle(Tokens.ink)
         } else {
-          HStack {
+          // At the largest text the two menus and the arrow cannot share a row: each word broke into single letters.
+          let stacked = size.isAccessibilitySize
+          (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Space.m)) : AnyLayout(HStackLayout())) {
             Picker("A", selection: $a) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
-            SymbolIcon(Tokens.Icon.arrow).accessibilityHidden(true)
+            SymbolIcon(Tokens.Icon.arrow).rotationEffect(.degrees(stacked ? 90 : 0)).accessibilityHidden(true)
             Picker("B", selection: $b) { ForEach(confirmed, id: \.seq) { Text(T("s4.fittingRow", ["n": "\($0.seq)"])).tag($0.seq) } }
           }
           .tint(Tokens.ink)
@@ -44,7 +48,7 @@ struct CompareScreen: View {
           }
         }
       }
-      .padding(Tokens.edge)
+      }
     }
     .background(Tokens.paper)
     .taskHeader(T("s8.title"))
@@ -122,6 +126,7 @@ struct ApproveScreen: View {
     let currency = app.shop?.currency ?? "CAD"
     let last = app.fittings(ticketId).last { $0.status == "confirmed" }
     return ScrollView {
+      FlowPage {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         SectionTitle(text: T("fixed.title"))
         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
@@ -173,7 +178,7 @@ struct ApproveScreen: View {
             .buttonStyle(StitchButtonStyle()).accessibilityIdentifier("s9:linked")
         }
       }
-      .padding(Tokens.edge)
+      }
     }
     .background(Tokens.paper)
     .pinnedBar {
@@ -322,6 +327,7 @@ struct HoldToApprove: View {
     let shape = RoundedRectangle(cornerRadius: Tokens.corner)
     IconLabel(T("s9.hold"), icon: Tokens.Icon.hold)
       .font(Tokens.text(.headline)).foregroundStyle(enabled ? Tokens.paper : Tokens.inkSoft)
+      .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, Tokens.edge).padding(.vertical, Tokens.pad)
       .frame(maxWidth: .infinity, minHeight: Tokens.Size.stitchButton)
       .background {

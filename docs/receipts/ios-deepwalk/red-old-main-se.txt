@@ -1,0 +1,53 @@
+Old main (origin/main b2382a0, ios identical to 37cb0af), new walk tests, iPhone SE size simulator, largest text, dark mode.
+
+failed  testEveryTabAtTheLargestTextInDarkMode
+failed  testQueueKeepsItsMarginsAt320AtTheLargestText
+failed  testScreenMoreAtTheLargestTextInDarkMode
+failed  testScreenS0AtTheLargestTextInDarkMode
+failed  testScreenS10AtTheLargestTextInDarkMode
+failed  testScreenS10oAtTheLargestTextInDarkMode
+failed  testScreenS11AtTheLargestTextInDarkMode
+passed  testScreenS12AtTheLargestTextInDarkMode
+failed  testScreenS13AtTheLargestTextInDarkMode
+passed  testScreenS13eAtTheLargestTextInDarkMode
+failed  testScreenS13pAtTheLargestTextInDarkMode
+failed  testScreenS14AtTheLargestTextInDarkMode
+failed  testScreenS15AtTheLargestTextInDarkMode
+passed  testScreenS16AtTheLargestTextInDarkMode
+passed  testScreenS17AtTheLargestTextInDarkMode
+failed  testScreenS18AtTheLargestTextInDarkMode
+passed  testScreenS19AtTheLargestTextInDarkMode
+failed  testScreenS3AtTheLargestTextInDarkMode
+failed  testScreenS4AtTheLargestTextInDarkMode
+passed  testScreenS5AtTheLargestTextInDarkMode
+passed  testScreenS5eAtTheLargestTextInDarkMode
+passed  testScreenS6AtTheLargestTextInDarkMode
+failed  testScreenS6eAtTheLargestTextInDarkMode
+failed  testScreenS6rAtTheLargestTextInDarkMode
+failed  testScreenS7AtTheLargestTextInDarkMode
+failed  testScreenS8AtTheLargestTextInDarkMode
+failed  testScreenS9AtTheLargestTextInDarkMode
+failed  testScreenS9dAtTheLargestTextInDarkMode
+passed  testScreensUnderTheTabsAtTheLargestTextInDarkMode
+
+Failure text:
+testEveryTabAtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["tab.queue: \'Queue\' is over \'Not saved to your account yet\'", "tab.prices: \'Prices\' is over \'Not saved to your account yet\'", "tab.more: \'More\' is over \'Not saved to your account yet\'"]") is not equal to ("[]")
+testQueueKeepsItsMarginsAt320AtTheLargestText: XCTAssertEqual failed: ("["\'Not saved to your account yet\' runs from -3 to 307 of 320", "\'Number or label\' runs from 49 to 321 of 320", "\'Queue\' runs from -13 to 157 of 320"]") is not equal to ("[]")
+testScreenMoreAtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen More: \'More\' is over \'Not saved to your account yet\'", "screen More: Dynamic Type font sizes are partially unsupported on \'Privacy\'", "screen More: Dynamic Type font sizes are partially unsupported on \'About\'"]") is not equal to ("[]")
+testScreenS0AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S0: XCUIElementType(rawValue: 40)  has no name"]") is not equal to ("[]")
+testScreenS10AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S10: no swipe reaches open-copy"]") is not equal to ("[]")
+testScreenS10oAtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S10o: \'Ticket XZKP\' is over \'Not saved to your account yet\'", "screen S10o: Text clipped on \'Approve again\'", "screen S10o: no swipe reaches open-copy"]") is not equal to ("[]")
+testScreenS11AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S11: \'Not saved to your account yet\' is over \'Remark\'", "screen S11: \'\' is over \'Paid\'", "screen S11: \'Back\' is over \'Paid\'", "screen S11: \'Pickup\' is over \'Remark\'"]") is not equal to ("[]")
+testScreenS13AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S13: \'Prices\' is over \'Not saved to your account yet\'"]") is not equal to ("[]")
+testScreenS13pAtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S13p: \'Prices\' is over \'Not saved to your account yet\'", "screen S13p: \'Not saved to your account yet\' is over \'Take in waist\'"]") is not equal to ("[]")
+testScreenS14AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S14: \'Ledger\' is over \'In the cloud\'"]") is not equal to ("[]")
+testScreenS15AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S15: Text clipped on \'\'", "screen S15: \'Rush % 25, Decrement\' is 47 by 32 points", "screen S15: \'Rush % 25, Increment\' is 47 by 32 points", "screen S15: XCUIElementType(rawValue: 40)  has no name"]") is not equal to ("[]")
+testScreenS18AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S18: no swipe reaches print-copy; share-copy"]") is not equal to ("[]")
+testScreenS3AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S3: XCUIElementType(rawValue: 40)  has no name", "screen S3: \'New ticket\' is over \'Other\'"]") is not equal to ("[]")
+testScreenS4AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S4: \'Ticket B02F\' is over \'Fittings\'", "screen S4: \'Ticket B02F\' is over \'Fitting 1\'", "screen S4: \'Ticket B02F\' is over \'Draft\'", "screen S4: \'Ticket B02F\' is over \'\'", "screen S4: \'Not saved to your account yet\' is over \'Ticket\'", "screen S4: \'Not saved to your account yet\' is over \'Fitting 1\'", "screen S4: \'Not saved to your account yet\' is over \'Draft\'", "screen S4: \'Not saved to your account yet\' is over \'\'", "screen S4: \'\' is over \'Fittings\'", "screen S4: \'Back\' is over \'Fittings\'"]") is not equal to ("[]")
+testScreenS6eAtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S6e: \'Not saved to your account yet\' is over \'0 lines. 0 pins left. 0 droppe\'"]") is not equal to ("[]")
+testScreenS6rAtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S6r: \'in\' is 34 by 57 points", "screen S6r: \'Review lines\' is over \'1 line. 1 pin left. 0 dropped.\'", "screen S6r: \'Not saved to your account yet\' is over \'Answer the red pins first.\'"]") is not equal to ("[]")
+testScreenS7AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S7: \'Choose\' is 101 by 32 points", "screen S7: \'cm\' is 101 by 32 points", "screen S7: \'in\' is 101 by 32 points", "screen S7: XCUIElementType(rawValue: 37)  has no name", "screen S7: \'Left\' is 75 by 32 points", "screen S7: \'Right\' is 75 by 32 points", "screen S7: \'Both\' is 75 by 32 points", "screen S7: \'None\' is 75 by 32 points"]") is not equal to ("[]")
+testScreenS8AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S8: \'Not saved to your account yet\' is over \'Shorten the hem by 5 cm.\n4 cm,\'", "screen S8: \'Not saved to your account yet\' is over \'Fitting 1\'", "screen S8: \'Not saved to your account yet\' is over \'Fitting 2\'", "screen S8: \'Shorten the hem by 5 cm.\n4 cm,\' is over \'Fitting 1\'", "screen S8: \'Shorten the hem by 5 cm.\n4 cm,\' is over \'Fitting 2\'", "screen S8: \'Carried\' is over \'Fitting 1\'"]") is not equal to ("[]")
+testScreenS9AtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S9: \'Choose Cut or Turn up for the \' is over \'What we will do\'", "screen S9: \'Hold to approve\' is over \'What we will do\'", "screen S9: \'Hold to approve\' is over \'Shorten the hem by 5 cm.\'", "screen S9: \'What we will do\' is over \'\'", "screen S9: \'What we will do\' is over \'Hold to approve\'", "screen S9: \'Shorten the hem by 5 cm.\' is over \'\'", "screen S9: \'Shorten the hem by 5 cm.\' is over \'Hold to approve\'", "screen S9: Text clipped on \'Approve with confirmation\'", "screen S9: Text clipped on \'Choose Cut or Turn up for the hem.\'", "screen S9: Text clipped on \'Hold to approve\'", "screen S9: no swipe reaches Cut; Turn up, keep cloth; srdiff; srdiff"]") is not equal to ("[]")
+testScreenS9dAtTheLargestTextInDarkMode: XCTAssertEqual failed: ("["screen S9d: \'Choose Cut or Turn up for the \' is over \'What we will do\'", "screen S9d: \'Hold to approve\' is over \'What we will do\'", "screen S9d: \'Hold to approve\' is over \'Shorten the hem by 5 cm.\'", "screen S9d: \'What we will do\' is over \'\'", "screen S9d: \'What we will do\' is over \'Hold to approve\'", "screen S9d: \'Shorten the hem by 5 cm.\' is over \'\'", "screen S9d: \'Shorten the hem by 5 cm.\' is over \'Hold to approve\'", "screen S9d: Text clipped on \'Choose Cut or Turn up for the hem.\'", "screen S9d: Text clipped on \'Approve with confirmation\'", "screen S9d: Text clipped on \'Hold to approve\'", "screen S9d: no swipe reaches Cut; Turn up, keep cloth; srdiff; srdiff"]") is not equal to ("[]")

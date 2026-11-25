@@ -1,0 +1,9 @@
+S3 (New ticket) on the iPhone SE size simulator, largest text, probe of every switch (XCUIElement, from a temporary test):
+DUMPSW label='Rush' id='' value='0' frame=(16.0, 1234.0, 343.0, 63.5) hit=false
+DUMPSW label='' id='' value='0' frame=(298.0, 1252.0, 63.0, 28.0) hit=false
+
+The audit probe for S19 on the iPhone 17 size (Remove all, dynamic type item), before the skip:
+PROBE step 0 removeAll exists=false
+PROBE step 1 removeAll exists=true
+PROBE issue step 1: Dynamic Type font sizes are partially unsupported | User will not be able to change the font size of this SwiftUI.AccessibilityNode | el=Optional(9) frame=Optional((16.0, 609.3333333333334, 370.0, 92.66666666666663)) label=Remove all
+PROBE step 2 removeAll exists=true

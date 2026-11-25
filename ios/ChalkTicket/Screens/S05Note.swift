@@ -21,6 +21,7 @@ struct NoteScreen: View {
   var body: some View {
     let ticket = app.ticket(ticketId)
     ScrollView {
+      FlowPage {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         ZStack(alignment: .topLeading) {
           if text.isEmpty {
@@ -52,7 +53,7 @@ struct NoteScreen: View {
         Text(T("s5.privacy")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.ink)
         Text(whoLine).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.ink)
       }
-      .padding(Tokens.edge)
+      }
     }
     .background(Tokens.paper)
     .pinnedBar { actions(ticket) }

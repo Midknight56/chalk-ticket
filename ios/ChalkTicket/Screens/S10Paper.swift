@@ -26,6 +26,7 @@ struct PaperScreen: View {
     let sheet = PaperSheet(version: version, outOfDate: outOfDate, checkedAt: checkedAt,
                            customerName: includeName ? app.customer(ticket.customerRef)?.name : nil)
     return ScrollView {
+      FlowPage {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         sheet
         if app.approvedOffline(ticket.id, version.id) {
@@ -44,7 +45,7 @@ struct PaperScreen: View {
         NavigationLink(T("s9.copy"), value: Route.copy(ticketId: ticket.id)).buttonStyle(StitchButtonStyle(filled: false))
           .accessibilityIdentifier("open-copy")
       }
-      .padding(Tokens.edge)
+      }
     }
     .background(Tokens.paper)
     .pinnedBar {
@@ -256,6 +257,7 @@ struct PickupScreen: View {
     let currency = version?.currency ?? app.shop?.currency ?? "CAD"
     let digits = Price.currencyDigits(currency)
     Form {
+      FlowHeaderRow()
       Section {
         Text(ticket?.number ?? "").font(Tokens.Fonts.ticketNumber).monospaced()
         HStack {
@@ -263,6 +265,8 @@ struct PickupScreen: View {
           Spacer()
           Text(Price.formatMoney(version?.totalMinor ?? 0, currency: currency)).monospacedDigit()
         }
+        // One stop for "Total $25.30": the bare amount alone gives VoiceOver no word to say what it is.
+        .accessibilityElement(children: .combine)
       }
       Section(T("s11.paid")) {
         HStack(spacing: Tokens.Space.xs) {

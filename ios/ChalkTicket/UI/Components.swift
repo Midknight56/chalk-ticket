@@ -196,6 +196,45 @@ struct TopBar: View {
   }
 }
 
+/// At the accessibility text sizes the header and the pinned action bar are too tall to stay put (on a small phone they
+/// left a hand's breadth for the page), so they scroll with the page: the header first, the action bar last. A screen
+/// puts its content in `FlowPage`; `taskHeader`, `tabHeader` and `pinnedBar` hand it the header and the bar.
+extension EnvironmentValues {
+  @Entry var flowHeader: AnyView?
+  @Entry var flowFooter: AnyView?
+}
+
+/// A scrolling page: the header (at the large sizes), the content with the page's edge padding, the action bar (at the
+/// large sizes). Put it inside the ScrollView.
+struct FlowPage<Content: View>: View {
+  @Environment(\.flowHeader) private var header
+  @Environment(\.flowFooter) private var footer
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Tokens.Space.none) {
+      if let header { header }
+      content.padding(Tokens.edge)
+      if let footer { footer }
+    }
+  }
+}
+
+/// The header as the first row of a list or form, at the large sizes.
+struct FlowHeaderRow: View {
+  @Environment(\.flowHeader) private var header
+
+  var body: some View {
+    if let header {
+      // Its own section with no side margin, so the ruler runs edge to edge as it does on the other screens.
+      Section {
+        header.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+      }
+      .listSectionMargins(.horizontal, Tokens.Space.none)
+    }
+  }
+}
+
 /// "← Back": the arrow and the word, for the top row of a work screen (the kit's Back).
 struct BackButton: View {
   var action: () -> Void
@@ -293,16 +332,41 @@ private struct TaskHeader<Trailing: View>: ViewModifier {
   var swipeBack: Bool
   @ViewBuilder var trailing: () -> Trailing
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var size
 
   func body(content: Content) -> some View {
-    content
+    let strip = TaskStrip(title: title, back: back ?? { dismiss() }, trailing: trailing)
+    let base = content
       .navigationTitle(title)
       .navigationBarBackButtonHidden(true)
       .toolbar(.hidden, for: .navigationBar)
       .background(SwipeBack(allowed: swipeBack))
-      .safeAreaInset(edge: .top, spacing: Tokens.Space.none) {
-        TaskStrip(title: title, back: back ?? { dismiss() }, trailing: trailing)
-      }
+    if size.isAccessibilitySize {
+      base.environment(\.flowHeader, AnyView(strip))
+    } else {
+      base.safeAreaInset(edge: .top, spacing: Tokens.Space.none) { strip }
+    }
+  }
+}
+
+extension View {
+  /// A tab's first screen header: pinned at a normal size, the first thing of the page at the accessibility sizes.
+  func tabHeader(_ title: String, showGate: @escaping () -> Void) -> some View {
+    modifier(TabHeader(title: title, showGate: showGate))
+  }
+}
+
+private struct TabHeader: ViewModifier {
+  var title: String
+  var showGate: () -> Void
+  @Environment(\.dynamicTypeSize) private var size
+
+  func body(content: Content) -> some View {
+    if size.isAccessibilitySize {
+      content.environment(\.flowHeader, AnyView(TopBar(title: title, showGate: showGate)))
+    } else {
+      content.safeAreaInset(edge: .top, spacing: Tokens.Space.none) { TopBar(title: title, showGate: showGate) }
+    }
   }
 }
 
@@ -366,18 +430,31 @@ private struct HidesTabBar: ViewModifier {
 }
 
 extension View {
-  /// The board's pinned action bar: the screen's buttons on paper under a 2 pt ink rule, with no tab bar under it.
+  /// The board's pinned action bar: the screen's buttons on paper under a 2 pt ink rule, with no tab bar under it. At the
+  /// accessibility text sizes it is the last thing of the page instead, so the page keeps the screen.
   func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-    modifier(HidesTabBar()).safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) {
-      VStack(alignment: .leading, spacing: Tokens.Space.m) { bar() }
-        .padding(.horizontal, Tokens.edge)
-        .padding(.vertical, Tokens.Space.l)
-        .frame(maxWidth: .infinity)
-        .background(Tokens.paper)
-        .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.bold) }
-        // Contain keeps each button's own identifier; the bar's id names only the bar.
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("pinned-bar")
+    modifier(PinnedBar(bar: bar()))
+  }
+}
+
+private struct PinnedBar<Bar: View>: ViewModifier {
+  var bar: Bar
+  @Environment(\.dynamicTypeSize) private var size
+
+  func body(content: Content) -> some View {
+    let box = VStack(alignment: .leading, spacing: Tokens.Space.m) { bar }
+      .padding(.horizontal, Tokens.edge)
+      .padding(.vertical, Tokens.Space.l)
+      .frame(maxWidth: .infinity)
+      .background(Tokens.paper)
+      .overlay(alignment: .top) { Tokens.ink.frame(height: Tokens.Stroke.bold) }
+      // Contain keeps each button's own identifier; the bar's id names only the bar.
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("pinned-bar")
+    if size.isAccessibilitySize {
+      content.modifier(HidesTabBar()).environment(\.flowFooter, AnyView(box))
+    } else {
+      content.modifier(HidesTabBar()).safeAreaInset(edge: .bottom, spacing: Tokens.Space.none) { box }
     }
   }
 }
@@ -399,24 +476,37 @@ struct StatusChips: View {
   @Environment(AppModel.self) private var app
   @Environment(\.openGate) private var openGate
 
+  @Environment(\.dynamicTypeSize) private var size
+
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: Tokens.Space.s) {
-        syncChip()
-        modelChip()
-        Spacer(minLength: 0)
-      }
-      // Narrow: each chip takes a row and its words wrap, so nothing runs past the screen edge.
-      VStack(alignment: .leading, spacing: Tokens.Space.none) {
-        syncChip(wraps: true)
-        modelChip(wraps: true)
+    if size.isAccessibilitySize {
+      // The largest text: always a column. ViewThatFits sized a wrapped chip for a wider line than it was given, so its
+      // third line ran out of the box and over the next chip.
+      column
+    } else {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: Tokens.Space.s) {
+          syncChip()
+          modelChip()
+          Spacer(minLength: 0)
+        }
+        // Narrow: each chip takes a row and its words wrap, so nothing runs past the screen edge.
+        column
       }
     }
   }
 
+  private var column: some View {
+    VStack(alignment: .leading, spacing: Tokens.Space.none) {
+      syncChip(wraps: true)
+      modelChip(wraps: true)
+    }
+  }
+
   private func syncChip(wraps: Bool = false) -> some View {
-    StatusChip(text: app.syncWords, tone: .quiet).fixedSize(horizontal: !wraps, vertical: true)
+    StatusChip(text: app.syncWords, tone: .quiet, wraps: wraps)
       .frame(minHeight: Tokens.touch)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   private func modelChip(wraps: Bool = false) -> some View {
@@ -426,8 +516,9 @@ struct StatusChips: View {
     case .missing: app.shop?.deviceOnly == true ? .quiet : .cloud
     }
     return Button(action: openGate) {
-      StatusChip(text: app.modelChipWords, tone: tone).fixedSize(horizontal: !wraps, vertical: true)
+      StatusChip(text: app.modelChipWords, tone: tone, wraps: wraps)
         .frame(minHeight: Tokens.touch)
+        .fixedSize(horizontal: false, vertical: true)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -440,6 +531,8 @@ struct StatusChip: View {
   enum Tone { case quiet, device, cloud }
   var text: String
   var tone = Tone.quiet
+  /// A chip that takes the whole line and wraps its words, with a box as tall as every line of them.
+  var wraps = false
 
   var body: some View {
     let (fg, bg): (Color, Color) = switch tone {
@@ -450,6 +543,8 @@ struct StatusChip: View {
     Text(text)
       .font(Tokens.text(.caption, .semibold))
       .foregroundStyle(fg)
+      .fixedSize(horizontal: !wraps, vertical: true)
+      .frame(maxWidth: wraps ? .infinity : nil, alignment: .leading)
       .padding(.horizontal, Tokens.Space.row)
       .padding(.vertical, Tokens.Space.xs)
       .background(RoundedRectangle(cornerRadius: Tokens.Radius.pill).fill(bg))
@@ -529,5 +624,63 @@ extension View {
   func outlined(_ on: Bool) -> some View {
     overlay(RoundedRectangle(cornerRadius: Tokens.corner).stroke(on ? Tokens.pinRed : .clear, lineWidth: Tokens.Stroke.bold))
       .animation(.easeOut, value: on)
+  }
+}
+
+/// A segmented control has a fixed height the system does not grow, so at the accessibility text sizes its words come out
+/// small and it is under 44 points. There it becomes a menu row, which grows with the text.
+struct SegmentedUnlessLarge: ViewModifier {
+  @Environment(\.dynamicTypeSize) private var size
+
+  func body(content: Content) -> some View {
+    if size.isAccessibilitySize { content.pickerStyle(.menu) } else { content.pickerStyle(.segmented) }
+  }
+}
+
+extension View {
+  func segmentedUnlessLarge() -> some View { modifier(SegmentedUnlessLarge()) }
+}
+
+/// A number with a minus and a plus, each at least 44 points square. The system Stepper keeps its small buttons at every
+/// text size; this one wraps its label and keeps both buttons whole.
+struct NudgeRow: View {
+  var title: String
+  @Binding var value: Double
+  var range: ClosedRange<Double>
+  var step: Double
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: Tokens.Space.m) { label; Spacer(minLength: 0); buttons }
+      VStack(alignment: .leading, spacing: Tokens.Space.m) { label; buttons }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(title)
+    .accessibilityValue(value.formatted())
+    .accessibilityAdjustableAction { direction in
+      switch direction {
+      case .increment: value = min(range.upperBound, value + step)
+      case .decrement: value = max(range.lowerBound, value - step)
+      @unknown default: break
+      }
+    }
+    .accessibilityIdentifier("nudge-\(title)")
+  }
+
+  private var label: some View {
+    Text("\(title) \(value.formatted())").fixedSize(horizontal: false, vertical: true)
+  }
+
+  private var buttons: some View {
+    HStack(spacing: Tokens.Space.m) {
+      Button { value = max(range.lowerBound, value - step) } label: {
+        Text("\u{2212}").frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
+      }
+      .buttonStyle(.bordered).disabled(value <= range.lowerBound)
+      Button { value = min(range.upperBound, value + step) } label: {
+        Text("+").frame(minWidth: Tokens.touch, minHeight: Tokens.touch)
+      }
+      .buttonStyle(.bordered).disabled(value >= range.upperBound)
+    }
   }
 }

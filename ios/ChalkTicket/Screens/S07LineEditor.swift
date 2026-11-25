@@ -48,7 +48,7 @@ struct LineEditor: View {
             Picker(T("s7.side"), selection: $side) {
               ForEach(Side.allCases, id: \.self) { Text(T("side.\($0.rawValue)")).tag($0) }
             }
-            .pickerStyle(.segmented)
+            .segmentedUnlessLarge()
             fieldError("side")
           }
         }
@@ -61,7 +61,7 @@ struct LineEditor: View {
             Text(T("s7.pick")).tag("")
             ForEach(unitOrder, id: \.self) { Text($0).tag($0) }
           }
-          .pickerStyle(.segmented)
+          .segmentedUnlessLarge()
           fieldError("unit")
           Picker(T("s7.basis"), selection: $basis) {
             ForEach(["total", "additional", "finished", "same_as_before"], id: \.self) { Text(T("s7.basis.\($0)")).tag($0) }

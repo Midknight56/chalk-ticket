@@ -14,8 +14,8 @@ struct MoreScreen: View {
   var body: some View {
     NavigationStack(path: $path) {
       VStack(spacing: Tokens.Space.none) {
-        TopBar(title: T("more.title"), showGate: showGate)
         List {
+          FlowHeaderRow()
           NavigationLink(T("s12.title"), value: Page.history)
           NavigationLink(T("s14.title"), value: Page.ledger)
           NavigationLink(T("s15.title"), value: Page.settings)
@@ -26,6 +26,7 @@ struct MoreScreen: View {
         }
         .scrollContentBackground(.hidden)
       }
+      .tabHeader(T("more.title"), showGate: showGate)
       .background(Tokens.paper)
       .toolbar(.hidden, for: .navigationBar)
       .navigationDestination(for: Page.self) { page in
@@ -78,13 +79,23 @@ struct SettingsScreen: View {
     if let shop = app.shop {
       Form {
         Section {
-          TextField(T("s15.shopName"), text: binding(shop, \.shopName, limit: 60), prompt: Text(T("s15.shopName")).foregroundStyle(Tokens.inkSoft))
+          // The name wraps at the largest text sizes so no part of it is cut off. Return ends the entry, not a line.
+          TextField(T("s15.shopName"), text: binding(shop, \.shopName, limit: 60), prompt: Text(T("s15.shopName")).foregroundStyle(Tokens.inkSoft), axis: .vertical)
+            .lineLimit(1...4)
+            .accessibilityLabel(T("s15.shopName"))
+            .submitLabel(.done)
+            .onChange(of: app.shop?.shopName) { _, new in
+              guard let new, new.contains("\n"), var next = app.shop else { return }
+              next.shopName = new.replacingOccurrences(of: "\n", with: "")
+              app.saveShop(next)
+              UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
           Picker(T("s15.unit"), selection: binding(shop, \.unit)) { Text("cm").tag("cm"); Text("in").tag("in") }
           Picker(T("s15.currency"), selection: binding(shop, \.currency)) {
             ForEach(FirstRunScreen.currencies, id: \.self) { Text($0).tag($0) }
           }
-          Stepper("\(T("s15.tax")) \(shop.taxPct.formatted())", value: binding(shop, \.taxPct), in: 0...30, step: 0.5)
-          Stepper("\(T("s15.rushPct")) \(shop.rushPct.formatted())", value: binding(shop, \.rushPct), in: 0...100, step: 5)
+          NudgeRow(title: T("s15.tax"), value: binding(shop, \.taxPct), range: 0...30, step: 0.5)
+          NudgeRow(title: T("s15.rushPct"), value: binding(shop, \.rushPct), range: 0...100, step: 5)
         } header: { header(T("s15.shop")) }
         Section {
           HStack {
