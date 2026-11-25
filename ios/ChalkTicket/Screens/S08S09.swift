@@ -255,7 +255,7 @@ struct ApproveScreen: View {
         Text(T("s9.chooseRow")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.pinRed)
         HStack {
           ForEach(p.choose, id: \.id) { r in
-            choiceChip("\(r.label ?? "") \(Price.formatMoney(r.priceMinor, currency: currency))", chosen: false) { chosenRow[key] = r.id }
+            choiceChip("\(r.displayedLabel ?? "") \(Price.formatMoney(r.priceMinor, currency: currency))", chosen: false) { chosenRow[key] = r.id }
           }
         }
       }

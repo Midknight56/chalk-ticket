@@ -45,6 +45,21 @@ final class CopyDeleteTests: XCTestCase {
     shot(app, "S18-spanish")
   }
 
+  func testCustomerCopyShowsTheTranslationInPlainText() {
+    let app = launch("S18", ["-fakeModel", "-model", "none", "-markedAnswer"])
+    let spanish = app.buttons["lang-es"]
+    XCTAssertTrue(spanish.waitForExistence(timeout: 10))
+    spanish.tap()
+    let send = app.buttons["send"]
+    XCTAssertTrue(send.waitForExistence(timeout: 10))
+    send.tap()
+
+    let translation = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Acortar largo de la manga")).firstMatch
+    XCTAssertTrue(translation.waitForExistence(timeout: 15))
+    if let d = ProcessInfo.processInfo.environment["PICS"], !d.isEmpty { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: d).appending(path: "answer.png")) }
+    XCTAssertEqual(translation.label, "Acortar largo de la manga, ambos: 1 cm.")
+  }
+
   /// The shared English words, read from the repo's own table, so this follows any change to the shared value.
   private func shared(_ key: String) -> String {
     let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../shared/rules/strings.en.json")

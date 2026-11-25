@@ -112,7 +112,8 @@ public enum PriceList {
     }
   }
 
-  static func shortLabel(_ label: String, _ quote: String) -> String {
+  /// The model label, or the source excerpt used when the model supplies no label.
+  public static func shortLabel(_ label: String, _ quote: String) -> String {
     func squeeze(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     let l = squeeze(label).isEmpty ? squeeze(quote) : squeeze(label)
     if l.count <= 60 { return l }

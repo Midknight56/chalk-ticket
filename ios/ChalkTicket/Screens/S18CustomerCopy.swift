@@ -1,4 +1,5 @@
 import ChalkLogic
+import HybridKit
 import SwiftUI
 
 /// S18. Customer copy: what will be done, in the customer's language. The instructions are a fixed code table; a
@@ -179,7 +180,7 @@ struct CopyCard: View {
   @ViewBuilder private var explanation: some View {
     if case let .done(.ok(sentences, device)) = state {
       VStack(alignment: .leading, spacing: Tokens.Space.s) {
-        ForEach(Array(sentences.enumerated()), id: \.offset) { _, s in Text(s).foregroundStyle(Tokens.ink) }
+        ForEach(Array(sentences.enumerated()), id: \.offset) { _, s in Text(plainAnswer(s)).foregroundStyle(Tokens.ink) }
       }
       .accessibilityIdentifier("copy-explained")
       if device { Text(T("s18.deviceNote")).font(Tokens.small).foregroundStyle(Tokens.pinRed) }
