@@ -2,12 +2,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
+import { useFitHint } from '../ui/fit';
 import { GarmentIcon, Sheet, Switch, TopBar } from '../ui/parts';
 import type { Garment } from '@shared/logic/types';
 
 const GARMENTS: Garment[] = ['trousers', 'jeans', 'skirt', 'dress', 'jacket', 'coat', 'shirt', 'other'];
 
 export function S03NewTicket({ id }: { id?: string }) {
+  const fitHint = useFitHint();
   const a = useApp();
   const old = id ? a.repo.ticket(id) : undefined;
   const [number, setNumber] = useState(() => old?.number ?? a.work.freeNumber());
@@ -62,7 +64,7 @@ export function S03NewTicket({ id }: { id?: string }) {
           ))}
         </div>
         <label class="field">{t('s3.label')}
-          <input aria-label={t('s3.label')} value={label} placeholder={t('s3.labelHint')} onInput={(e) => onLabel((e.target as HTMLInputElement).value)} />
+          <input ref={fitHint} aria-label={t('s3.label')} value={label} placeholder={t('s3.labelHint')} onInput={(e) => onLabel((e.target as HTMLInputElement).value)} />
           <span class="help">{t('s3.labelHelper')}</span>
           {cut > 0 && <span class="err">{t('s3.labelCut', { n: cut })}</span>}
         </label>

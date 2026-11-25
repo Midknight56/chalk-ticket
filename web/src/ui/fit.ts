@@ -28,3 +28,31 @@ export function useFitWord<T extends HTMLElement>() {
     stop.current = () => { ro?.disconnect(); window.removeEventListener('resize', fit); };
   }, []);
 }
+
+/** A one line box's hint stays whole: when it is wider than the box, the hint (never the typed words) is drawn smaller. */
+export function useFitHint() {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((el: HTMLInputElement | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el) return;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const fit = () => {
+      if (!ctx) return;
+      const cs = getComputedStyle(el);
+      const size = parseFloat(cs.fontSize);
+      ctx.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      const wide = ctx.measureText(el.placeholder).width + (parseFloat(cs.letterSpacing) || 0) * el.placeholder.length;
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (wide > room && room > 0) el.style.setProperty('--hint-size', `${Math.floor(size * room / wide * 0.97)}px`);
+      else el.style.removeProperty('--hint-size');
+    };
+    // A larger text size changes the box's height, which is what the observer sees. The font's own load changes widths.
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    ro?.observe(el);
+    window.addEventListener('resize', fit);
+    void document.fonts?.ready.then(fit);
+    fit();
+    stop.current = () => { ro?.disconnect(); window.removeEventListener('resize', fit); };
+  }, []);
+}

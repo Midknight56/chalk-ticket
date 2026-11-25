@@ -1,6 +1,7 @@
 // S2. Queue: every open ticket by due date, filters, search, and New ticket.
 import { badRecords } from '../data/badRecords';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useFitHint } from '../ui/fit';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Empty, GarmentIcon, ListCard, PinIcon, StatusPill, TopBar } from '../ui/parts';
@@ -48,7 +49,9 @@ export function S02Queue() {
   const [shown, setShown] = useState(PAGE);
   const [all, setAll] = useState(false);
   const [failed, setFailed] = useState(false);
-  const search = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLInputElement | null>(null);
+  const fitHint = useFitHint();
+  const searchRef = useCallback((el: HTMLInputElement | null) => { search.current = el; fitHint(el); }, [fitHint]);
   let list: Ticket[] = [];
   let more = false;
   try {
@@ -107,7 +110,7 @@ export function S02Queue() {
           <>
             <div class="row">
               <span class="search-box grow search"><Icon name="search" />
-                <input ref={search} class="input" type="search" placeholder={t('s2.search')} aria-label={t('s2.search')} value={q}
+                <input ref={searchRef} class="input" type="search" placeholder={t('s2.search')} aria-label={t('s2.search')} value={q}
                   onInput={(e) => { setQ((e.target as HTMLInputElement).value); setAll(false); }} /></span>
               <button type="button" class="btn main" onClick={() => a.go('/new')}><Icon name="add" />{t('s2.new')}</button>
             </div>

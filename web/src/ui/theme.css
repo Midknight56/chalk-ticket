@@ -273,6 +273,8 @@ h1 { font-size: var(--fs-h1); line-height: 1.1; overflow-wrap: anywhere; }
 h2 { font-size: var(--fs-h3); line-height: 1.25; } h3 { font-size: var(--fs-body); }
 /* A sheet title made of a person's words never widens the sheet; useFitWord then shrinks it to fit whole. */
 .sheet h2 { overflow-wrap: anywhere; }
+/* A hint wider than its box is drawn smaller (ui/fit.ts useFitHint sets the size). */
+input::placeholder { font-size: var(--hint-size, 1em); }
 /* So does a name in a card: one long word wraps in its card and the page never widens. */
 .card strong { overflow-wrap: anywhere; }
 .icon { display: inline-block; font-size: 22px; width: calc(11px + 0.5em); height: calc(11px + 0.5em); flex: none; vertical-align: middle; }
