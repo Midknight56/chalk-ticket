@@ -98,8 +98,12 @@ fun GateScreen(core: Core, nav: Nav) {
         if (g !is GateState.Ready && !deviceOnly && !missing || g is GateState.Missing && online && !deviceOnly) {
             PaperButton(S("s0.useCloud"), { nav.back() }, Modifier.fillMaxWidth())
         }
+        // Before the first settings answer the region is not known: the switch stays the person's own, and says why the
+        // cloud is not there yet (web S00ModelGate).
+        val region = core.config.cloudState(userSwitch = true)
         SwitchRow(S("s0.deviceOnly"), deviceOnly, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } },
-            enabled = !core.cloudNotOffered, note = S("s0.deviceOnlyExplain"))
+            enabled = region != com.midknightltd.hybridkit.base.CloudState.NOT_OFFERED,
+            note = if (region == com.midknightltd.hybridkit.base.CloudState.NOT_CHECKED) S("common.needsSignal") else S("s0.deviceOnlyExplain"))
     }
 }
 

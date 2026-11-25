@@ -448,7 +448,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         val region = core.config.cloudState(userSwitch = true)
         val regionOff = region == CloudState.NOT_OFFERED
         val unknown = region == CloudState.NOT_CHECKED
-        SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || regionOff, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } }, enabled = !core.cloudNotOffered,
+        SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || regionOff, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } }, enabled = !regionOff,
             note = if (unknown) S("common.needsSignal") else if (regionOff) S("s15.cloudOffRegion") else null)
         SwitchRow(S("s15.secondReader"), shop.secondReader, { on -> core.updateShop { it.copy(secondReader = on) } }, enabled = cloud == CloudState.ON)
         val models = core.config.models("model_step_down")
