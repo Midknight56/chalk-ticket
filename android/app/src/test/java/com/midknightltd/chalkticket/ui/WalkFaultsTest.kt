@@ -99,7 +99,8 @@ class WalkFaultsTest {
         open(world(online = false), Route.Settings)
         assertEquals(0, shown(S("s15.cloudOffRegion")), "the region is not known yet")
         assertEquals(0, shown(S("s15.cloudNotOffered")))
-        rule.onNodeWithTag("switch:${S("s15.deviceOnly")}").assertIsOff().assertIsNotEnabled()
+        // The person's own switch stays theirs to set (as the web).
+        rule.onNodeWithTag("switch:${S("s15.deviceOnly")}").assertIsOff().assertIsEnabled()
         // Under the switch, and beside Cloud steps.
         assertTrue(rule.onAllNodes(hasText(S("common.needsSignal"), substring = true), useUnmergedTree = true).fetchSemanticsNodes().size >= 2)
     }
@@ -112,5 +113,13 @@ class WalkFaultsTest {
         rule.onNodeWithTag("switch:${S("s15.deviceOnly")}").assertIsOn()
         assertTrue(rule.onAllNodes(hasText(S("s15.cloudOffRegion"), substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, shown(S("common.needsSignal")))
+    }
+
+    /** The model screen before the first settings answer: the person's own switch, and why the cloud is not there yet. */
+    @Test fun theModelScreenOnAPhoneThatNeverHadSignalSaysItNeedsSignal() {
+        open(world(online = false), Route.Gate)
+        rule.onNodeWithTag("switch:${S("s0.deviceOnly")}").assertIsOff().assertIsEnabled()
+        assertTrue(rule.onAllNodes(hasText(S("common.needsSignal"), substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(0, rule.onAllNodes(hasText(S("s15.cloudOffRegion"), substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 }
