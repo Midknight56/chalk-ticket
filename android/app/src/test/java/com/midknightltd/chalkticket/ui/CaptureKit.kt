@@ -58,6 +58,27 @@ object CaptureKit {
         return out.distinct()
     }
 
+    /** Every word drawn inside an input box (its label and its grey hint) shows whole: not cut, not ellipsized, inside the box. */
+    fun cutHints(rule: ComposeContentTestRule): List<String> {
+        val out = mutableListOf<String>()
+        val fields = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText), useUnmergedTree = true).fetchSemanticsNodes()
+        fun texts(n: SemanticsNode): List<SemanticsNode> = n.children.flatMap { listOf(it) + texts(it) }.filter { it.config.contains(SemanticsActions.GetTextLayoutResult) }
+        for (field in fields) {
+            for (n in texts(field)) {
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                val r = layouts.firstOrNull() ?: continue
+                // (hasVisualOverflow also reads true when the paragraph was laid out wider than the box it was given, with
+                // every letter showing, so the lines themselves are measured.)
+                val wide = (0 until r.lineCount).maxOf { r.getLineRight(it) - r.getLineLeft(it) }
+                val cut = (0 until r.lineCount).any { r.isLineEllipsized(it) } || r.didOverflowHeight || wide > n.size.width + 1f ||
+                    n.boundsInRoot.height + 1f < n.size.height || n.boundsInRoot.bottom > field.boundsInRoot.bottom + 1f
+                if (cut) out += "\"${r.layoutInput.text.text.take(40)}\" (${wide.toInt()} px in ${n.size.width})"
+            }
+        }
+        return out.distinct()
+    }
+
     fun save(rule: ComposeContentTestRule, name: String) {
         val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
         val f = File(dir, "$name.png")

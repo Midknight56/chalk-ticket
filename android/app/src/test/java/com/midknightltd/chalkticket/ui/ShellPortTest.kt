@@ -1,5 +1,8 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
@@ -111,5 +114,21 @@ class ShellPortTest {
         val r = layouts(name).single()
         assertTrue(!breaksInside(r), "the customer name breaks inside the word")
         assertTrue(!cut(r), "the customer name is cut")
+    }
+
+    // The control for the input box word check (ScreensTest, narrow phone): a hint a small box cuts is found, so a
+    // green run on every screen means the hints show.
+    @Test @Config(fontScale = 2f)
+    fun theInputWordCheckFindsACutHint() {
+        LinearFont.on(2f)
+        rule.setContent {
+            androidx.compose.material3.OutlinedTextField(
+                value = "", onValueChange = {}, singleLine = true,
+                placeholder = { androidx.compose.material3.Text("Number, label or garment and a few more words") },
+                modifier = Modifier.width(120.dp).height(56.dp),
+            )
+        }
+        rule.waitForIdle()
+        assertTrue(CaptureKit.cutHints(rule).isNotEmpty(), "the cut hint is found")
     }
 }

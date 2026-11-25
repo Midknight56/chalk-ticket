@@ -77,6 +77,8 @@ class ScreensTest(private val phone: Phone) {
         if (phone == NARROW_TRUE_200) {
             val broken = CaptureKit.brokenWords(rule)
             if (broken.isNotEmpty()) fail("$name at 320 dp, 200% text: words break inside themselves: ${broken.joinToString(", ")}")
+            val hints = CaptureKit.cutHints(rule)
+            if (hints.isNotEmpty()) fail("$name at 320 dp, 200% text: words in an input box are cut: ${hints.joinToString(", ")}")
             return
         }
         val problems = CaptureKit.layoutProblems(rule, phone.w, rule.density.density)
