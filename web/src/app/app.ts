@@ -39,7 +39,7 @@ export interface AiHooks {
   error?(fittingId: string): string | null;
   /** After Confirm lines: the second reader (C5) when it is on. */
   afterConfirm?(ticketId: string, fittingId: string): void;
-  /** S4 is open: a second reading still waiting is asked again. */
+  /** S4 is open: a second reading still waiting is asked again, only where its yes on What goes up is already held. */
   ticketOpened?(ticketId: string): void;
   /** C6: reads a pasted price list in the cloud (S13). */
   readPrices?(text: string): Promise<import('../ai/prices').PriceImport>;

@@ -41,7 +41,7 @@ export function errorKey(e: unknown): string {
   return 's6.readFailed';
 }
 
-export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { newId: () => string; now?: () => string; config?: KitConfig }): Hooks {
+export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { newId: () => string; now?: () => string; config?: KitConfig; quiet?: Set<string> }): Hooks {
   const now = o.now ?? (() => new Date().toISOString());
   const progress = signal<Record<string, { part: number; of: number }>>({});
   const errors = signal<Record<string, string>>({});
@@ -149,9 +149,8 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   const second = new Set<string>();
   // Spec 5c: a second reader refused by App Check stays saved (waiting) and is not tried again in this run of the app.
   const checkRefused = new Set<string>();
-  // "Not this time" on What goes up: opening the ticket does not show the sheet for that reading again in this run.
-  const saidNo = new Set<string>();
-  async function runSecond(tid: string, fid: string) {
+  // `quietly`: an opened ticket asks again without ever showing What goes up (o.quiet, which the sheet's ask reads).
+  async function runSecond(tid: string, fid: string, quietly = false) {
     if (checkRefused.has(fid)) return;
     const tk = app.repo.ticket(tid);
     const f = tk && app.repo.fittings(tid).find((x) => x.id === fid);
@@ -159,18 +158,20 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     if (!tk || !f || f.status !== 'confirmed' || f.secondReader.status !== 'waiting' || second.has(fid)) return;
     if (!shop?.secondReader || shop.deviceOnly || !app.cloudAllowed.value || !app.online.value) return;
     if (o.config && !o.config.bool('second_reader_enabled')) return;
+    if (quietly && !o.quiet) return;
     second.add(fid);
-    app.usage.count('second_read_start');
+    if (!quietly) app.usage.count('second_read_start');
     try {
       const firstModel = f.readBy === 'cloud' || f.readBy === 'mixed' ? o.config?.modelList('read_chain')[0] ?? null : null;
       const earlier = app.work.stateLines(tid, f.seq - 1).map(earlierOf);
       const sr = await secondRead(router, {
-        f, garment: tk.garment, earlier, unit: shopUnit(), firstModel, newId: o.newId, now: now(),
-        onWait: (kind) => { if (kind === 'declined') saidNo.add(fid); },
+        f, garment: tk.garment, earlier, unit: shopUnit(), firstModel, newId: o.newId, now: now(), ...(quietly ? { quiet: o.quiet! } : {}),
       });
       const latest = app.repo.fittings(tid).find((x) => x.id === fid)!;
       if (JSON.stringify(sr) !== JSON.stringify(latest.secondReader)) await app.work.saveFitting(tk, { ...latest, secondReader: sr });
       // 4h: end only for a finished reading; a reading left waiting (quota, signal, consent) is neither (as Android).
+      // A quiet try counts only once it finishes: with no yes held it sends nothing, so it never started.
+      if (quietly && sr.status !== 'waiting') app.usage.count('second_read_start');
       if (sr.status === 'failed') app.usage.count('second_read_fail');
       else if (sr.status === 'agreed' || sr.status === 'differs') app.usage.count('second_read_end');
     } catch (e) {
@@ -213,7 +214,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     },
     takeFoundPrices() { const f = found.value; found.value = null; return f; },
     afterConfirm(tid, fid) { void runSecond(tid, fid); },
-    ticketOpened(tid) { for (const f of app.repo.fittings(tid)) if (!saidNo.has(f.id)) void runSecond(tid, f.id); },
+    ticketOpened(tid) { for (const f of app.repo.fittings(tid)) void runSecond(tid, f.id, true); },
     startRead(tid, fid, opts) { void run(tid, fid, 0, !!opts?.cloud); },
     rest: (fid) => restOf.value[fid] !== undefined,
     readRest(tid, fid) { void run(tid, fid, restOf.value[fid] ?? 0); },

@@ -80,9 +80,13 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   let store;
   let previewRef: { setDontAsk(f: string, on: boolean): Promise<void> } | null = null;
   try { store = createLocalStorageStore('chalk-ticket.preview'); } catch { store = createMemoryStore(); }
+  // Second readings that may not show the sheet (a ticket was only opened): their text is here while they run.
+  const quiet = new Set<string>();
+  const sheetAsk = createSheetAsk(app, () => gate.current().kind === 'available', (f) => previewRef?.setDontAsk(f, true));
   const preview = createPreview({
     store,
-    ask: createSheetAsk(app, () => gate.current().kind === 'available', (f) => previewRef?.setDontAsk(f, true)),
+    // The kit asks only where no yes is held for the exact text, so a quiet reading goes up only with that yes.
+    ask: (d) => (quiet.has(d.text) ? Promise.resolve('not_now' as const) : sheetAsk(d)),
     canRemember: canRememberFeature,
     // The signed in uid is part of each receipt, so another account is asked again.
     account: () => o.account?.() ?? null,
@@ -114,7 +118,7 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   router = createRouter({ backend: o.backend, config, gate, features, guard, preview, ledger, signal });
   refreshLedger();
   app.rev.subscribe(() => refreshLedger());
-  const hooks = createAiHooks(app, router, gate, { newId: () => newId(), config });
+  const hooks = createAiHooks(app, router, gate, { newId: () => newId(), config, quiet });
 
   const show = (s: GateState) => { app.gate.value = gateView(s); };
   show(gate.current());

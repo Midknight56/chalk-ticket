@@ -175,8 +175,9 @@ export interface SecondInput {
   newId: () => string;
   now: string;
   consentGiven?: boolean;
-  /** Why the reading is left waiting. */
-  onWait?: (kind: string) => void;
+  /** For a reading that may not show What goes up: the prompt sits here while it runs, and the sheet's ask says no to
+   *  it. It still goes up where a yes for that exact text is already held. */
+  quiet?: Set<string>;
 }
 
 const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'declined', 'cloud_off', 'unauthenticated']);
@@ -186,27 +187,31 @@ const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'decl
 export async function secondRead(router: Router, i: SecondInput): Promise<SecondReaderRec> {
   const note = i.f.noteText;
   const chunk = wholeChunk(note)[0];
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const r = await router.run<{ lines: WireLine[] }>('c5_second', { prompt: readPrompt(i.garment, earlierText(i.earlier, note, EARLIER_CAP.whole, i.unit), note) }, i.consentGiven ? { consentGiven: true } : {});
-      const b = checkRead({ answer: r.value?.lines ?? [], chunk: { text: chunk.text, start: chunk.start }, note, clauses: i.f.review.clauses, garment: i.garment, origin: 'cloud', newId: i.newId });
-      const cmp = compareReadings(i.f.lines, b.lines, i.newId);
-      const model = r.modelName ?? undefined;
-      return {
-        status: cmp.status, ...(model ? { model } : {}), at: i.now,
-        ...(i.firstModel && model === i.firstModel ? { sameModel: true } : {}),
-        diffs: cmp.diffs.slice(0, 24).map((d) => ({
-          id: d.id, kind: d.kind, key: d.key.slice(0, 60), text: t(`s9.sr.kind.${d.kind}`).slice(0, 280), quote: d.quote.slice(0, 280), kept: d.kept,
-          ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.aLineId ? { confirmedLineId: d.aLineId } : {}),
-        })),
-      };
-    } catch (e) {
-      const kind = e instanceof HybridError ? e.kind : 'other';
-      if (WAIT.has(kind)) { i.onWait?.(kind); return { ...i.f.secondReader, status: 'waiting' }; }
-      // Spec 5c App Check refused: the saved reading stays waiting and the caller holds it until the next app start.
-      if (kind === 'app_check') throw e;
-      if (kind !== 'bad_output') return { status: 'failed', at: i.now, diffs: [] };
+  const prompt = readPrompt(i.garment, earlierText(i.earlier, note, EARLIER_CAP.whole, i.unit), note);
+  i.quiet?.add(prompt);
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await router.run<{ lines: WireLine[] }>('c5_second', { prompt }, i.consentGiven ? { consentGiven: true } : {});
+        const b = checkRead({ answer: r.value?.lines ?? [], chunk: { text: chunk.text, start: chunk.start }, note, clauses: i.f.review.clauses, garment: i.garment, origin: 'cloud', newId: i.newId });
+        const cmp = compareReadings(i.f.lines, b.lines, i.newId);
+        const model = r.modelName ?? undefined;
+        return {
+          status: cmp.status, ...(model ? { model } : {}), at: i.now,
+          ...(i.firstModel && model === i.firstModel ? { sameModel: true } : {}),
+          diffs: cmp.diffs.slice(0, 24).map((d) => ({
+            id: d.id, kind: d.kind, key: d.key.slice(0, 60), text: t(`s9.sr.kind.${d.kind}`).slice(0, 280), quote: d.quote.slice(0, 280), kept: d.kept,
+            ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.aLineId ? { confirmedLineId: d.aLineId } : {}),
+          })),
+        };
+      } catch (e) {
+        const kind = e instanceof HybridError ? e.kind : 'other';
+        if (WAIT.has(kind)) return { ...i.f.secondReader, status: 'waiting' };
+        // Spec 5c App Check refused: the saved reading stays waiting and the caller holds it until the next app start.
+        if (kind === 'app_check') throw e;
+        if (kind !== 'bad_output') return { status: 'failed', at: i.now, diffs: [] };
+      }
     }
-  }
-  return { status: 'failed', at: i.now, diffs: [] };
+    return { status: 'failed', at: i.now, diffs: [] };
+  } finally { i.quiet?.delete(prompt); }
 }
