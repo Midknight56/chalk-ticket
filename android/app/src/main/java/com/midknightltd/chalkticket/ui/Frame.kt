@@ -137,6 +137,9 @@ fun BottomTabs(current: Tab?, onTab: (Tab) -> Unit) {
     }
 }
 
+/** True inside a footer drawn at the end of the page while the screen's main button is pinned above the keyboard. */
+val LocalActionPinned = androidx.compose.runtime.compositionLocalOf { false }
+
 /**
  * A screen: top bar, a scrolling body 16 dp from each edge, an optional footer of actions, and the tabs when [tab]
  * is set. The body moves up with the keyboard.
@@ -153,6 +156,9 @@ fun Screen(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     tag: String = title,
     footerRoom: androidx.compose.ui.unit.Dp = Tokens.roomAboveKeyboard,
+    /** The main button, pinned above the keyboard while the rest of the footer is at the end of the page. The footer leaves
+     *  it out while [LocalActionPinned] is true. */
+    keyboardAction: (@Composable () -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     // The keyboard is up when the window gives the screen room at the bottom for it.
@@ -188,11 +194,16 @@ fun Screen(
                 verticalArrangement = Arrangement.spacedBy(Tokens.gap),
             ) {
                 body()
-                if (footerInPage) footerBox(inPage = true)
+                if (footerInPage) androidx.compose.runtime.CompositionLocalProvider(LocalActionPinned provides (keyboardAction != null)) { footerBox(inPage = true) }
             }
             if (footer != null && allScrolls) footerBox(inPage = false)
         }
         if (footer != null && !footerInPage && !allScrolls) footerBox(inPage = false)
+        if (footerInPage && keyboardAction != null) {
+            Column(Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.hair, Tokens.lineSoft).padding(horizontal = Tokens.edge, vertical = Tokens.gap).testTag("keyboard-action")) {
+                keyboardAction()
+            }
+        }
         if (tab != null && !keyboardUp) BottomTabs(tab, onTab)
     }
 }

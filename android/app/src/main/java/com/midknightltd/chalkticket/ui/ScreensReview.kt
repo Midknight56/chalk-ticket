@@ -323,10 +323,13 @@ fun LineEditScreen(core: Core, nav: Nav, id: String, fittingId: String, lineId: 
         if (core.upsertLine(id, fittingId, line) && (!addToNote || core.addToNote(id, fittingId, line.id))) nav.back()
     }
     Screen(S("s7.title"), barState(core, nav), onBack = { nav.back() }, tag = "S7",
+        // With the keyboard up on a short phone, Save stays in sight.
+        keyboardAction = { TapeButton(S("common.save"), { save() }, Modifier.fillMaxWidth(), enabled = acked) },
         footer = {
+            val pinned = LocalActionPinned.current
             ButtonRow {
                 PaperButton(S("common.cancel"), { nav.back() }, Modifier.weight(1f))
-                TapeButton(S("common.save"), { save() }, Modifier.weight(1f), enabled = acked)
+                if (!pinned) TapeButton(S("common.save"), { save() }, Modifier.weight(1f), enabled = acked)
             }
             // 16.A15 S7: a line with no note source can put its instruction in the note, linked.
             if (quote.isBlank()) PaperButton(S("s7.addToNote"), { save(addToNote = true) }, Modifier.fillMaxWidth(), enabled = acked)
