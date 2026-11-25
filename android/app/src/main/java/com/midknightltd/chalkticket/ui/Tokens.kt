@@ -84,6 +84,8 @@ object Tokens {
     val small = 6.dp
     val progress = 8.dp
     val holdBar = 56.dp
+    /** Room above the keyboard under which a screen's footer goes to the end of the page (header about 160, footer up to 160, page 96). */
+    val roomAboveKeyboard = 340.dp
     val holdStroke = 14.dp
     val garmentTile = 76.dp
     val garmentIcon = 32.dp

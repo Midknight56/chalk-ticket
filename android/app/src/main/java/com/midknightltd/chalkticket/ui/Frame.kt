@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +72,7 @@ fun BackButton(onBack: () -> Unit) {
  * tags (sync state and model state), then the ruler strip. A tag that does not fit beside the other goes to the next row.
  */
 @Composable
-fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composable () -> Unit)? = null) {
+fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composable () -> Unit)? = null, compact: Boolean = false) {
     Column(Modifier.fillMaxWidth().background(Tokens.paper)) {
         if (onBack != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = Tokens.inner)) { BackButton(onBack) }
@@ -83,17 +85,20 @@ fun TopBar(title: String, bar: BarState, onBack: (() -> Unit)?, menu: (@Composab
             FitTitle(title, modifier = Modifier.weight(1f), maxLines = 3)
             menu?.invoke()
         }
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = if (menu != null) Tokens.gap else Tokens.none, bottom = Tokens.small),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
-            verticalArrangement = Arrangement.spacedBy(Tokens.none),
-        ) {
-            BarChip(bar.sync, null, tag = "chip:sync", tone = Tokens.inkSoft, icon = if (bar.syncWarn) "schedule" else "check")
-            val side = when (bar.modelSide) { "cloud" -> Tokens.thread; "device" -> Tokens.leaf; else -> Tokens.inkSoft }
-            BarChip(bar.model, bar.onModel, tag = "chip:model", tone = side, icon = when (bar.modelSide) { "cloud" -> "cloud"; "device" -> "mobile"; else -> null })
+        // With the keyboard up the tags and the ruler strip wait: the page needs the room.
+        if (!compact) {
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(top = if (menu != null) Tokens.gap else Tokens.none, bottom = Tokens.small),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
+                verticalArrangement = Arrangement.spacedBy(Tokens.none),
+            ) {
+                BarChip(bar.sync, null, tag = "chip:sync", tone = Tokens.inkSoft, icon = if (bar.syncWarn) "schedule" else "check")
+                val side = when (bar.modelSide) { "cloud" -> Tokens.thread; "device" -> Tokens.leaf; else -> Tokens.inkSoft }
+                BarChip(bar.model, bar.onModel, tag = "chip:model", tone = side, icon = when (bar.modelSide) { "cloud" -> "cloud"; "device" -> "mobile"; else -> null })
+            }
+            RulerStrip()
         }
-        RulerStrip()
     }
 }
 
@@ -149,23 +154,37 @@ fun Screen(
     tag: String = title,
     body: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Tokens.paper).windowInsetsPadding(WindowInsets(0)).testTag("screen:$tag")) {
-        TopBar(title, bar, onBack, menu)
-        val bodyMod = Modifier.weight(1f).fillMaxWidth().imePadding()
+    // The keyboard is up when the window gives the screen room at the bottom for it.
+    val density = LocalDensity.current
+    val keyboardDp = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+    val keyboardUp = keyboardDp > Tokens.none
+    // The padding for the keyboard is on the whole screen (on the page alone, a fixed header and footer took the keyboard's
+    // height out of what was left and the page was 0 dp high on a 360 x 640 phone). With the keyboard up the header drops its
+    // tags and ruler strip and the tabs wait. Where less than [Tokens.roomAboveKeyboard] is left above the keyboard, the footer
+    // goes to the end of the page too, so the page keeps room for a field and a line under it.
+    val footerInPage = keyboardUp && scroll && footer != null && (LocalConfiguration.current.screenHeightDp.dp - keyboardDp) < Tokens.roomAboveKeyboard
+    @Composable
+    fun footerBox(inPage: Boolean) {
+        Column(
+            Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.hair, Tokens.lineSoft)
+                .padding(horizontal = if (inPage) Tokens.gap else Tokens.edge, vertical = Tokens.gap)
+                .let { if (tab == null && !inPage) it.navigationBarsPadding() else it },
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+            content = footer!!,
+        )
+    }
+    Column(Modifier.fillMaxSize().background(Tokens.paper).windowInsetsPadding(WindowInsets(0)).imePadding().testTag("screen:$tag")) {
+        TopBar(title, bar, onBack, menu, compact = keyboardUp)
+        val bodyMod = Modifier.weight(1f).fillMaxWidth().testTag("body:$tag")
         Column(
             (if (scroll) bodyMod.verticalScroll(rememberScrollState()) else bodyMod).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
-            content = body,
-        )
-        if (footer != null) {
-            Column(
-                Modifier.fillMaxWidth().background(Tokens.card).border(Tokens.hair, Tokens.lineSoft)
-                    .padding(horizontal = Tokens.edge, vertical = Tokens.gap).let { if (tab == null) it.navigationBarsPadding() else it },
-                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
-                content = footer,
-            )
+        ) {
+            body()
+            if (footerInPage) footerBox(inPage = true)
         }
-        if (tab != null) BottomTabs(tab, onTab)
+        if (footer != null && !footerInPage) footerBox(inPage = false)
+        if (tab != null && !keyboardUp) BottomTabs(tab, onTab)
     }
 }
 
