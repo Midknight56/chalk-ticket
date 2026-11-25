@@ -61,3 +61,38 @@ describe('S9 equal readings (16.A3)', { timeout: 20_000 }, () => {
     await waitFor(() => expect(screen.getByTestId('second-reader').textContent).toContain(t('s9.sr.matches')));
   });
 });
+
+// With signal, a reading that has not come in is waiting for the cloud (a busy model, a spent free limit), not for
+// signal. "Waiting for signal" is only true with no signal.
+describe('S9 a waiting second reading', { timeout: 20_000 }, () => {
+  async function waiting(online: boolean) {
+    let tid = '';
+    const b = await boot('/queue', async (work, repo) => {
+      const s = await seed({ work, repo });
+      const tk = repo.ticket(s.outOfDate.id)!;
+      const last = repo.fittings(tk.id).filter((f) => f.status === 'confirmed').pop()!;
+      await work.saveFitting(tk, { ...last, secondReader: { status: 'waiting', diffs: [] } });
+      tid = tk.id;
+    }, { online });
+    window.location.hash = `/t/${tid}/approve`;
+    await waitFor(() => expect(screen.getByTestId('second-reader')).toBeTruthy());
+    return b;
+  }
+  const line = () => screen.getByTestId('second-reader').textContent;
+  // The same words as the ticket, so the line says what waits.
+  const CLOUD = 'Second reader: Waiting for the cloud';
+
+  it('with signal says the second reader is waiting for the cloud', async () => {
+    await waiting(true);
+    expect(line()).toBe(CLOUD);
+  });
+  it('with no signal says it is waiting for signal, and follows the signal', async () => {
+    const b = await waiting(false);
+    expect(line()).toBe('Second reader is waiting for signal');
+    b.app.online.value = true;
+    await waitFor(() => expect(line()).toBe(CLOUD));
+    b.app.online.value = false;
+    await waitFor(() => expect(line()).toBe('Second reader is waiting for signal'));
+  });
+});
+
