@@ -2,6 +2,7 @@
 import ops from '../rules/ops.json';
 import parts from '../rules/parts.json';
 import words from '../rules/words.json';
+import garments from '../rules/garments.json';
 import type { Basis, Clause, Garment, Line, LineUnit, Op, Part, Side } from './types';
 import { hasWord, nmOf, parseAmountField, parseNumbers, sideIn, unitAfter } from './units';
 
@@ -49,6 +50,14 @@ export function settlePart(part: string, op: string, quote: string): string {
   const group = Object.keys(PARTS).filter((k) => k === part || PARTS[k].words.some((w) => said.includes(w)));
   const want = group.filter((k) => LENGTH_PARTS.includes(k) === (fam === 'LENGTH'));
   return want.length === 1 ? want[0] : part;
+}
+
+/** Maps a trouser hem to its leg hem when that is the garment's part. */
+export function fitToGarment(part: string, garment: Garment): string {
+  const garmentParts = (garments.garments as Record<string, { parts: string[] }>)[garment]?.parts ?? [];
+  return part === 'hem' && garment !== 'other' && !garmentParts.includes('hem') && garmentParts.includes('leg_hem')
+    ? 'leg_hem'
+    : part;
 }
 
 const CURLY: Record<string, string> = { '‘': "'", '’': "'", '“': '"', '”': '"' };
@@ -120,7 +129,7 @@ export function checkRead(input: CheckInput): CheckResult {
 
     // The model proposes the op and part; the tailor's words settle them where they can (D9).
     const op = settleOp(w.op, quote) as Op;
-    const part = settlePart(w.part, op, quote) as Part;
+    const part = fitToGarment(settlePart(w.part, op, quote), input.garment) as Part;
     const sided = (parts.parts as Record<string, { sided: string }>)[part]?.sided ?? 'may';
     let side: Side = 'none';
     if (sided !== 'never') {

@@ -8,6 +8,24 @@ let n = 0;
 const newId = () => String(++n).padStart(26, '0');
 
 describe('checkRead', () => {
+  for (const c of [
+    { name: 'trousers hem maps to leg hem', garment: 'trousers', part: 'hem', expected: 'leg_hem' },
+    { name: 'jeans hem maps to leg hem', garment: 'jeans', part: 'hem', expected: 'leg_hem' },
+    { name: 'skirt keeps hem', garment: 'skirt', part: 'hem', expected: 'hem' },
+    { name: 'skirt keeps model leg hem', garment: 'skirt', part: 'leg_hem', expected: 'leg_hem' },
+    { name: 'jacket keeps hem', garment: 'jacket', part: 'hem', expected: 'hem' },
+    { name: 'other keeps hem', garment: 'other', part: 'hem', expected: 'hem' },
+  ]) {
+    it(c.name, () => {
+      const note = 'Hem trousers 2 cm';
+      const r = checkRead({
+        answer: [{ part: c.part, op: 'shorten', side: 'none', amount: 2, unit: 'cm', basis: 'unstated', quote: note }],
+        chunk: { text: note, start: 0 }, note, clauses: [{ id: 'c0', start: 0, end: note.length }],
+        garment: c.garment as never, origin: 'device', newId,
+      });
+      expect(r.lines[0].part).toBe(c.expected);
+    });
+  }
   for (const c of fx.cases) {
     it(c.name, () => {
       const note = normalizeNote(c.note);
