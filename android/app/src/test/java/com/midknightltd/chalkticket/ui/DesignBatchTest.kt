@@ -54,6 +54,8 @@ class DesignBatchTest : AndroidPathKit() {
         assertTrue(has("price:total"), "the total row")
     }
 
+    // A common phone width: at 320 dp the Spanish words do not fit four columns, so the rows fold there.
+    @org.robolectric.annotation.Config(qualifiers = "w390dp-h844dp-xxhdpi")
     @Test fun theCustomerCopyIsAReceiptWithTheTableInEachLanguageAndOneShareButton() {
         val w = world()
         val (id, _) = Seed.approved(w.core)

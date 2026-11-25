@@ -832,7 +832,8 @@ private fun CopyTable(d: CopyDict, rows: List<CopyDict.Row>) {
             val body = if (c == 3) cells.map { width(it, Type.monoBody) } else cells.flatMap { it.split(' ') }.map { width(it, Type.body) }
             (body + head[c].split(' ').map { width(it, Type.bodyStrong) }).max() + 1
         }
-        val widths = columnWidths(need, listOf(1f, 1.2f, 0.8f, 1f), constraints.maxWidth - with(density) { Tokens.inner.roundToPx() } * 3)
+        // The amount takes only what it needs (weight 0); the three columns of words share the rest.
+        val widths = columnWidths(need, listOf(1f, 1.2f, 0.8f, 0f), constraints.maxWidth - with(density) { Tokens.inner.roundToPx() } * 3)
         // At a large font size, or where the four longest words do not fit on one row, each row folds: part and side,
         // then the work and amount.
         val folded = density.fontScale >= 1.3f || widths == null
