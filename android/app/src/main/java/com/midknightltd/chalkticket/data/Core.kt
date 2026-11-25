@@ -299,8 +299,9 @@ class Core(env0: Env) {
     init {
         // Device answer caps: READ 256 (spec C 5c, OnDeviceConfig maxOutputTokens = 256); COPY 120, as iPhone (spec C 5i gives about 120 out).
         router.register(Feature(Features.READ, Mode.PREFER_ON_DEVICE, { stepDown(config.models("model_read_cloud")) }, deviceAnswerTokens = 256))
-        // The second reader reads the whole note on a larger model in the background: more time, 2048 tokens out (spec C5).
-        router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_second_reader")) }, cloudTimeoutMs = 90_000, maxOutputTokens = 2048))
+        // The second reader reads the whole note on a larger model in the background, 2048 tokens out (spec C5). A model
+        // that does not answer is left after 20 seconds, so the next one is asked while the tailor is still on Approve.
+        router.register(Feature(Features.SECOND, Mode.ONLY_IN_CLOUD, { secondChain() }, cloudTimeoutMs = 20_000, maxOutputTokens = 2048))
         router.register(Feature(Features.PRICES, Mode.ONLY_IN_CLOUD, { stepDown(config.models("model_long")) }))
         router.register(Feature(Features.COPY, Mode.PREFER_IN_CLOUD, { stepDown(config.models("model_copy")) }, deviceAfterQuota = false, deviceAnswerTokens = 120))
         queue.register("second_read") { job, _ ->
@@ -313,6 +314,18 @@ class Core(env0: Env) {
 
     /** The first model, then the step down list without repeats. */
     private fun stepDown(first: List<String> = emptyList()): List<String> = (first + config.models("model_step_down")).distinct()
+
+    /**
+     * The second reader's models, as web setup.ts (spec 5e): never the first reading's model while another is left. When
+     * model_second_reader also names that model, it is the last resort, and the ticket says it read with the same model.
+     */
+    private fun secondChain(): List<String> {
+        val first = config.models("model_read_cloud").firstOrNull()
+        val second = config.models("model_second_reader")
+        val rest = stepDown(second).filter { it != first }
+        if (rest.isEmpty()) return listOfNotNull(first)
+        return if (first != null && first in second) rest + first else rest
+    }
 
     // ---- the shop ----
 
