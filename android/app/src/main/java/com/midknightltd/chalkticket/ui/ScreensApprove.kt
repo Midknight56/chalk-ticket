@@ -146,6 +146,7 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
         if (v == null) error = S("s9.error") else nav.replace(Route.JobTicket(id, v.id))
     }
     Screen(S("s9.title"), barState(core, nav), onBack = { nav.back() }, tag = "S9",
+        footerRoom = Tokens.roomAboveKeyboardTallFooter,
         footer = {
             if (blocker != null) Text(blocker, style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("s9:blocked"))
             if (blocker == S("s4.linkedFull")) TapeButton(S("s4.linkedFull"), { core.startAnother(id)?.let { nav.replace(Route.Ticket(it)) } }, Modifier.fillMaxWidth(), tag = "s9:linked")

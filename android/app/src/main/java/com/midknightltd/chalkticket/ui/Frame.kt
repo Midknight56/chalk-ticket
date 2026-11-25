@@ -152,6 +152,7 @@ fun Screen(
     menu: (@Composable () -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     tag: String = title,
+    footerRoom: androidx.compose.ui.unit.Dp = Tokens.roomAboveKeyboard,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     // The keyboard is up when the window gives the screen room at the bottom for it.
@@ -160,9 +161,9 @@ fun Screen(
     val keyboardUp = keyboardDp > Tokens.none
     // The padding for the keyboard is on the whole screen (on the page alone, a fixed header and footer took the keyboard's
     // height out of what was left and the page was 0 dp high on a 360 x 640 phone). With the keyboard up the header drops its
-    // tags and ruler strip and the tabs wait. Where less than [Tokens.roomAboveKeyboard] is left above the keyboard, the footer
+    // tags and ruler strip and the tabs wait. Where less than [footerRoom] is left above the keyboard, the footer
     // goes to the end of the page too, so the page keeps room for a field and a line under it.
-    val footerInPage = keyboardUp && scroll && footer != null && (LocalConfiguration.current.screenHeightDp.dp - keyboardDp) < Tokens.roomAboveKeyboard
+    val footerInPage = keyboardUp && scroll && footer != null && (LocalConfiguration.current.screenHeightDp.dp - keyboardDp) < footerRoom
     @Composable
     fun footerBox(inPage: Boolean) {
         Column(
