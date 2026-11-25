@@ -1,5 +1,7 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.midknightltd.chalkticket.data.useOlderShop
 import com.midknightltd.chalkticket.data.olderShops
 import androidx.compose.ui.platform.LocalUriHandler
@@ -818,31 +820,61 @@ fun MergeCounts.words(): String = S("s15.backupCounts", "added" to added, "same"
 /** The receipt rows (design batch): a head row, a rule, then one ruled row per line with its cut warning in red. */
 @Composable
 private fun CopyTable(d: CopyDict, rows: List<CopyDict.Row>) {
-    @Composable
-    fun androidx.compose.foundation.layout.RowScope.Cells(a: String, b: String, c: String, amt: String, style: androidx.compose.ui.text.TextStyle, mono: androidx.compose.ui.text.TextStyle) {
-        Text(a, style = style, modifier = Modifier.weight(1f))
-        Text(b, style = style, modifier = Modifier.weight(1.2f))
-        Text(c, style = style, modifier = Modifier.weight(0.8f))
-        Text(amt, style = mono, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-    }
-    // At a large font size four columns break words, so each row folds: part and side, then the work and amount.
-    val folded = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
-    Column(Modifier.fillMaxWidth()) {
-        if (!folded) Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            Cells(d.fields["part"] ?: "", d.fields["action"] ?: "", d.fields["side"] ?: "", d.fields["amount"] ?: "", Type.bodyStrong, Type.bodyStrong)
+    val measurer = rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val head = listOf("part", "action", "side", "amount").map { d.fields[it] ?: "" }
+        // Each column is at least as wide as its longest word, in the head and in every row (an amount stays whole), so
+        // Spanish and French words wrap at word ends only: "izquierdo" broke into "izquierd" and "o" at 390 dp.
+        fun width(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+        val need = List(4) { c ->
+            val cells = rows.map { listOf(it.part, it.op, it.side, it.amount)[c] }
+            val body = if (c == 3) cells.map { width(it, Type.monoBody) } else cells.flatMap { it.split(' ') }.map { width(it, Type.body) }
+            (body + head[c].split(' ').map { width(it, Type.bodyStrong) }).max() + 1
         }
-        rows.forEachIndexed { i, r ->
-            if (!folded || i > 0) Box(Modifier.fillMaxWidth().height(Tokens.hair).background(Tokens.line)) // folded: the dashed rule is the first
-            if (folded) Column(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i")) {
-                Text(if (r.side.isBlank()) r.part else "${r.part} · ${r.side}", style = Type.bodyStrong)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                    Text(r.op, style = Type.body, modifier = Modifier.weight(1f))
-                    Text(r.amount, style = Type.monoBody)
-                }
-            } else Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i"), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                Cells(r.part, r.op, r.side, r.amount, Type.body, Type.monoBody)
+        val widths = columnWidths(need, listOf(1f, 1.2f, 0.8f, 1f), constraints.maxWidth - with(density) { Tokens.inner.roundToPx() } * 3)
+        // At a large font size, or where the four longest words do not fit on one row, each row folds: part and side,
+        // then the work and amount.
+        val folded = density.fontScale >= 1.3f || widths == null
+        @Composable
+        fun androidx.compose.foundation.layout.RowScope.Cells(cells: List<String>, style: androidx.compose.ui.text.TextStyle, mono: androidx.compose.ui.text.TextStyle) {
+            cells.forEachIndexed { c, text ->
+                val wide = Modifier.width(with(density) { widths!![c].toDp() })
+                if (c < 3) Text(text, style = style, modifier = wide)
+                else Text(text, style = mono, modifier = wide, textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
-            r.warning?.let { Text(it, style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.padding(bottom = Tokens.inner)) }
         }
+        Column(Modifier.fillMaxWidth()) {
+            if (!folded) Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                Cells(head, Type.bodyStrong, Type.bodyStrong)
+            }
+            rows.forEachIndexed { i, r ->
+                if (!folded || i > 0) Box(Modifier.fillMaxWidth().height(Tokens.hair).background(Tokens.line)) // folded: the dashed rule is the first
+                if (folded) Column(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i")) {
+                    Text(if (r.side.isBlank()) r.part else "${r.part} · ${r.side}", style = Type.bodyStrong)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                        Text(r.op, style = Type.body, modifier = Modifier.weight(1f))
+                        Text(r.amount, style = Type.monoBody)
+                    }
+                } else Row(Modifier.fillMaxWidth().padding(vertical = Tokens.inner).testTag("copy:row:$i"), horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    Cells(listOf(r.part, r.op, r.side, r.amount), Type.body, Type.monoBody)
+                }
+                r.warning?.let { Text(it, style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.padding(bottom = Tokens.inner)) }
+            }
+        }
+    }
+}
+
+/** The columns' widths: shared by [weight], but none under its longest word [need]; null when they cannot all fit. */
+private fun columnWidths(need: List<Int>, weight: List<Float>, room: Int): List<Int>? {
+    if (need.sum() > room) return null
+    val fixed = BooleanArray(need.size)
+    while (true) {
+        val left = room - need.indices.filter { fixed[it] }.sumOf { need[it] }
+        val total = need.indices.filter { !fixed[it] }.sumOf { weight[it].toDouble() }
+        val widths = need.indices.map { if (fixed[it]) need[it] else (left * weight[it] / total).toInt() }
+        val short = need.indices.filter { !fixed[it] && widths[it] < need[it] }
+        if (short.isEmpty()) return widths
+        short.forEach { fixed[it] = true }
     }
 }
