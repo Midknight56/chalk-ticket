@@ -79,16 +79,18 @@ describe('S9 a waiting second reading', { timeout: 20_000 }, () => {
     return b;
   }
   const line = () => screen.getByTestId('second-reader').textContent;
+  // The same words as the ticket, so the line says what waits.
+  const CLOUD = 'Second reader: Waiting for the cloud';
 
-  it('with signal says Waiting for the cloud', async () => {
+  it('with signal says the second reader is waiting for the cloud', async () => {
     await waiting(true);
-    expect(line()).toBe('Waiting for the cloud');
+    expect(line()).toBe(CLOUD);
   });
   it('with no signal says it is waiting for signal, and follows the signal', async () => {
     const b = await waiting(false);
     expect(line()).toBe('Second reader is waiting for signal');
     b.app.online.value = true;
-    await waitFor(() => expect(line()).toBe('Waiting for the cloud'));
+    await waitFor(() => expect(line()).toBe(CLOUD));
     b.app.online.value = false;
     await waitFor(() => expect(line()).toBe('Second reader is waiting for signal'));
   });

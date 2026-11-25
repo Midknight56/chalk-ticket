@@ -64,7 +64,7 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
 | On the device | Chrome with the model ready | The note screen says "This device will read it." Lines carry the chip **On this device**. Turn the network off and read another note to see it work with no signal. |
 | In the cloud | No model on this computer, and signal | The note screen says "The cloud will read it." and links to **See what goes up.**, the exact words sent. Lines carry the chip **In the cloud**. |
 | By hand | No model and no signal | The note screen says "No model and no signal. Add lines by hand." The note is kept. **Save. Read when signal returns** reads it later. |
-| Second reader | After you confirm lines | **Approve** shows whether a second cloud reading agrees: "Second reader matches these lines.", "Second reader differs: see 1", or "Waiting for the cloud" ("Second reader is waiting for signal" when there is no signal). When the first reader's model had to read again, it adds "Repeat reading with the same model." |
+| Second reader | After you confirm lines | **Approve** shows whether a second cloud reading agrees: "Second reader matches these lines.", "Second reader differs: see 1", or "Second reader: Waiting for the cloud" ("Second reader is waiting for signal" when there is no signal). When the first reader's model had to read again, it adds "Repeat reading with the same model." |
 | Dropped lines | The model returned a line whose words are not in the note, or a line twice | The footer counts them. Press it to see each dropped quote and why. |
 
 The cloud steps are on in the United States, Canada, Australia, New Zealand and Jamaica. Elsewhere the app says
