@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.data
 
+import com.midknightltd.hybridkit.text.plainAnswer
 import kotlinx.serialization.json.jsonPrimitive
 import com.midknightltd.chalkticket.ai.CopyAnswer
 import com.midknightltd.chalkticket.ai.PricesAnswer
@@ -352,6 +353,9 @@ fun checkCopy(sent: List<String>, got: List<String>, language: String? = null): 
     return CopyCheck.Ok
 }
 
+/** One of the model's copy sentences as plain text (kit plainAnswer), never empty because only marks were left. */
+private fun plainSentence(s: String): String = plainAnswer(s).trim().ifEmpty { s }
+
 fun copyPrompt(sentences: List<String>, languageName: String): String {
     val numbered = sentences.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
     return Shared.text("prompts/copy.txt")
@@ -426,7 +430,8 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
 
         when (r) {
             is RunResult.Ok -> {
-                var answer = r.reply.value.sentences
+                // The model writes the copy in its own words: taken in as plain text (a phone model writes markdown).
+                var answer = r.reply.value.sentences.map(::plainSentence)
                 var check = checkCopy(chunk, answer, language)
                 if (check !is CopyCheck.Ok) {
                     val retryPrompt = KitPrompt(prompt).plus(router.retryLine.replace("{rule}", (check as CopyCheck.Failed).reason))
@@ -437,9 +442,10 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                         force = r.reply.side,
                     )
                     if (r2 is RunResult.Ok) {
-                        val check2 = checkCopy(chunk, r2.reply.value.sentences, language)
+                        val again = r2.reply.value.sentences.map(::plainSentence)
+                        val check2 = checkCopy(chunk, again, language)
                         if (check2 is CopyCheck.Ok) {
-                            answer = r2.reply.value.sentences
+                            answer = again
                             check = check2
                         }
                     }

@@ -10,8 +10,7 @@ import kotlin.test.assertEquals
 /**
  * A phone model answered "1. **Circle**" and a screen showed the marks (Pixel, 25 Nov 2026). What a model writes in its
  * own words is taken in as plain text (kit plainAnswer): a price list row's name here, the customer copy's sentences in
- * CustomerCopyTest. The
- * quotes from the person's own note or list stay as typed.
+ * CustomerCopyTest. The quotes from the person's own note or list stay as typed.
  */
 class PlainModelWordsTest {
     @Before fun setUp() = TestShared.install()

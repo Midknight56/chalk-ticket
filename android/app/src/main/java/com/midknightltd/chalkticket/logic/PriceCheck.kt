@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.logic
 
+import com.midknightltd.hybridkit.text.plainAnswer
 import com.midknightltd.chalkticket.ai.PriceLine
 import kotlin.math.abs
 import kotlin.math.pow
@@ -40,7 +41,7 @@ object PriceCheck {
             if (numbersIn(w.quote).none { abs(it - w.price) < 1e-9 }) { dropped++; continue }
             val minor = (w.price * 10.0.pow(digits)).roundToLong()
             if (minor <= 0) { dropped++; continue }
-            kept += Kept(w, shortLabel(w.label, w.quote), minor, w.quote.trim().take(280), PriceImport.needsPricePick(w.quote))
+            kept += Kept(w, shortLabel(plainAnswer(w.label), w.quote), minor, w.quote.trim().take(280), PriceImport.needsPricePick(w.quote))
         }
         fun job(k: Kept) = Triple(k.line.garment, k.line.part, k.line.op)
         for (k in kept) k.twoPrices = kept.any { it !== k && job(it) == job(k) && it.priceMinor != k.priceMinor }
