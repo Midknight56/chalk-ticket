@@ -101,6 +101,26 @@ async function reach(page) {
         .some((el) => el.textContent.trim() && el.getClientRects().length && el.getBoundingClientRect().width > 1);
       if (!why) out.push(`off with no reason: "${b.textContent.trim()}"`);
     }
+    // An input's hint shows whole inside its box: on one line in a one line box, within the box's height in a note box.
+    {
+      const probe = document.createElement('div');
+      probe.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(probe);
+      for (const el of document.querySelectorAll('input[placeholder], textarea[placeholder]')) {
+        if (el.closest('[inert], [hidden]') || !el.getClientRects().length || el.value || !el.placeholder.trim()) continue;
+        const cs = getComputedStyle(el);
+        const hint = getComputedStyle(el, '::placeholder');
+        const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const note = el.tagName === 'TEXTAREA';
+        probe.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;font-family:${hint.fontFamily};font-size:${hint.fontSize};font-weight:${hint.fontWeight};letter-spacing:${hint.letterSpacing};line-height:${hint.lineHeight};` + (note ? `width:${room}px;white-space:pre-wrap;overflow-wrap:break-word;` : 'width:max-content;white-space:pre;');
+        probe.textContent = el.placeholder;
+        const box = probe.getBoundingClientRect();
+        const high = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        if (!note && box.width > room + 1) out.push(`the hint "${el.placeholder.slice(0, 40)}" is cut: ${Math.round(box.width)} px in ${Math.round(room)}`);
+        if (note && box.height > high + 1) out.push(`the hint "${el.placeholder.slice(0, 40)}" is cut: ${Math.round(box.height)} px high in ${Math.round(high)}`);
+      }
+      probe.remove();
+    }
     const sel = 'button, a[href], input:not([type=hidden]), textarea, select, [role=button], [role=switch], [role=tab], summary';
     // With a sheet open, only the sheet is in use: the page behind it is not.
     const dialogs = [...document.querySelectorAll('[role=dialog], [role=alertdialog]')];
