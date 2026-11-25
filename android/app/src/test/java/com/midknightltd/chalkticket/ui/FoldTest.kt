@@ -14,6 +14,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.debug.FakeDeviceControl
+import com.midknightltd.chalkticket.logic.Basis
+import com.midknightltd.chalkticket.logic.Op
+import com.midknightltd.chalkticket.logic.Part
+import com.midknightltd.chalkticket.logic.Side
 import com.midknightltd.chalkticket.logic.TestShared
 import com.midknightltd.hybridkit.gate.DeviceStatus
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +43,7 @@ class FoldTest(private val screen: String) {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun screens(): List<Array<Any>> = listOf(
-            "gate", "tour", "queue", "new-ticket", "ticket", "note", "line-editor", "approve", "job-ticket", "pickup", "prices", "sent", "copy",
+            "gate", "tour", "queue", "new-ticket", "ticket", "note", "line-editor", "approve", "job-ticket", "pickup", "prices", "sent", "copy", "choose",
         ).map { arrayOf<Any>(it) }
     }
 
@@ -76,7 +80,8 @@ class FoldTest(private val screen: String) {
             "pickup" -> Route.Pickup(Seed.approved(c).first)
             "prices" -> { Seed.prices(c); Route.Prices }
             "sent" -> Route.Sent
-            else -> Route.Copy(Seed.approved(c).first)
+            "copy" -> Route.Copy(Seed.approved(c).first)
+            else -> Route.Choose(forked(w))
         }
         rule.setContent { ChalkApp(c, start) }
         rule.waitForIdle()
@@ -115,5 +120,27 @@ class FoldTest(private val screen: String) {
     @Test fun atNormalTextTheFooterStaysPinned() {
         open(1f)
         assertTrue(footersInPage() == 0, "$screen at 100%: the footer left its place under the page")
+    }
+
+    /** Two fittings on one parent, as two devices make them offline (the S20 Choose screen), as ForkTest builds it. */
+    private fun forked(w: DebugWorld): String {
+        val id = Seed.ticket(w.core)
+        fun fitting(cm: Long): String {
+            val note = "Shorten left leg $cm cm."
+            val f = w.core.newFitting(id, note, "device")!!
+            val line = Seed.line(w.core, note, "Shorten left leg $cm cm", Part.leg_hem, Op.shorten, Side.left, cm, clauses = f.review!!.clauses.map { it.id })
+            w.core.upsertLine(id, f.id, line.copy(basis = Basis.total))
+            w.core.confirmLines(id, f.id)
+            return f.id
+        }
+        fitting(2)
+        val mine = fitting(3)
+        val m = w.core.workspace.value.fittingsOf(id).first { it.id == mine }
+        val other = m.copy(
+            id = "${mine.dropLast(4)}ZZZZ", noteText = "Shorten left leg 4 cm.", createdOn = "web",
+            lines = m.lines.map { it.copy(id = "${it.id.dropLast(4)}YYYY", amount = 4.0, inputText = "4", nm = 40_000_000) },
+        )
+        w.core.saveRaw({ ws -> ws.copy(fittings = ws.fittings + (id to (ws.fittingsOf(id) + other)), tickets = ws.tickets + (id to ws.tickets.getValue(id).copy(fittingCount = 3))) })
+        return id
     }
 }
