@@ -1,11 +1,11 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -303,7 +303,14 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
         // With the keyboard up on a short phone, Read note stays in sight (the note saves by itself).
         keyboardAction = { Read(Modifier.fillMaxWidth()) },
         footer = {
-            FlowRow(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), maxLines = 1) {
+            // At a large text size the chips wrap (the footer scrolls with the page there), so none is cut off the side. At
+            // normal text they stay one row above the keyboard: wrapped, the pinned footer pushed Read note off a short phone.
+            val wrapChips = largeText()
+            FlowRow(
+                if (wrapChips) Modifier else Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+                maxLines = if (wrapChips) Int.MAX_VALUE else 1,
+            ) {
                 for (c in S.list("s5.chips")) {
                     ChoiceChip(c, false, {
                         val ins = "$c "
