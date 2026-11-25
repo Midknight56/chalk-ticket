@@ -26,6 +26,32 @@ val PHONES = listOf(
 object CaptureKit {
     val dir: File = File(System.getProperty("captures.dir") ?: "build/captures")
 
+    /**
+     * The words on the screen that break inside themselves: a line ends between two letters or digits of one word, read from
+     * each text's own layout, in every window. A long code (25 or more letters and digits, a ticket id) may wrap.
+     */
+    fun brokenWords(rule: ComposeContentTestRule): List<String> {
+        val out = mutableListOf<String>()
+        val hasLayout = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        for (n in rule.onAllNodes(hasLayout, useUnmergedTree = true).fetchSemanticsNodes()) {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val r = layouts.firstOrNull() ?: continue
+            val text = r.layoutInput.text.text
+            for (i in 0 until r.lineCount - 1) {
+                val end = r.getLineEnd(i, visibleEnd = false)
+                if (end !in 1 until text.length || !text[end - 1].isLetterOrDigit() || !text[end].isLetterOrDigit()) continue
+                var from = end
+                while (from > 0 && text[from - 1].isLetterOrDigit()) from--
+                var to = end
+                while (to < text.length && text[to].isLetterOrDigit()) to++
+                if (to - from >= 25) continue
+                out += "\"${text.substring(from, end)}|${text.substring(end, to)}\""
+            }
+        }
+        return out.distinct()
+    }
+
     fun save(rule: ComposeContentTestRule, name: String) {
         val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
         val f = File(dir, "$name.png")

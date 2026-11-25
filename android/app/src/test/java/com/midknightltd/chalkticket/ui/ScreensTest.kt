@@ -22,13 +22,19 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import kotlin.test.fail
 
-/** Every screen and state, on every phone size: a picture, and the layout rules measured on the live tree. */
+/** The narrow phone at a true 200% text size (every size doubles, as on Android 13 and older): checked for broken words. */
+private val NARROW_TRUE_200 = Phone("narrow-320-true200", 320, 2400, 2f)
+
+/**
+ * Every screen and state, on every phone size: a picture, and the layout rules measured on the live tree. On
+ * [NARROW_TRUE_200] (a tall screen, so a whole page is drawn) the check is that no word breaks inside itself.
+ */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class ScreensTest(private val phone: Phone) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun phones(): List<Array<Any>> = PHONES.map { arrayOf<Any>(it) }
+        fun phones(): List<Array<Any>> = (PHONES + NARROW_TRUE_200).map { arrayOf<Any>(it) }
     }
 
     @get:Rule val rule = createComposeRule()
@@ -38,7 +44,10 @@ class ScreensTest(private val phone: Phone) {
         Faces.load(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().assets) // measured with the fonts the phone shows
         RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
         RuntimeEnvironment.setFontScale(phone.fontScale)
+        if (phone == NARROW_TRUE_200) LinearFont.on(phone.fontScale)
     }
+
+    @org.junit.After fun tearDown() = LinearFont.off()
 
     private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -48,6 +57,11 @@ class ScreensTest(private val phone: Phone) {
         act()
         rule.waitForIdle()
         CaptureKit.save(rule, "${phone.name}/$name")
+        if (phone == NARROW_TRUE_200) {
+            val broken = CaptureKit.brokenWords(rule)
+            if (broken.isNotEmpty()) fail("$name at 320 dp, 200% text: words break inside themselves: ${broken.joinToString(", ")}")
+            return
+        }
         val problems = CaptureKit.layoutProblems(rule, phone.w, rule.density.density)
         if (problems.isNotEmpty()) fail("$name on ${phone.name}:\n" + problems.joinToString("\n"))
     }
