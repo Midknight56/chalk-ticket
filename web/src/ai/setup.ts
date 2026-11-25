@@ -19,7 +19,7 @@ export const ALLOWED = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.
 export const DEFAULTS = {
   cloud_enabled: false, second_reader_enabled: true,
   // As shared/rules/models.allow.json and the live template (web-defaults.test.ts).
-  model_read_cloud: 'gemini-3.5-flash-lite', model_second_reader: 'gemini-4-hydrogen', model_long: 'gemini-3.5-flash-lite',
+  model_read_cloud: 'gemini-3.5-flash-lite', model_second_reader: 'gemini-4-hydrogen,gemini-3.5-flash-lite', model_long: 'gemini-3.5-flash-lite',
   model_copy: 'gemini-3.5-flash-lite', model_step_down: 'gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash',
   android_model_option: 'PREVIEW', copy_languages: 'es,fr',
 };
