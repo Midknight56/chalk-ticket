@@ -163,7 +163,10 @@ fun Screen(
     // height out of what was left and the page was 0 dp high on a 360 x 640 phone). With the keyboard up the header drops its
     // tags and ruler strip and the tabs wait. Where less than [footerRoom] is left above the keyboard, the footer
     // goes to the end of the page too, so the page keeps room for a field and a line under it.
-    val footerInPage = keyboardUp && scroll && footer != null && (LocalConfiguration.current.screenHeightDp.dp - keyboardDp) < footerRoom
+    // At a large text size the header and the footer scroll with the page: pinned with the tabs they left a 568 high phone
+    // almost no page.
+    val allScrolls = scroll && largeText()
+    val footerInPage = !allScrolls && keyboardUp && scroll && footer != null && (LocalConfiguration.current.screenHeightDp.dp - keyboardDp) < footerRoom
     @Composable
     fun footerBox(inPage: Boolean) {
         Column(
@@ -176,16 +179,20 @@ fun Screen(
         )
     }
     Column(Modifier.fillMaxSize().background(Tokens.paper).windowInsetsPadding(WindowInsets(0)).imePadding().testTag("screen:$tag")) {
-        TopBar(title, bar, onBack, menu, compact = keyboardUp)
+        if (!allScrolls) TopBar(title, bar, onBack, menu, compact = keyboardUp)
         val bodyMod = Modifier.weight(1f).fillMaxWidth().testTag("body:$tag")
-        Column(
-            (if (scroll) bodyMod.verticalScroll(rememberScrollState()) else bodyMod).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
-            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
-        ) {
-            body()
-            if (footerInPage) footerBox(inPage = true)
+        Column(if (scroll) bodyMod.verticalScroll(rememberScrollState()) else bodyMod) {
+            if (allScrolls) TopBar(title, bar, onBack, menu, compact = keyboardUp)
+            Column(
+                (if (scroll) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
+                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+            ) {
+                body()
+                if (footerInPage) footerBox(inPage = true)
+            }
+            if (footer != null && allScrolls) footerBox(inPage = false)
         }
-        if (footer != null && !footerInPage) footerBox(inPage = false)
+        if (footer != null && !footerInPage && !allScrolls) footerBox(inPage = false)
         if (tab != null && !keyboardUp) BottomTabs(tab, onTab)
     }
 }

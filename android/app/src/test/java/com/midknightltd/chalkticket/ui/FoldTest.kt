@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.debug.FakeDeviceControl
 import com.midknightltd.chalkticket.logic.TestShared
@@ -94,12 +96,21 @@ class FoldTest(private val screen: String) {
         val page = rule.onNode(body).fetchSemanticsNode().boundsInRoot.height / d
         assertTrue(page >= 568f / 3f, "$screen at 200%: the page has $page dp of 568 (footers ${footers()}, in the page ${footersInPage()})")
         assertTrue(footers() == footersInPage(), "$screen at 200%: the footer is pinned (the page has $page dp of 568)")
+        assertTrue(cutTexts().isEmpty(), "$screen at 200%: text cut off at the foot of its box: ${cutTexts()}")
         if (footers() > 0) {
             rule.onNodeWithTag("footer").performScrollTo()
             rule.waitForIdle()
             CaptureKit.save(rule, "fold/$screen-end")
         }
     }
+
+    /** Texts whose box is lower than their lines need, so a part of the words does not show. */
+    private fun cutTexts(): List<String> = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        .fetchSemanticsNodes().mapNotNull { n ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            layouts.firstOrNull()?.takeIf { it.didOverflowHeight }?.layoutInput?.text?.text
+        }
 
     @Test fun atNormalTextTheFooterStaysPinned() {
         open(1f)

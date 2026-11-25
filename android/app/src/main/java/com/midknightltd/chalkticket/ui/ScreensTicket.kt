@@ -1,5 +1,6 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,7 +107,7 @@ fun TicketScreen(core: Core, nav: Nav, id: String) {
     Screen(t.number, barState(core, nav), onBack = { nav.back() }, tag = "S4",
         menu = {
             Box {
-                Box(Modifier.testTag("btn:menu").size(Tokens.touch).clickable(role = Role.Button) { menu = true }, contentAlignment = Alignment.Center) { Text("⋯", style = Type.title) }
+                Box(Modifier.testTag("btn:menu").sizeIn(minWidth = Tokens.touch, minHeight = Tokens.touch).clickable(role = Role.Button) { menu = true }, contentAlignment = Alignment.Center) { Text("⋯", style = Type.title) }
                 ThemedMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text(S("s4.menu.editGarment")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })
                     DropdownMenuItem(text = { Text(S("s4.menu.customer")) }, onClick = { menu = false; nav.go(Route.NewTicket(id)) })

@@ -114,6 +114,32 @@ fun TourScreen(core: Core, nav: Nav) {
     androidx.compose.runtime.LaunchedEffect(Unit) { core.usage.count("tour_start") }
     Column(Modifier.fillMaxSize().background(Tokens.paper).navigationBarsPadding().testTag("screen:S1")) {
         RulerStrip()
+        val large = largeText()
+        val actions: @Composable () -> Unit = {
+            // At the end of the page it is already inside the page's own 16 at each side.
+            Column(Modifier.fillMaxWidth().padding(horizontal = if (large) Tokens.none else Tokens.edge, vertical = Tokens.gap).testTag("footer"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                if (card < 3) {
+                    ButtonRow {
+                        PaperButton(S("common.skip"), { card = 3 }, Modifier.weight(1f))
+                        TapeButton(S("common.next"), { card++ }, Modifier.weight(1f))
+                    }
+                } else {
+                    TapeButton(S("s1.start"), {
+                        // A shop already saved (a second tap) is kept: the app opens it, nothing is written again.
+                        if (core.shop != null) nav.reset(Route.Queue)
+                        else if (core.startShop(unit ?: "cm", currency)) {
+                            core.env.prefs.putString(DELETED_NOTICE, null)
+                            nav.reset(Route.Queue)
+                            nav.go(Route.Gate)
+                        } else {
+                            error = S("s1.error")
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = unit != null)
+                    // Start is off until a unit is picked: say so, where the eye is.
+                    if (unit == null) Text(S("s1.pickUnit"), style = Type.small, modifier = Modifier.testTag("s1:unitHint"))
+                }
+            }
+        }
         Column(
             Modifier.weight(1f).testTag("body:S1").verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge, vertical = Tokens.gap),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
@@ -137,29 +163,9 @@ fun TourScreen(core: Core, nav: Nav) {
                 Text(S("s1.age"), style = Type.small)
                 if (error != null) Text(error!!, style = Type.small.copy(color = Tokens.pinRed))
             }
+            if (large) actions()
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.gap).testTag("footer"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            if (card < 3) {
-                ButtonRow {
-                    PaperButton(S("common.skip"), { card = 3 }, Modifier.weight(1f))
-                    TapeButton(S("common.next"), { card++ }, Modifier.weight(1f))
-                }
-            } else {
-                TapeButton(S("s1.start"), {
-                    // A shop already saved (a second tap) is kept: the app opens it, nothing is written again.
-                    if (core.shop != null) nav.reset(Route.Queue)
-                    else if (core.startShop(unit ?: "cm", currency)) {
-                        core.env.prefs.putString(DELETED_NOTICE, null)
-                        nav.reset(Route.Queue)
-                        nav.go(Route.Gate)
-                    } else {
-                        error = S("s1.error")
-                    }
-                }, Modifier.fillMaxWidth(), enabled = unit != null)
-                // Start is off until a unit is picked: say so, where the eye is.
-                if (unit == null) Text(S("s1.pickUnit"), style = Type.small, modifier = Modifier.testTag("s1:unitHint"))
-            }
-        }
+        if (!large) actions()
     }
 }
 

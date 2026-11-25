@@ -174,7 +174,8 @@ fun ApproveScreen(core: Core, nav: Nav, id: String) {
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The 4 on top keeps Edit 12 from a chip above it (8 between the card's parts).
+                Row(Modifier.padding(top = Tokens.tight), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (l.priced) money(core, l.priceMinor) else S("s4.noPrice"), style = Type.monoSmall, modifier = Modifier.weight(1f))
                     LinkButton(S("common.edit"), { editPrice = l.key; priceText = if (l.priceMinor > 0) Price.formatMoney(l.priceMinor, core.shop?.currency ?: "USD").filter { it.isDigit() || it == '.' } else "" }, tag = "price:${l.key}")
                 }
@@ -222,7 +223,8 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(Tokens.holdBar)
+            // At least the bar's height; at a large text size it grows so all its words show.
+            .heightIn(min = Tokens.holdBar)
             .background(if (enabled) Tokens.ink else Tokens.paper, RoundedCornerShape(Tokens.corner))
             .border(Tokens.outline, if (enabled) Tokens.ink else Tokens.inkFaint, RoundedCornerShape(Tokens.corner))
             .semantics { role = Role.Button; contentDescription = S("s9.hold") }
@@ -251,9 +253,9 @@ fun HoldToApprove(enabled: Boolean, onDone: () -> Unit) {
             }
         }
         val words = if (enabled) Tokens.paper else Tokens.inkFaint
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = Tokens.gap, vertical = Tokens.inner), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.CenterVertically) {
             AppIcon("touch_app", tint = words)
-            Text(S("s9.hold"), style = Type.label.copy(color = words))
+            Text(S("s9.hold"), style = Type.label.copy(color = words), modifier = Modifier.weight(1f, fill = false))
         }
     }
 }
