@@ -1,5 +1,7 @@
 package com.midknightltd.chalkticket.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// The kit's screen fixes (kit 236e572, 51d88c6), ported to this app's own screens.
+// The kit's screen fixes (kit 236e572), ported to this app's own screens, and this app's three tab bar.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w320dp-h1600dp")
@@ -55,21 +57,31 @@ class ShellPortTest {
 
     private fun cut(r: TextLayoutResult) = (0 until r.lineCount).any { r.isLineEllipsized(it) }
 
-    // Above 1.3 times the text size the tab labels draw at full size, in rows of two (kit 51d88c6).
-    @Test @Config(fontScale = 2f)
-    fun largeTextTabsAreFullSizeInRowsOfTwo() {
+    // Three tabs share one row at every text size. At 200% each label grows as large as fits whole in its third of the
+    // width (up to full size), and the bar keeps under a quarter of a 568 high screen. Two rows of two (the kit's shape for
+    // four tabs) took a third of the height and hid the search field.
+    @Test @Config(qualifiers = "w320dp-h568dp", fontScale = 2f)
+    fun largeTextTabsShareOneRowWithWholeLabelsAsLargeAsFit() {
         LinearFont.on(2f)
-        rule.setContent { BottomTabs(current = Tab.QUEUE, onTab = {}) }
-        val b = listOf("queue", "prices", "more").map { rule.onNodeWithTag("tab:$it").fetchSemanticsNode().boundsInRoot }
-        assertEquals(b[0].top, b[1].top, "Queue and Prices share a row")
-        assertTrue(b[2].top > b[0].top, "More is on the second row")
+        rule.setContent { androidx.compose.foundation.layout.Box(Modifier.testTag("bar")) { BottomTabs(current = Tab.QUEUE, onTab = {}) } }
+        val tabs = listOf("queue", "prices", "more").map { rule.onNodeWithTag("tab:$it").fetchSemanticsNode().boundsInRoot }
+        assertTrue(tabs[0].top == tabs[1].top && tabs[1].top == tabs[2].top, "three tabs in one row")
+        val height = rule.onNodeWithTag("bar").fetchSemanticsNode().boundsInRoot.height / rule.density.density
+        assertTrue(height < 568f / 4f, "the tab bar takes $height dp of 568")
+        var widest = 0f
+        val sizes = mutableSetOf<Float>()
         for (key in listOf("nav.queue", "nav.prices", "nav.more")) {
             val r = layouts(S(key)).single()
+            assertTrue(r.lineCount == 1 && !r.hasVisualOverflow && !cut(r), "\"$key\" is not whole on one line")
             val density = r.layoutInput.density
-            val drawn = with(density) { r.layoutInput.style.fontSize.toPx() } / density.density
-            assertTrue(drawn >= 25.9f, "\"$key\" is drawn at $drawn dp, full size is 26")
-            assertTrue(!cut(r) && !breaksInside(r), "\"$key\" is cut or broken")
+            sizes += with(density) { r.layoutInput.style.fontSize.toPx() } / density.density
+            widest = maxOf(widest, (r.getLineRight(0) - r.getLineLeft(0)) / density.density)
         }
+        assertEquals(1, sizes.size, "the three labels share one size: $sizes")
+        // The room for a label in its third: (320 less two 16 edges and two 12 gaps) / 3, less 8 of padding each side.
+        val room = (320f - 32f - 24f) / 3f - 16f
+        assertTrue(widest <= room + 0.5f, "the widest label is $widest dp in $room")
+        assertTrue(sizes.single() >= 25.9f || widest >= room * 0.93f, "the labels are ${sizes.single()} dp and the widest uses $widest of $room: not the largest that fits")
     }
 
     @Test fun normalTextTabsStayInOneRow() {
