@@ -19,12 +19,6 @@ struct ReviewScreen: View {
   var body: some View {
     if let ticket = app.ticket(ticketId), let fitting = app.fittings(ticketId).first(where: { $0.id == fittingId }) {
       content(ticket, fitting)
-        .onChange(of: pinKeys(ticket, fitting), initial: true) { _, keys in
-          for k in keys where !seenPins.contains(k) {
-            seenPins.insert(k)
-            app.pinShown()
-          }
-        }
     } else {
       Notice(text: T("s4.error"), error: true).padding(Tokens.edge)
     }
@@ -54,23 +48,24 @@ struct ReviewScreen: View {
     }
   }
 
-  private func pinKeys(_ ticket: Ticket, _ fitting: Fitting) -> [String] {
+  private func pinKeys(_ fitting: Fitting, pins: PinResult, boxedClauses: Set<String>) -> [String] {
     guard fitting.status != "confirmed" else { return [] }
-    let p = app.pins(ticket, fitting)
-    return p.lines.flatMap { lid, ps in ps.map { "\(lid)|\($0.rule)" } } + p.fitting.map { "f|\($0.rule)" } + p.clauses.keys.map { "c|\($0)" }
+    return pins.lines.flatMap { lid, ps in ps.map { "\(lid)|\($0.rule)" } }
+      + pins.fitting.map { "f|\($0.rule)" } + boxedClauses.map { "c|\($0)" }
   }
 
   private func content(_ ticket: Ticket, _ fitting: Fitting) -> some View {
     let locked = fitting.status == "confirmed"
     let pins = app.pins(ticket, fitting)
     let live = fitting.lines.filter { $0.status != "rejected" }
-    let pinsLeft = pins.lines.values.flatMap { $0 }.filter { $0.colour == "red" }.count
     let progress = app.read.progress[fittingId]
+    // Unread parts are shown and counted only once the read ends.
+    let boxedClauses = progress == nil ? Set(pins.clauses.keys) : []
     let readNothing = !["none", "manual"].contains(fitting.readBy ?? "none") && fitting.lines.isEmpty && progress == nil
     let nothing = live.isEmpty && (fitting.remarks ?? []).isEmpty
     return ScrollViewReader { scroll in ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
-        noteCard(ticket, fitting, pins: pins, locked: locked)
+        noteCard(ticket, fitting, boxedClauses: boxedClauses, locked: locked)
         if let p = progress {
           HStack {
             IconLabel(T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), icon: Tokens.Icon.reading)
@@ -106,12 +101,14 @@ struct ReviewScreen: View {
           .font(Tokens.text(.footnote))
           .opacity((fitting.dropped ?? []).isEmpty ? 0 : 1)
           .disabled((fitting.dropped ?? []).isEmpty)
-        Text(T("s6.footer", ["lines": "\(live.count)", "pins": "\(pinsLeft)", "dropped": "\((fitting.dropped ?? []).count)"]))
-          .font(Tokens.small.monospaced()).foregroundStyle(Tokens.ink)
+        if progress == nil {
+          Text(T("s6.footer", ["lines": "\(live.count)", "pins": "\(pins.red)", "dropped": "\((fitting.dropped ?? []).count)"]))
+            .font(Tokens.small.monospaced()).foregroundStyle(Tokens.ink)
+        }
         if locked {
           IconLabel(T("s6.locked"), icon: Tokens.Icon.locked).foregroundStyle(Tokens.leaf)
         } else {
-          let why = confirmWhy(fitting, pins: pins, progress: progress, nothing: nothing, scroll: scroll)
+          let why = progress == nil ? confirmWhy(fitting, pins: pins, nothing: nothing, scroll: scroll) : nil
           Button(T("s6.confirm")) {
             if app.confirmLines(ticket, fitting) {
               dismiss()
@@ -143,6 +140,12 @@ struct ReviewScreen: View {
     } }
     .background(Tokens.paper)
     .taskHeader(T("s6.title"))
+    .onChange(of: pinKeys(fitting, pins: pins, boxedClauses: boxedClauses), initial: true) { _, keys in
+      for k in keys where !seenPins.contains(k) {
+        seenPins.insert(k)
+        app.pinShown()
+      }
+    }
     .onAppear { if Launch.screen == "S7" && editing == nil { editing = LineDraft(line: fitting.lines.first, clause: nil) } }
     .sheet(isPresented: $showModel) { ModelGateScreen() }
     .sheet(item: $editing) { draft in
@@ -169,7 +172,7 @@ struct ReviewScreen: View {
   }
 
   /// The note, one block per clause; a clause no line reads is boxed in red with "Add line" and "It is a remark".
-  private func noteCard(_ ticket: Ticket, _ fitting: Fitting, pins: PinResult, locked: Bool) -> some View {
+  private func noteCard(_ ticket: Ticket, _ fitting: Fitting, boxedClauses: Set<String>, locked: Bool) -> some View {
     let note = (fitting.noteText ?? "") as NSString
     let clauses = fitting.review?.clauses ?? []
     return CardBox {
@@ -183,7 +186,8 @@ struct ReviewScreen: View {
       }
       ForEach(Array(clauses.enumerated()).filter { noteOpen || $0.offset < 3 }, id: \.element.id) { _, c in
         let words = note.substring(with: NSRange(location: c.start, length: c.end - c.start))
-        let boxed = pins.clauses[c.id] != nil
+        let boxed = boxedClauses.contains(c.id)
+        let pointed = boxed && pointAt == c.id
         VStack(alignment: .leading, spacing: Tokens.Space.s) {
           Text(words)
             .strikethrough(c.decision == "remark", color: Tokens.inkSoft)
@@ -203,20 +207,18 @@ struct ReviewScreen: View {
         .padding(Tokens.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.chip).stroke(boxed ? Tokens.pinRed : .clear, lineWidth: Tokens.Stroke.bold))
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.chip).fill(pointAt == c.id ? Tokens.pinRed.opacity(Tokens.Opacity.point) : .clear))
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.chip).fill(pointed ? Tokens.pinRed.opacity(Tokens.Opacity.point) : .clear))
         .id(c.id)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(pointAt == c.id ? "pointed" : "")
+        .accessibilityValue(pointed ? "pointed" : "")
         .accessibilityHint(boxed ? T("pin.R6") : "")
       }
     }
   }
 
-  /// Why "Confirm lines" is greyed, and where a tap goes: the reading in progress (no tap), the first red pin, or a
-  /// new line when there is nothing to confirm.
-  private func confirmWhy(_ fitting: Fitting, pins: PinResult, progress: ReadService.Progress?, nothing: Bool,
+  /// Where a tap on the greyed "Confirm lines" goes: the first red pin, or a new line when there is nothing to confirm.
+  private func confirmWhy(_ fitting: Fitting, pins: PinResult, nothing: Bool,
                           scroll: ScrollViewProxy) -> (text: String, go: (() -> Void)?)? {
-    if let p = progress { return (T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), nil) }
     if !pins.canConfirm {
       let red = fitting.lines.first { (pins.lines[$0.id] ?? []).contains { $0.colour == "red" } }?.id
         ?? (fitting.review?.clauses ?? []).first { pins.clauses[$0.id] != nil }?.id

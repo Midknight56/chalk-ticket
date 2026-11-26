@@ -159,7 +159,10 @@ final class ReadService {
     running[fittingId] = Task { await run(ticket, f, deviceReady: deviceReady, from: from) }
   }
 
-  func stop(_ fittingId: String) { running[fittingId]?.cancel() }
+  func stop(_ fittingId: String) {
+    running.removeValue(forKey: fittingId)?.cancel()
+    progress[fittingId] = nil
+  }
 
   /// Waits for the read in tests.
   func wait(_ fittingId: String) async { await running[fittingId]?.value }
@@ -170,8 +173,11 @@ final class ReadService {
     // "Read the rest" adds to this reading; only a new reading from the start waits as a proposal.
     let again = from == 0 && f.lines.contains { $0.origin != "manual" }
     defer {
-      running[fid] = nil
-      progress[fid] = nil
+      // Stop already cleared this read. A new read may have started while the model call was ending.
+      if !Task.isCancelled {
+        running[fid] = nil
+        progress[fid] = nil
+      }
     }
     do {
       let earlier = app.currentState(ticket.id).lines
@@ -187,21 +193,20 @@ final class ReadService {
       if r.refused { errors[fid] = ModelRead.errorKey(FailureKind.guardrail.rawValue) }
       app.usage.count("note_read_end")
     } catch {
+      guard !Task.isCancelled else { return }
       lastFailure = String(describing: error)
       #if DEBUG
       AppModel.log.info("read failed: \(self.lastFailure ?? "", privacy: .public)")
       #endif
-      if !Task.isCancelled {
-        let kind = (error as? HybridError)?.kind
-        errors[fid] = ModelRead.errorKey(kind?.rawValue ?? "")
-        app.usage.count("note_read_fail")
-        if kind == .rateLimited {
-          app.usage.count("cloud_429")
-          // Every cloud model refused (18.12): the read waits as one job for the time the answer asked for.
-          if !deviceReady {
-            let asked = FailureClassifier.retryAfter(error) ?? Self.quotaWait
-            queue(ticket.id, fid, until: Date().addingTimeInterval(asked))
-          }
+      let kind = (error as? HybridError)?.kind
+      errors[fid] = ModelRead.errorKey(kind?.rawValue ?? "")
+      app.usage.count("note_read_fail")
+      if kind == .rateLimited {
+        app.usage.count("cloud_429")
+        // Every cloud model refused (18.12): the read waits as one job for the time the answer asked for.
+        if !deviceReady {
+          let asked = FailureClassifier.retryAfter(error) ?? Self.quotaWait
+          queue(ticket.id, fid, until: Date().addingTimeInterval(asked))
         }
       }
     }
