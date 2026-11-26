@@ -56,7 +56,8 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
   useEffect(() => {
     if (!tk || !f || f.status === 'confirmed') return;
     const p = a.work.pins(tk, f);
-    const keys = [...Object.entries(p.lines).flatMap(([lid, ps]) => ps.map((x) => `${lid}|${x.rule}`)), ...p.fitting.map((x) => `f|${x.rule}`), ...Object.keys(p.clauses).map((c) => `c|${c}`)];
+    const unread = a.ai.value?.progress(fid) ? [] : Object.keys(p.clauses); // not shown while a read runs
+    const keys = [...Object.entries(p.lines).flatMap(([lid, ps]) => ps.map((x) => `${lid}|${x.rule}`)), ...p.fitting.map((x) => `f|${x.rule}`), ...unread.map((c) => `c|${c}`)];
     for (const k of keys) if (!seenPins.current.has(k)) { seenPins.current.add(k); a.usage.count('pin_shown'); }
   });
 
@@ -65,10 +66,12 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
   }
   const locked = f.status === 'confirmed';
   const pins = locked ? null : a.work.pins(tk, f);
-  const boxed = new Set(Object.keys(pins?.clauses ?? {}));
   const live = f.lines.filter((l) => l.status !== 'rejected');
   const full = f.lines.length >= limits.linesPerFitting; // 16.A15 S6: the 40 line cap
   const progress = ai?.progress(fid) ?? null;
+  // While a read runs no part of the note is unread yet: no boxed parts and no count. They show the moment it ends,
+  // stops or fails.
+  const boxed = new Set(progress ? [] : Object.keys(pins?.clauses ?? {}));
   const canConfirm = !!pins && pins.canConfirm && !progress && (live.length > 0 || f.remarks.length > 0);
   const readNothing = f.readBy !== 'none' && f.readBy !== 'manual' && !f.lines.length && !progress;
 
@@ -220,9 +223,11 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
               <div key={k} class="card"><div class="row"><PinIcon colour="blue" /><span>{pinText(p)}</span></div>
                 <div class="chips">{p.answers.map((ans) => <button key={ans} type="button" class="chip" onClick={() => answer(undefined, p, ans)}>{answerLabel(ans, p)}</button>)}</div></div>
             ))}
-            <div class="row">
-              <span class="grow" data-testid="footer">{f.dropped.length ? <button type="button" class="btn link" onClick={() => setDroppedOpen(true)}>{footer}</button> : footer}</span>
-            </div>
+            {!progress && (
+              <div class="row">
+                <span class="grow" data-testid="footer">{f.dropped.length ? <button type="button" class="btn link" onClick={() => setDroppedOpen(true)}>{footer}</button> : footer}</span>
+              </div>
+            )}
             {error && <p class="err" role="alert">{error}</p>}
             {!locked && full && <p class="notice" role="status" data-testid="line-cap">{t('s6.cap')}</p>}
             {!locked && !canConfirm && !progress && <p id="confirm-why" class="help">{t(pins && !pins.canConfirm ? 's6.why.pins' : 's6.why.noLines')}</p>}

@@ -57,14 +57,17 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
     var showDropped by remember { mutableStateOf(false) }
     val pins = core.pinsOf(id, fittingId)
     val seenPins = remember(fittingId) { mutableSetOf<String>() }
-    androidx.compose.runtime.LaunchedEffect(pins.map { it.id }) {
-        for (p in pins) if (seenPins.add("${p.lineId}|${p.rule}|${p.id}")) core.usage.count("pin_shown")
+    val readOn = progress?.running == true
+    androidx.compose.runtime.LaunchedEffect(pins.map { it.id }, readOn) {
+        // An unread part (R6) is not shown while a read runs, so it is not counted then.
+        for (p in pins) if (!(readOn && p.rule == "R6") && seenPins.add("${p.lineId}|${p.rule}|${p.id}")) core.usage.count("pin_shown")
     }
     val live = f.lines.filter { it.status != LineStatus.rejected }
     val full = f.lines.size >= com.midknightltd.chalkticket.data.LINES_PER_FITTING
     val redLeft = pins.count { it.red }
-    val boxed = pins.filter { it.rule == "R6" }
-    val readOn = progress?.running == true
+    // While a read runs no part of the note is unread yet: no boxed parts and no count. They show the moment it ends,
+    // stops or fails.
+    val boxed = if (readOn) emptyList() else pins.filter { it.rule == "R6" }
     val canConfirm = !f.confirmed && !readOn && redLeft == 0 && (live.isNotEmpty() || f.remarks.isNotEmpty())
     // One tap on a pin answer: stored by the shared answer rules, or the screen the answer needs.
     val answer: (com.midknightltd.chalkticket.data.PinView, String) -> Unit = { pin, a ->
@@ -85,7 +88,7 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
     val bar = barState(core, nav).let { b -> readSourceWords(live.map { it.origin.name }.toSet())?.let { b.copy(model = it) } ?: b }
     Screen(S("s6.title"), bar, onBack = { nav.back() }, tag = "S6",
         footer = if (f.confirmed) null else ({
-            Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
+            if (!readOn) Text(S("s6.footer", "lines" to live.size, "pins" to redLeft, "dropped" to f.dropped.size), style = Type.small, modifier = Modifier.testTag("s6:footer"))
             if (f.dropped.isNotEmpty()) LinkButton(S("s6.droppedTitle") + " (${f.dropped.size})", { showDropped = !showDropped })
             // 16.A15 S6: the 40 line cap. "Add line" is off and the screen says why.
             if (full) Text(S("s6.cap"), style = Type.label.copy(color = Tokens.pinRed), modifier = Modifier.testTag("s6:cap"))
