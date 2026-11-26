@@ -5,12 +5,16 @@ import UniformTypeIdentifiers
 /// S17. What goes up: the exact text that will leave the device, and its size, before it leaves. Send, Not this time,
 /// Device model only. Consent is bound to this exact text.
 struct WhatGoesUpSheet: View {
+  @Environment(\.dynamicTypeSize) private var textSize
   var ask: Ask
   /// The text and, for a read, the repair template that may follow it (spec line 3439).
   static func appBytes(_ ask: Ask) -> Int { ask.text.utf8.count + (ask.repair?.utf8.count ?? 0) }
 
   var body: some View {
     let n = ask.text.utf8.count
+    let secondaryActions = textSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(spacing: Tokens.Space.m))
+      : AnyLayout(HStackLayout(spacing: Tokens.Space.m))
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: Tokens.gap) {
@@ -44,7 +48,7 @@ struct WhatGoesUpSheet: View {
       .safeAreaInset(edge: .bottom) {
         VStack(spacing: Tokens.Space.m) {
           Button(T("s17.send")) { ask.answer(.send) }.buttonStyle(StitchButtonStyle()).accessibilityIdentifier("send")
-          HStack(spacing: Tokens.Space.m) {
+          secondaryActions {
             Button(T("s17.notThisTime")) { ask.answer(.notNow) }.buttonStyle(StitchButtonStyle(filled: false))
             Button(T("s0.deviceOnly")) { ask.answer(.keepPrivate) }.buttonStyle(StitchButtonStyle(filled: false))
           }
