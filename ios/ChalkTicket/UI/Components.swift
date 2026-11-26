@@ -215,8 +215,8 @@ struct BackButton: View {
   }
 }
 
-/// A pushed work screen's header, as the board: Back (with the screen's own button at the right, if any), the name in
-/// Zilla Slab, the status chips and the ruler.
+/// A pushed work screen's header: Back, the name in Zilla Slab with any screen action beside it,
+/// the status chips and the ruler.
 struct TaskStrip<Trailing: View>: View {
   var title: String
   var back: () -> Void
@@ -224,15 +224,15 @@ struct TaskStrip<Trailing: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Tokens.Space.none) {
+      BackButton(action: back)
+        .padding(.horizontal, Tokens.edge)
       HStack(spacing: Tokens.gap) {
-        BackButton(action: back)
-        Spacer(minLength: 0)
+        Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityAddTraits(.isHeader)
         trailing()
       }
       .padding(.horizontal, Tokens.edge)
-      Text(title).font(Tokens.heading()).foregroundStyle(Tokens.ink)
-        .padding(.horizontal, Tokens.edge)
-        .accessibilityAddTraits(.isHeader)
       StatusChips().padding(.horizontal, Tokens.edge)
       RulerStrip()
     }
