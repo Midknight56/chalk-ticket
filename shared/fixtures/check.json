@@ -2,6 +2,60 @@
   "$comment": "Spec 6d with 16.A1 steps 4 to 7 (T-04 to T-06). The model line is the answer before checks; expect lists the fields after checkRead. dropped counts lines dropped.",
   "cases": [
     {
+      "name": "phone fitting note 06 keeps cm after three spaces",
+      "note": "hem shorter\n2   cm please",
+      "garment": "dress",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "none",
+          "amount": 2,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "hem shorter\n2   cm please"
+        }
+      ],
+      "expect": [{"amount": 2, "inputText": "2", "unit": "cm", "nm": 20000000}],
+      "dropped": 0
+    },
+    {
+      "name": "inches stay attached when the unit wraps to the next line",
+      "note": "take in waist by 1.5\n   inches please",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 1.5,
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "take in waist by 1.5\n   inches please"
+        }
+      ],
+      "expect": [{"amount": 1.5, "inputText": "1.5", "unit": "in", "nm": 38100000}],
+      "dropped": 0
+    },
+    {
+      "name": "a different alteration cannot supply the missing unit",
+      "note": "take in waist by 2\nshorten hem 2 cm",
+      "garment": "trousers",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "unstated",
+          "quote": "take in waist by 2"
+        }
+      ],
+      "expect": [{"amount": 2, "inputText": "2", "unit": "none", "nm": null}],
+      "dropped": 0
+    },
+    {
       "name": "capitals and double spaces are found",
       "note": "TAKE IN  waist 2 cm",
       "garment": "trousers",

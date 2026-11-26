@@ -134,11 +134,10 @@ export function parseNumbers(text: string): FoundNumber[] {
   return out;
 }
 
-/** The unit written right after a number: skip up to 2 spaces, then a unit word (6b). */
+/** A unit directly after the number, allowing spaces, tabs and a wrapped line. */
 export function unitAfter(text: string, numberEnd: number): Unit | 'none' {
-  let i = numberEnd;
-  for (let k = 0; k < 2 && text[i] === ' '; k++) i++;
-  const w = unitWordAt(text, i);
+  const gap = /^[ \t]*(?:\r?\n[ \t]*)?/.exec(text.slice(numberEnd))![0];
+  const w = unitWordAt(text, numberEnd + gap.length);
   if (!w) return 'none';
   return (words.unitWords.cm as string[]).includes(w) ? 'cm' : 'in';
 }

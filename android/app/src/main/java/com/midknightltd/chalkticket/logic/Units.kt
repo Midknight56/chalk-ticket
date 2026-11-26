@@ -207,12 +207,12 @@ object Units {
         return out
     }
 
-    /** The unit written right after a number: skip up to 2 spaces, then a unit word (6b). "cm", "in" or "none". */
+    private val unitGap = Regex("""[ \t]*(?:\r?\n[ \t]*)?""")
+
+    /** A unit directly after the number, allowing spaces, tabs and a wrapped line. */
     fun unitAfter(text: String, numberEnd: Int): String {
-        var i = numberEnd
-        var k = 0
-        while (k < 2 && at(text, i) == ' ') { i++; k++ }
-        val w = unitWordAt(text, i) ?: return "none"
+        val gap = unitGap.matchAt(text, numberEnd)?.value.orEmpty()
+        val w = unitWordAt(text, numberEnd + gap.length) ?: return "none"
         return if (w in cmWords) "cm" else "in"
     }
 
