@@ -104,6 +104,43 @@ public struct Checker: Sendable {
     return out
   }
 
+  // Match the ASCII digit and word boundaries used by check.ts.
+  private static let sideSeparators = try! NSRegularExpression(pattern: #"[,;]|\.(?![0-9])|(?<![a-zA-Z0-9_])and(?![a-zA-Z0-9_])"#)
+
+  /// Use the words for one side when they contain a single unambiguous value that matches the model amount, if given.
+  private func sidePart(_ quote: String, _ side: String, _ amount: Double?, inNote: Bool) -> String? {
+    guard side == "left" || side == "right" else { return nil }
+
+    func holds(_ part: String) -> Bool {
+      let numbers = units.parseNumbers(part)
+      guard units.sideIn(part).rawValue == side, let first = numbers.first,
+            Set(numbers.map(\.value)).count == 1, !numbers.contains(where: \.ambiguous) else { return false }
+      return amount.map { abs(first.value - $0) < 1e-9 } ?? true
+    }
+
+    if inNote {
+      guard units.sideIn(quote) == .both else { return nil }
+      let parts = Chunker.split(quote, Self.sideSeparators).map(Self.normQuote)
+      func numbered(_ side: Side) -> [String] {
+        parts.filter { units.sideIn($0) == side && !units.parseNumbers($0).isEmpty }
+      }
+      // A shared amount keeps the quote whole. Each side needs a numbered part of its own.
+      let left = numbered(.left)
+      let right = numbered(.right)
+      guard left.count == 1, right.count == 1 else { return nil }
+      let part = side == "left" ? left[0] : right[0]
+      return holds(part) ? part : nil
+    }
+
+    // A leading action can be removed only when the remaining words start with the side.
+    let sideWords = rules.words.sideWords[side] ?? []
+    for verb in rules.ops.values.flatMap(\.words) where quote.hasPrefix("\(verb) ") {
+      let rest = String(quote.dropFirst(verb.count + 1))
+      if sideWords.contains(where: { rest.hasPrefix("\($0) ") }) && holds(rest) { return rest }
+    }
+    return nil
+  }
+
   /// The basis written in the clause; several classes or none give `unstated`.
   public func basisIn(_ text: String) -> String {
     let lower = text.lowercased()
@@ -148,9 +185,16 @@ public struct Checker: Sendable {
     var places: [String: Int] = [:]
 
     for w in answer {
-      let nq = Self.normQuote(w.quote)
+      var nq = Self.normQuote(w.quote)
       if nq.isEmpty { dropped.append(Dropped(reason: "bad_shape", quote: w.quote)); continue }
-      let found = Self.allPlaces(hay.text, nq)
+      var found = Self.allPlaces(hay.text, nq)
+      if let own = sidePart(nq, w.side, w.amount, inNote: !found.isEmpty) {
+        let ownPlaces = Self.allPlaces(hay.text, own)
+        if !ownPlaces.isEmpty {
+          nq = own
+          found = ownPlaces
+        }
+      }
       if found.isEmpty { dropped.append(Dropped(reason: "quote_not_in_note", quote: w.quote)); continue }
       var used = taken[nq] ?? []
       let at = found.first { !used.contains($0) } ?? found[0]
