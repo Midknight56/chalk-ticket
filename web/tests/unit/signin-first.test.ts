@@ -4,7 +4,8 @@
 // app's sync start and the model calls share one sign in.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { HybridError, type AiBackend, type AiModel, type InstanceParams } from '@kit/index';
 import { createFakeBackend } from '@kit/testing';
 import { oneAtATime, signedInFirst } from '../../src/ai/signedInFirst';
 
@@ -55,4 +56,49 @@ describe('a Firebase user before a cloud call', () => {
     expect(src.match(/kit\.signInQuietly\(\)/g)).toHaveLength(1);
     expect(src).toMatch(/oneAtATime\(\(\) => kit\.signInQuietly\(\)\)/);
   });
+});
+
+it.each(['generate', 'stream'] as const)('a ready device can %s during a hung sign-in', async (method) => {
+  const availability = vi.fn().mockResolvedValue('available');
+  vi.stubGlobal('LanguageModel', { availability });
+  vi.useFakeTimers();
+  try {
+    const answer = { text: 'Read.', source: 'device' as const };
+    const model: AiModel = { generate: vi.fn().mockResolvedValue(answer), stream: vi.fn().mockResolvedValue(answer) };
+    const backend: AiBackend = { model: () => model, initializeDeviceModel: async () => {} };
+    const signIn = vi.fn(() => new Promise<never>(() => {}));
+    const params: InstanceParams = { mode: 'PREFER_ON_DEVICE', cloudModel: null, expectedInputs: ['text'], outputLanguage: 'es', cloudTimeoutMs: 45_000 };
+    const wrapped = signedInFirst(backend, { currentUser: () => null, online: () => true, signIn }).model(params);
+    const signal = new AbortController().signal;
+    const input = { prompt: 'Read this.' };
+    const onChunk = vi.fn();
+    const done = vi.fn();
+    void (method === 'generate' ? wrapped.generate(input, signal) : wrapped.stream(input, onChunk, signal)).then(done);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toHaveBeenCalledWith(answer);
+    expect(signIn).toHaveBeenCalledOnce();
+    expect(availability).toHaveBeenCalledWith(expect.objectContaining({ expectedOutputs: [{ type: 'text', languages: ['es'] }] }));
+    expect(model[method]).toHaveBeenCalledWith(...(method === 'generate' ? [input, signal] : [input, onChunk, signal]));
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('ends a cloud-only wait after eight seconds without calling the model', async () => {
+  vi.useFakeTimers();
+  try {
+    const { backend } = rig();
+    const wrapped = signedInFirst(backend, { currentUser: () => null, online: () => true, signIn: () => new Promise<never>(() => {}) });
+    const failed = vi.fn();
+    void wrapped.model(params(true)).generate({ prompt: 'Read this.' }).catch(failed);
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(failed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toHaveBeenCalledWith(expect.any(HybridError));
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind: 'offline', message: 'Still waiting for sign in.' }));
+    expect(backend.calls).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

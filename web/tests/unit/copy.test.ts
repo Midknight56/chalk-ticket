@@ -1,5 +1,5 @@
 // C7 customer copy: up to 6 sentences a cloud call, 1 a device call; code checks every answer.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createKitConfig, createRouter, createManualSignal } from '@kit/index';
 import { createFakeBackend } from '@kit/testing';
 import { guard } from '../../src/data/schemas';
@@ -73,5 +73,21 @@ describe('C7 customer copy', () => {
     backend.answer('1. Shorten', Array.from({ length: 6 }, () => ({ error: { status: 429, message: 'quota' } })));
     const r = await makeCopy(router, EN.slice(0, 2), 'es', { deviceOnly: false, deviceReady: false });
     expect(r.status).toBe('needsSignal');
+  });
+  it.each([false, true])('reports a device timeout with a rejected first answer: %s', async (invalidFirst) => {
+    vi.useFakeTimers();
+    try {
+      const { backend, router } = await rig('available', false);
+      backend.answer(/Shorten/, [
+        ...(invalidFirst ? [{ text: say(['Acortar el bajo izquierdo 99 cm.']), source: 'device' as const }] : []),
+        { hang: true },
+      ]);
+      const result = makeCopy(router, EN.slice(0, 1), 'es', { deviceOnly: true, deviceReady: true });
+      await vi.advanceTimersByTimeAsync(100_000);
+      expect(await result).toEqual({ status: 'deviceTimeout' });
+      expect(backend.calls).toHaveLength(invalidFirst ? 2 : 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

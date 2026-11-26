@@ -8,6 +8,8 @@
   "weekdays": ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
   "months": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"],
   "fixed": {
+    "deviceTimeout": "Este dispositivo no pudo leerlo. Inténtalo de nuevo o escríbelo.",
+    "typeExplanation": "Escribir la explicación",
     "cut": "La tela se cortará. No se podrá volver a alargar.",
     "turn_up": "La tela se dobla hacia arriba, no se corta.",
     "title": "Lo que haremos",

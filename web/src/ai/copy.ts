@@ -19,7 +19,7 @@ export function copyPrompt(sentences: string[], lang: CopyLang): string {
   return copyTxt.replaceAll('{LANGUAGE}', () => LANGUAGE[lang]).replace('{NUMBERED}', () => numbered);
 }
 
-export type CopyResult = { status: 'ok'; sentences: string[]; device: boolean } | { status: 'failed' } | { status: 'needsSignal' };
+export type CopyResult = { status: 'ok'; sentences: string[]; device: boolean } | { status: 'failed' } | { status: 'needsSignal' } | { status: 'deviceTimeout' };
 
 const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'cloud_off', 'declined']);
 
@@ -55,6 +55,8 @@ export async function makeCopy(router: Router, sentences: string[], lang: CopyLa
       rest = rest.slice(chunk.length);
       continue;
     }
+    // The checked retry reports its error in reason rather than failure.
+    if (r.source === 'device' && (r.failure ?? r.reason) === 'timeout') return end({ status: 'deviceTimeout' });
     // Every cloud model refused or no signal: once more on the device, one sentence a call, when it is ready.
     if (!device && r.failure && WAIT.has(r.failure) && o.deviceReady) { device = true; continue; }
     return end(r.failure && WAIT.has(r.failure) ? { status: 'needsSignal' } : { status: 'failed' });

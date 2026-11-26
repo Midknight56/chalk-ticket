@@ -16,6 +16,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
   const tk = a.repo.ticket(id);
   const [lang, setLang] = useState<Lang>('en');
   const [made, setMade] = useState<Partial<Record<Lang, CopyResult | 'writing'>>>({});
+  const [typed, setTyped] = useState<Partial<Record<Lang, string>>>({});
   // 16.A4: the name only after "Include customer name" in this share step; off each time the copy opens.
   const [includeName, setIncludeName] = useState(false);
   const ai = a.ai.value;
@@ -33,6 +34,8 @@ export function S18CustomerCopy({ id }: { id: string }) {
     void ai.makeCopy(sentences, l).then((r) => setMade((m) => ({ ...m, [l]: r }))).catch(() => setMade((m) => ({ ...m, [l]: { status: 'failed' } })));
   }, [lang]);
   const cur = lang === 'en' ? undefined : made[lang];
+  const deviceTimedOut = cur && cur !== 'writing' && cur.status === 'deviceTimeout';
+  const explanation = deviceTimedOut ? typed[lang] ?? '' : '';
   const langName = lang === 'es' ? 'Spanish' : 'French';
   const rows = copyRows(lines, lang);
   // 16.A6: the Spanish and French dictionaries carry "Check this translation." until a language review sets reviewed.
@@ -45,6 +48,7 @@ export function S18CustomerCopy({ id }: { id: string }) {
     ...(customer ? [customer.name] : []),
     ...rows.flatMap((r) => [[r.part, r.op, r.side, r.amount].filter(Boolean).join(' '), ...(r.warning ? [r.warning] : [])]),
     ...(unchecked ? [d.fixed.checkTranslation] : []),
+    ...(explanation.trim() ? [explanation.trim()] : []),
   ].join('\n');
   return (
     <>
@@ -81,6 +85,17 @@ export function S18CustomerCopy({ id }: { id: string }) {
           {cur && cur !== 'writing' && cur.status === 'ok' && cur.device && <p class="err" lang="en">{t('s18.deviceNote')}</p>}
           {cur && cur !== 'writing' && cur.status === 'failed' && <p class="err no-print" lang="en">{t('s18.failed')}</p>}
           {cur && cur !== 'writing' && cur.status === 'needsSignal' && <p class="soft no-print" lang="en">{t('s18.needsSignal')}</p>}
+          {deviceTimedOut && <>
+            <p class="err no-print" role="status">{d.fixed.deviceTimeout}</p>
+            <label class="field no-print">
+              {d.fixed.typeExplanation}
+              <textarea value={explanation} onInput={(e) => {
+                const value = e.currentTarget.value;
+                setTyped((m) => ({ ...m, [lang]: value }));
+              }} />
+            </label>
+            {explanation.trim() && <p class="copy-typed-print">{explanation.trim()}</p>}
+          </>}
         </article>
         {/* Spec S18 controls "Print", "Share". The one main action is Share where the browser can share. */}
         {canShare ? (

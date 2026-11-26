@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
+import { waitMessageKey } from '../ui/waitMessage';
 import { Ask, BottomBar, Empty, PinIcon, Switch, TopBar } from '../ui/parts';
 import { Icon } from '../ui/Icon';
 import { money } from '../ui/format';
@@ -57,8 +58,7 @@ export function S09Approve({ id }: { id: string }) {
   const sr = last?.secondReader;
   const srText = !sr || sr.status === 'off' ? t('s9.sr.off') : sr.status === 'agreed' ? t('s9.sr.matches')
     : sr.status === 'differs' ? t('s9.sr.differs', { n: sr.diffs.filter((d) => !d.kept).length }) : sr.status === 'failed' ? t('s9.sr.failed')
-    // With signal the reading waits for the cloud (a busy model, a spent free limit); only with none for signal.
-    : a.online.value ? t('s10.sr', { state: t('s6.waitingCloud') }) : t('s9.sr.waiting');
+    : a.online.value ? t('s10.sr', { state: t(waitMessageKey(a)) }) : t('s9.sr.waiting');
 
   async function keepMine(diffId: string) {
     const cur = a.repo.fittings(id).find((f) => f.id === last!.id)!;

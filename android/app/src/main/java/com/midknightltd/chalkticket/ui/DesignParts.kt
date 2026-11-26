@@ -136,7 +136,7 @@ class CopyDict(val fields: Map<String, String>, val parts: Map<String, String>, 
                 words(Shared.json("rules/parts.json")["parts"]?.jsonObject, "shown"),
                 words(Shared.json("rules/ops.json")["ops"]?.jsonObject, "shown"),
                 mapOf("left" to S("side.left"), "right" to S("side.right"), "both" to S("side.both"), "none" to ""),
-                listOf("cut", "turn_up", "title", "number", "ready", "notApproved").associateWith { S("fixed.$it") },
+                listOf("cut", "turn_up", "title", "number", "ready", "notApproved", "deviceTimeout", "typeExplanation").associateWith { S("fixed.$it") },
             )
         }
     }

@@ -29,6 +29,19 @@ describe('S18 customer copy', { timeout: 20_000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: 'Français' }));
     await waitFor(() => expect(screen.getByText('Translated on this device. Read it before you hand it over.')).toBeTruthy());
   });
+  it('a device timeout says what happened and lets the tailor type the explanation', async () => {
+    const sent: string[] = [];
+    Object.assign(navigator, { share: async ({ text }: { text: string }) => { sent.push(text); } });
+    await open({ status: 'deviceTimeout' });
+    fireEvent.click(screen.getByRole('button', { name: 'Español' }));
+    await waitFor(() => expect(screen.getByText('Este dispositivo no pudo leerlo. Inténtalo de nuevo o escríbelo.')).toBeTruthy());
+    const field = screen.getByRole('textbox', { name: 'Escribir la explicación' }) as HTMLTextAreaElement;
+    fireEvent.input(field, { target: { value: 'Mi explicación.' } });
+    expect(field.value).toBe('Mi explicación.');
+    expect(screen.getByTestId('copy').querySelectorAll('tbody tr').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(sent[0]).toContain('Mi explicación.');
+  });
   it('a failed explanation keeps the translated instructions at full size and says so (spec 16.A6, line 3418)', async () => {
     await open({ status: 'failed' });
     fireEvent.click(screen.getByRole('button', { name: 'Español' }));

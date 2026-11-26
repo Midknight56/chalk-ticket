@@ -20,6 +20,8 @@ export interface AiHooks {
   startRead(ticketId: string, fittingId: string, opts?: { cloud?: boolean }): void;
   /** Saves a read job that runs when signal returns. */
   queueRead(ticketId: string, fittingId: string): Promise<void>;
+  /** Run queued work once the signed-in account owns this shop. */
+  resumeWaiting?(): void;
   /** True when the last read stopped at 12 chunks and more remain (S6 "Read the rest", spec 6c step 4). */
   rest?(fittingId: string): boolean;
   /** Reads the next 12 chunks onto the draft. */

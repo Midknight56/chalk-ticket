@@ -9,6 +9,7 @@ import { markersFor, type MapLine } from '@shared/logic/garmentMap';
 import anchors from '@shared/garments/anchors.json';
 import { money } from './format';
 import { Icon } from './Icon';
+import { waitMessageKey } from './waitMessage';
 
 const svgs = import.meta.glob('../../../shared/garments/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 const SVG: Record<string, string> = Object.fromEntries(Object.entries(svgs).map(([p, v]) => [p.replace(/^.*\/(\w+)\.svg$/, '$1'), v]));
@@ -27,12 +28,14 @@ export function Ruler() {
 }
 
 export function SyncChip() {
-  const { sync } = useApp();
-  return <SyncChipView s={sync.value} />;
+  const a = useApp();
+  const s = a.sync.value;
+  const waitingKey = s.kind === 'waiting' ? waitMessageKey(a, 'chip.sync.pending', 'chip.sync.waiting') : undefined;
+  return <SyncChipView s={s} waitingKey={waitingKey} />;
 }
 
-export function SyncChipView({ s }: { s: import('../app/app').SyncChip }) {
-  const text = s.kind === 'allSaved' ? t('chip.sync.allSaved') : s.kind === 'waiting' ? t('chip.sync.waiting', { n: s.n })
+export function SyncChipView({ s, waitingKey = 'chip.sync.pending' }: { s: import('../app/app').SyncChip; waitingKey?: string }) {
+  const text = s.kind === 'allSaved' ? t('chip.sync.allSaved') : s.kind === 'waiting' ? t(waitingKey, { n: s.n })
     : t('chip.sync.notYet'); // busy: the band above the screen says why (spec line 4053)
   return <span class="chip" data-testid="sync-chip">{text}</span>;
 }

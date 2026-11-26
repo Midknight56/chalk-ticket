@@ -51,6 +51,16 @@ describe('S2 queue', () => {
     app.sync.value = { kind: 'waiting', n: 3 };
     await waitFor(() => expect(screen.getByTestId('sync-chip').textContent).toBe('3 waiting for signal'));
   });
+  it('distinguishes sign-in and an online send still pending from no signal', async () => {
+    const { app } = await boot('/queue');
+    app.sync.value = { kind: 'waiting', n: 3 };
+    const chip = () => screen.getByTestId('sync-chip').textContent;
+    await waitFor(() => expect(chip()).toBe('Still waiting for sign in.'));
+    app.account.value = { email: null };
+    await waitFor(() => expect(chip()).toBe('3 waiting to sync'));
+    app.online.value = false;
+    await waitFor(() => expect(chip()).toBe('3 waiting for signal'));
+  });
 });
 
 describe('S3 new ticket', () => {

@@ -74,6 +74,7 @@ export function startFirebase(app: App, env: WebEnv): Kit | null {
       // R-23 (spec 4152): another user's records are parked first, so nothing of theirs reaches this account.
       await app.repo.claimFor(uid);
       startSyncFor(uid);
+      app.ai.value?.resumeWaiting?.();
     } finally {
       starting = false;
       if (!signedIn && again && app.online.value) void begin();

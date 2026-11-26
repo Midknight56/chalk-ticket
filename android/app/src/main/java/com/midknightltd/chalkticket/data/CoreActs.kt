@@ -305,6 +305,7 @@ fun Core.saveImported(rows: List<FoundPrice>): Int {
 sealed interface CopyResult {
     data class Ready(val sentences: List<String>, val side: Side) : CopyResult
     data object NeedsSignal : CopyResult
+    data object DeviceTimeout : CopyResult
     data object Failed : CopyResult
 }
 
@@ -403,6 +404,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
     // Waiting for signal keeps the checked batches for the next try; any other end forgets them.
     fun waitForSignal(): CopyResult { copyProgressFor()[progressKey] = CopyProgress(out.toList(), usedDevice); return CopyResult.NeedsSignal }
     fun failed(): CopyResult { copyProgressFor().remove(progressKey); return CopyResult.Failed }
+    fun deviceTimeout(): CopyResult { copyProgressFor().remove(progressKey); return CopyResult.DeviceTimeout }
 
     while (rest.isNotEmpty()) {
         val chunkSize = if (device) 1 else 6
@@ -449,6 +451,9 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                             check = check2
                         }
                     }
+                    if (r2 is RunResult.Failed && r.reply.side == Side.DEVICE && r2.failure.kind == FailureKind.TIMEOUT) {
+                        return deviceTimeout()
+                    }
                 }
                 if (check is CopyCheck.Ok) {
                     out.addAll(answer)
@@ -460,6 +465,7 @@ private suspend fun Core.copyInRaw(ticketId: String, language: String): CopyResu
                 return failed()
             }
             is RunResult.Failed -> {
+                if (r.failure.kind == FailureKind.TIMEOUT && (device || r.triedModels.isEmpty())) return deviceTimeout()
                 val wait = r.failure.kind in COPY_WAIT_KINDS
                 if (!device && wait && gate.isReady) {
                     device = true

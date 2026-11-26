@@ -8,6 +8,8 @@
   "weekdays": ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."],
   "months": ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
   "fixed": {
+    "deviceTimeout": "Cet appareil n’a pas pu le lire. Réessayez ou saisissez le texte.",
+    "typeExplanation": "Saisir l’explication",
     "cut": "Le tissu sera coupé. Il ne pourra plus être rallongé.",
     "turn_up": "Le tissu est replié, pas coupé.",
     "title": "Ce que nous allons faire",

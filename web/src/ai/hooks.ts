@@ -10,6 +10,8 @@ import { mask } from '@shared/logic/mask';
 import { planRead, type GateState } from '@shared/logic/planRead';
 import { currencyDigits } from '@shared/logic/price';
 import type { AiHooks, App, Superseded } from '../app/app';
+import { waitMessageKey } from '../ui/waitMessage';
+import { WaitingForSignIn } from './signedInFirst';
 
 /** The kit's gate kinds as the spec 5c gate states. */
 const gateState = (k: string): GateState => (k === 'available' ? 'ready' : k === 'downloadable' ? 'can_download' : k === 'downloading' ? 'downloading' : 'missing');
@@ -41,7 +43,10 @@ export function errorKey(e: unknown): string {
   return 's6.readFailed';
 }
 
-export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { newId: () => string; now?: () => string; config?: KitConfig; quiet?: Set<string> }): Hooks {
+export function createAiHooks(app: App, router: Router, gate: ModelGate, o: {
+  newId: () => string; now?: () => string; config?: KitConfig; quiet?: Set<string>;
+  account?: () => string | null; onQueueChange?: () => void;
+}): Hooks {
   const now = o.now ?? (() => new Date().toISOString());
   const progress = signal<Record<string, { part: number; of: number }>>({});
   const errors = signal<Record<string, string>>({});
@@ -85,7 +90,11 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
   };
   const supersede = (ticketId: string, fittingId: string, returned: boolean) =>
     setSuperseded([...supersededList.value.filter((x) => x.fittingId !== fittingId), { ticketId, fittingId, at: now(), returned }]);
-  const writeQueue = (q: Queued[]) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ } };
+  const writeQueue = (q: Queued[]) => {
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* storage off: the read waits for a tap */ }
+    o.onQueueChange?.();
+  };
+  const ownsQueue = () => !o.account || app.repo.owner() === o.account();
 
   /**
    * `cloud`: "Use the cloud for this note" (spec 5c) skips the device model for this read. `queued`: the draft's
@@ -115,6 +124,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     // "Read the rest" adds to this reading; only a new reading from the start waits as a proposal.
     const again = from === 0 && f.lines.some((l) => l.origin !== 'manual');
     const ctl = new AbortController();
+    let waitingForSignIn = false;
     running.set(fid, ctl);
     setE(fid, null);
     app.usage.count('note_read_start');
@@ -138,11 +148,21 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       app.usage.count('note_read_end');
     } catch (e) {
       // A cloud read that had started and lost signal: S6 says how many sentences were not read (spec S6 No signal).
-      const lost = !deviceReady && e instanceof HybridError && e.kind === 'offline';
-      if (!ctl.signal.aborted) { setE(fid, lost ? 's6.signalLost' : errorKey(e)); app.usage.count('note_read_fail'); count429(e); }
+      if (ctl.signal.aborted) return;
+      if (e instanceof WaitingForSignIn) {
+        waitingForSignIn = true;
+        writeQueue([...readQueue().filter(([, x]) => x !== fid), [tid, fid, queued ?? handVersion(f)]]);
+        setE(fid, 'wait.sign_in');
+      } else {
+        const lost = !deviceReady && e instanceof HybridError && e.kind === 'offline';
+        setE(fid, lost ? 's6.signalLost' : errorKey(e));
+        app.usage.count('note_read_fail');
+        count429(e);
+      }
     } finally {
       running.delete(fid);
       setP(fid, null);
+      if (waitingForSignIn && app.account.value && ownsQueue()) resumeWaiting();
     }
   }
 
@@ -195,11 +215,15 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
       return r;
     } catch (e) { app.usage.count('prices_import_fail'); count429(e); throw e; }
   };
-  const queuePrices = (text: string) => { try { localStorage.setItem(PRICE_KEY, mask(text.slice(0, 20000))); } catch { /* storage off */ } };
+  const queuePrices = (text: string) => {
+    try { localStorage.setItem(PRICE_KEY, mask(text.slice(0, 20000))); } catch { /* storage off */ }
+    o.onQueueChange?.();
+  };
 
   const copyMemory = createCopyMemory(); // R-32: a copy cut off by signal goes on from its first batch not done
   const hooks: Hooks = {
     readPrices, queuePrices,
+    resumeWaiting,
     async makeCopy(sentences, lang) {
       app.usage.count('copy_start');
       // No signal and no device model: needs signal now, with no cloud call. With a device model the router keeps it
@@ -226,7 +250,10 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     superseded: () => supersededList.value,
     dropSuperseded(fid) { setSuperseded(supersededList.value.filter((x) => x.fittingId !== fid)); },
     progress: (fid) => progress.value[fid] ?? null,
-    error: (fid) => errors.value[fid] ?? null,
+    error: (fid) => {
+      const key = errors.value[fid];
+      return key === 'wait.sign_in' ? waitMessageKey(app) : key ?? null;
+    },
     proposal: (fid) => (proposals.value[fid] ? { lines: proposals.value[fid].lines.length } : null),
     async useNew(tid, fid) {
       const tk = app.repo.ticket(tid);
@@ -244,21 +271,26 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: { ne
     },
   };
 
-  // Queued reads run when signal returns, while the app is open.
-  app.online.subscribe((on) => {
-    if (!on) return;
+  // Queued work can resume after the connection returns or a pending sign in finishes.
+  function resumeWaiting() {
+    if (!app.online.value) return;
     const q = readQueue();
-    writeQueue([]);
-    for (const [tid, fid, v] of q) void run(tid, fid, 0, false, v ?? undefined);
+    if (q.length) {
+      writeQueue([]);
+      for (const [tid, fid, v] of q) void run(tid, fid, 0, false, v ?? undefined);
+    }
     // A price list that waited for signal.
     let waiting: string | null = null;
     try { waiting = localStorage.getItem(PRICE_KEY); } catch { /* storage off */ }
     if (waiting && app.cloudAllowed.value && !app.repo.shop()?.deviceOnly) {
       try { localStorage.removeItem(PRICE_KEY); } catch { /* storage off */ }
+      o.onQueueChange?.();
       void readPrices(waiting).then((r) => { if (r.waiting) queuePrices(waiting!); if (r.rows.length) found.value = r; }).catch(() => queuePrices(waiting!));
     }
     // Second readers that waited for signal.
     for (const tk of app.repo.tickets()) for (const f of app.repo.fittings(tk.id)) if (f.status === 'confirmed' && f.secondReader.status === 'waiting') void runSecond(tk.id, f.id);
-  });
+  }
+  app.online.subscribe((on) => { if (on) resumeWaiting(); });
+  app.account.subscribe((account) => { if (account && ownsQueue()) resumeWaiting(); });
   return hooks;
 }

@@ -2,6 +2,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
+import { waitMessageKey } from '../ui/waitMessage';
 import { Ask, Empty, Select, Sheet, TopBar } from '../ui/parts';
 import type { PriceImport } from '../ai/prices';
 import { money } from '../ui/format';
@@ -194,7 +195,7 @@ export function S13Prices() {
           )))}
           {found.dropped > 0 && <p class="help">{t('s13.dropped', { n: found.dropped })}</p>}
           {found.failedBlocks > 0 && <p class="err">{t('s13.partFailed')}</p>}
-          {found.waiting && <p class="help">{t('s13.waiting')}</p>}
+          {found.waiting && <p class="help">{t(waitMessageKey(a))}</p>}
           {capHit && <p class="err" role="alert">{t('s13.cap')}</p>}
           {capHit && <button type="button" class="btn" onClick={keepFile}>{t('s13.keepFile')}</button>}
           <div class="row end">

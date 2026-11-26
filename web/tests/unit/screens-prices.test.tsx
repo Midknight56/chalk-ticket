@@ -43,4 +43,17 @@ describe('S13 price list import', { timeout: 20_000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save. Read when signal returns' }));
     expect(queued).toEqual(['Hem $15']);
   });
+  it('explains a waiting price import as sign-in and signal change', async () => {
+    const { app } = await boot('/prices');
+    app.ai.value = { async readPrices() { return { ...FOUND, waiting: true }; }, queuePrices() {} } as never;
+    fireEvent.click(screen.getByRole('button', { name: 'Paste your price list' }));
+    fireEvent.input(screen.getByRole('textbox', { name: 'Paste your price list' }), { target: { value: 'Hem $15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read the list' }));
+    expect(await screen.findByText('Still waiting for sign in.')).toBeTruthy();
+    app.account.value = { email: null };
+    expect(await screen.findByText('Waiting for the cloud')).toBeTruthy();
+    expect(screen.queryByText('Waiting for signal')).toBeNull();
+    app.online.value = false;
+    expect(await screen.findByText('Waiting for signal')).toBeTruthy();
+  });
 });

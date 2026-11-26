@@ -14,7 +14,9 @@ import com.midknightltd.chalkticket.logic.Rational
 import com.midknightltd.chalkticket.logic.Side as LogicSide
 import com.midknightltd.chalkticket.logic.TestShared
 import com.midknightltd.chalkticket.logic.Units
+import com.midknightltd.chalkticket.ui.CopyDict
 import com.midknightltd.chalkticket.ui.S
+import com.midknightltd.chalkticket.ui.copyShareText
 import com.midknightltd.hybridkit.core.Mode
 import com.midknightltd.hybridkit.core.Side
 import com.midknightltd.hybridkit.fake.FakeAnswer
@@ -199,6 +201,29 @@ class CustomerCopyTest {
     @Test
     fun backupFailedStringMatchesWeb() {
         assertEquals("Could not save the backup.", S("s15.backupFailed"))
+    }
+
+    @Test
+    fun deviceCopyTimeoutHasItsOwnOutcomeOnEitherAttempt() = runTest {
+        for (invalidFirst in listOf(false, true)) {
+            val scripted = buildList {
+                if (invalidFirst) add(FakeAnswer(
+                    feature = Features.COPY,
+                    text = """{"sentences":["Tomar en cintura 99 cm."]}""",
+                    times = 1,
+                ))
+                add(FakeAnswer(feature = Features.COPY, error = "timeout"))
+            }
+            val w = world(online = false, answers = scripted)
+            val ticket = ticketWithTwoLines(w.core)
+            val result = w.core.copyIn(ticket, "es")
+            assertEquals(CopyResult.DeviceTimeout, result)
+            assertEquals(if (invalidFirst) 2 else 1, calls(w).count { it.spec.feature == Features.COPY })
+            assertEquals("This device could not read it. Try again or type it.", CopyDict.of("en").fixed["deviceTimeout"])
+            val shared = copyShareText(w.core, ticket, "es", result, typedExplanation = "Mi explicación.")
+            assertTrue("Mi explicación." in shared)
+            assertTrue(w.core.sheetLines(ticket).all { it.sentence in shared })
+        }
     }
 
     @Test

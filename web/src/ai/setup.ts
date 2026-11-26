@@ -126,7 +126,7 @@ export function startAi(app: App, o: { backend: AiBackend; source?: RemoteSource
   router = createRouter({ backend: o.backend, config, gate, features, guard, preview, ledger, signal });
   refreshLedger();
   app.rev.subscribe(() => refreshLedger());
-  const hooks = createAiHooks(app, router, gate, { newId: () => newId(), config, quiet });
+  const hooks = createAiHooks(app, router, gate, { newId: () => newId(), config, quiet, account: o.account, onQueueChange: refreshLedger });
 
   const show = (s: GateState) => { app.gate.value = gateView(s); };
   show(gate.current());

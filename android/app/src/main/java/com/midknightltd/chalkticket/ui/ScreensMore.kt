@@ -685,7 +685,14 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
 // ---- S18. Customer copy ----
 
 /** The text the copy shares: the fixed words and the due date in the copy's language, then the sentences. */
-internal fun copyShareText(core: Core, id: String, lang: String, result: CopyResult? = null, includeName: Boolean = false): String = buildString {
+internal fun copyShareText(
+    core: Core,
+    id: String,
+    lang: String,
+    result: CopyResult? = null,
+    includeName: Boolean = false,
+    typedExplanation: String = "",
+): String = buildString {
     val w = core.workspace.value
     val t = w.tickets[id] ?: return@buildString
     val d = CopyDict.of(lang)
@@ -702,6 +709,7 @@ internal fun copyShareText(core: Core, id: String, lang: String, result: CopyRes
     if (!approved) d.fixed["notApproved"]?.let { appendLine(it) }
     if (lang != "en" && result is CopyResult.Ready) result.sentences.forEach { appendLine(it) }
     else core.sheetLines(id).forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
+    if (result == CopyResult.DeviceTimeout && typedExplanation.isNotBlank()) appendLine(typedExplanation.trim())
     if (!d.reviewed) d.fixed["checkTranslation"]?.let { appendLine(it) }
 }
 
@@ -715,6 +723,8 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
     var lang by rememberSaveable { mutableStateOf("en") }
     var result by remember { mutableStateOf<CopyResult?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var spanishExplanation by rememberSaveable(id) { mutableStateOf("") }
+    var frenchExplanation by rememberSaveable(id) { mutableStateOf("") }
     // 16.A4: off each time the copy opens; shown only when the ticket has a customer.
     var includeName by remember(id) { mutableStateOf(false) }
     val customer = core.customerOf(t)
@@ -734,7 +744,8 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
             loading = false
         }
     }
-    fun pageText(): String = copyShareText(core, id, lang, result, includeName)
+    val typedExplanation = if (lang == "es") spanishExplanation else frenchExplanation
+    fun pageText(): String = copyShareText(core, id, lang, result, includeName, typedExplanation)
     // Design batch: a plain receipt with one main action, Share, full width at the bottom (spec S18 controls
     // "Print", "Share"; Print stays as a plain button under the receipt).
     Screen(S("s18.title"), barState(core, nav), onBack = { nav.back() }, tag = "S18",
@@ -773,6 +784,11 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                     r.sentences.forEachIndexed { i, s -> Text(s, style = Type.body); english.getOrNull(i)?.let { Text(it.sentence, style = Type.small) } }
                 }
                 r == CopyResult.NeedsSignal -> Text(S("s18.needsSignal"), style = Type.small)
+                r == CopyResult.DeviceTimeout -> {
+                    Text(d.fixed.getValue("deviceTimeout"), style = Type.small.copy(color = Tokens.pinRed))
+                    InkField(typedExplanation, { if (lang == "es") spanishExplanation = it else frenchExplanation = it },
+                        d.fixed.getValue("typeExplanation"), singleLine = false, minLines = 2)
+                }
                 r == CopyResult.Failed -> Text(S("s18.failed"), style = Type.small.copy(color = Tokens.pinRed))
             }
         }

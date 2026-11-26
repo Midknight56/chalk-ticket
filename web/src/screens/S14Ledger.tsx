@@ -5,6 +5,7 @@ import { t } from '../strings';
 import { TopBar } from '../ui/parts';
 import { timeText } from '../ui/format';
 import { useStackTable } from '../ui/fit';
+import { waitMessageKey } from '../ui/waitMessage';
 
 export interface LedgerRow { feature: 'read' | 'second' | 'prices' | 'copy'; device: number; cloud: number; waiting: number }
 export interface LedgerCall { at: string; feature: string; source: 'device' | 'cloud'; model?: string; ms: number }
@@ -32,7 +33,7 @@ export function S14Ledger() {
           <table class="price-table">
             <thead><tr><th /><th>{t('s14.device')}</th><th>{t('s14.cloud')}</th><th>{t('s14.waiting')}</th></tr></thead>
             <tbody>{v.rows.map((r) => (
-              <tr key={r.feature} data-testid="ledger-row"><td>{t(`s14.f.${r.feature}`)}</td><td class="mono" data-head={t('s14.device')}>{r.device}</td><td class="mono" data-head={t('s14.cloud')}>{r.cloud}</td><td class="mono" data-head={t('s14.waiting')}>{r.waiting}</td></tr>
+              <tr key={r.feature} data-testid="ledger-row"><td>{t(`s14.f.${r.feature}`)}</td><td class="mono" data-head={t('s14.device')}>{r.device}</td><td class="mono" data-head={t('s14.cloud')}>{r.cloud}</td><td data-head={t('s14.waiting')}><span class="mono">{r.waiting}</span>{r.waiting > 0 && <p class="soft">{t(waitMessageKey(a))}</p>}</td></tr>
             ))}</tbody>
           </table>
         </div>

@@ -97,14 +97,17 @@ describe('sync', () => {
     let refuse = true;
     const base = f.r.set.bind(f.r);
     f.r.set = async (path, data) => { if (refuse && path.includes('/tickets/')) { refuse = false; throw new Error('permission-denied'); } return base(path, data); };
-    const s = createSync(repo, f.r, 'uid1');
+    const chips: import('../../src/app/app').SyncChip[] = [];
+    const s = createSync(repo, f.r, 'uid1', (chip) => chips.push(chip));
     const tk = await work.newTicket({ garment: 'skirt', label: '', dueDate: '2026-11-20', rush: false });
     await s.pushAll().catch(() => undefined);
     expect(f.docs.has(`shops/uid1/tickets/${tk.id}`)).toBe(false);
+    expect(chips.at(-1)).toEqual({ kind: 'waiting', n: 1 });
     await work.updateShop({ shopName: 'Ruiz Alterations' });
     await s.pushAll().catch(() => undefined);
     expect(f.docs.get('shops/uid1')?.shopName).toBe('Ruiz Alterations');
     expect(f.docs.has(`shops/uid1/tickets/${tk.id}`)).toBe(true);
     expect(s.pending()).toBe(0);
+    expect(chips.at(-1)).toEqual({ kind: 'allSaved' });
   });
 });

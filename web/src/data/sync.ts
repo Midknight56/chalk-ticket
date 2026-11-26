@@ -33,17 +33,27 @@ export function toCloud(kind: Kind, rec: object, stamp: (iso: string) => unknown
 
 export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: SyncChip) => void = () => {}, stamp: (iso: string) => unknown = (x) => x) {
   const sent = new Map<string, string>(); // path -> JSON last sent
-  let pending = 0;
+  const waiting = new Set<string>();
   let unsub: (() => void) | null = null;
   let running: Promise<void> = Promise.resolve();
   // Spec 16.A15 "Service quota": Firestore's resource-exhausted. Shown until a write goes through; the record stays
   // waiting (a refused write is forgotten, so the next push sends it again).
   let busy = false;
 
-  const chip = () => onChip(busy ? { kind: 'busy' } : pending > 0 ? { kind: 'waiting', n: pending } : { kind: 'allSaved' });
-  async function track(p: Promise<void>) {
-    pending++; chip();
-    try { await p; } finally { pending--; chip(); }
+  const chip = () => onChip(busy ? { kind: 'busy' } : waiting.size ? { kind: 'waiting', n: waiting.size } : { kind: 'allSaved' });
+  async function track(path: string, write: () => Promise<void>) {
+    waiting.add(path);
+    chip();
+    try {
+      await write();
+      waiting.delete(path);
+      busy = false;
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code === 'resource-exhausted') busy = true;
+      throw e;
+    } finally {
+      chip();
+    }
   }
 
   function snapshot(): Map<string, [Kind, object]> {
@@ -62,6 +72,7 @@ export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: 
 
   async function pushOnce() {
     const now = snapshot();
+    for (const path of waiting) if (!now.has(path) && !sent.has(path)) waiting.delete(path);
     const shopPath = `shops/${uid}`;
     const jobs: Promise<void>[] = [];
     const send = (path: string, kind: Kind, rec: object) => {
@@ -69,21 +80,22 @@ export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: 
       if (sent.get(path) === json) return null;
       sent.set(path, json);
       // A refused write is forgotten, so the next push sends it again.
-      return track(remote.set(path, toCloud(kind, rec, stamp)).then(() => { busy = false; }, (e) => {
-        if (sent.get(path) === json) sent.delete(path);
-        if ((e as { code?: string } | null)?.code === 'resource-exhausted') busy = true;
-        throw e;
-      }));
+      return track(path, async () => {
+        try { await remote.set(path, toCloud(kind, rec, stamp)); }
+        catch (e) { sent.delete(path); throw e; }
+      });
     };
     // The shop goes first: every other write needs it to exist.
     const shop = now.get(shopPath);
     if (shop) { const p = send(shopPath, shop[0], shop[1]); if (p) await p; }
     for (const [path, [kind, rec]] of now) if (path !== shopPath) { const p = send(path, kind, rec); if (p) jobs.push(p); }
     for (const path of [...sent.keys()]) {
-      if (!now.has(path)) { sent.delete(path); jobs.push(track(remote.remove(path))); }
+      if (!now.has(path)) jobs.push(track(path, async () => { await remote.remove(path); sent.delete(path); }));
     }
     chip();
-    await Promise.all(jobs);
+    const results = await Promise.allSettled(jobs);
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) throw failure.reason;
   }
 
   return {
@@ -95,6 +107,6 @@ export function createSync(repo: Repo, remote: Remote, uid: string, onChip: (c: 
       unsub = repo.subscribe(() => { this.pushAll().catch(() => undefined); });
     },
     stop() { unsub?.(); unsub = null; },
-    pending: () => pending,
+    pending: () => waiting.size,
   };
 }

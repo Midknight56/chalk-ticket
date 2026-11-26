@@ -172,10 +172,12 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 
 /* C12: the job ticket prints from its own shared page (ticket.html), held in this box; on screen it is never shown. */
 .ticket-print { display: none; }
+.copy-typed-print { display: none; }
 @media print {
   body.printing-ticket .page > :not(.ticket-print) { display: none !important; }
   body.printing-ticket .ticket-print { display: block !important; }
   .nav, .top, .no-print { display: none !important; }
+  .copy-typed-print { display: block; white-space: pre-wrap; }
   body { background: #FFFFFF; color: #000000; }
   .page { padding: 0; }
   .card { border-color: #000000; }
