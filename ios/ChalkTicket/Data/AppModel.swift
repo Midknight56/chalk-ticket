@@ -31,6 +31,7 @@ final class AppModel {
   /// The model backend: the real one when the build holds the Firebase config, else the no model backend. The
   /// scripted model only runs in debug screen runs (`Launch.scripted`) and in tests that pass it in.
   let backend: any ModelBackend
+  @ObservationIgnored private let credentialClock: any HybridKit.Clock
   #if DEBUG
   let fake: FakeBackend?
   #endif
@@ -82,7 +83,8 @@ final class AppModel {
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard,
        availability: (@Sendable () -> DeviceAvailability)? = nil,
-       backend: (any ModelBackend)? = nil, account: (any ChalkAccount)? = nil) {
+       backend: (any ModelBackend)? = nil, account: (any ChalkAccount)? = nil,
+       credentialClock: any HybridKit.Clock = SystemClock()) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     #if DEBUG
     let availability = Launch.availability ?? availability
@@ -114,6 +116,7 @@ final class AppModel {
     made = backend ?? HybridStart.backend(appCheck: .appAttest, remoteDefaults: Self.configDefaults(sharedURL))
     #endif
     self.backend = made
+    self.credentialClock = credentialClock
     // The gate asks the backend unless a test or a screen run names the device state.
     let scripted = availability?()
     gate = scripted.map { state in ModelGate(read: { state }, initial: state) } ?? ModelGate(backend: made)
@@ -161,6 +164,27 @@ final class AppModel {
       localCache = FirebaseLocalCache()
       connect()
     }
+  }
+
+  func modelRouter(credentialWait: CredentialWait? = nil) -> HybridRouter {
+    HybridRouter(
+      backend: backend, gate: gate, signal: signal, cloudSwitch: config, ledger: ledger,
+      credentialClock: credentialClock, onCredentialWait: { [weak self] _ in
+        guard let self, let credentialWait, !Task.isCancelled else { return }
+        await self.showCredentialWait(credentialWait)
+      })
+  }
+
+  func runModel<T: Generable>(_ feature: FeatureSpec, prompt: String, generating type: T.Type,
+                              credentialWait: CredentialWait?,
+                              check: @escaping @Sendable (T) -> HybridKit.CheckResult = { _ in .pass }) async -> RunOutcome<T> {
+    defer { credentialWait?.text = nil }
+    return await modelRouter(credentialWait: credentialWait).run(feature, prompt: prompt, generating: type, check: check)
+  }
+
+  private func showCredentialWait(_ wait: CredentialWait) {
+    let hasUID = backend is FirebaseBackend ? FirebaseBase.uid != nil : signedIn
+    wait.text = hasUID ? T("ai.wait.cloud") : T("ai.wait.signIn")
   }
 
   /// 10.2b: the install id delete that waited for signal. A failure stays pending for the next start.

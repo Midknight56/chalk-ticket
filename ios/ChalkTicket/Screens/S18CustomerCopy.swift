@@ -19,8 +19,8 @@ struct CustomerCopyScreen: View {
     var id: String { url.path }
   }
 
-  enum CopyState: Equatable {
-    case writing
+  enum CopyState {
+    case writing(CredentialWait)
     case done(CopyResult)
   }
 
@@ -77,9 +77,10 @@ struct CustomerCopyScreen: View {
   private func choose(_ l: CopyLang, _ sentences: [String]) {
     lang = l
     guard l != .en, made[l] == nil, !sentences.isEmpty else { return }
-    made[l] = .writing
+    let credentialWait = CredentialWait()
+    made[l] = .writing(credentialWait)
     Task {
-      let r = await app.copy.makeCopy(sentences, l)
+      let r = await app.copy.makeCopy(sentences, l, credentialWait: credentialWait)
       made[l] = .done(r)
     }
   }
@@ -189,10 +190,10 @@ struct CopyCard: View {
         ForEach(Array(english.enumerated()), id: \.offset) { _, s in Text(s).font(Tokens.small).foregroundStyle(Tokens.inkSoft) }
       }
       switch state {
-      case .writing:
+      case .writing(let credentialWait):
         HStack(spacing: Tokens.Space.s) {
           ProgressView()
-          Text(T("s18.writing", ["language": langName]))
+          Text(credentialWait.text ?? T("s18.writing", ["language": langName]))
         }
         .font(Tokens.small).foregroundStyle(Tokens.ink)
         .accessibilityIdentifier("copy-writing")

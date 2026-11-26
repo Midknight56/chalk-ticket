@@ -67,7 +67,6 @@ final class PriceService {
   static let blockedBy: Set<FailureKind> = [.appCheck, .unauthenticated]
 
   @ObservationIgnored unowned let app: AppModel
-  @ObservationIgnored let router: HybridRouter
   @ObservationIgnored let template: String
   @ObservationIgnored let enums: [String: Set<String>]
 
@@ -79,10 +78,13 @@ final class PriceService {
   var foundLines: [ImportLine] = []
   /// The line under the rows: part of the list failed, or the rest waits for the cloud.
   var note: String?
+  private var queuedCredentialWaits: [String: CredentialWait] = [:]
+  var queuedCredentialWait: String? { queuedCredentialWaits.values.lazy.compactMap(\.text).first }
+
+  func queuedCredentialWait(for id: String) -> String? { queuedCredentialWaits[id]?.text }
 
   init(app: AppModel) {
     self.app = app
-    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/prices.txt"), encoding: .utf8)) ?? ""
     enums = Self.wireEnums(app.sharedURL.appending(path: "schemas/ai/prices.wire.json"))
   }
@@ -110,7 +112,7 @@ final class PriceService {
   private var cloudOpen: Bool { app.shop?.deviceOnly != true && app.config.isCloudOn }
 
   /// "Read the list": counted prices_import_start, then end or fail when it was read.
-  func importList(_ text: String) async -> PriceImport {
+  func importList(_ text: String, credentialWait: CredentialWait? = nil) async -> PriceImport {
     app.usage.count("prices_import_start")
     note = nil
     guard cloudOpen else { return .notSent }
@@ -119,7 +121,7 @@ final class PriceService {
       queued.append(QueuedList(text: text, approved: true, id: ULID.make()))
       return .queued
     }
-    return await readBlocks(text).result
+    return await readBlocks(text, credentialWait: credentialWait).result
   }
 
   /// The What goes up sheet with every block's prompt, before anything is sent or queued. True means Send.
@@ -142,7 +144,7 @@ final class PriceService {
   }
 
   /// Reads each block in order. A failed block is counted; a busy cloud stops the rest (it waits for later).
-  private func readBlocks(_ text: String) async -> (result: PriceImport, blocked: Bool) {
+  private func readBlocks(_ text: String, credentialWait: CredentialWait?) async -> (result: PriceImport, blocked: Bool) {
     let digits = Price.currencyDigits(app.shop?.currency ?? "CAD")
     var rows: [PriceCandidate] = []
     var dropped = 0
@@ -150,7 +152,8 @@ final class PriceService {
     var waiting = false
     var blocked = false
     for block in blocks(text) {
-      let r = await router.run(spec("c6_prices"), prompt: prompt(block), generating: PricesAnswer.self)
+      let r = await app.runModel(spec("c6_prices"), prompt: prompt(block), generating: PricesAnswer.self,
+                                 credentialWait: credentialWait)
       if let a = r.answer {
         let wire = a.value.rows.prefix(Self.maxRows).map { w in
           WirePrice(label: w.label, garment: fit("garment", w.garment, "any"), part: fit("part", w.part, "any"), op: fit("op", w.op, "other"),
@@ -234,11 +237,17 @@ final class PriceService {
     if await app.asks.needsSheet(payload, from: "prices") {
       guard await askBeforeCloud(payload) else { return }
     }
-    let r = await readBlocks(list.text)
+    let id = list.id ?? ULID.make()
+    let credentialWait = CredentialWait()
+    queuedCredentialWaits[id] = credentialWait
+    defer {
+      if queuedCredentialWaits[id] === credentialWait { queuedCredentialWaits[id] = nil }
+    }
+    let r = await readBlocks(list.text, credentialWait: credentialWait)
     if r.blocked {
       var again = list
       again.blocked = true
-      again.id = list.id ?? ULID.make()
+      again.id = id
       queued.append(again)
     }
     if case let .rows(rows, _, lines) = r.result {

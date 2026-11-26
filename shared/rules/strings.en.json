@@ -2,6 +2,8 @@
   "$comment": "Every on screen word of Chalk Ticket (spec section 3, 6f, 6m, 16.A1b, 16.A4, 16.A7 to 16.A9, 16.A15). Web, Android and iPhone read this file. {x} is filled by code. Never from a model. {n|pin|pins} is the one and many form: the middle word when n is 1, else the last.",
   "app.name": "Chalk Ticket",
   "app.maker": "Made by Midknight Entertainment Ltd.",
+  "ai.wait.signIn": "Still waiting for sign in.",
+  "ai.wait.cloud": "Waiting for the cloud.",
   "nav.queue": "Queue",
   "nav.prices": "Prices",
   "nav.more": "More",

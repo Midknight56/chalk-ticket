@@ -37,9 +37,12 @@ final class ReadService {
   static let restKey = "chalk-ticket.readRest"
   static let features = ["c1_read", "c4_read_whole", "c5_second"]
 
-  struct Progress: Equatable {
+  struct Progress {
     var part: Int
     var of: Int
+    let credentialWait: CredentialWait
+
+    var text: String { credentialWait.text ?? T("s6.reading", ["i": "\(part)", "n": "\(of)"]) }
   }
 
   /// The What goes up sheet waiting for an answer, bound to this exact text.
@@ -84,7 +87,7 @@ final class ReadService {
 
   init(app: AppModel) {
     self.app = app
-    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
+    router = app.modelRouter()
     limits = ReadLimits(guards: (try? SchemaGuard.folder(app.sharedURL.appending(path: "schemas/ai"))) ?? [:])
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/read.txt"), encoding: .utf8)) ?? ""
     repairText = ((try? String(contentsOf: app.sharedURL.appending(path: "prompts/repair.txt"), encoding: .utf8)) ?? "")
@@ -181,9 +184,11 @@ final class ReadService {
     }
     do {
       let earlier = app.currentState(ticket.id).lines
+      let credentialWait = CredentialWait()
       let r = try await read(note: f.noteText ?? "", clauses: (f.review?.clauses ?? []).map { Clause(id: $0.id, start: $0.start, end: $0.end) },
-                             garment: ticket.garment.rawValue, earlier: earlier, deviceReady: deviceReady, from: from) { [weak self] part, of in
-        self?.progress[fid] = Progress(part: part, of: of)
+                             garment: ticket.garment.rawValue, earlier: earlier, deviceReady: deviceReady, from: from,
+                             credentialWait: credentialWait) { [weak self] part, of in
+        self?.progress[fid] = Progress(part: part, of: of, credentialWait: credentialWait)
       }
       // Merge onto the newest copy: the person may have added a line while the model read.
       guard !Task.isCancelled, let latest = app.fittings(ticket.id).first(where: { $0.id == fid }), latest.status == "draft" else { return }
@@ -214,7 +219,7 @@ final class ReadService {
 
   /// Reads a note: small parts on the device, or the whole note once in the cloud.
   func read(note: String, clauses: [Clause], garment: String, earlier: [StateLine], deviceReady: Bool, from: Int = 0,
-            progress: (Int, Int) -> Void) async throws -> ReadResult {
+            credentialWait: CredentialWait? = nil, progress: (Int, Int) -> Void) async throws -> ReadResult {
     let whole = !deviceReady
     let all = whole ? Chunker.wholeChunk(note) : Chunker(app.rules).smallChunks(note)
     // Spec 6c step 4: at most chunksPerRead small chunks in one go, starting at `from`.
@@ -241,7 +246,7 @@ final class ReadService {
       let file = whole ? "read-whole.wire.json" : "read.wire.json"
       beforeCall?(prompt, whole)
       var cloud = whole
-      var a = await askChunk(prompt, cloud: cloud, whole: whole, file: file)
+      var a = await askChunk(prompt, cloud: cloud, whole: whole, file: file, credentialWait: credentialWait)
       if !whole, !deviceOnlyRead, case let .failed(kind, _) = a, Self.cloudFallback.contains(kind), canFallBack {
         if !cloudYes, try await confirm(prompt, gate: .ready).mode == .onlyOnDevice {
           // The chunk gets no line and the read goes on, on the device. R6 boxes the chunk's sentences.
@@ -252,7 +257,7 @@ final class ReadService {
         cloudYes = true
         cloud = true
         beforeCall?(prompt, true)
-        a = await askChunk(prompt, cloud: true, whole: false, file: file)
+        a = await askChunk(prompt, cloud: true, whole: false, file: file, credentialWait: credentialWait)
       }
       try Task.checkCancellation()
       guard case .rows(var rows, var source, let modelName, var reported) = a else {
@@ -279,7 +284,8 @@ final class ReadService {
           .replacingOccurrences(of: "{LIST}", with: failed.map { "- \"\($0.quote)\"" }.joined(separator: "\n"))
         let onCloud = source == .inCloud
         beforeCall?(repair, onCloud)
-        if case let .rows(again, s2, m2, r2) = await callChunk(repair, cloud: onCloud, whole: whole, file: file) {
+        if case let .rows(again, s2, m2, r2) = await callChunk(repair, cloud: onCloud, whole: whole, file: file,
+                                                              credentialWait: credentialWait) {
           try Task.checkCancellation()
           if s2 == .inCloud { lastPayload = repair }
           if let m2, !models.contains(m2) { models.append(m2) }
@@ -311,22 +317,22 @@ final class ReadService {
   }
 
   /// Spec 5c: an answer that breaks on decode is asked once more. A refusal never is (spec line 3815).
-  private func askChunk(_ prompt: String, cloud: Bool, whole: Bool, file: String) async -> ChunkAnswer {
-    let first = await callChunk(prompt, cloud: cloud, whole: whole, file: file)
+  private func askChunk(_ prompt: String, cloud: Bool, whole: Bool, file: String, credentialWait: CredentialWait?) async -> ChunkAnswer {
+    let first = await callChunk(prompt, cloud: cloud, whole: whole, file: file, credentialWait: credentialWait)
     if case .failed(.badOutput, _) = first {
       // A known fallback: the broken answer is logged, then asked once more.
       RunTrace.add("bad_output \(cloud || whole ? "cloud" : "device")", trace)
-      return await callChunk(prompt, cloud: cloud, whole: whole, file: file)
+      return await callChunk(prompt, cloud: cloud, whole: whole, file: file, credentialWait: credentialWait)
     }
     return first
   }
 
   /// One call: the whole note in the cloud, a small part in the cloud (the fallback), or a small part on the device.
-  private func callChunk(_ prompt: String, cloud: Bool, whole: Bool, file: String) async -> ChunkAnswer {
+  private func callChunk(_ prompt: String, cloud: Bool, whole: Bool, file: String, credentialWait: CredentialWait?) async -> ChunkAnswer {
     let limits = self.limits
     if whole || cloud {
-      return Self.map(await router.run(spec(whole ? "c4_read_whole" : "c1_read_cloud"), prompt: prompt, generating: ReadAnswer.self,
-                                       check: { limits.check($0, file) }))
+      return Self.map(await app.runModel(spec(whole ? "c4_read_whole" : "c1_read_cloud"), prompt: prompt, generating: ReadAnswer.self,
+                                        credentialWait: credentialWait, check: { limits.check($0, file) }))
     }
     return Self.map(await router.run(spec("c1_read"), prompt: prompt, generating: DeviceReadAnswer.self, check: { limits.check($0, file) }))
   }

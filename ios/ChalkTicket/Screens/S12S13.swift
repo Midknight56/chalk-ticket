@@ -63,6 +63,7 @@ struct PricesScreen: View {
   @State private var found: [FoundRow]?
   @State private var lines: [ImportLine] = []
   @State private var loading = false
+  @State private var credentialWait = CredentialWait()
   @State private var note: String?
 
   var body: some View {
@@ -77,7 +78,9 @@ struct PricesScreen: View {
           }
           if app.shop?.deviceOnly == true { Notice(text: T("s13.deviceOnly")) }
           if let note { Notice(text: note) }
-          if loading { Text(T("s13.loading")).font(Tokens.text(.headline)).accessibilityIdentifier("s13-loading") }
+          if let status = loading ? (credentialWait.text ?? T("s13.loading")) : app.prices.queuedCredentialWait {
+            Text(status).font(Tokens.text(.headline)).accessibilityIdentifier("s13-loading")
+          }
           if let f = found { foundList(f) } else if paste != nil { pasteBox }
           if rows.isEmpty && found == nil && paste == nil { Notice(text: T("s13.empty")) }
           ForEach(rows, id: \.id) { r in card(r) }
@@ -133,7 +136,7 @@ struct PricesScreen: View {
     loading = true
     note = nil
     Task {
-      switch await app.prices.importList(text) {
+      switch await app.prices.importList(text, credentialWait: credentialWait) {
       case let .rows(rows, dropped, read):
         found = rows
         lines = read

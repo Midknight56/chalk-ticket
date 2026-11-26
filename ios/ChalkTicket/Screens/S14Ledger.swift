@@ -44,7 +44,10 @@ struct LedgerScreen: View {
           ForEach(page.blocked, id: \.id) { b in
             CardBox {
               Text(T("s14.f.\(b.feature)")).font(Tokens.Fonts.section)
-              Text(T("s14.blocked")).font(Tokens.small)
+              let credentialWait = b.feature == "second"
+                ? app.second.credentialWaits[b.id]?.text
+                : app.prices.queuedCredentialWait(for: b.id)
+              Text(credentialWait ?? T("s14.blocked")).font(Tokens.small)
               HStack(spacing: Tokens.gap) {
                 Button(T("s14.tryNow")) { Task { await tryNow(b); tick += 1 } }
                   .buttonStyle(StitchButtonStyle()).disabled(!app.signal.isOnline)

@@ -145,7 +145,8 @@ struct ApproveScreen: View {
           moneyRow(T("s4.total"), totals.totalMinor, currency).font(Tokens.text(.headline))
           if !totals.capOk { Text(T("s9.capTotal")).foregroundStyle(Tokens.pinRed) }
         }
-        Text(Self.secondReaderWords(last?.secondReader)).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.ink)
+        let credentialWait = last.flatMap { app.second.credentialWaits[$0.id]?.text }
+        Text(credentialWait ?? Self.secondReaderWords(last?.secondReader)).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.ink)
         // Second reader differences still open (16.A3): each one is kept or fixed in a new fitting.
         ForEach(app.second.openDiffs(ticket.id), id: \.diff.id) { open in
           CardBox {

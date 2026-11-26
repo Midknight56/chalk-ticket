@@ -25,15 +25,14 @@ final class SecondReadService {
   static let wait: Set<FailureKind> = [.offline, .rateLimited, .serverBusy, .timeout]
 
   @ObservationIgnored unowned let app: AppModel
-  @ObservationIgnored let router: HybridRouter
   @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
+  private(set) var credentialWaits: [String: CredentialWait] = [:]
 
   /// This service's question on the What goes up sheet, when one waits.
   var ask: Ask? { app.asks.pending.first { $0.owner == "second" } }
 
   init(app: AppModel) {
     self.app = app
-    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
   }
 
   /// The person's Second reader switch, an open cloud, the remote switch and a model to run.
@@ -101,7 +100,11 @@ final class SecondReadService {
       }
     }
     let limits = app.read.limits
-    let r = await router.run(app.read.spec("c5_second"), prompt: prompt, generating: ReadAnswer.self, check: { limits.check($0, "read-whole.wire.json") })
+    let credentialWait = CredentialWait()
+    credentialWaits[fittingId] = credentialWait
+    let r = await app.runModel(app.read.spec("c5_second"), prompt: prompt, generating: ReadAnswer.self,
+                               credentialWait: credentialWait, check: { limits.check($0, "read-whole.wire.json") })
+    if credentialWaits[fittingId] === credentialWait { credentialWaits[fittingId] = nil }
     guard let a = r.answer else {
       if Self.blockedBy.contains(r.failure ?? .other) {
         queued = queued.filter { $0.fittingId != fittingId } + [QueuedSecond(ticketId: ticketId, fittingId: fittingId, approved: true, blocked: true)]

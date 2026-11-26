@@ -68,7 +68,7 @@ struct ReviewScreen: View {
         noteCard(ticket, fitting, boxedClauses: boxedClauses, locked: locked)
         if let p = progress {
           HStack {
-            IconLabel(T("s6.reading", ["i": "\(p.part)", "n": "\(p.of)"]), icon: Tokens.Icon.reading)
+            IconLabel(p.text, icon: Tokens.Icon.reading)
               .foregroundStyle(Tokens.ink)
               .frame(maxWidth: .infinity, alignment: .leading)
             Button(T("s6.stop")) { app.read.stop(fittingId) }

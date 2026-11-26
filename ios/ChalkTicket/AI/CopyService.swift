@@ -54,7 +54,7 @@ final class CopyService {
 
   init(app: AppModel) {
     self.app = app
-    router = HybridRouter(backend: app.backend, gate: app.gate, signal: app.signal, cloudSwitch: app.config, ledger: app.ledger)
+    router = app.modelRouter()
     template = (try? String(contentsOf: app.sharedURL.appending(path: "prompts/copy.txt"), encoding: .utf8)) ?? ""
   }
 
@@ -71,14 +71,14 @@ final class CopyService {
   }
 
   /// Makes the copy and counts copy_start, then copy_end or copy_fail.
-  func makeCopy(_ sentences: [String], _ lang: CopyLang) async -> CopyResult {
+  func makeCopy(_ sentences: [String], _ lang: CopyLang, credentialWait: CredentialWait? = nil) async -> CopyResult {
     app.usage.count("copy_start")
-    let r = await translate(sentences, lang)
+    let r = await translate(sentences, lang, credentialWait: credentialWait)
     app.usage.count(r == .failed || r == .needsSignal ? "copy_fail" : "copy_end")
     return r
   }
 
-  private func translate(_ sentences: [String], _ lang: CopyLang) async -> CopyResult {
+  private func translate(_ sentences: [String], _ lang: CopyLang, credentialWait: CredentialWait?) async -> CopyResult {
     let deviceReady = app.gate.isReady
     var device = app.shop?.deviceOnly == true || !app.config.isCloudOn
     let key = lang.rawValue + "\n" + sentences.joined(separator: "\n")
@@ -108,7 +108,8 @@ final class CopyService {
         failure = await askBeforeCloud(text)
         if failure == nil {
           beforeCall?(text, false)
-          let r = await router.run(copySpec("c7_copy", device: false), prompt: text, generating: CopyAnswer.self, check: { check($0) })
+          let r = await app.runModel(copySpec("c7_copy", device: false), prompt: text, generating: CopyAnswer.self,
+                                     credentialWait: credentialWait, check: { check($0) })
           if let a = r.answer {
             out += a.value.sentences
             if a.source == .onDevice { usedDevice = true }

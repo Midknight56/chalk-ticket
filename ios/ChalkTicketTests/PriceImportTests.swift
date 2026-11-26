@@ -15,14 +15,63 @@ struct PriceImportTests {
   static let list = "ALTERATIONS 2026\nHem trousers ........ $15\nDress hem 30.00\nCall 902 555 0199"
   static let answer = #"{"rows":[{"label":"Hem trousers","garment":"trousers","part":"leg_hem","op":"shorten","price":15,"quote":"Hem trousers ........ $15"},{"label":"Dress hem","garment":"dress","part":"hem","op":"shorten","price":30,"quote":"Dress hem 30.00"},{"label":"Zip","garment":"any","part":"any","op":"replace","price":12,"quote":"Replace zip 12"}]}"#
 
-  func rig(online: Bool = true) -> (AppModel, FakeBackend) {
-    let fake = FakeBackend([], availability: .deviceNotEligible)
-    let app = AppModel(folder: folder, defaults: defaults, availability: { .deviceNotEligible }, backend: fake)
+  func rig(online: Bool = true, credentialClock: any HybridKit.Clock = SystemClock(),
+           refresh: @escaping @Sendable () async -> Void = {}) -> (AppModel, FakeBackend) {
+    let fake = FakeBackend([], availability: .deviceNotEligible, refresh: refresh)
+    let app = AppModel(folder: folder, defaults: defaults, availability: { .deviceNotEligible }, backend: fake,
+                       credentialClock: credentialClock)
     app.remote.set(KitConfig.cloudEnabledKey, "true")
     app.config.markFetched()
     app.startShop(unit: .cm, currency: "CAD")
     if !online { app.signal.forcedOffline = true }
     return (app, fake)
+  }
+
+  @Test func aSlowCredentialRefreshShowsSignInWaitAndTheSameReadSucceeds() async {
+    await checkCredentialWait(signedIn: false, words: "Still waiting for sign in.",
+                              retry: .answer(Self.answer, source: .inCloud, model: "m"))
+  }
+
+  @Test func aSlowCredentialRefreshShowsCloudWaitAndClearsAfterFailure() async {
+    await checkCredentialWait(signedIn: true, words: "Waiting for the cloud.", retry: .fail(.appCheck))
+  }
+
+  private func checkCredentialWait(signedIn: Bool, words: String, retry: FakeBackend.Step) async {
+    let started = AsyncStream<Void>.makeStream()
+    let release = AsyncStream<Void>.makeStream()
+    let clock = FakeClock()
+    let (app, fake) = rig(credentialClock: clock) {
+      started.continuation.finish()
+      for await _ in release.stream {}
+    }
+    app.signedIn = signedIn
+    fake.push(.fail(.appCheck), retry)
+    let wait = CredentialWait()
+    let send = answering(app, .send)
+    defer { send.cancel() }
+    let read = Task {
+      defer { started.continuation.finish() }
+      return await app.prices.importList(Self.list, credentialWait: wait)
+    }
+    // Keep the refresh pending while the timer advances and the busy line is inspected.
+    for await _ in started.stream {}
+    let until = ContinuousClock.now + .seconds(1)
+    while wait.text == nil && ContinuousClock.now < until {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(wait.text == words)
+    release.continuation.finish()
+    let result = await read.value
+    if signedIn {
+      #expect(result == .failed)
+    } else if case let .rows(rows, _, _) = result {
+      #expect(rows.count == 2)
+    } else {
+      Issue.record("Expected the same import to return rows")
+    }
+    #expect(wait.text == nil)
+    #expect(clock.sleeps == [.seconds(8)])
+    #expect(fake.refreshCount == 1 && fake.requests.count == 2)
   }
 
   func answering(_ app: AppModel, _ d: WhatGoesUp.Decision) -> Task<Void, Never> {
