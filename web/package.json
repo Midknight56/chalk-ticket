@@ -8,7 +8,7 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"tests/rules/**\"",
     "test:shared": "vitest run --project shared",
     "test:rules": "node tools/test-rules.mjs",
     "e2e": "node ../tools/gates/game_guard.mjs e2e && playwright test",
