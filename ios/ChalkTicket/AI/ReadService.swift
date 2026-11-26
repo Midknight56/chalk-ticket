@@ -128,11 +128,13 @@ final class ReadService {
   /// The cloud is on, signal is here and the shop is not Device model only.
   var canFallBack: Bool { cloudAllowed && app.signal.isOnline && app.shop?.deviceOnly != true }
 
+  /// Follow the same observable model state as the status chip.
+  private var deviceReady: Bool { app.gateState == .ready }
+
   /// Who reads the note now: device, cloud, deviceOnly or none (the S5 line).
   var who: String {
-    let ready = app.gate.isReady
-    if app.shop?.deviceOnly == true { return ready ? "deviceOnly" : "none" }
-    if ready { return "device" }
+    if app.shop?.deviceOnly == true { return deviceReady ? "deviceOnly" : "none" }
+    if deviceReady { return "device" }
     return app.signal.isOnline && cloudAllowed ? "cloud" : "none"
   }
 
@@ -154,7 +156,7 @@ final class ReadService {
     guard running[fittingId] == nil, let ticket = app.ticket(ticketId),
           let f = app.fittings(ticketId).first(where: { $0.id == fittingId }), f.status == "draft",
           !(f.noteText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-    let deviceReady = !cloud && app.gate.isReady
+    let deviceReady = !cloud && self.deviceReady
     // Spec 5c planRead (T-22): no device model and no cloud is lines by hand, with no model call.
     if plan(deviceReady ? .ready : .missing, .none).kind == .hand { return }
     errors[fittingId] = nil
