@@ -510,7 +510,7 @@ struct StatusChips: View {
     let tone: StatusChip.Tone = switch app.gateState {
     case .ready: .device
     case .missing(.modelDownloading): .quiet
-    case .missing: app.shop?.deviceOnly == true ? .quiet : .cloud
+    case .missing, .checking, .checkFailed: app.shop?.deviceOnly == true ? .quiet : .cloud
     }
     return Button(action: openGate) {
       StatusChip(text: app.modelChipWords, tone: tone).fixedSize(horizontal: !wraps, vertical: true)

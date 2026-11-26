@@ -274,7 +274,8 @@ final class AppModel {
     switch gateState {
     case .ready: return T("chip.model.ready")
     case .missing(.modelDownloading): return T("chip.model.downloadingNoPct")
-    case .missing: return T(shop?.deviceOnly == true ? "chip.model.deviceOnly" : "chip.model.cloudOnly")
+    case .checkFailed: return T("chip.model.checkFailed")
+    case .missing, .checking: return T(shop?.deviceOnly == true ? "chip.model.deviceOnly" : "chip.model.cloudOnly")
     }
   }
 
@@ -286,6 +287,8 @@ final class AppModel {
     case .missing(.appleIntelligenceOff): T("s0.ios.off")
     case .missing(.modelDownloading): T("s0.ios.notReady")
     case .missing(.unknown): T("s0.ios.other")
+    case .checkFailed: T("gate.check_failed")
+    case .checking: T("s0.downloadingNoPct")
     }
   }
 
