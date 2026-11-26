@@ -60,16 +60,24 @@ export function useTopFit() {
     stop.current?.();
     stop.current = null;
     if (!el || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
     const fit = () => {
       const screenH = window.visualViewport?.height ?? window.innerHeight;
-      el.classList.toggle('top-loose', el.getBoundingClientRect().height > screenH / 4);
+      const height = el.getBoundingClientRect().height;
+      el.classList.toggle('top-loose', height > screenH / 4);
+      root.style.setProperty('--top-height', `${Math.ceil(height)}px`);
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     window.addEventListener('resize', fit);
     window.visualViewport?.addEventListener('resize', fit);
     fit();
-    stop.current = () => { ro.disconnect(); window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
+    stop.current = () => {
+      ro.disconnect();
+      window.removeEventListener('resize', fit);
+      window.visualViewport?.removeEventListener('resize', fit);
+      root.style.removeProperty('--top-height');
+    };
   }, []);
 }
 

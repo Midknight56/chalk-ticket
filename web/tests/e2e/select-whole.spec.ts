@@ -82,6 +82,31 @@ for (const width of [320, 390]) {
   }
 }
 
+for (const textSize of [100, 200]) {
+  test(`Review lines Edit clears the header at 320 px and ${textSize}% text`, async ({ page }) => {
+    // Leave enough height for the header to stay pinned at large text.
+    await page.setViewportSize({ width: 320, height: textSize === 200 ? 1600 : 1000 });
+    await page.goto('/');
+    await page.locator('.top h1').waitFor();
+    await seed(page, 'review');
+    await expect(page.getByRole('heading', { name: 'Review lines' })).toBeVisible();
+    await expect(page.getByTestId('sync-chip')).toHaveText('Not saved to your account yet');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    if (textSize === 200) await largest(page);
+
+    const edit = page.getByRole('button', { name: 'Edit', exact: true }).first();
+    const { editTop, headerBottom } = await edit.evaluate((button) => {
+      button.scrollIntoView({ block: 'start' });
+      return {
+        editTop: button.getBoundingClientRect().top,
+        headerBottom: document.querySelector('header.top')!.getBoundingClientRect().bottom,
+      };
+    });
+    expect(editTop, 'Edit starts below the header').toBeGreaterThanOrEqual(headerBottom - 1);
+    await expect(edit).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('a list that fits shows its words once', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('/');

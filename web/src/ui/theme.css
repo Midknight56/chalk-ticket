@@ -66,6 +66,9 @@ a { color: var(--blue); }
    bars never fill the screen; on a phone the bottom bar hides while a text field is in use. */
 @media (max-height: 480px) { .top { position: static; } }
 .top.top-loose { position: static; }
+@media (height > 480px) {
+  html:has(.top:not(.top-loose)) { scroll-padding-top: var(--top-height, 0px); }
+}
 @media (max-width: 899px) {
   body:has(:is(textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=button], [type=submit])):focus) .nav { display: none; }
 }
