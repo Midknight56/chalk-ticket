@@ -1,6 +1,7 @@
 package com.midknightltd.chalkticket.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import com.midknightltd.chalkticket.debug.DebugWorld
@@ -35,6 +36,16 @@ class NoteChipsTest {
     }
 
     @After fun tearDown() = LinearFont.off()
+
+    @Test fun theNoteOffersTheDownload() {
+        val world = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), FakeDeviceControl(DeviceStatus.DOWNLOADABLE))
+        Seed.shop(world.core)
+        world.core.updateShop { it.copy(deviceOnly = true) }
+        val id = Seed.ticket(world.core)
+        kotlinx.coroutines.runBlocking { world.core.gate.refresh() }
+        rule.setContent { ChalkApp(world.core, Route.Note(id)) }
+        rule.onNodeWithText("Get the model").assertExists()
+    }
 
     @Test fun everyShorthandChipShowsWhole() {
         val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), FakeDeviceControl(DeviceStatus.UNAVAILABLE)).also { Seed.shop(it.core) }

@@ -130,3 +130,13 @@ describe('S5 note to S6 review, by hand', () => {
     await waitFor(() => expect(screen.getByText('No model and no signal. Add lines by hand.')).toBeTruthy());
   });
 });
+
+it('offers the downloadable model for a private fitting note', async () => {
+  const { app, repo, work } = await boot('/queue', withTicket, { online: false });
+  const ticket = repo.tickets()[0];
+  const fitting = work.newFitting(ticket, '');
+  await work.saveFitting(ticket, fitting);
+  app.gate.value = { kind: 'canDownload' };
+  window.location.hash = `/t/${ticket.id}/note/${fitting.id}`;
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Get the model' })).toBeTruthy());
+});

@@ -1,6 +1,7 @@
 // S5. Fitting note: type the note the way a tailor writes it, then have it read or add lines by hand.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
+import { ReadModelNotice } from './S00ModelGate';
 import { t } from '../strings';
 import { Ask, BottomBar, Empty, TopBar } from '../ui/parts';
 import limits from '@shared/rules/limits.json';
@@ -71,7 +72,7 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
   }
 
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim() && who !== 'none') { e.preventDefault(); void go(true); } };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim() && who !== 'none' && who !== 'deviceOnlyWait') { e.preventDefault(); void go(true); } };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   });
@@ -84,8 +85,7 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
   const whoLine = who === 'device' ? <p>{t('s5.who.device')}</p>
     : who === 'cloud' ? <p>{t('s5.who.cloud')} <a href="#/sent?preview=1">{t('s5.who.cloudLink')}</a></p>
       : who === 'deviceOnly' ? <p>{t('s5.who.deviceOnly')}</p>
-        : who === 'deviceOnlyWait' ? <p>{t('s5.downloadingDeviceOnly', { pct: m.kind === 'downloading' ? m.pct ?? 0 : 0 })}</p>
-          : <p>{t('s5.who.none')}</p>;
+        : <ReadModelNotice missing={online ? 'err.deviceMissing' : 's5.who.none'} />;
   const queued = who === 'none' && !shop.deviceOnly && !online && cloudOk;
 
   return (

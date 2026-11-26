@@ -432,3 +432,20 @@ private fun GarmentTile(g: String, selected: Boolean, modifier: Modifier, onClic
 
 /** Set when "Delete my data" finished every step; S1 shows the final words until the tour ends (spec C 4232). */
 internal const val DELETED_NOTICE = "deleted.notice"
+
+@Composable
+internal fun ReadModelNotice(core: Core, gate: GateState, missing: String = "err.deviceMissing") {
+    val scope = rememberCoroutineScope()
+    val words = when (gate) {
+        is GateState.Ready -> return
+        is GateState.CanDownload -> S("s0.canDownload")
+        is GateState.Downloading -> gate.percent?.let { S("s0.downloading", "pct" to it) } ?: S("s0.downloadingNoPct")
+        is GateState.DownloadFailed -> S("s0.error")
+        GateState.Checking -> S("s0.downloadingNoPct")
+        GateState.Missing -> S(missing)
+    }
+    Text(words, style = Type.body, modifier = Modifier.testTag("s5:who"))
+    if (gate is GateState.CanDownload || gate is GateState.DownloadFailed) {
+        PaperButton(S(if (gate is GateState.DownloadFailed) "common.tryAgain" else "s0.get"), { scope.launch { core.getModel() } })
+    }
+}

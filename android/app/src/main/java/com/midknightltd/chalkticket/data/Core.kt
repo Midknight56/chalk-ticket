@@ -901,7 +901,10 @@ class Core(env0: Env) {
             }
             plan.kind == PlanRead.Kind.CALL -> readParts(ticketId, fittingId, Chunk.wholeChunk(f.noteText), small = false, force = Side.CLOUD, again = again)
             // A second reading with no signal waits for a tap: the queued read only fills an empty draft.
-            again -> readsFlow.update { it + (ticketId to ReadProgress(fittingId, 0, 0, running = false, waitingCloud = plan.kind == PlanRead.Kind.QUEUE)) }
+            again -> readsFlow.update { it + (ticketId to ReadProgress(
+                fittingId, 0, 0, running = false, waitingCloud = plan.kind == PlanRead.Kind.QUEUE,
+                lastFailure = if (!ready && plan.kind == PlanRead.Kind.HAND) FailureKind.DEVICE_MISSING else null,
+            )) }
             plan.kind == PlanRead.Kind.QUEUE -> {
                 queue.enqueue("read_note", payload = f.noteText, target = "$ticketId/$fittingId", approved = true, sourceVersion = handVersion(f))
                     .also { keepJobReceipt(it.id, Payload(Features.READ, promptFor(ticketId, f.noteText, small = false))) }

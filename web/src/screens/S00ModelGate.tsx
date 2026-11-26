@@ -51,3 +51,20 @@ export function S00ModelGate() {
     </>
   );
 }
+
+export function ReadModelNotice({ missing = 'err.deviceMissing' }: { missing?: string }) {
+  const a = useApp();
+  const gate = a.gate.value;
+  if (gate.kind === 'ready') return null;
+  const words = gate.kind === 'canDownload' ? t('s0.canDownload')
+    : gate.kind === 'error' ? t('s0.error')
+      : gate.kind === 'downloading' ? gate.pct === undefined ? t('s0.downloadingNoPct') : t('s0.downloading', { pct: gate.pct })
+        : t(missing);
+  return <div class="stack" role="status">
+    <p>{words}</p>
+    {(gate.kind === 'canDownload' || gate.kind === 'error') && <button type="button" class="btn" onClick={() => {
+      if (a.ai.value) a.ai.value.download();
+      else a.go('/model');
+    }}>{t(gate.kind === 'error' ? 'common.tryAgain' : 's0.get')}</button>}
+  </div>;
+}

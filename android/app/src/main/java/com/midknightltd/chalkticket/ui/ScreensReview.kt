@@ -118,7 +118,8 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
         if (progress != null && !readOn && progress.signalLostParts > 0) {
             Band(S("s6.signalLost", "n" to progress.signalLostParts)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
         }
-        if (progress?.lastFailure != null && !readOn && progress.signalLostParts == 0 && live.isEmpty()) {
+        if (progress?.lastFailure != null && !readOn && progress.signalLostParts == 0 &&
+            (live.isEmpty() || progress.lastFailure == com.midknightltd.hybridkit.core.FailureKind.DEVICE_MISSING)) {
             when (progress.lastFailure) {
                 // Spec 5c: the phone has read all it can for now. The cloud for this note (not in Device model only),
                 // or lines by hand.
@@ -132,8 +133,12 @@ fun ReviewScreen(core: Core, nav: Nav, id: String, fittingId: String) {
                     }
                 }
                 // Spec 5c: the model is gone. "Open" goes to S0; lines by hand stay possible.
-                com.midknightltd.hybridkit.core.FailureKind.DEVICE_MISSING ->
-                    Band(failureText(progress.lastFailure)) { PaperButton(S("s15.open"), { nav.go(Route.Gate) }) }
+                com.midknightltd.hybridkit.core.FailureKind.DEVICE_MISSING -> {
+                    val gate by core.gate.state.collectAsState()
+                    if (gate is com.midknightltd.hybridkit.gate.GateState.Ready || gate == com.midknightltd.hybridkit.gate.GateState.Missing) {
+                        Band(failureText(progress.lastFailure)) { PaperButton(S("s15.open"), { nav.go(Route.Gate) }) }
+                    } else ReadModelNotice(core, gate)
+                }
                 else -> Band(failureText(progress.lastFailure)) { PaperButton(S("common.tryAgain"), { core.readNote(id, f.noteText) }) }
             }
         }

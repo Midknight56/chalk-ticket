@@ -112,7 +112,10 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: {
     // answer is taken by the router at the call itself, so the plan here has no sheet yet.
     const g = cloud ? 'missing' : gateState(gate.current().kind);
     const plan = planRead({ gate: g, cloud: app.cloudAllowed.value && !app.repo.shop()?.deviceOnly, online: app.online.value, preview: 'none' });
-    if (plan.kind === 'hand') return;
+    if (plan.kind === 'hand') {
+      setE(fid, 'err.deviceMissing');
+      return;
+    }
     const deviceReady = plan.kind === 'call' && plan.shape === 'small';
     // No signal and no device model: the read waits for signal now. A cloud call would first wait about 40 s for an
     // App Check token (reCAPTCHA cannot load offline) and only then fail.

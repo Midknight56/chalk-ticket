@@ -2,6 +2,7 @@
 // S7, the line editor, opens as a sheet from here.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
+import { ReadModelNotice } from './S00ModelGate';
 import { t } from '../strings';
 import limits from '@shared/rules/limits.json';
 import { Empty, PinIcon, Sheet, SourceChip, TopBar } from '../ui/parts';
@@ -169,9 +170,13 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
               </div>
             ) : ai?.error?.(fid) === 'err.deviceMissing' ? (
               // Spec 5c: the model is gone. "Open" goes to S0.
-              <div class="notice row" role="alert" data-testid="read-error">
-                <span class="grow">{t('err.deviceMissing')}</span>
-                <button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button>
+              <div class="notice" data-testid="read-error">
+                {a.gate.value.kind === 'ready' || a.gate.value.kind === 'missing'
+                  ? <div class="row" role="status">
+                    <span class="grow">{t('err.deviceMissing')}</span>
+                    <button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button>
+                  </div>
+                  : <ReadModelNotice />}
               </div>
             ) : ai?.error?.(fid) && <p class="notice" role="alert" data-testid="read-error">{t(ai.error(fid)!)}</p>}
             {!locked && f.review.clauses.filter((c) => boxed.has(c.id)).map((c) => (

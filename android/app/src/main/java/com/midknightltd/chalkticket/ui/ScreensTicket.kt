@@ -364,8 +364,7 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
                 Text(S("s5.who.cloud"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("s5:who"))
                 LinkButton(S("s5.who.cloudLink"), { nav.go(Route.Sent) })
             }
-            Reader.DEVICE_ONLY_WAIT -> Text(S("s5.downloadingDeviceOnly", "pct" to ((gate as? GateState.Downloading)?.percent ?: 0)), style = Type.body, modifier = Modifier.testTag("s5:who"))
-            Reader.NONE -> Text(if (t.let { w.shop?.deviceOnly == true }) S("s5.who.deviceOnly") else S("s5.who.none"), style = Type.body, modifier = Modifier.testTag("s5:who"))
+            Reader.NONE, Reader.DEVICE_ONLY_WAIT -> ReadModelNotice(core, gate, if (online) "err.deviceMissing" else "s5.who.none")
         }
         if (!online && reader == Reader.QUEUE) Text(S("s0.noSignalMissing"), style = Type.small)
     }

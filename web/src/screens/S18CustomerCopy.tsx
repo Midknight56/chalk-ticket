@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { CopyResult } from '../ai/copy';
 import { printPage, useApp } from '../app/app';
+import { ReadModelNotice } from './S00ModelGate';
 import { t } from '../strings';
 import { BottomBar, Empty, Switch, TopBar } from '../ui/parts';
 import { dueText } from '../ui/format';
@@ -27,12 +28,13 @@ export function S18CustomerCopy({ id }: { id: string }) {
   const d = DICT[lang];
   const customer = includeName && tk.customerRef ? a.repo.customer(tk.customerRef) : undefined;
   const sentences = lines.filter((l) => !('remark' in l && l.remark)).map((l) => l.sentence);
-  useEffect(() => {
-    if (lang === 'en' || made[lang] || !ai?.makeCopy || !sentences.length) return;
+  function writeCopy() {
+    if (lang === 'en' || !ai?.makeCopy || !sentences.length) return;
     const l = lang;
     setMade((m) => ({ ...m, [l]: 'writing' }));
     void ai.makeCopy(sentences, l).then((r) => setMade((m) => ({ ...m, [l]: r }))).catch(() => setMade((m) => ({ ...m, [l]: { status: 'failed' } })));
-  }, [lang]);
+  }
+  useEffect(() => { if (!made[lang]) writeCopy(); }, [lang]);
   const cur = lang === 'en' ? undefined : made[lang];
   const deviceTimedOut = cur && cur !== 'writing' && cur.status === 'deviceTimeout';
   const explanation = deviceTimedOut ? typed[lang] ?? '' : '';
@@ -85,6 +87,9 @@ export function S18CustomerCopy({ id }: { id: string }) {
           {cur && cur !== 'writing' && cur.status === 'ok' && cur.device && <p class="err" lang="en">{t('s18.deviceNote')}</p>}
           {cur && cur !== 'writing' && cur.status === 'failed' && <p class="err no-print" lang="en">{t('s18.failed')}</p>}
           {cur && cur !== 'writing' && cur.status === 'needsSignal' && <p class="soft no-print" lang="en">{t('s18.needsSignal')}</p>}
+          {cur && cur !== 'writing' && (cur.status === 'failed' || cur.status === 'needsSignal') &&
+            (a.gate.value.kind === 'ready' ? <button type="button" class="btn no-print" onClick={writeCopy}>{t('common.tryAgain')}</button>
+              : <ReadModelNotice />)}
           {deviceTimedOut && <>
             <p class="err no-print" role="status">{d.fixed.deviceTimeout}</p>
             <label class="field no-print">

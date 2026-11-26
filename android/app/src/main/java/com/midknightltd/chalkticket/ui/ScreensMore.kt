@@ -736,7 +736,8 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
         else -> null
     }
     val approved = w.versionsOf(id).isNotEmpty() && t.state != "fitted"
-    LaunchedEffect(lang) {
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(lang, attempt) {
         result = null
         if (lang != "en") {
             loading = true
@@ -783,7 +784,12 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                     if (r.side == Side.DEVICE) Text(S("s18.deviceNote"), style = Type.small)
                     r.sentences.forEachIndexed { i, s -> Text(s, style = Type.body); english.getOrNull(i)?.let { Text(it.sentence, style = Type.small) } }
                 }
-                r == CopyResult.NeedsSignal -> Text(S("s18.needsSignal"), style = Type.small)
+                r == CopyResult.NeedsSignal -> {
+                    val model by core.gate.state.collectAsState()
+                    Text(S("s18.needsSignal"), style = Type.small)
+                    if (model is com.midknightltd.hybridkit.gate.GateState.Ready) PaperButton(S("common.tryAgain"), { attempt++ })
+                    else ReadModelNotice(core, model)
+                }
                 r == CopyResult.DeviceTimeout -> {
                     Text(d.fixed.getValue("deviceTimeout"), style = Type.small.copy(color = Tokens.pinRed))
                     InkField(typedExplanation, { if (lang == "es") spanishExplanation = it else frenchExplanation = it },
