@@ -263,11 +263,18 @@ public struct Units: Sendable {
     return out
   }
 
-  /// The unit written right after a number: skip up to 2 spaces, then a unit word. Nil means none.
+  /// A unit written right after a number, allowing spaces, tabs and one wrapped line. Nil means none.
   public func unitAfter(_ string: String, _ numberEnd: Int) -> Unit? {
     let text = string as NSString
     var i = numberEnd
-    for _ in 0..<2 where Self.char(text, i) == 32 { i += 1 }
+    while Self.char(text, i) == 32 || Self.char(text, i) == 9 { i += 1 }
+    if Self.char(text, i) == 13 && Self.char(text, i + 1) == 10 {
+      i += 2
+      while Self.char(text, i) == 32 || Self.char(text, i) == 9 { i += 1 }
+    } else if Self.char(text, i) == 10 {
+      i += 1
+      while Self.char(text, i) == 32 || Self.char(text, i) == 9 { i += 1 }
+    }
     guard let w = unitWordAt(text, i) else { return nil }
     return cmWords.contains(w) ? .cm : .in
   }
