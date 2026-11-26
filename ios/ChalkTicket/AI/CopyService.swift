@@ -99,7 +99,10 @@ final class CopyService {
         let r = await router.run(copySpec("c7_copy", device: true), prompt: text, generating: DeviceCopyAnswer.self, check: { check($0) })
         if let a = r.answer { out += a.value.sentences; usedDevice = true } else { failure = r.failure ?? .other }
         #if DEBUG
-        if case let .failed(_, detail) = r { ProofNote.add("device detail: \(detail.prefix(200)) ready \(app.gate.isReady) \(app.backend.deviceAvailability())") }
+        if case let .failed(_, detail) = r {
+          let availability = await app.backend.deviceAvailability()
+          ProofNote.add("device detail: \(detail.prefix(200)) ready \(app.gate.isReady) \(availability)")
+        }
         #endif
       } else {
         failure = await askBeforeCloud(text)

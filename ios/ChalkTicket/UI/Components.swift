@@ -190,6 +190,7 @@ struct TopBar: View {
       StatusChips().padding(.horizontal, Tokens.edge)
       RulerStrip()
     }
+    .modifier(WindowControlClearance(existingTopPadding: Tokens.Space.m))
     .background(Tokens.paper)
     .background(SwipeBack())
     .environment(\.openGate, showGate)
@@ -236,7 +237,38 @@ struct TaskStrip<Trailing: View>: View {
       RulerStrip()
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    .modifier(WindowControlClearance(existingTopPadding: Tokens.Space.none))
     .background(Tokens.paper)
+  }
+}
+
+/// Reserves space above a header strip when the system extends the leading corner for window controls (an iPad
+/// window). The strips are pinned above the page, so the space does not change as the page scrolls.
+struct WindowControlClearance: ViewModifier {
+  /// The strip's own space above its first row.
+  var existingTopPadding: CGFloat
+  @State private var topInset: CGFloat = 0
+  // Only an iPad draws window controls. On an iPhone 17 at the largest text the corner insets also came out uneven and
+  // padded the tab bar's name about 280 points down, so the device is checked first (its model is "iPad" even while
+  // the app runs with the phone idiom).
+  private static let mayMove = !ProcessInfo.processInfo.isiOSAppOnMac && UIDevice.current.model.hasPrefix("iPad")
+
+  func body(content: Content) -> some View {
+    if Self.mayMove { cleared(content) } else { content }
+  }
+
+  private func cleared(_ content: Content) -> some View {
+    // Back fills its 44 pt touch row, so its tap area starts at the row's top: no allowance below the corner region.
+    let cornerBottomAllowance: CGFloat = 0
+    return content
+      .padding(.top, topInset)
+      .onGeometryChange(for: CGFloat.self) { geometry in
+        let corners = geometry.containerCornerInsets
+        // The controls extend the leading corner beyond the opposite corner's radius.
+        guard corners.topLeading.width > corners.topTrailing.width else { return 0 }
+        let rowTop = geometry.frame(in: .global).minY + existingTopPadding
+        return max(0, corners.topLeading.height - cornerBottomAllowance - rowTop)
+      } action: { topInset = $0 }
   }
 }
 

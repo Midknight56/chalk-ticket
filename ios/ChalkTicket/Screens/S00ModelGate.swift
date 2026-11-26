@@ -53,7 +53,7 @@ struct ModelGateScreen: View {
       .background(Tokens.paper)
       .navigationTitle(T("s0.title"))
       .navigationBarTitleDisplayMode(.inline)
-      .onAppear { app.refreshGate() }
+      .task { await app.refreshGate() }
     }
   }
 

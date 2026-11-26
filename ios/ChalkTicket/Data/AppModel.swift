@@ -115,7 +115,8 @@ final class AppModel {
     #endif
     self.backend = made
     // The gate asks the backend unless a test or a screen run names the device state.
-    gate = ModelGate(read: availability ?? { made.deviceAvailability() })
+    let scripted = availability?()
+    gate = scripted.map { state in ModelGate(read: { state }, initial: state) } ?? ModelGate(backend: made)
     gateState = gate.state
     let real = made is FirebaseBackend
     config = Self.kitConfig(sharedURL, source: real ? RemoteConfigSource() : remote, defaults: defaults)
@@ -176,7 +177,7 @@ final class AppModel {
       await Self.retryInstallDelete(pending: FirebaseBase.installationsDeletePending) { try await FirebaseBase.deleteInstallation() }
       if fetched { config.markFetched() }
       signedIn = FirebaseBase.uid != nil
-      refreshGate()
+      await refreshGate()
       // Sync at start (CH-IOS-GAPS 1.3).
       await syncNow()
       #if DEBUG
@@ -232,7 +233,7 @@ final class AppModel {
     gateState = gate.state
   }
 
-  func refreshGate() { gateState = gate.state }
+  func refreshGate() async { gateState = await gate.check() }
 
   // MARK: Words for the top bar
 

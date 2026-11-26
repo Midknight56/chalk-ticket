@@ -97,6 +97,7 @@ targets:
     platform: iOS
     sources:
       - path: ChalkTicketUITests
+      - path: Kit/UITestSupport/WindowScreenshot.swift
     dependencies:
       - target: ChalkTicket
       - package: HybridKit
