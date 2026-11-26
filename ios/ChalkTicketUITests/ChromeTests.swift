@@ -41,17 +41,34 @@ final class ChromeTests: XCTestCase {
     let window = app.windows.firstMatch
     XCTAssertTrue(window.exists)
     try attachWindowScreenshot("Before edge swipe", of: app, to: self)
-    // Anchor the drag to the app window. An iPad window needs more clearance for its resize border.
+    edgeSwipe(window)
+    let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !hold.exists }, object: nil)
+    let result = XCTWaiter().wait(for: [gone], timeout: 10)
+    try attachWindowScreenshot("After edge swipe", of: app, to: self)
+    XCTAssertEqual(result, .completed, "a swipe from the edge did not go back")
+  }
+
+  /// The note asks before it leaves, so a swipe from the edge must not skip the question.
+  func testTheNoteStopsSwipeBack() throws {
+    let app = launch("S5")
+    let read = app.descendants(matching: .any)["read-note"]
+    XCTAssertTrue(read.waitForExistence(timeout: 10), "not on the note")
+    let window = app.windows.firstMatch
+    XCTAssertTrue(window.exists)
+    edgeSwipe(window)
+    sleep(2)
+    try attachWindowScreenshot("Note after edge swipe", of: app, to: self)
+    XCTAssertTrue(read.exists, "a swipe from the edge left the note")
+  }
+
+  // Anchor the drag to the app window. An iPad window needs more clearance for its resize border.
+  private func edgeSwipe(_ window: XCUIElement) {
     let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? UIDevice.current.model
     let inset: CGFloat = model.hasPrefix("iPad") ? 32 : 0
     let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
       .withOffset(CGVector(dx: inset, dy: 0))
     let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
     from.press(forDuration: 0.1, thenDragTo: to)
-    let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !hold.exists }, object: nil)
-    let result = XCTWaiter().wait(for: [gone], timeout: 10)
-    try attachWindowScreenshot("After edge swipe", of: app, to: self)
-    XCTAssertEqual(result, .completed, "a swipe from the edge did not go back")
   }
 
   func testTheBackButtonGoesBack() {
