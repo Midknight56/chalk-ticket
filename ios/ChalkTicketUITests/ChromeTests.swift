@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// The kit's frame: Back is an arrow and the word, the tab bar is the kit's (not the system's), and swipe back still works.
@@ -33,14 +34,24 @@ final class ChromeTests: XCTestCase {
     XCTAssertFalse(app.buttons["tab.queue"].isSelected)
   }
 
-  func testSwipeBackStillWorks() {
+  func testSwipeBackStillWorks() throws {
     let app = launch("S9")
     let hold = app.descendants(matching: .any)["hold-approve"]
     XCTAssertTrue(hold.waitForExistence(timeout: 10), "not on Approve")
-    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
-    from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+    let window = app.windows.firstMatch
+    XCTAssertTrue(window.exists)
+    try attachWindowScreenshot("Before edge swipe", of: app, to: self)
+    // Anchor the drag to the app window. An iPad window needs more clearance for its resize border.
+    let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? UIDevice.current.model
+    let inset: CGFloat = model.hasPrefix("iPad") ? 32 : 0
+    let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+      .withOffset(CGVector(dx: inset, dy: 0))
+    let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+    from.press(forDuration: 0.1, thenDragTo: to)
     let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !hold.exists }, object: nil)
-    XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "a swipe from the edge did not go back")
+    let result = XCTWaiter().wait(for: [gone], timeout: 10)
+    try attachWindowScreenshot("After edge swipe", of: app, to: self)
+    XCTAssertEqual(result, .completed, "a swipe from the edge did not go back")
   }
 
   func testTheBackButtonGoesBack() {

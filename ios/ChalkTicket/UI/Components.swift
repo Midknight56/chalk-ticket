@@ -272,36 +272,91 @@ struct WindowControlClearance: ViewModifier {
   }
 }
 
-/// The system's edge swipe back stays on while the system bar is hidden. It is on only where there is a screen to go
-/// back to.
+/// Keeps edge swipe back available when the system navigation bar is hidden.
 struct SwipeBack: UIViewControllerRepresentable {
   /// A screen that asks before it leaves (the note) turns the swipe off, so the question is never skipped.
   var allowed = true
+  @Environment(\.dismiss) private var dismiss
 
   func makeUIViewController(context: Context) -> Probe { Probe() }
-  func updateUIViewController(_ controller: Probe, context: Context) { controller.allowed = allowed }
+  func updateUIViewController(_ controller: Probe, context: Context) {
+    controller.allowed = allowed
+    controller.dismiss = dismiss
+  }
 
   final class Probe: UIViewController, UIGestureRecognizerDelegate {
     var allowed = true
+    var dismiss: DismissAction?
+
+    // The system edge swipe can miss an inset iPad window. Track the pan in the window's coordinates.
+    private static let usesWindowEdge = UIDevice.current.model.hasPrefix("iPad")
+    private lazy var windowSwipe: UIPanGestureRecognizer = {
+      let gesture = UIPanGestureRecognizer(target: self, action: #selector(finishWindowSwipe(_:)))
+      gesture.maximumNumberOfTouches = 1
+      gesture.delegate = self
+      return gesture
+    }()
 
     override func didMove(toParent parent: UIViewController?) {
       super.didMove(toParent: parent)
-      attach()
+      if Self.usesWindowEdge {
+        if parent == nil { detachWindowSwipe() }
+      } else {
+        attachSystemSwipe()
+      }
     }
 
     override func viewDidAppear(_ animated: Bool) {
       super.viewDidAppear(animated)
-      attach()
+      if Self.usesWindowEdge {
+        navigationController?.view.addGestureRecognizer(windowSwipe)
+      } else {
+        attachSystemSwipe()
+      }
     }
 
-    private func attach() {
+    override func viewDidDisappear(_ animated: Bool) {
+      super.viewDidDisappear(animated)
+      if Self.usesWindowEdge { detachWindowSwipe() }
+    }
+
+    private func detachWindowSwipe() {
+      windowSwipe.view?.removeGestureRecognizer(windowSwipe)
+    }
+
+    private func attachSystemSwipe() {
       guard let pop = navigationController?.interactivePopGestureRecognizer else { return }
       pop.delegate = self
       pop.isEnabled = true
     }
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+      guard Self.usesWindowEdge else { return true }
+      guard allowed, let window = gestureRecognizer.view?.window else { return false }
+      let x = touch.location(in: window).x
+      let edgeDistance = window.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        ? window.bounds.maxX - x : x - window.bounds.minX
+      return (0...44).contains(edgeDistance)
+    }
+
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-      allowed && (navigationController?.viewControllers.count ?? 0) > 1
+      guard allowed, (navigationController?.viewControllers.count ?? 0) > 1 else { return false }
+      guard Self.usesWindowEdge else { return true }
+      guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+      let velocity = pan.velocity(in: pan.view)
+      return backDistance(velocity.x, in: pan.view) > abs(velocity.y)
+    }
+
+    private func backDistance(_ x: CGFloat, in view: UIView?) -> CGFloat {
+      view?.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -x : x
+    }
+
+    @objc private func finishWindowSwipe(_ pan: UIPanGestureRecognizer) {
+      guard allowed, pan.state == .ended,
+            let navigationController, navigationController.viewControllers.count > 1,
+            navigationController.transitionCoordinator == nil,
+            backDistance(pan.translation(in: pan.view).x, in: pan.view) >= 64 else { return }
+      dismiss?()
     }
   }
 }
