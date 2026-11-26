@@ -11,15 +11,12 @@ import { applyAnswer } from '@shared/logic/answer';
 import { needsManualReview } from '@shared/logic/chunk';
 import { amountText } from '@shared/logic/units';
 import { newId } from '@kit/index';
-import parts from '@shared/rules/parts.json';
-import ops from '@shared/rules/ops.json';
 import type { Pin } from '@shared/logic/pins';
 import type { Line } from '@shared/logic/types';
 import type { FittingRec } from '../data/types';
 import { Icon } from '../ui/Icon';
+import { lineName } from '../ui/lineName';
 
-const PART = parts.parts as Record<string, { shown: string }>;
-const OPS = ops.ops as Record<string, { shown: string }>;
 
 function Note({ f, boxed, flash }: { f: FittingRec; boxed: Set<string>; flash: [number, number] | null }) {
   const text = f.noteText;
@@ -192,7 +189,7 @@ export function S06Review({ id, fid }: { id: string; fid: string }) {
               return (
                 <article key={l.id} class={`card slide-in ${l.status === 'rejected' ? 'struck' : ''} ${i === focus ? 'focused' : ''}`} data-testid="line-card" onFocusCapture={() => setFocus(i)}>
                   <div class="row">
-                    <strong class="grow">{OPS[l.op]?.shown} · {PART[l.part]?.shown}{l.side !== 'none' ? ` · ${t(`side.${l.side}`)}` : ''}</strong>
+                    <strong class="grow">{lineName(l)}</strong>
                     {l.origin === 'manual' ? <SourceChip by="manual" /> : <SourceChip by={l.origin} />}
                   </div>
                   <div class="row">

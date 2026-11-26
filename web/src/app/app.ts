@@ -138,11 +138,14 @@ export function makeApp(repo: Repo, work: Work, o: { online?: boolean; win?: Win
     async deleteAll() { await countedDelete(a.usage, () => wipeThisDevice(repo))(); },
     go(path, replace = false) {
       if (!replace && route.value !== path) stack.push(route.value);
+      // A new screen starts at its top: the page kept the last screen's scroll place.
+      if (route.value !== path) win.scrollTo?.(0, 0);
       if (replace) win.location.replace(`#${path}`); else win.location.hash = path;
       route.value = path;
     },
     back(fallback = '/queue') {
       const to = stack.pop() ?? fallback;
+      if (route.value !== to) win.scrollTo?.(0, 0);
       win.location.replace(`#${to}`);
       route.value = to;
     },

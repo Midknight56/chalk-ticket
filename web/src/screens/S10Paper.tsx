@@ -7,6 +7,7 @@ import { BottomBar, Empty, Switch, TopBar } from '../ui/parts';
 import { Icon } from '../ui/Icon';
 import { useFitWord } from '../ui/fit';
 import { dueText, money, timeText } from '../ui/format';
+import { capital } from '../ui/lineName';
 import { amountText } from '@shared/logic/units';
 import parts from '@shared/rules/parts.json';
 import ops from '@shared/rules/ops.json';
@@ -70,7 +71,7 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
             <span class="soft part-label">{t('s13.col.part')}</span>
             {[...byPart].map(([part, ls]) => (
               <section class="part-block" key={part}>
-                <h3>{PART[part]?.shown}</h3>
+                <h3>{capital(PART[part]?.shown ?? part)}</h3>
                 {ls.map((l, i) => (
                   <div class="part-line" key={`${part}${i}`}>
                     {l.side === 'right' || l.side === 'left' ? <span class="soft side-label">{l.side === 'left' ? t('s10.left') : t('s10.right')}</span> : null}

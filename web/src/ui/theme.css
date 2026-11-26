@@ -305,7 +305,8 @@ input::placeholder { font-size: var(--hint-size, 1em); }
 .top-row { padding: var(--edge) var(--edge) var(--gap); gap: 0 var(--gap); min-height: 0; align-items: center; }
 .top-row > .back { flex: 0 0 100%; justify-content: flex-start; }
 .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 var(--pad); border: 0; background: transparent; color: var(--ink); font: 600 var(--fs-body)/1.2 var(--font-body); cursor: pointer; }
-.top-row h1 { flex: 1 1 100%; min-width: 0; font-weight: 600; }
+/* The title shares its line with the screen's one header button; with none it fills the line. */
+.top-row h1 { flex: 1 1 60%; min-width: 0; font-weight: 600; }
 .top-chips { flex: 1 1 100%; margin-top: var(--pad); gap: 0 var(--gap); }
 .top-chips .chip { min-height: 44px; padding: 4px 10px; border-radius: 14px; font: 600 var(--fs-xs)/1.2 var(--font-body); }
 .chip { border: 1.5px solid var(--inkSoft); border-radius: 14px; font-size: var(--fs-xs); }
