@@ -6,9 +6,8 @@ import FoundationModels
 import HybridKit
 
 /// The real model, through Firebase AI Logic 12.19.3. The only file that imports FirebaseAILogic.
-/// `.device` uses Apple's on device model, `.cloud` a Gemini model, and `.deviceThenCloud` the SDK's `HybridModel`,
-/// which falls back to the cloud on any device error. Each call gets a new session, so no history changes the
-/// fallback (a session with history does not fall back).
+/// Each call gets a fresh session. On a combined route, the backend handles fallback so it can return a refusal
+/// before sending the prompt to the cloud.
 public final class FirebaseBackend: ModelBackend {
   private let ai: FirebaseAI
   private let system: FirebaseAI.SystemLanguageModel
@@ -38,14 +37,52 @@ public final class FirebaseBackend: ModelBackend {
   }
 
   public func respond(_ request: ModelRequest) async throws -> RawAnswer {
-    let response = try await session(request).respond(to: parts(request), options: options(request))
-    return RawAnswer(text: response.content, modelVersion: response.rawResponse.modelVersion)
+    try await withDeviceFallback(request) { request in
+      let response = try await session(request).respond(to: parts(request), options: options(request))
+      return RawAnswer(text: response.content, modelVersion: response.rawResponse.modelVersion)
+    }
+  }
+
+  public func respond(_ request: ModelRequest, acceptingDeviceSnapshot: @escaping @Sendable (RawAnswer) -> RawAnswer?) async throws
+    -> RawAnswer {
+    guard request.route.startsOnDevice, request.files.isEmpty else { return try await respond(request) }
+    var receivedSnapshot = false
+    return try await withDeviceFallback(request, canFallBack: { !receivedSnapshot }) { request in
+      let stream = session(request).streamResponse(to: request.prompt, options: options(request))
+      for try await snapshot in stream {
+        receivedSnapshot = true
+        let raw = RawAnswer(text: snapshot.content, modelVersion: snapshot.rawResponse.modelVersion)
+        if request.route.startsOnDevice, let accepted = acceptingDeviceSnapshot(raw) { return accepted }
+      }
+      let response = try await stream.collect()
+      return RawAnswer(text: response.content, modelVersion: response.rawResponse.modelVersion)
+    }
   }
 
   public func respond<T: Generable>(_ request: ModelRequest, generating type: T.Type) async throws -> (T, RawAnswer) {
-    let response = try await session(request).respond(to: parts(request), generating: type, options: options(request))
-    let raw = RawAnswer(text: response.content.generatedContent.jsonString, modelVersion: response.rawResponse.modelVersion)
-    return (response.content, raw)
+    try await withDeviceFallback(request) { request in
+      let response = try await session(request).respond(to: parts(request), generating: type, options: options(request))
+      let raw = RawAnswer(text: response.content.generatedContent.jsonString, modelVersion: response.rawResponse.modelVersion)
+      return (response.content, raw)
+    }
+  }
+
+  private func withDeviceFallback<T>(
+    _ request: ModelRequest,
+    canFallBack: () -> Bool = { true },
+    respond: (ModelRequest) async throws -> T
+  ) async throws -> T {
+    guard case let .deviceThenCloud(name) = request.route else { return try await respond(request) }
+    var request = request
+    request.route = .device
+    do {
+      return try await respond(request)
+    } catch {
+      guard !Task.isCancelled, !(error is CancellationError), canFallBack(),
+            FailureClassifier.classify(error) != .guardrail else { throw error }
+      request.route = .cloud(name)
+      return try await respond(request)
+    }
   }
 
   public func refreshCredentials() async {
@@ -60,13 +97,10 @@ public final class FirebaseBackend: ModelBackend {
 
   /// The device answer cap. A cloud route keeps the model's own limits.
   private func options(_ request: ModelRequest) -> any GenerationOptionsRepresentable {
-    guard let cap = request.deviceAnswerTokens else { return ResponseGenerationOptions.default }
-    let device = FirebaseAI.GenerationOptions(maximumResponseTokens: cap)
-    switch request.route {
-    case .device: return device
-    case .deviceThenCloud: return ResponseGenerationOptions.hybrid(gemini: GenerationConfig(), foundationModels: device)
-    case .cloud: return ResponseGenerationOptions.default
+    if request.route == .device, let cap = request.deviceAnswerTokens {
+      return FirebaseAI.GenerationOptions(maximumResponseTokens: cap)
     }
+    return ResponseGenerationOptions.default
   }
 
   private func session(_ request: ModelRequest) -> GenerativeModelSession {
@@ -74,7 +108,7 @@ public final class FirebaseBackend: ModelBackend {
     switch request.route {
     case .device: model = system
     case let .cloud(name): model = ai.geminiModel(name: name)
-    case let .deviceThenCloud(name): model = HybridModel(primary: system, secondary: ai.geminiModel(name: name))
+    case .deviceThenCloud: preconditionFailure("Resolve the fallback route before creating a session")
     }
     if request.tools.isEmpty {
       return ai.generativeModelSession(model: model, instructions: request.instructions)

@@ -49,6 +49,7 @@ public enum FailureKind: String, Codable, Sendable, CaseIterable {
   /// Other HTTP 400 class answers.
   case badRequest = "bad_request"
   case deviceMissing = "device_missing"
+  case deviceCheckFailed = "device_check_failed"
   case deviceBusy = "device_busy"
   case deviceQuota = "device_quota"
   /// The app is not in front.
@@ -95,6 +96,10 @@ public struct FeatureSpec: Sendable, Equatable {
   /// For `.preferInCloud`: when the cloud cannot answer (no signal, cloud off, every model spent), ask the device model.
   /// false leaves the device step to the app (the web kit's deviceAfterCloud).
   public var deviceAfterCloud: Bool
+  /// Lets checked JSON reads repair answers reported as on device.
+  public var deviceSalvage: Bool
+  /// Also accepts flat text lines when JSON parsing fails. An empty map uses the schema's field names.
+  public var deviceLineLabels: [String: [String]]?
 
   public init(
     id: String,
@@ -105,7 +110,9 @@ public struct FeatureSpec: Sendable, Equatable {
     deviceTimeout: Duration = .seconds(90),
     cloudTimeout: Duration = .seconds(45),
     deviceAnswerTokens: Int? = nil,
-    deviceAfterCloud: Bool = true
+    deviceAfterCloud: Bool = true,
+    deviceSalvage: Bool = false,
+    deviceLineLabels: [String: [String]]? = nil
   ) {
     self.id = id
     self.mode = mode
@@ -116,6 +123,8 @@ public struct FeatureSpec: Sendable, Equatable {
     self.cloudTimeout = cloudTimeout
     self.deviceAnswerTokens = deviceAnswerTokens
     self.deviceAfterCloud = deviceAfterCloud
+    self.deviceSalvage = deviceSalvage
+    self.deviceLineLabels = deviceLineLabels
   }
 }
 
@@ -150,7 +159,23 @@ public struct Answer<Value> {
   public var toolCalls: Int
   /// True when the first answer failed its check and a second call was made.
   public var retried: Bool
+  /// The omitted values in a checked device answer when repair is enabled, possibly empty.
+  public var leftOut: [LeftOut]? = nil
 }
+
+/// The JSON Pointer of an omitted value and its original contents before repair.
+public struct LeftOut: Sendable, Equatable {
+  public let path: String
+  public let raw: JSONValue
+
+  public init(path: String, raw: JSONValue) {
+    self.path = path
+    self.raw = raw
+  }
+}
+
+/// Reads a string as the same value in string or finite number form. Nil keeps the original text.
+public typealias DeviceValueReader = @Sendable (_ path: String, _ text: String) -> JSONValue?
 
 /// What `HybridRouter.run` returns. A failure never carries a model answer.
 public enum RunOutcome<Value> {
