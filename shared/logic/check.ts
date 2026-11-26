@@ -91,6 +91,38 @@ function allPlaces(hay: string, needle: string): number[] {
   return out;
 }
 
+/**
+ * A left or right line's own part of a quote, in normalized words, or null to leave the quote as it is. The on device
+ * model quotes a pair of sides in two ways that lose one (real answers of 25 Nov 2026 to "Shorten left leg 1.5 cm,
+ * right leg 2 cm."): both lines quote the whole phrase, or the right one quotes "Shorten right leg 2 cm.", words the
+ * note does not hold. A part is taken only when it names this side and holds one number, the model's own. The part's
+ * words, not the model, then say what is done there; where they say nothing, the line is asked about (pin R21).
+ */
+function sidePart(quote: string, side: string, amount: number | undefined, inNote: boolean): string | null {
+  if (side !== 'left' && side !== 'right') return null;
+  const holds = (part: string) => {
+    const nums = parseNumbers(part);
+    return sideIn(part) === side && new Set(nums.map((n) => n.value)).size === 1 && !nums.some((n) => n.ambiguous)
+      && (amount === undefined || Math.abs(nums[0].value - amount) < 1e-9);
+  };
+  if (inNote) {
+    if (sideIn(quote) !== 'both') return null;
+    const split = quote.split(/[,;]|\.(?!\d)|\band\b/).map(normQuote);
+    // Each side needs a part with a number of its own: "shorten left and right leg 2 cm" stays whole.
+    const numbered = (s: string) => split.filter((p) => sideIn(p) === s && parseNumbers(p).length);
+    if (numbered('left').length !== 1 || numbered('right').length !== 1) return null;
+    const part = numbered(side)[0];
+    return holds(part) ? part : null;
+  }
+  // Only a leading action may be taken off, and what stays must start at the side word.
+  for (const verb of Object.values(OPS).flatMap((o) => o.words)) {
+    if (!quote.startsWith(`${verb} `)) continue;
+    const rest = quote.slice(verb.length + 1);
+    if ((words.sideWords[side] as string[]).some((w) => rest.startsWith(`${w} `)) && holds(rest)) return rest;
+  }
+  return null;
+}
+
 const BASIS_CLASSES = Object.entries(words.basisWords) as [Exclude<Basis, 'unstated'>, string[]][];
 
 /** The basis written in the clause; several classes or none give `unstated` (16.A1 step 7). */
@@ -109,9 +141,11 @@ export function checkRead(input: CheckInput): CheckResult {
   const places: Record<string, number> = {};
 
   for (const w of input.answer) {
-    const nq = normQuote(w.quote);
+    let nq = normQuote(w.quote);
     if (!nq) { dropped.push({ reason: 'bad_shape', quote: w.quote }); continue; }
-    const found = allPlaces(hay.text, nq);
+    let found = allPlaces(hay.text, nq);
+    const own = sidePart(nq, w.side, w.amount, found.length > 0);
+    if (own && allPlaces(hay.text, own).length) { nq = own; found = allPlaces(hay.text, own); }
     if (!found.length) { dropped.push({ reason: 'quote_not_in_note', quote: w.quote }); continue; }
     const used = taken.get(nq) ?? new Set<number>();
     const at = found.find((p) => !used.has(p)) ?? found[0];

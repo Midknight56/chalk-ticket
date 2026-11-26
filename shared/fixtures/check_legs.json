@@ -1,0 +1,262 @@
+{
+  "about": "Left and right lines the on device model quoted in ways that lost one (25 Nov 2026). asked: the line carries pin R21, the action is not in its words.",
+  "cases": [
+    {
+      "name": "real answer: the right line quotes a verb the note does not hold",
+      "note": "Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Take in waist 2 cm."
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 1.5,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten left leg 1.5 cm."
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten right leg 2 cm."
+        }
+      ],
+      "dropped": 0,
+      "expect": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "quote": "Take in waist 2 cm",
+          "asked": false
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 1.5,
+          "quote": "Shorten left leg 1.5 cm",
+          "asked": false
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 2,
+          "quote": "right leg 2 cm",
+          "asked": true
+        }
+      ]
+    },
+    {
+      "name": "real answer: both leg lines quote the whole phrase",
+      "note": "Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.",
+      "answer": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Take in waist 2 cm."
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 1.5,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten left leg 1.5 cm, right leg 2 cm."
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten left leg 1.5 cm, right leg 2 cm."
+        }
+      ],
+      "dropped": 0,
+      "expect": [
+        {
+          "part": "waist",
+          "op": "take_in",
+          "side": "none",
+          "amount": 2,
+          "quote": "Take in waist 2 cm",
+          "asked": false
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 1.5,
+          "quote": "Shorten left leg 1.5 cm",
+          "asked": false
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 2,
+          "quote": "right leg 2 cm",
+          "asked": true
+        }
+      ]
+    },
+    {
+      "name": "a side part with no number stays dropped",
+      "note": "Shorten left leg 1.5 cm, right leg too.",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 1.5,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten left leg 1.5 cm."
+        },
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 1.5,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten right leg too."
+        }
+      ],
+      "dropped": 1,
+      "expect": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "left",
+          "amount": 1.5,
+          "quote": "Shorten left leg 1.5 cm",
+          "asked": false
+        }
+      ]
+    },
+    {
+      "name": "a model amount that differs from the part number is dropped",
+      "note": "Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 3,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten right leg 2 cm."
+        }
+      ],
+      "dropped": 1,
+      "expect": []
+    },
+    {
+      "name": "a model amount that differs leaves the whole quote, with no amount",
+      "note": "Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 3,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten left leg 1.5 cm, right leg 2 cm."
+        }
+      ],
+      "dropped": 0,
+      "expect": [
+        {
+          "amount": null,
+          "quote": "Shorten left leg 1.5 cm, right leg 2 cm"
+        }
+      ]
+    },
+    {
+      "name": "one number for both sides keeps the whole quote",
+      "note": "Shorten left and right leg 2 cm.",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten left and right leg 2 cm."
+        }
+      ],
+      "dropped": 0,
+      "expect": [
+        {
+          "amount": 2,
+          "quote": "Shorten left and right leg 2 cm"
+        }
+      ]
+    },
+    {
+      "name": "words before the side that are not an action stay dropped",
+      "note": "Take in waist 2 cm. Shorten left leg 1.5 cm, right leg 2 cm.",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Please shorten right leg 2 cm."
+        }
+      ],
+      "dropped": 1,
+      "expect": []
+    },
+    {
+      "name": "another action in that part of the note is asked about",
+      "note": "Shorten left leg 1.5 cm, lengthen right leg 2 cm.",
+      "answer": [
+        {
+          "part": "leg_hem",
+          "op": "shorten",
+          "side": "right",
+          "amount": 2,
+          "unit": "cm",
+          "basis": "total",
+          "quote": "Shorten right leg 2 cm."
+        }
+      ],
+      "dropped": 0,
+      "expect": [
+        {
+          "side": "right",
+          "amount": 2,
+          "quote": "right leg 2 cm",
+          "asked": true
+        }
+      ]
+    }
+  ]
+}

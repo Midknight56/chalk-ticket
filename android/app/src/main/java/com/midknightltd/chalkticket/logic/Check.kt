@@ -78,6 +78,37 @@ object Check {
         return out
     }
 
+    /**
+     * A left or right line's own part of a quote, in normalized words, or null to leave the quote as it is. As web
+     * sidePart: the on device model quotes a pair of sides in two ways that lose one (real answers of 25 Nov 2026). A
+     * part is taken only when it names this side and holds one number, the model's own. The part's words, not the
+     * model, then say what is done there; where they say nothing, the line is asked about (pin R21).
+     */
+    private fun sidePart(quote: String, side: String, amount: Double?, inNote: Boolean): String? {
+        if (side != "left" && side != "right") return null
+        fun holds(part: String): Boolean {
+            val nums = Units.parseNumbers(part)
+            return Units.sideIn(part) == side && nums.map { it.value }.toSet().size == 1 && !nums.any { it.ambiguous } &&
+                (amount == null || kotlin.math.abs(nums[0].value - amount) < 1e-9)
+        }
+        if (inNote) {
+            if (Units.sideIn(quote) != "both") return null
+            val split = quote.split(Regex("""[,;]|\.(?!\d)|\band\b""")).map { normQuote(it) }
+            // Each side needs a part with a number of its own: "shorten left and right leg 2 cm" stays whole.
+            fun numbered(s: String) = split.filter { Units.sideIn(it) == s && Units.parseNumbers(it).isNotEmpty() }
+            if (numbered("left").size != 1 || numbered("right").size != 1) return null
+            return numbered(side)[0].takeIf { holds(it) }
+        }
+        // Only a leading action may be taken off, and what stays must start at the side word.
+        val sideWords = strs(words.getValue("sideWords").jsonObject[side])
+        for (verb in ops.getValue("ops").jsonObject.keys.flatMap { opWords(it) }) {
+            if (!quote.startsWith("$verb ")) continue
+            val rest = quote.substring(verb.length + 1)
+            if (sideWords.any { rest.startsWith("$it ") } && holds(rest)) return rest
+        }
+        return null
+    }
+
     fun basisIn(text: String): Basis {
         val lower = text.lowercase()
         val basisWords = words.getValue("basisWords").jsonObject
@@ -143,12 +174,17 @@ object Check {
         val places = mutableMapOf<String, Int>()
 
         for (w in input.answer) {
-            val nq = normQuote(w.quote)
+            var nq = normQuote(w.quote)
             if (nq.isEmpty()) {
                 dropped.add(Dropped(reason = "bad_shape", quote = w.quote))
                 continue
             }
-            val found = allPlaces(hay.text, nq)
+            var found = allPlaces(hay.text, nq)
+            val own = sidePart(nq, w.side, w.amount, found.isNotEmpty())
+            if (own != null && allPlaces(hay.text, own).isNotEmpty()) {
+                nq = own
+                found = allPlaces(hay.text, own)
+            }
             if (found.isEmpty()) {
                 dropped.add(Dropped(reason = "quote_not_in_note", quote = w.quote))
                 continue
