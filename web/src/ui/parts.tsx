@@ -41,9 +41,11 @@ export function SyncChipView({ s, waitingKey = 'chip.sync.pending' }: { s: impor
 }
 
 export function ModelChip() {
-  const { model, go } = useApp();
+  const { gate, model, go } = useApp();
+  const state = gate.value;
   const m = model.value;
-  const text = m.kind === 'ready' ? t('chip.model.ready') : m.kind === 'downloading'
+  const text = state.kind === 'error' && state.reason === 'check_failed' ? t('chip.model.checkFailed')
+    : m.kind === 'ready' ? t('chip.model.ready') : m.kind === 'downloading'
     ? (m.pct === undefined ? t('chip.model.downloadingNoPct') : t('chip.model.downloading', { pct: m.pct }))
     : m.kind === 'cloudOnly' ? t('chip.model.cloudOnly') : m.kind === 'deviceOnly' ? t('chip.model.deviceOnly') : t('chip.model.none');
   return <button type="button" class={`chip ${m.kind === 'ready' ? 'device' : m.kind === 'cloudOnly' ? 'cloud' : ''}`} data-testid="model-chip" onClick={() => go('/model')}>{text}</button>;

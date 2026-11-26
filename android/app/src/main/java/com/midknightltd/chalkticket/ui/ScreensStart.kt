@@ -69,12 +69,13 @@ fun GateScreen(core: Core, nav: Nav) {
     val scope = rememberCoroutineScope()
     val deviceOnly = w.shop?.deviceOnly == true
     Screen(S("s0.title"), barState(core, nav), onBack = { nav.back() }, tag = "S0",
-        footer = { TapeButton(S("common.done"), { nav.back() }, Modifier.fillMaxWidth()) }) {
+        footer = { TapeButton(S(if (gate is GateState.CheckFailed) "gate.type_it" else "common.done"), { nav.back() }, Modifier.fillMaxWidth()) }) {
         val (line, missing) = when (val g = gate) {
             is GateState.Ready -> S("s0.ready") to false
             is GateState.CanDownload -> S("s0.canDownload") to false
             is GateState.Downloading -> (g.percent?.let { S("s0.downloading", "pct" to it) } ?: S("s0.downloadingNoPct")) to false
             is GateState.DownloadFailed -> S("s0.error") to false
+            is GateState.CheckFailed -> S("gate.check_failed") to false
             GateState.Missing -> (if (online) S("s0.android.notListed") else S("s0.noSignalMissing")) to true
             GateState.Checking -> S("s0.downloadingNoPct") to false
         }
@@ -94,6 +95,7 @@ fun GateScreen(core: Core, nav: Nav) {
             Text(S("s16.model"), style = Type.small)
         }
         if (g is GateState.CanDownload) TapeButton(S("s0.get"), { scope.launch { core.getModel() } }, Modifier.fillMaxWidth())
+        if (g is GateState.CheckFailed) TapeButton(S("common.tryAgain"), { scope.launch { core.gate.refresh() } }, Modifier.fillMaxWidth())
         if (g is GateState.DownloadFailed) TapeButton(S("common.tryAgain"), { scope.launch { core.getModel() } }, Modifier.fillMaxWidth())
         if (g !is GateState.Ready && !deviceOnly && !missing || g is GateState.Missing && online && !deviceOnly) {
             PaperButton(S("s0.useCloud"), { nav.back() }, Modifier.fillMaxWidth())
@@ -441,10 +443,14 @@ internal fun ReadModelNotice(core: Core, gate: GateState, missing: String = "err
         is GateState.CanDownload -> S("s0.canDownload")
         is GateState.Downloading -> gate.percent?.let { S("s0.downloading", "pct" to it) } ?: S("s0.downloadingNoPct")
         is GateState.DownloadFailed -> S("s0.error")
+        is GateState.CheckFailed -> S("gate.check_failed")
         GateState.Checking -> S("s0.downloadingNoPct")
         GateState.Missing -> S(missing)
     }
     Text(words, style = Type.body, modifier = Modifier.testTag("s5:who"))
+    if (gate is GateState.CheckFailed) {
+        PaperButton(S("common.tryAgain"), { scope.launch { core.gate.refresh() } })
+    }
     if (gate is GateState.CanDownload || gate is GateState.DownloadFailed) {
         PaperButton(S(if (gate is GateState.DownloadFailed) "common.tryAgain" else "s0.get"), { scope.launch { core.getModel() } })
     }

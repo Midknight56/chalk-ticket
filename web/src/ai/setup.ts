@@ -58,7 +58,7 @@ export function gateView(s: GateState): GateView {
     case 'downloading': return { kind: 'downloading', pct: Math.round(s.progress * 100) };
     case 'unavailable': return { kind: 'missing', reason: 'hardware' };
     case 'no_api': return { kind: 'missing', reason: 'noApi' };
-    default: return { kind: 'error' };
+    case 'error': return s.reason === 'check_failed' ? { kind: 'error', reason: s.reason } : { kind: 'error' };
   }
 }
 

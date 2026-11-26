@@ -10,7 +10,7 @@ export type ModelChip = { kind: 'ready' } | { kind: 'downloading'; pct?: number 
 /** What S0 shows: the device model's state on this browser. */
 export type GateView =
   | { kind: 'ready' } | { kind: 'canDownload' } | { kind: 'downloading'; pct?: number }
-  | { kind: 'missing'; reason: 'noApi' | 'hardware' } | { kind: 'error' };
+  | { kind: 'missing'; reason: 'noApi' | 'hardware' } | { kind: 'error'; reason?: 'check_failed' };
 /** busy: the account refused a write for its service quota (spec 16.A15); the record waits on the device. */
 export type SyncChip = { kind: 'allSaved' } | { kind: 'waiting'; n: number } | { kind: 'notYet' } | { kind: 'busy' };
 
@@ -28,6 +28,7 @@ export interface AiHooks {
   readRest?(ticketId: string, fittingId: string): void;
   /** The reading in progress, if any, for S6. */
   progress(fittingId: string): { part: number; of: number } | null;
+  refresh?(): void;
   stop(fittingId: string): void;
   /** "Read again" on a fitting that has model lines: the new reading waits here until "Use new lines" (16.A1 step 12). */
   proposal?(fittingId: string): { lines: number } | null;

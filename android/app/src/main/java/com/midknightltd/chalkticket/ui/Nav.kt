@@ -104,6 +104,7 @@ fun barState(core: Core, nav: Nav): BarState {
     }
     val cloud = core.cloudState() == CloudState.ON
     val model = when (val g = gate) {
+        is GateState.CheckFailed -> S("chip.model.checkFailed")
         is GateState.Ready -> if (w.shop?.deviceOnly == true) S("chip.model.deviceOnly") else S("chip.model.ready")
         is GateState.Downloading -> g.percent?.let { S("chip.model.downloading", "pct" to it) } ?: S("chip.model.downloadingNoPct")
         else -> when {

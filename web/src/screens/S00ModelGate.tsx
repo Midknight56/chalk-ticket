@@ -13,11 +13,12 @@ export function S00ModelGate() {
   const locked = !unknown && !a.cloudAllowed.value;
   const done = () => (first ? a.go('/queue', true) : a.back('/queue'));
 
+  const checkFailed = g.kind === 'error' && g.reason === 'check_failed';
   let state: string;
   if (g.kind === 'ready') state = t('s0.ready');
   else if (g.kind === 'canDownload') state = t('s0.canDownload');
   else if (g.kind === 'downloading') state = g.pct === undefined ? t('s0.downloadingNoPct') : t('s0.downloading', { pct: g.pct });
-  else if (g.kind === 'error') state = t('s0.error');
+  else if (g.kind === 'error') state = t(checkFailed ? 'gate.check_failed' : 's0.error');
   else if (!a.online.value) state = t('s0.noSignalMissing');
   else state = g.reason === 'hardware' ? t('s0.web.hardware') : t('s0.web.noModel');
 
@@ -38,7 +39,7 @@ export function S00ModelGate() {
         </div>
         <div class="row">
           {(g.kind === 'canDownload' || g.kind === 'error') && a.ai.value && (
-            <button type="button" class="btn main" onClick={() => a.ai.value?.download()}>{g.kind === 'error' ? t('common.tryAgain') : t('s0.get')}</button>
+            <button type="button" class="btn main" onClick={() => checkFailed ? a.ai.value?.refresh?.() : a.ai.value?.download()}>{g.kind === 'error' ? t('common.tryAgain') : t('s0.get')}</button>
           )}
           {g.kind !== 'ready' && !shop.deviceOnly && a.cloudAllowed.value && <button type="button" class="btn" onClick={done}>{t('s0.useCloud')}</button>}
         </div>
@@ -46,7 +47,7 @@ export function S00ModelGate() {
           <Switch label={t('s0.deviceOnly')} help={locked ? t('s15.cloudOffRegion') : unknown ? t('common.needsSignal') : t('s0.deviceOnlyExplain')} checked={shop.deviceOnly || locked} disabled={locked}
             onChange={(v) => { if (v) a.usage.count('private_on'); else a.usage.count('private_off'); void a.work.updateShop({ deviceOnly: v }); }} />
         </div>
-        <div class="row end"><button type="button" class="btn main" onClick={done}>{t('common.done')}</button></div>
+        <div class="row end"><button type="button" class="btn main" onClick={done}>{t(checkFailed ? 'gate.type_it' : 'common.done')}</button></div>
       </div>
     </>
   );
@@ -56,14 +57,16 @@ export function ReadModelNotice({ missing = 'err.deviceMissing' }: { missing?: s
   const a = useApp();
   const gate = a.gate.value;
   if (gate.kind === 'ready') return null;
+  const checkFailed = gate.kind === 'error' && gate.reason === 'check_failed';
   const words = gate.kind === 'canDownload' ? t('s0.canDownload')
-    : gate.kind === 'error' ? t('s0.error')
+    : gate.kind === 'error' ? t(checkFailed ? 'gate.check_failed' : 's0.error')
       : gate.kind === 'downloading' ? gate.pct === undefined ? t('s0.downloadingNoPct') : t('s0.downloading', { pct: gate.pct })
         : t(missing);
   return <div class="stack" role="status">
     <p>{words}</p>
     {(gate.kind === 'canDownload' || gate.kind === 'error') && <button type="button" class="btn" onClick={() => {
-      if (a.ai.value) a.ai.value.download();
+      if (checkFailed && a.ai.value?.refresh) a.ai.value.refresh();
+      else if (!checkFailed && a.ai.value) a.ai.value.download();
       else a.go('/model');
     }}>{t(gate.kind === 'error' ? 'common.tryAgain' : 's0.get')}</button>}
   </div>;

@@ -37,7 +37,11 @@ export function S18CustomerCopy({ id }: { id: string }) {
   useEffect(() => { if (!made[lang]) writeCopy(); }, [lang]);
   const cur = lang === 'en' ? undefined : made[lang];
   const deviceTimedOut = cur && cur !== 'writing' && cur.status === 'deviceTimeout';
-  const explanation = deviceTimedOut ? typed[lang] ?? '' : '';
+  const gate = a.gate.value;
+  const checkFailed = gate.kind === 'error' && gate.reason === 'check_failed';
+  const copyBlocked = cur && cur !== 'writing' && (cur.status === 'failed' || cur.status === 'needsSignal');
+  const canType = deviceTimedOut || copyBlocked && (checkFailed || !!typed[lang]);
+  const explanation = canType ? typed[lang] ?? '' : '';
   const langName = lang === 'es' ? 'Spanish' : 'French';
   const rows = copyRows(lines, lang);
   // 16.A6: the Spanish and French dictionaries carry "Check this translation." until a language review sets reviewed.
@@ -86,12 +90,12 @@ export function S18CustomerCopy({ id }: { id: string }) {
           {cur === 'writing' && <p class="help no-print" role="status" lang="en">{t('s18.writing', { language: langName })}</p>}
           {cur && cur !== 'writing' && cur.status === 'ok' && cur.device && <p class="err" lang="en">{t('s18.deviceNote')}</p>}
           {cur && cur !== 'writing' && cur.status === 'failed' && <p class="err no-print" lang="en">{t('s18.failed')}</p>}
-          {cur && cur !== 'writing' && cur.status === 'needsSignal' && <p class="soft no-print" lang="en">{t('s18.needsSignal')}</p>}
+          {!checkFailed && cur && cur !== 'writing' && cur.status === 'needsSignal' && <p class="soft no-print" lang="en">{t('s18.needsSignal')}</p>}
           {cur && cur !== 'writing' && (cur.status === 'failed' || cur.status === 'needsSignal') &&
             (a.gate.value.kind === 'ready' ? <button type="button" class="btn no-print" onClick={writeCopy}>{t('common.tryAgain')}</button>
               : <ReadModelNotice />)}
-          {deviceTimedOut && <>
-            <p class="err no-print" role="status">{d.fixed.deviceTimeout}</p>
+          {canType && <>
+            {deviceTimedOut && <p class="err no-print" role="status">{d.fixed.deviceTimeout}</p>}
             <label class="field no-print">
               {d.fixed.typeExplanation}
               <textarea value={explanation} onInput={(e) => {

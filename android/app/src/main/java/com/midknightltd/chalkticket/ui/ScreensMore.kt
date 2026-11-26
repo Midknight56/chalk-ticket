@@ -709,7 +709,7 @@ internal fun copyShareText(
     if (!approved) d.fixed["notApproved"]?.let { appendLine(it) }
     if (lang != "en" && result is CopyResult.Ready) result.sentences.forEach { appendLine(it) }
     else core.sheetLines(id).forEach { l -> appendLine(l.sentence); cutWarning(l.key)?.let { appendLine(it) } }
-    if (result == CopyResult.DeviceTimeout && typedExplanation.isNotBlank()) appendLine(typedExplanation.trim())
+    if ((result == CopyResult.DeviceTimeout || result == CopyResult.NeedsSignal) && typedExplanation.isNotBlank()) appendLine(typedExplanation.trim())
     if (!d.reviewed) d.fixed["checkTranslation"]?.let { appendLine(it) }
 }
 
@@ -786,9 +786,14 @@ fun CopyScreen(core: Core, nav: Nav, id: String) {
                 }
                 r == CopyResult.NeedsSignal -> {
                     val model by core.gate.state.collectAsState()
-                    Text(S("s18.needsSignal"), style = Type.small)
+                    val checkFailed = model is com.midknightltd.hybridkit.gate.GateState.CheckFailed
+                    if (!checkFailed) Text(S("s18.needsSignal"), style = Type.small)
                     if (model is com.midknightltd.hybridkit.gate.GateState.Ready) PaperButton(S("common.tryAgain"), { attempt++ })
                     else ReadModelNotice(core, model)
+                    if (checkFailed || typedExplanation.isNotEmpty()) {
+                        InkField(typedExplanation, { if (lang == "es") spanishExplanation = it else frenchExplanation = it },
+                            d.fixed.getValue("typeExplanation"), singleLine = false, minLines = 2)
+                    }
                 }
                 r == CopyResult.DeviceTimeout -> {
                     Text(d.fixed.getValue("deviceTimeout"), style = Type.small.copy(color = Tokens.pinRed))

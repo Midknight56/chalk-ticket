@@ -267,6 +267,7 @@ export function createAiHooks(app: App, router: Router, gate: ModelGate, o: {
       if (tk && latest && latest.status === 'draft' && r) await app.work.saveFitting(tk, useNewLines(latest, r, now()));
     },
     stop(fid) { running.get(fid)?.abort(); },
+    refresh() { void gate.refresh(); },
     download() {
       app.usage.count('model_get_start');
       void gate.get().then((g) => { if (g.kind === 'available') app.usage.count('model_get_end'); else app.usage.count('model_get_fail'); })
