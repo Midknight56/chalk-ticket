@@ -92,6 +92,7 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            it.inputs.file(sharedDir.resolve("fixtures/phone-replay-bank.json"))
             it.systemProperty("kit.fixtures", "${rootDir}/../shared/fixtures")
             it.systemProperty("shared.dir", "${rootDir}/../shared")
             it.systemProperty("captures.dir", "${rootDir}/build/captures")

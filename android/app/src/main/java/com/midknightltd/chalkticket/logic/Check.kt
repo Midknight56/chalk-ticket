@@ -33,6 +33,25 @@ object Check {
     private val parts get() = Shared.json("rules/parts.json")
     private val words get() = Shared.json("rules/words.json")
 
+    private val damageReport = Regex("""\b(?:jammed|stuck|broken|torn|ripped|cracked|frayed)\b""", RegexOption.IGNORE_CASE)
+    private val repairAction = Regex("""\b(?:repair|fix|mend|patch|stitch|sew|darn|reattach)\b""", RegexOption.IGNORE_CASE)
+    private val negatedWork = Regex(
+        """^(?:please\s+)?(?:do\s+not|don['\u2019]?t|never|no\s+longer|skip|cancel|hold\s+off)\b(?!\s+(?:only|just)\b)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val cancelledWork = Regex("""\b(?:is|was)\s+cancell?ed\b""", RegexOption.IGNORE_CASE)
+    private val workPieces = Regex("""[,;!?]|\.(?=\s|$)|\bbut\b""")
+    private val keptSide = Regex("""\b(?:keep|leave)\s+(?:the\s+)?(left|right)\b""", RegexOption.IGNORE_CASE)
+    private val amountDoubt = Regex(
+        """\b(?:smudged|illegible|unreadable|unclear|unsure|uncertain|not\s+sure|hard\s+to\s+read)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val amountDoubtNext = Regex(
+        """^\s*[?!.;,]\s*(?:(?:the\s+)?(?:digits?|number|amount|measurement)\s+(?:(?:is|are|was|were)\s+)?)?${amountDoubt.pattern}""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val damagedNumberTail = Regex("""^[.,/][\p{L}\d?]""")
+
     private val curly = mapOf('‘' to "'", '’' to "'", '“' to "\"", '”' to "\"")
 
     fun normWithMap(s: String): NormResult {
@@ -128,6 +147,22 @@ object Check {
         return opWords(op).any { it !in shorthand && Units.hasWord(lower, it) }
     }
 
+    private fun isNegatedWork(op: String, clause: String): Boolean {
+        val pieces = clause.lowercase().split(workPieces).map { it.trim() }.filter { it.isNotEmpty() }
+        val relevant = pieces.filter { opNamed(it, op) }.ifEmpty { pieces }
+        return relevant.isNotEmpty() && relevant.all { negatedWork.containsMatchIn(it) || cancelledWork.containsMatchIn(it) }
+    }
+
+    private fun checkedSide(quote: String, clause: String): Side {
+        val side = Units.sideIn(quote)
+        if (side != "both") return Side.fromString(side)
+        val kept = keptSide.findAll(clause).map { it.groupValues[1].lowercase() }.toSet()
+        if (kept.isEmpty()) return Side.both
+        val other = if ("left" in kept) "right" else "left"
+        val sideWords = strs(words.getValue("sideWords").jsonObject[other])
+        return if (other !in kept && sideWords.any { Units.hasWord(quote.lowercase(), it) }) Side.fromString(other) else Side.none
+    }
+
     /** Decision D9: the quote's words settle a wrong op. Never for cancel or other, never through a negation word. */
     fun settleOp(op: String, quote: String): String {
         val lower = quote.lowercase()
@@ -208,19 +243,14 @@ object Check {
             }
 
             val opName = settleOp(w.op, quote)
+            // The editor's explicit cancel operation can drop an earlier plan.
+            if (w.op != "cancel" && isNegatedWork(opName, clauseText)) continue
+            if (opName == "repair" && damageReport.containsMatchIn(quote) && !repairAction.containsMatchIn(clauseText)) continue
             val partName = fitToGarment(settlePart(w.part, opName, quote), input.garment)
             val part = Part.fromString(partName)
             val partsObj = parts.getValue("parts").jsonObject
             val sided = partsObj[partName]?.jsonObject?.get("sided")?.jsonPrimitive?.content ?: "may"
-            var side = Side.none
-            if (sided != "never") {
-                val e = Units.sideIn(quote)
-                if (w.side != "none" && w.side == e) {
-                    side = Side.fromString(e)
-                } else if (e != "none") {
-                    side = Side.fromString(e)
-                }
-            }
+            val side = if (sided == "never") Side.none else checkedSide(quote, clauseText)
 
             val basis = basisIn(clauseText)
             var amount: Double? = null
@@ -229,11 +259,16 @@ object Check {
             var nm: Long? = null
             var valueConfirmed: Boolean? = null
 
-            if (basis != Basis.same_as_before) {
+            if (basis != Basis.same_as_before && !amountDoubt.containsMatchIn(clauseText) &&
+                !amountDoubtNext.containsMatchIn(note.substring(quoteEnd))
+            ) {
                 val nums = Units.parseNumbers(quote)
                 val distinct = nums.map { it.value }.toSet()
-                if (nums.isNotEmpty() && distinct.size == 1 && !nums.any { it.ambiguous }) {
-                    val n = nums[0]
+                val n = nums.firstOrNull()
+                // The number reader can find a valid prefix in a damaged token such as "2.O".
+                if (n != null && distinct.size == 1 && !nums.any { it.ambiguous } &&
+                    !damagedNumberTail.containsMatchIn(note.substring(quoteStart + n.end))
+                ) {
                     val unitStr = Units.unitAfter(note, quoteStart + n.end)
                     val lineUnit = LineUnit.fromString(unitStr)
                     amount = n.value

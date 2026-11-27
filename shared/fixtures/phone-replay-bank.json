@@ -1,0 +1,1882 @@
+[
+  {
+    "id": "note-01",
+    "read": "c1_read",
+    "garment": "trousers",
+    "input": "Hem them 2,5 centimetres shorter pls.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 2.5,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "Hem them 2,5 centimetres shorter pls."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 2.5,
+            "inputText": "2,5",
+            "nm": 25000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "Hem them 2,5 centimetres shorter pls",
+            "quoteStart": 0,
+            "quoteEnd": 36,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 2.5,
+            "inputText": "2,5",
+            "nm": 25000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "Hem them 2,5 centimetres shorter pls",
+            "quoteStart": 0,
+            "quoteEnd": 36,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-02",
+    "read": "c1_read",
+    "garment": "jacket",
+    "input": "right sleeve: take up 1 1/2 inches, thanks",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "lengthen",
+            "side": "right",
+            "amount": 1.5,
+            "unit": "in",
+            "basis": "additional",
+            "quote": "right sleeve: take up 1 1/2 inches, thanks"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "right",
+            "amount": 1.5,
+            "inputText": "1 1/2",
+            "nm": 38100000,
+            "unit": "in",
+            "basis": "unstated",
+            "quote": "right sleeve: take up 1 1/2 inches, thanks",
+            "quoteStart": 0,
+            "quoteEnd": 42,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "right",
+            "amount": 1.5,
+            "inputText": "1 1/2",
+            "nm": 38100000,
+            "unit": "in",
+            "basis": "unstated",
+            "quote": "right sleeve: take up 1 1/2 inches, thanks",
+            "quoteStart": 0,
+            "quoteEnd": 42,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-03",
+    "read": "c1_read",
+    "garment": "trousers",
+    "input": "waist in \u00be\u2033 more",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 3.0,
+            "unit": "in",
+            "basis": "additional",
+            "quote": "waist in \u00be\u2033 more"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 0.75,
+            "inputText": "\u00be",
+            "nm": 19050000,
+            "unit": "in",
+            "basis": "additional",
+            "quote": "waist in \u00be\u2033 more",
+            "quoteStart": 0,
+            "quoteEnd": 16,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 0.75,
+            "inputText": "\u00be",
+            "nm": 19050000,
+            "unit": "in",
+            "basis": "additional",
+            "quote": "waist in \u00be\u2033 more",
+            "quoteStart": 0,
+            "quoteEnd": 16,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-04",
+    "read": "c1_read",
+    "garment": "trousers",
+    "input": "left leg hem 2 cm shorter, right leg hem 3 cm shorter",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "left",
+            "amount": 2.0,
+            "unit": "cm",
+            "basis": "finished",
+            "quote": "left leg hem 2 cm shorter"
+          },
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "right",
+            "amount": 3.0,
+            "unit": "cm",
+            "basis": "finished",
+            "quote": "right leg hem 3 cm shorter"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "left",
+            "amount": 2.0,
+            "inputText": "2",
+            "nm": 20000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "left leg hem 2 cm shorter",
+            "quoteStart": 0,
+            "quoteEnd": 25,
+            "status": "proposed",
+            "origin": "device"
+          },
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "right",
+            "amount": 3.0,
+            "inputText": "3",
+            "nm": 30000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "right leg hem 3 cm shorter",
+            "quoteStart": 27,
+            "quoteEnd": 53,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "left",
+            "amount": 2.0,
+            "inputText": "2",
+            "nm": 20000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "left leg hem 2 cm shorter",
+            "quoteStart": 0,
+            "quoteEnd": 25,
+            "status": "proposed",
+            "origin": "device"
+          },
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "right",
+            "amount": 3.0,
+            "inputText": "3",
+            "nm": 30000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "right leg hem 3 cm shorter",
+            "quoteStart": 27,
+            "quoteEnd": 53,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-05",
+    "read": "c1_read",
+    "garment": "shirt",
+    "input": "replace collar and move left cuff 1 cm",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "collar",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "finished",
+            "quote": "replace collar"
+          },
+          {
+            "part": "cuff",
+            "op": "move",
+            "side": "left",
+            "amount": 1.0,
+            "unit": "cm",
+            "basis": "additional",
+            "quote": "move left cuff 1 cm"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "collar",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "replace collar",
+            "quoteStart": 0,
+            "quoteEnd": 14,
+            "status": "proposed",
+            "origin": "device"
+          },
+          {
+            "part": "cuff",
+            "op": "move",
+            "side": "left",
+            "amount": 1.0,
+            "inputText": "1",
+            "nm": 10000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "move left cuff 1 cm",
+            "quoteStart": 19,
+            "quoteEnd": 38,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "collar",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "replace collar",
+            "quoteStart": 0,
+            "quoteEnd": 14,
+            "status": "proposed",
+            "origin": "device"
+          },
+          {
+            "part": "cuff",
+            "op": "move",
+            "side": "left",
+            "amount": 1.0,
+            "inputText": "1",
+            "nm": 10000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "move left cuff 1 cm",
+            "quoteStart": 19,
+            "quoteEnd": 38,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-06",
+    "read": "c1_read",
+    "garment": "dress",
+    "input": "hem shorter\n2   cm please",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 2.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "hem shorter\n2\ncm please"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 2.0,
+            "inputText": "2",
+            "nm": 20000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "hem shorter\n2   cm please",
+            "quoteStart": 0,
+            "quoteEnd": 25,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 2.0,
+            "inputText": "2",
+            "nm": 20000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "hem shorter\n2   cm please",
+            "quoteStart": 0,
+            "quoteEnd": 25,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-07",
+    "read": "c1_read",
+    "garment": "coat",
+    "input": "left sleev hem shorter by l.O cm (copied off the slip)",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "left",
+            "amount": 1.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "left sleev hem shorter by l.O cm (copied off the slip)"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "left",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "left sleev hem shorter by l.O cm (copied off the slip)",
+            "quoteStart": 0,
+            "quoteEnd": 54,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "left",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "left sleev hem shorter by l.O cm (copied off the slip)",
+            "quoteStart": 0,
+            "quoteEnd": 54,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-08",
+    "read": "c1_read",
+    "garment": "skirt",
+    "input": "shorten hem about 2 to 3 cm, pin first",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 3.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "shorten hem about 2 to 3 cm"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "shorten hem about 2 to 3 cm",
+            "quoteStart": 0,
+            "quoteEnd": 27,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "shorten",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "shorten hem about 2 to 3 cm",
+            "quoteStart": 0,
+            "quoteEnd": 27,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-09",
+    "read": "c1_read",
+    "garment": "jacket",
+    "input": "take in waist by 2 for now",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 2.0,
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "take in waist by 2 for now"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 2.0,
+            "inputText": "2",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "take in waist by 2 for now",
+            "quoteStart": 0,
+            "quoteEnd": 26,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 2.0,
+            "inputText": "2",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "take in waist by 2 for now",
+            "quoteStart": 0,
+            "quoteEnd": 26,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "note-10",
+    "read": "c1_read",
+    "garment": "trousers",
+    "input": "Oct 1 to Oct 31, 2026 \u2014 shop pickup window only.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 10.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "take in 10cm"
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 10.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "take in 10cm"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [],
+        "dropped": [
+          {
+            "reason": "quote_not_in_note",
+            "quote": "take in 10cm"
+          }
+        ],
+        "readBy": "device",
+        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+      },
+      "android": {
+        "lines": [],
+        "dropped": [
+          {
+            "reason": "quote_not_in_note",
+            "quote": "take in 10cm"
+          }
+        ],
+        "readBy": "device",
+        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+      }
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "fresh-note-01",
+    "read": "c1_read",
+    "garment": "jeans",
+    "input": "Don't narrow the legs. Patch the left knee, no other work.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "knee",
+            "op": "repair",
+            "side": "left",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Patch the left knee"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "knee",
+            "op": "repair",
+            "side": "left",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Patch the left knee",
+            "quoteStart": 23,
+            "quoteEnd": 42,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "knee",
+            "op": "repair",
+            "side": "left",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Patch the left knee",
+            "quoteStart": 23,
+            "quoteEnd": 42,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-02",
+    "read": "c1_read",
+    "garment": "coat",
+    "input": "Pickup 27/04 (no yr). Zip jammed; replace zip, please.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "zipper",
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Zip jammed;"
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "zipper",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "total",
+            "quote": "replace zip, please."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "zipper",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "replace zip, please",
+            "quoteStart": 34,
+            "quoteEnd": 53,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "zipper",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "replace zip, please",
+            "quoteStart": 34,
+            "quoteEnd": 53,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-03",
+    "read": "c1_read",
+    "garment": "jacket",
+    "input": "Shouldr pad on right is torn / replace that pad; keep the left one.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "shoulder",
+            "op": "replace",
+            "side": "right",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Shouldr pad on right is torn / replace that pad; keep the left one."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "shoulder",
+            "op": "replace",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Shouldr pad on right is torn / replace that pad; keep the left one",
+            "quoteStart": 0,
+            "quoteEnd": 66,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "shoulder",
+            "op": "replace",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Shouldr pad on right is torn / replace that pad; keep the left one",
+            "quoteStart": 0,
+            "quoteEnd": 66,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-04",
+    "read": "c1_read",
+    "garment": "dress",
+    "input": "Tighten both straps by two centimetres, por favor.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "strap",
+            "op": "take_in",
+            "side": "both",
+            "amount": 2.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "Tighten both straps by two centimetres"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "strap",
+            "op": "take_in",
+            "side": "both",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Tighten both straps by two centimetres",
+            "quoteStart": 0,
+            "quoteEnd": 38,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "strap",
+            "op": "take_in",
+            "side": "both",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Tighten both straps by two centimetres",
+            "quoteStart": 0,
+            "quoteEnd": 38,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-05",
+    "read": "c1_read",
+    "garment": "coat",
+    "input": "ck slip: r\u00a1ght sIeeve sh0rten 2.O cm? digit smudged.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "right",
+            "amount": 2.0,
+            "unit": "cm",
+            "basis": "finished",
+            "quote": "r\u00a1ght sIeeve sh0rten 2.O cm?"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "r\u00a1ght sIeeve sh0rten 2.O cm",
+            "quoteStart": 9,
+            "quoteEnd": 36,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "r\u00a1ght sIeeve sh0rten 2.O cm",
+            "quoteStart": 9,
+            "quoteEnd": 36,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-06",
+    "read": "c1_read",
+    "garment": "jeans",
+    "input": "Taper only below the knee: right by 1 cm; left by 1/4 in.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "taper",
+            "side": "right",
+            "amount": 1.0,
+            "unit": "cm",
+            "basis": "finished",
+            "quote": "right by 1 cm"
+          },
+          {
+            "part": "leg_hem",
+            "op": "taper",
+            "side": "left",
+            "amount": 0.25,
+            "unit": "in",
+            "basis": "finished",
+            "quote": "left by 1/4 in."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "taper",
+            "side": "right",
+            "amount": 1.0,
+            "inputText": "1",
+            "nm": 10000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "right by 1 cm",
+            "quoteStart": 27,
+            "quoteEnd": 40,
+            "status": "proposed",
+            "origin": "device"
+          },
+          {
+            "part": "leg_hem",
+            "op": "taper",
+            "side": "left",
+            "amount": 0.25,
+            "inputText": "1/4",
+            "nm": 6350000,
+            "unit": "in",
+            "basis": "unstated",
+            "quote": "left by 1/4 in",
+            "quoteStart": 42,
+            "quoteEnd": 56,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "taper",
+            "side": "right",
+            "amount": 1.0,
+            "inputText": "1",
+            "nm": 10000000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "right by 1 cm",
+            "quoteStart": 27,
+            "quoteEnd": 40,
+            "status": "proposed",
+            "origin": "device"
+          },
+          {
+            "part": "leg_hem",
+            "op": "taper",
+            "side": "left",
+            "amount": 0.25,
+            "inputText": "1/4",
+            "nm": 6350000,
+            "unit": "in",
+            "basis": "unstated",
+            "quote": "left by 1/4 in",
+            "quoteStart": 42,
+            "quoteEnd": 56,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-07",
+    "read": "c1_read",
+    "garment": "shirt",
+    "input": "Swap out the cracked button. Dunno which one yet.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "button",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Swap out the cracked button."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "button",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Swap out the cracked button",
+            "quoteStart": 0,
+            "quoteEnd": 27,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "button",
+            "op": "replace",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Swap out the cracked button",
+            "quoteStart": 0,
+            "quoteEnd": 27,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-08",
+    "read": "c1_read",
+    "garment": "jacket",
+    "input": "Fix the lining except inside the sleeves. Don't replace it.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "lining",
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Fix the lining except inside the sleeves."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "lining",
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Fix the lining except inside the sleeves",
+            "quoteStart": 0,
+            "quoteEnd": 40,
+            "remark": "sleeves",
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "lining",
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Fix the lining except inside the sleeves",
+            "quoteStart": 0,
+            "quoteEnd": 40,
+            "remark": "sleeves",
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-note-09",
+    "read": "c1_read",
+    "garment": "skirt",
+    "input": "5 Nov, try-on only. Please don't take in anything yet.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Please don't take in anything yet."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [],
+        "dropped": [],
+        "readBy": "device",
+        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+      },
+      "android": {
+        "lines": [],
+        "dropped": [],
+        "readBy": "device",
+        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+      }
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "fresh-note-10",
+    "read": "c1_read",
+    "garment": "trousers",
+    "input": "Deux poches: mend la poche gauche; la droite est OK. Txt Nima Fenn 555-0138.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "move",
+            "side": "left",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Deux poches: mend la poche gauche;"
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 10.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "10cm"
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 10.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "10cm"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Deux poches: mend la poche gauche",
+            "quoteStart": 0,
+            "quoteEnd": 33,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [
+          {
+            "reason": "quote_not_in_note",
+            "quote": "10cm"
+          }
+        ],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "repair",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Deux poches: mend la poche gauche",
+            "quoteStart": 0,
+            "quoteEnd": 33,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [
+          {
+            "reason": "quote_not_in_note",
+            "quote": "10cm"
+          }
+        ],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-01",
+    "read": "c7_copy",
+    "garment": "coat",
+    "input": "Broken zip. Pickup 18/9, no year on stub.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "zipper",
+        "op": "replace",
+        "side": "none"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Remplacez la fermeture \u00e9clair."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Replace the zipper."
+        ],
+        "sentences": [
+          "Remplacez la fermeture \u00e9clair."
+        ]
+      },
+      "android": {
+        "source": [
+          "Replace the zipper."
+        ],
+        "sentences": [
+          "Remplacez la fermeture \u00e9clair."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-02",
+    "read": "c7_copy",
+    "garment": "dress",
+    "input": "Leave the left strap alone; shorten right strap one centimetre.",
+    "language": "es",
+    "lines": [
+      {
+        "part": "strap",
+        "op": "shorten",
+        "side": "right",
+        "amount": "1",
+        "unit": "cm"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Acorta la correa derecha en 1 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Shorten the right strap by 1 cm."
+        ],
+        "sentences": [
+          "Acorta la correa derecha en 1 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Shorten the right strap by 1 cm."
+        ],
+        "sentences": [
+          "Acorta la correa derecha en 1 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-03",
+    "read": "c7_copy",
+    "garment": "coat",
+    "input": "Both cuffs up a quarter inch. Pls keep buttons.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "sleeve_hem",
+        "op": "shorten",
+        "side": "both",
+        "amount": "1/4",
+        "unit": "in"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Raccourcissez les deux longueurs de manche de 1/4 in."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Shorten both sleeve lengths by 1/4 in."
+        ],
+        "sentences": [
+          "Raccourcissez les deux longueurs de manche de 1/4 in."
+        ]
+      },
+      "android": {
+        "source": [
+          "Shorten both sleeve lengths by 1/4 in."
+        ],
+        "sentences": [
+          "Raccourcissez les deux longueurs de manche de 1/4 in."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-04",
+    "read": "c7_copy",
+    "garment": "jeans",
+    "input": "Left is 1 cm shorter; right needs 1/2 in shorter, thx!",
+    "language": "es",
+    "lines": [
+      {
+        "part": "leg_hem",
+        "op": "shorten",
+        "side": "left",
+        "amount": "1",
+        "unit": "cm"
+      },
+      {
+        "part": "leg_hem",
+        "op": "shorten",
+        "side": "right",
+        "amount": "1/2",
+        "unit": "in"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Acorta el dobladillo de la pierna izquierda en 1 cm."
+        ]
+      },
+      {
+        "sentences": [
+          "Acortar el dobladillo de la pierna derecha en 1/2 in."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Shorten the left leg hem by 1 cm.",
+          "Shorten the right leg hem by 1/2 in."
+        ],
+        "sentences": [
+          "Acorta el dobladillo de la pierna izquierda en 1 cm.",
+          "Acortar el dobladillo de la pierna derecha en 1/2 in."
+        ]
+      },
+      "android": {
+        "source": [
+          "Shorten the left leg hem by 1 cm.",
+          "Shorten the right leg hem by 1/2 in."
+        ],
+        "sentences": [
+          "Acorta el dobladillo de la pierna izquierda en 1 cm.",
+          "Acortar el dobladillo de la pierna derecha en 1/2 in."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-05",
+    "read": "c7_copy",
+    "garment": "skirt",
+    "input": "Back slip: doublvre d\u00e9chir\u00e9e / stitch up, no new lining.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "lining",
+        "op": "repair",
+        "side": "none"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "R\u00e9parer la doublure."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Repair the lining."
+        ],
+        "sentences": [
+          "R\u00e9parer la doublure."
+        ]
+      },
+      "android": {
+        "source": [
+          "Repair the lining."
+        ],
+        "sentences": [
+          "R\u00e9parer la doublure."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-06",
+    "read": "c7_copy",
+    "garment": "shirt",
+    "input": "Mover pu\u00f1o izq. 1,5 cm please!",
+    "language": "es",
+    "lines": [
+      {
+        "part": "cuff",
+        "op": "move",
+        "side": "left",
+        "amount": "1.5",
+        "unit": "cm"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Mueva el pu\u00f1o izquierdo 1.5 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Move the left cuff by 1.5 cm."
+        ],
+        "sentences": [
+          "Mueva el pu\u00f1o izquierdo 1.5 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Move the left cuff by 1.5 cm."
+        ],
+        "sentences": [
+          "Mueva el pu\u00f1o izquierdo 1.5 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-07",
+    "read": "c7_copy",
+    "garment": "jacket",
+    "input": "Add right pocket, no size specified. Call Vela Tern at 555-0172.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "pocket",
+        "op": "add",
+        "side": "right"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Ajouter : poche droite."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Add: right pocket."
+        ],
+        "sentences": [
+          "Ajouter : poche droite."
+        ]
+      },
+      "android": {
+        "source": [
+          "Add: right pocket."
+        ],
+        "sentences": [
+          "Ajouter : poche droite."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-08",
+    "read": "c7_copy",
+    "garment": "dress",
+    "input": "P1N slip: HEM + 3.5 cm; no waist work. Pickup 04-21.",
+    "language": "es",
+    "lines": [
+      {
+        "part": "hem",
+        "op": "lengthen",
+        "side": "none",
+        "amount": "3.5",
+        "unit": "cm"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Alarga el dobladillo 3.5 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Lengthen the hem by 3.5 cm."
+        ],
+        "sentences": [
+          "Alarga el dobladillo 3.5 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Lengthen the hem by 3.5 cm."
+        ],
+        "sentences": [
+          "Alarga el dobladillo 3.5 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-09",
+    "read": "c7_copy",
+    "garment": "shirt",
+    "input": "Repair collar and left cuff. Send receipt to neri.voss@example.invalid.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "collar",
+        "op": "repair",
+        "side": "none"
+      },
+      {
+        "part": "cuff",
+        "op": "repair",
+        "side": "left"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "R\u00e9parer le col."
+        ]
+      },
+      {
+        "sentences": [
+          "R\u00e9parer le poignet gauche."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Repair the collar.",
+          "Repair the left cuff."
+        ],
+        "sentences": [
+          "R\u00e9parer le col.",
+          "R\u00e9parer le poignet gauche."
+        ]
+      },
+      "android": {
+        "source": [
+          "Repair the collar.",
+          "Repair the left cuff."
+        ],
+        "sentences": [
+          "R\u00e9parer le col.",
+          "R\u00e9parer le poignet gauche."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "fresh-copy-10",
+    "read": "c7_copy",
+    "garment": "trousers",
+    "input": "Unpick the right pocket only. Leave the other pocket where it is.",
+    "language": "es",
+    "lines": [
+      {
+        "part": "pocket",
+        "op": "remove",
+        "side": "right"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Quita el bolsillo derecho."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Remove the right pocket."
+        ],
+        "sentences": [
+          "Quita el bolsillo derecho."
+        ]
+      },
+      "android": {
+        "source": [
+          "Remove the right pocket."
+        ],
+        "sentences": [
+          "Quita el bolsillo derecho."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  }
+]

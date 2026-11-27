@@ -124,6 +124,31 @@ function sidePart(quote: string, side: string, amount: number | undefined, inNot
 }
 
 const BASIS_CLASSES = Object.entries(words.basisWords) as [Exclude<Basis, 'unstated'>, string[]][];
+const DAMAGE_REPORT = /\b(?:jammed|stuck|broken|torn|ripped|cracked|frayed)\b/i;
+const REPAIR_ACTION = /\b(?:repair|fix|mend|patch|stitch|sew|darn|reattach)\b/i;
+const NEGATED_WORK = /^(?:please\s+)?(?:do\s+not|don['\u2019]?t|never|no\s+longer|skip|cancel|hold\s+off)\b(?!\s+(?:only|just)\b)/i;
+const CANCELLED_WORK = /\b(?:is|was)\s+cancell?ed\b/i;
+const AMOUNT_DOUBT = /\b(?:smudged|illegible|unreadable|unclear|unsure|uncertain|not\s+sure|hard\s+to\s+read)\b/i;
+const AMOUNT_DOUBT_NEXT = new RegExp(
+  String.raw`^\s*[?!.;,]\s*(?:(?:the\s+)?(?:digits?|number|amount|measurement)\s+(?:(?:is|are|was|were)\s+)?)?${AMOUNT_DOUBT.source}`, 'i',
+);
+const DAMAGED_NUMBER_TAIL = /^[.,/][\p{L}\d?]/u;
+
+function isNegatedWork(op: Op, clause: string): boolean {
+  const pieces = clause.toLowerCase().split(/[,;!?]|\.(?=\s|$)|\bbut\b/).map((p) => p.trim()).filter(Boolean);
+  const named = pieces.filter((p) => opNamed(p, op));
+  const relevant = named.length ? named : pieces;
+  return relevant.length > 0 && relevant.every((p) => NEGATED_WORK.test(p) || CANCELLED_WORK.test(p));
+}
+
+function checkedSide(quote: string, clause: string): Side {
+  const side = sideIn(quote);
+  if (side !== 'both') return side;
+  const kept = new Set(Array.from(clause.matchAll(/\b(?:keep|leave)\s+(?:the\s+)?(left|right)\b/gi), (m) => m[1].toLowerCase()));
+  if (!kept.size) return side;
+  const other = kept.has('left') ? 'right' : 'left';
+  return !kept.has(other) && words.sideWords[other].some((word) => hasWord(quote.toLowerCase(), word)) ? other : 'none';
+}
 
 /** The basis written in the clause; several classes or none give `unstated` (16.A1 step 7). */
 export function basisIn(text: string): Basis {
@@ -163,14 +188,12 @@ export function checkRead(input: CheckInput): CheckResult {
 
     // The model proposes the op and part; the tailor's words settle them where they can (D9).
     const op = settleOp(w.op, quote) as Op;
+    // The editor's explicit cancel operation can drop an earlier plan.
+    if (w.op !== 'cancel' && isNegatedWork(op, clauseText)) continue;
+    if (op === 'repair' && DAMAGE_REPORT.test(quote) && !REPAIR_ACTION.test(clauseText)) continue;
     const part = fitToGarment(settlePart(w.part, op, quote), input.garment) as Part;
     const sided = (parts.parts as Record<string, { sided: string }>)[part]?.sided ?? 'may';
-    let side: Side = 'none';
-    if (sided !== 'never') {
-      const e = sideIn(quote);
-      if (w.side !== 'none' && w.side === e) side = e;
-      else if (e !== 'none') side = e;
-    }
+    const side = sided === 'never' ? 'none' : checkedSide(quote, clauseText);
 
     const basis = basisIn(clauseText);
     const line: Line = {
@@ -182,11 +205,12 @@ export function checkRead(input: CheckInput): CheckResult {
       const said = sideWordsAsWritten(quote);
       if (said) line.remark = said;
     }
-    if (basis !== 'same_as_before') {
+    if (basis !== 'same_as_before' && !AMOUNT_DOUBT.test(clauseText) && !AMOUNT_DOUBT_NEXT.test(note.slice(quoteEnd))) {
       const nums = parseNumbers(quote);
       const distinct = new Set(nums.map((n) => n.value));
-      if (nums.length && distinct.size === 1 && !nums.some((n) => n.ambiguous)) {
-        const n = nums[0];
+      const n = nums[0];
+      // The number reader can find a valid prefix in a damaged token such as "2.O".
+      if (n && distinct.size === 1 && !nums.some((n) => n.ambiguous) && !DAMAGED_NUMBER_TAIL.test(note.slice(quoteStart + n.end))) {
         const unit = unitAfter(note, quoteStart + n.end) as LineUnit;
         line.amount = n.value;
         line.inputText = n.text;
