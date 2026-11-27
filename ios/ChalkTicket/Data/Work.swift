@@ -88,6 +88,25 @@ extension AppModel {
     return workspace.all("version/\(ticketId)", as: Version.self).sorted { $0.n < $1.n }
   }
 
+  /// A check that was still running at approval can finish on the fitting after the version is sealed.
+  func secondReaderStatus(_ ticketId: String, _ version: Version) -> String {
+    guard version.secondReader == "waiting" else { return version.secondReader }
+    return fittings(ticketId).first { $0.id == version.fittingId }?.secondReader?.status ?? "waiting"
+  }
+
+  static func secondReaderTicketWords(_ status: String) -> String {
+    let state: String
+    switch status {
+    case "agreed": state = T("s10.sr.agrees")
+    case "differs": state = T("s10.sr.differs")
+    case "waiting": state = "waiting"
+    case "failed": return T("s9.sr.failed")
+    case "off": state = "off"
+    default: state = T("s10.sr.notRun")
+    }
+    return T("s10.sr", ["state": state])
+  }
+
   var priceRows: [PriceRow] {
     _ = revision
     return workspace.all("price-row", as: PriceRow.self).sorted { ($0.label ?? "", $0.id) < ($1.label ?? "", $1.id) }
@@ -142,13 +161,17 @@ extension AppModel {
 
   /// Masks and normalizes the note, then cuts it into clauses again.
   func setNote(_ f: inout Fitting, _ raw: String, ticket: Ticket) {
-    let name = customer(ticket.customerRef)?.name
-    let note = Chunker.normalizeNote(Mask.mask(String(raw.prefix(rules.limits.noteMaxChars)), customerName: name))
+    let note = maskedNote(raw, ticket: ticket)
     f.noteText = note
     let clauses = Chunker(rules).splitClauses(note).map {
       ClauseReview(id: ULID.make(), start: $0.start, end: $0.end, decision: "pending", lineIds: [])
     }
     f.review = .init(noteDigest: Digest.sha256Hex(note), clauses: clauses)
+  }
+
+  func maskedNote(_ raw: String, ticket: Ticket) -> String {
+    let name = customer(ticket.customerRef)?.name
+    return Chunker.normalizeNote(Mask.mask(String(raw.prefix(rules.limits.noteMaxChars)), customerName: name))
   }
 
   @discardableResult

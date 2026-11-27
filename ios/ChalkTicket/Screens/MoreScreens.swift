@@ -327,7 +327,7 @@ struct AboutScreen: View {
         ForEach(["s16.model", "s16.code", "s16.you", "s16.appCheck", "s16.data", "s16.terms"], id: \.self) { Text(T($0)) }
         SectionTitle(text: T("s16.usage"))
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-          ForEach(app.usage.names, id: \.self) { Text($0).font(Tokens.small.monospaced()) }
+          ForEach(app.usage.displayNames, id: \.self) { Text($0).font(Tokens.text(.footnote)) }
         }
         .accessibilityIdentifier("usage-names")
         SectionTitle(text: T("s16.licences"))

@@ -141,13 +141,13 @@ final class CopyDeleteTests: XCTestCase {
     shot(app, "S01-after-delete")
   }
 
-  func testAboutListsTheUsageNames() {
+  func testAboutListsTheUsageLabels() {
     let app = launch("S16")
     let names = app.descendants(matching: .any)["usage-names"]
     XCTAssertTrue(names.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["tour_start"].exists)
-    scrollTo(app, app.staticTexts["preview_refused"])
-    XCTAssertTrue(app.staticTexts["preview_refused"].exists)
+    XCTAssertTrue(app.staticTexts["Started the tour"].exists)
+    scrollTo(app, app.staticTexts["Declined to send a cloud request"])
+    XCTAssertTrue(app.staticTexts["Declined to send a cloud request"].exists)
     shot(app, "S16-usage")
   }
 }

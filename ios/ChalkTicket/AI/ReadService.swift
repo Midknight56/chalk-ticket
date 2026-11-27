@@ -33,6 +33,7 @@ nonisolated final class RemoteValues: ConfigSource, @unchecked Sendable {
 @MainActor @Observable
 final class ReadService {
   static let queueKey = "chalk-ticket.readQueue"
+  static let cloudModelsKey = "chalk-ticket.readCloudModels"
   /// The next chunk to read per fitting, for "Read the rest" (spec 6c step 4, web chalk-ticket.readRest).
   static let restKey = "chalk-ticket.readRest"
   static let features = ["c1_read", "c4_read_whole", "c5_second"]
@@ -96,14 +97,14 @@ final class ReadService {
     rest = app.defaults.dictionary(forKey: Self.restKey) as? [String: Int] ?? [:]
   }
 
-  /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 is the whole note
-  /// in the cloud. c5, the second reader, is declared like the web's and not run yet.
+  /// c1 reads small parts on the device only: a part never reaches the cloud without the sheet. c4 reads the whole note
+  /// in the cloud and c5 checks it with the second reader.
   /// The device answer cap. The read answer holds at most 4 lines (`read.wire.json` maxItems). A real line took about
   /// 60 tokens, so 4 lines with long quotes fit well under 600; a longer answer is a runaway that stops here and fails
   /// fast instead of filling the device's 4096 token window.
   static let deviceAnswerTokens = 600
 
-  func spec(_ id: String) -> FeatureSpec {
+  func spec(_ id: String, afterModels: [String] = []) -> FeatureSpec {
     let read = app.config.modelList("model_read_cloud")
     let down = app.config.modelList("model_step_down")
     switch id {
@@ -116,9 +117,24 @@ final class ReadService {
       return FeatureSpec(id: "c1_read", mode: .onlyInCloud, cloudModels: ModelRead.readChain(read: read, stepDown: down))
     default:
       let second = app.config.modelList("model_second_reader")
-      return FeatureSpec(id: id, mode: .onlyInCloud, cloudModels: ModelRead.secondChain(read: read, second: second, stepDown: down))
+      let chain: [String]
+      if afterModels.isEmpty {
+        chain = ModelRead.secondChain(read: read, second: second, stepDown: down)
+      } else {
+        let candidates = ModelRead.readChain(read: second, stepDown: down)
+        chain = candidates.filter { !afterModels.contains($0) } + candidates.filter { afterModels.contains($0) }
+      }
+      return FeatureSpec(id: id, mode: .onlyInCloud, cloudModels: chain)
     }
   }
+
+  /// The answering cloud models for this fitting, kept with this shop's local reading data.
+  private var cloudModelsByFitting: [String: [String]] {
+    get { app.defaults.dictionary(forKey: Self.cloudModelsKey) as? [String: [String]] ?? [:] }
+    set { app.defaults.set(newValue, forKey: Self.cloudModelsKey) }
+  }
+
+  func cloudModels(_ fittingId: String) -> [String] { cloudModelsByFitting[fittingId] ?? [] }
 
   var cloudAllowed: Bool { app.config.isCloudOn }
 
@@ -194,7 +210,12 @@ final class ReadService {
       }
       // Merge onto the newest copy: the person may have added a line while the model read.
       guard !Task.isCancelled, let latest = app.fittings(ticket.id).first(where: { $0.id == fid }), latest.status == "draft" else { return }
-      if again { proposals[fid] = r } else { app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp())) }
+      if again {
+        proposals[fid] = r
+      } else if app.saveFitting(ticket, ModelRead.merge(latest, r, now: Dates.stamp())),
+                !r.models.isEmpty {
+        cloudModelsByFitting[fid] = ModelRead.readChain(read: cloudModels(fid), stepDown: r.models)
+      }
       setRest(fid, r.next)
       // A refused chunk is manual work: its sentences are boxed, and S6 says the read did not finish.
       if r.refused { errors[fid] = ModelRead.errorKey(FailureKind.guardrail.rawValue) }
@@ -219,6 +240,17 @@ final class ReadService {
     }
   }
 
+  func cloudPreview(_ ticket: Ticket, note: String) -> String {
+    prompt(app.maskedNote(note, ticket: ticket), garment: ticket.garment.rawValue,
+           earlier: app.currentState(ticket.id).lines, whole: true)
+  }
+
+  private func prompt(_ text: String, garment: String, earlier: [StateLine], whole: Bool) -> String {
+    // Spec line 1315: earlier state as short rows, 4 on the device, 12 in the cloud.
+    let rows = ModelRead.earlierRows(earlier, chunk: text, cap: whole ? 12 : 4, rules: app.rules)
+    return ModelRead.prompt(template, garment: garment, earlier: rows, text: text)
+  }
+
   /// Reads a note: small parts on the device, or the whole note once in the cloud.
   func read(note: String, clauses: [Clause], garment: String, earlier: [StateLine], deviceReady: Bool, from: Int = 0,
             credentialWait: CredentialWait? = nil, progress: (Int, Int) -> Void) async throws -> ReadResult {
@@ -241,9 +273,7 @@ final class ReadService {
     for (n, chunk) in chunks.enumerated() {
       try Task.checkCancellation()
       progress(n + 1, chunks.count)
-      // Spec line 1315: the earlier state as short rows, 4 on the device, 12 in the cloud.
-      let earlierRows = ModelRead.earlierRows(earlier, chunk: chunk.text, cap: whole ? 12 : 4, rules: app.rules)
-      let prompt = ModelRead.prompt(template, garment: garment, earlier: earlierRows, text: chunk.text)
+      let prompt = prompt(chunk.text, garment: garment, earlier: earlier, whole: whole)
       if whole { _ = try await confirm(prompt, gate: .missing) }
       let file = whole ? "read-whole.wire.json" : "read.wire.json"
       beforeCall?(prompt, whole)
@@ -272,7 +302,7 @@ final class ReadService {
         continue
       }
       if source == .inCloud { lastPayload = prompt }
-      if let m = modelName, !models.contains(m) { models.append(m) }
+      if let m = modelName, !m.isEmpty, !models.contains(m) { models.append(m) }
       func check(_ rows: [ReadRow], _ source: AnswerSource, _ reported: Bool) -> ChalkLogic.CheckResult {
         checker.checkRead(answer: rows.map(\.wire), chunk: (chunk.text, chunk.start), note: note, clauses: clauses,
                           garment: garment, origin: Self.side(source, reported), newId: { ULID.make() })
@@ -290,7 +320,7 @@ final class ReadService {
                                                               credentialWait: credentialWait) {
           try Task.checkCancellation()
           if s2 == .inCloud { lastPayload = repair }
-          if let m2, !models.contains(m2) { models.append(m2) }
+          if let m2, !m2.isEmpty, !models.contains(m2) { models.append(m2) }
           rows = again
           source = s2
           reported = r2
@@ -375,7 +405,10 @@ final class ReadService {
   func useNew(_ ticketId: String, _ fittingId: String) {
     guard let r = proposals[fittingId], let ticket = app.ticket(ticketId),
           let latest = app.fittings(ticketId).first(where: { $0.id == fittingId }), latest.status == "draft" else { return }
-    if app.saveFitting(ticket, ModelRead.useNewLines(latest, r, now: Dates.stamp())) { proposals[fittingId] = nil }
+    if app.saveFitting(ticket, ModelRead.useNewLines(latest, r, now: Dates.stamp())) {
+      cloudModelsByFitting[fittingId] = r.models.isEmpty ? nil : r.models
+      proposals[fittingId] = nil
+    }
   }
 
   // MARK: Reads that wait for signal

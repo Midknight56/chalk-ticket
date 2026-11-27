@@ -72,5 +72,6 @@ struct SourceNotReportedTests {
     #expect(saved.lines.count == 1)
     #expect(saved.lines.map(\.origin) == ["unknown"])
     #expect(saved.readBy == "unknown")
+    #expect(app.read.cloudModels(f.id).isEmpty)
   }
 }

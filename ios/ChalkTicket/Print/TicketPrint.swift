@@ -63,9 +63,10 @@ enum TicketPrint {
 
   /// The page as PDF pages (A6 unless a test asks for another paper), written to `url`. Nil when the page did not load
   /// or no page was drawn.
-  static func pdf(_ html: String, to url: URL, paper: CGRect = a6, done: @escaping (URL?) -> Void) {
+  static func pdf(_ html: String, to url: URL, paper: CGRect = a6, shouldWrite: @escaping () -> Bool = { true },
+                  done: @escaping (URL?) -> Void) {
     load(html) { view in
-      guard let view else { return done(nil) }
+      guard let view, shouldWrite() else { return done(nil) }
       let renderer = UIPrintPageRenderer()
       renderer.addPrintFormatter(view.viewPrintFormatter(), startingAtPageAt: 0)
       renderer.setValue(paper, forKey: "paperRect")

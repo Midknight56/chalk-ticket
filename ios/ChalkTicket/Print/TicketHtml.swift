@@ -160,11 +160,9 @@ extension AppModel {
     }
     d["total"] = .string("\(T("s4.total")): \(Price.formatMoney(v.totalMinor, currency: v.currency))")
     d["version"] = .string(T("s10.version", ["n": "\(v.n)", "code": v.code]))
-    d["versionId"] = .string(v.id)
     d["approved"] = .string(T("s10.approvedAt", ["time": PaperSheet.time(v.approvedAt)]))
     if v.customerAgreedAt == nil { d["agreement"] = .string(T("s10.noAgreement")) }
-    let sr = v.secondReader == "agreed" ? "s10.sr.agrees" : v.secondReader == "differs" ? "s10.sr.differs" : "s10.sr.notRun"
-    d["secondReader"] = .string(T("s10.sr", ["state": T(sr)]))
+    d["secondReader"] = .string(Self.secondReaderTicketWords(secondReaderStatus(t.id, v)))
     d["lastChecked"] = .string(T("s10.lastChecked", ["time": checked.formatted(date: .abbreviated, time: .shortened)]))
     if !online { d["offline"] = .string(T("s10.offline")) }
     if approvedOffline(t.id, v.id) { d["offlineApproval"] = .string(T("s10.offlineApproval")) }

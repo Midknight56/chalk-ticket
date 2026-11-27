@@ -9,6 +9,7 @@ struct PaperScreen: View {
   var versionId: String
   @State private var pdf: URL?
   @State private var pdfFailed = false
+  @State private var pdfRequest = UUID()
   @State private var checkedAt = Date()
   /// 16.A4: the name goes on the paper only when switched on here, off each time this step opens.
   @State private var includeName = false
@@ -23,8 +24,10 @@ struct PaperScreen: View {
 
   private func content(_ ticket: Ticket, _ version: Version) -> some View {
     let outOfDate = app.paperOutOfDate(ticket, version)
+    let secondReader = app.secondReaderStatus(ticket.id, version)
     let sheet = PaperSheet(version: version, outOfDate: outOfDate, checkedAt: checkedAt,
-                           customerName: includeName ? app.customer(ticket.customerRef)?.name : nil)
+                           customerName: includeName ? app.customer(ticket.customerRef)?.name : nil,
+                           secondReader: secondReader)
     return ScrollView {
       VStack(alignment: .leading, spacing: Tokens.gap) {
         sheet
@@ -71,6 +74,7 @@ struct PaperScreen: View {
       checkedAt = Date()
       makePdf(ticket, version)
     }
+    .onChange(of: secondReader) { _, _ in makePdf(ticket, version) }
   }
 
   @ViewBuilder
@@ -90,13 +94,17 @@ struct PaperScreen: View {
   /// The shared job ticket page (C12) as A6 PDF pages in the caches folder, for Share.
   @MainActor
   private func makePdf(_ ticket: Ticket, _ version: Version) {
+    let request = UUID()
+    pdfRequest = request
+    pdf = nil
+    pdfFailed = false
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("Ticket \(version.ticketSnapshot.number) v\(version.n).pdf")
     guard let html = app.ticketHtml(ticket, version, includeName: includeName, checked: checkedAt) else {
-      pdf = nil
       pdfFailed = true
       return
     }
-    TicketPrint.pdf(html, to: url) { made in
+    TicketPrint.pdf(html, to: url, shouldWrite: { pdfRequest == request }) { made in
+      guard pdfRequest == request else { return }
       pdf = made
       pdfFailed = made == nil
     }
@@ -114,6 +122,7 @@ struct PaperSheet: View {
   var outOfDate: Bool
   var checkedAt: Date
   var customerName: String?
+  var secondReader: String
 
   private struct PartGroup: Identifiable {
     var part: String
@@ -180,11 +189,9 @@ struct PaperSheet: View {
       }
       VStack(alignment: .leading, spacing: Tokens.Space.tight) {
         Text(T("s10.version", ["n": "\(version.n)", "code": version.code])).font(Tokens.text(.body, .bold).monospaced())
-        Text(version.id).font(Tokens.Fonts.paperId)
         Text(T("s10.approvedAt", ["time": Self.time(version.approvedAt)]))
         if version.customerAgreedAt == nil { Text(T("s10.noAgreement")) }
-        Text(T("s10.sr", ["state": T(version.secondReader == "agreed" ? "s10.sr.agrees"
-          : version.secondReader == "differs" ? "s10.sr.differs" : "s10.sr.notRun")]))
+        Text(AppModel.secondReaderTicketWords(secondReader))
         Text(T("s10.lastChecked", ["time": checkedAt.formatted(date: .abbreviated, time: .shortened)]))
       }
       .font(Tokens.text(.footnote))

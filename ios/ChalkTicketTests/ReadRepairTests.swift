@@ -162,7 +162,7 @@ struct ReadRepairTests {
     #expect(template?.isEmpty == false)
     #expect(ask?.repair == template)
     if let ask {
-      #expect(WhatGoesUpSheet.appBytes(ask) == ask.text.utf8.count + (template ?? "").utf8.count)
+      #expect(WhatGoesUpSheet(ask: ask).appBytes == ask.text.utf8.count + (template ?? "").utf8.count)
       ask.answer(.notNow)
     }
     await app.read.wait(f.id)
@@ -174,7 +174,7 @@ struct ReadRepairTests {
     for _ in 0..<200 where app.asks.current == nil { try? await Task.sleep(for: .milliseconds(10)) }
     let ask = app.asks.current
     #expect(ask != nil && ask?.repair == nil)
-    if let ask { #expect(WhatGoesUpSheet.appBytes(ask) == ask.text.utf8.count) }
+    if let ask { #expect(WhatGoesUpSheet(ask: ask).appBytes == ask.text.utf8.count) }
     ask?.answer(.notNow)
     _ = await task.value
   }

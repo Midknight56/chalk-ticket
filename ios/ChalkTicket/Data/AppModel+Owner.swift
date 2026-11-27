@@ -7,7 +7,8 @@ import HybridKit
 extension AppModel {
   static let ownerKey = "chalk-ticket.ownerUid"
   /// The defaults that hold one owner's waiting work.
-  static let ownerDefaults = [firstRunKey, ReadService.queueKey, ReadService.lastSentKey, PriceService.queueKey, SecondReadService.queueKey]
+  static let ownerDefaults = [firstRunKey, ReadService.queueKey, ReadService.lastSentKey, ReadService.cloudModelsKey,
+                              PriceService.queueKey, SecondReadService.queueKey]
 
   func ownerArchive(_ uid: String) -> URL {
     let safe = uid.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }

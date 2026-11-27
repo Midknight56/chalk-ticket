@@ -126,6 +126,7 @@ struct CopyUsageTests {
     let (app, _) = rig(device: false)
     #expect(app.usage.names.count == 48)
     #expect(app.usage.names.first == "tour_start" && app.usage.names.last == "preview_refused")
+    #expect(Set(app.usage.displayNames).count == app.usage.names.count)
   }
 
   @Test func aNameNotInTheTableOrAParameterIsRefused() {

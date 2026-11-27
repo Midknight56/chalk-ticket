@@ -197,7 +197,6 @@ enum Tokens {
     static let ticketNumber = Tokens.number(40)
     static let amountRow = Tokens.amount(18)
     static let paperNumber = TypeSize(size: 64, weight: .heavy, design: .monospaced)
-    static let paperId = TypeSize(size: 10, weight: .regular, design: .monospaced)
     /// The ruler's marks and the icons are drawings, not words, so they keep their size.
     static let rulerMark = Font.system(size: 8, design: .monospaced)
   }

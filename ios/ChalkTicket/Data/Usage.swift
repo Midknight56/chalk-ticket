@@ -17,8 +17,59 @@ protocol UsageWriter: Sendable {
 final class Usage {
   static let cap = 999
   static let every: Duration = .seconds(60)
+  static let labels = [
+    "tour_start": "Started the tour",
+    "tour_end": "Finished the tour",
+    "model_get_start": "Started getting the device model",
+    "model_get_end": "Got the device model",
+    "model_get_fail": "Could not get the device model",
+    "ticket_new_start": "Started a new ticket",
+    "ticket_new_end": "Saved a new ticket",
+    "note_read_start": "Started reading a note",
+    "note_read_end": "Finished reading a note",
+    "note_read_fail": "Could not read a note",
+    "lines_confirm_start": "Started confirming lines",
+    "lines_confirm_end": "Confirmed lines",
+    "approve_start": "Started approving a ticket",
+    "approve_end": "Approved a ticket",
+    "approve_fail": "Could not approve a ticket",
+    "print_start": "Started printing",
+    "print_end": "Sent a ticket to print",
+    "print_fail": "Could not print",
+    "second_read_start": "Started the second reading",
+    "second_read_end": "Finished the second reading",
+    "second_read_fail": "Could not finish the second reading",
+    "prices_import_start": "Started importing a price list",
+    "prices_import_end": "Imported a price list",
+    "prices_import_fail": "Could not import a price list",
+    "copy_start": "Started making a customer copy",
+    "copy_end": "Made a customer copy",
+    "copy_fail": "Could not make a customer copy",
+    "pickup_start": "Started recording pickup",
+    "pickup_end": "Recorded pickup",
+    "backup_save_start": "Started saving a backup",
+    "backup_save_end": "Saved a backup",
+    "backup_save_fail": "Could not save a backup",
+    "backup_open_start": "Started opening a backup",
+    "backup_open_end": "Opened a backup",
+    "backup_open_fail": "Could not open a backup",
+    "link_start": "Started linking an account",
+    "link_end": "Linked an account",
+    "link_fail": "Could not link an account",
+    "delete_start": "Started deleting app data",
+    "delete_end": "Deleted app data",
+    "delete_fail": "Could not delete app data",
+    "pin_shown": "Showed a check on a line",
+    "pin_answered": "Answered a check on a line",
+    "cloud_429": "Reached a cloud limit",
+    "private_on": "Turned on Device model only",
+    "private_off": "Turned off Device model only",
+    "preview_shown": "Showed a cloud request before sending",
+    "preview_refused": "Declined to send a cloud request",
+  ]
 
   let names: [String]
+  var displayNames: [String] { names.compactMap { Self.labels[$0] } }
   private let allowed: Set<String>
   private let enabled: () -> Bool
   private(set) var pending: [String: Int] = [:]

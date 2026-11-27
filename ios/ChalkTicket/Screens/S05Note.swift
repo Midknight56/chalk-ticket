@@ -12,6 +12,7 @@ struct NoteScreen: View {
   @State private var fitting: Fitting?
   @State private var saved = true
   @State private var askKeep = false
+  @State private var showCloudPreview = false
   @State private var loaded = false
   @State private var point = false
   @FocusState private var focused: Bool
@@ -51,6 +52,11 @@ struct NoteScreen: View {
         if text.utf16.count >= limit { Notice(text: T("s5.tooLong"), error: true) }
         Text(T("s5.privacy")).font(Tokens.text(.footnote)).foregroundStyle(Tokens.ink)
         Text(whoLine).font(Tokens.text(.subheadline)).foregroundStyle(Tokens.ink)
+        if ticket != nil, app.read.who == "cloud" {
+          Button(T("s5.who.cloudLink")) { showCloudPreview = true }
+            .frame(minHeight: Tokens.touch)
+            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
       }
       .padding(Tokens.edge)
     }
@@ -70,6 +76,11 @@ struct NoteScreen: View {
       Button(T("s5.keep")) { save(ticket); dismiss() }
       Button(T("s5.discard"), role: .destructive) { discard(ticket); dismiss() }
       Button(T("common.cancel"), role: .cancel) {}
+    }
+    .sheet(isPresented: $showCloudPreview) {
+      if let ticket {
+        WhatGoesUpSheet(text: app.read.cloudPreview(ticket, note: text), repair: app.read.repairText)
+      }
     }
     .task(id: text) {
       // Autosave after a pause in typing.

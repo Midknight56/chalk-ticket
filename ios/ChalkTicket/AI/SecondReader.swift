@@ -102,7 +102,8 @@ final class SecondReadService {
     let limits = app.read.limits
     let credentialWait = CredentialWait()
     credentialWaits[fittingId] = credentialWait
-    let r = await app.runModel(app.read.spec("c5_second"), prompt: prompt, generating: ReadAnswer.self,
+    let previousModels = app.read.cloudModels(fittingId)
+    let r = await app.runModel(app.read.spec("c5_second", afterModels: previousModels), prompt: prompt, generating: ReadAnswer.self,
                                credentialWait: credentialWait, check: { limits.check($0, "read-whole.wire.json") })
     if credentialWaits[fittingId] === credentialWait { credentialWaits[fittingId] = nil }
     guard let a = r.answer else {
@@ -127,8 +128,7 @@ final class SecondReadService {
                                                garment: ticket.garment.rawValue, origin: "cloud", newId: { ULID.make() })
     let mine = f.lines.filter { $0.status != "rejected" && $0.status != "proposed" }
     let result = Comparer(app.rules).compareReadings(mine, checked.lines, newId: { ULID.make() })
-    let sameModel = (f.readBy == "cloud" || f.readBy == "mixed") && a.modelName != nil
-      && a.modelName == app.config.modelList("model_read_cloud").first
+    let sameModel = a.modelName.map { previousModels.contains($0) } ?? false
     set(ticketId, fittingId, status: result.status, model: a.modelName, sameModel: sameModel, diffs: result.diffs.prefix(24).map(record))
     return true
   }
