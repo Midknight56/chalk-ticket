@@ -51,7 +51,15 @@ struct CheckTests {
   }
 
   @Test func cases_() {
-    for c in cases("check.json", "cases") {
+    checkCases(in: "check.json")
+  }
+
+  @Test func symbolSpacesKeepTheNoteSpan() {
+    checkCases(in: "check-symbol-spaces.json")
+  }
+
+  private func checkCases(in file: String) {
+    for c in cases(file, "cases") {
       let name = c["name"] as! String
       let note = Chunker.normalizeNote(c["note"] as! String)
       let clauses = chunker.splitClauses(note).enumerated().map { Clause(id: "c\($0.offset)", start: $0.element.start, end: $0.element.end) }

@@ -86,6 +86,8 @@ public struct Checker: Sendable {
         continue
       }
       inSpace = false
+      // Keep surrogate pairs intact and map each UTF-16 unit to its original offset.
+      if (0xD800...0xDFFF).contains(c) { out.append(c); map.append(i); continue }
       let lower = String(utf16CodeUnits: [curly[c] ?? c], count: 1).lowercased()
       for u in lower.utf16 { out.append(u); map.append(i) }
     }
@@ -98,6 +100,22 @@ public struct Checker: Sendable {
     // The note is NFC (normalizeNote); a model may answer with combining accents (NFD), so the quote is NFC too (R-26).
     let t = normWithMap(q.precomposedStringWithCanonicalMapping).text
     return edges.stringByReplacingMatches(in: t, range: NSRange(location: 0, length: (t as NSString).length), withTemplate: "")
+  }
+
+  private static let symbolSpaces = try! NSRegularExpression(pattern: #" (?=[^ \p{L}\p{N}])|(?<=[^ \p{L}\p{N}]) "#)
+
+  /// Ignore spaces beside symbols and preserve the original offsets of the remaining text.
+  private static func foldSymbolSpaces(_ text: String, positions: [Int]? = nil) -> (text: String, map: [Int]) {
+    let range = NSRange(location: 0, length: text.utf16.count)
+    let spaces = Set(symbolSpaces.matches(in: text, range: range).map(\.range.location))
+    guard !spaces.isEmpty else { return (text, positions ?? []) }
+    var folded: [UInt16] = []
+    var map: [Int] = []
+    for (offset, unit) in text.utf16.enumerated() where !spaces.contains(offset) {
+      folded.append(unit)
+      if let positions { map.append(positions[offset]) }
+    }
+    return (String(decoding: folded, as: UTF16.self), map)
   }
 
   static func allPlaces(_ hay: String, _ needle: String) -> [Int] {
@@ -298,7 +316,8 @@ public struct Checker: Sendable {
   public func checkRead(answer: [WireLine], chunk: (text: String, start: Int), note: String, clauses: [Clause],
                         garment: String, origin: String, newId: () -> String) -> CheckResult {
     let noteNS = note as NSString
-    let hay = Self.normWithMap(chunk.text)
+    let normalized = Self.normWithMap(chunk.text)
+    let hay = Self.foldSymbolSpaces(normalized.text, positions: normalized.map)
     var taken: [String: Set<Int>] = [:]
     var lines: [Line] = []
     var dropped: [Dropped] = []
@@ -306,24 +325,25 @@ public struct Checker: Sendable {
     let amounts = units.parseNumbers(note)
 
     for w in answer {
-      var nq = Self.normQuote(w.quote)
+      let nq = Self.normQuote(w.quote)
       if nq.isEmpty { dropped.append(Dropped(reason: "bad_shape", quote: w.quote)); continue }
-      var found = Self.allPlaces(hay.text, nq)
+      var needle = Self.foldSymbolSpaces(nq).text
+      var found = Self.allPlaces(hay.text, needle)
       if let own = sidePart(nq, w.side, w.amount, inNote: !found.isEmpty) {
-        let ownPlaces = Self.allPlaces(hay.text, own)
+        let ownNeedle = Self.foldSymbolSpaces(own).text
+        let ownPlaces = Self.allPlaces(hay.text, ownNeedle)
         if !ownPlaces.isEmpty {
-          nq = own
+          needle = ownNeedle
           found = ownPlaces
         }
       }
       if found.isEmpty { dropped.append(Dropped(reason: "quote_not_in_note", quote: w.quote)); continue }
-      var used = taken[nq] ?? []
+      var used = taken[needle] ?? []
       let at = found.first { !used.contains($0) } ?? found[0]
       used.insert(at)
-      taken[nq] = used
-      let nqLength = (nq as NSString).length
+      taken[needle] = used
       let quoteStart = chunk.start + hay.map[at]
-      let quoteEnd = chunk.start + hay.map[at + nqLength - 1] + 1
+      let quoteEnd = chunk.start + hay.map[at + needle.utf16.count - 1] + 1
       let quote = noteNS.substring(with: NSRange(location: quoteStart, length: quoteEnd - quoteStart))
       let sourceClauseIds = found.count == 1
         ? clauses.filter { $0.start < quoteEnd && quoteStart < $0.end }.map(\.id)

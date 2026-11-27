@@ -78,7 +78,9 @@ final class PhoneReplayBankTests: XCTestCase {
     for field in Set(expected.keys).union(actual.keys).sorted() {
       XCTAssertEqual(actual[field] as? NSObject, expected[field] as? NSObject, "\(id), \(field)")
     }
-    XCTAssertEqual(fake.requests.map(\.route), Array(repeating: .device, count: replies.count), id)
+    // The emoji quote now grounds on the first answer, so no repair call is needed.
+    let expectedCalls = id == "s3-note-emoji" ? 1 : replies.count
+    XCTAssertEqual(fake.requests.map(\.route), Array(repeating: .device, count: expectedCalls), id)
   }
 
   @MainActor
