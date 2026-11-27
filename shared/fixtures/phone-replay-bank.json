@@ -1878,5 +1878,1128 @@
       }
     },
     "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-ramble",
+    "read": "c1_read",
+    "garment": "coat",
+    "input": "I brought this in the green tote because the hanger kept slipping off in the car, and I meant to put a pin by the spot but the pin fell out before I got here, so the bit I actually need done is this: repair the right pocket. I can leave the tote here if that helps. Text 555-0164 when I can collect it.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "repair",
+            "side": "right",
+            "unit": "none",
+            "basis": "total",
+            "quote": "repair the right pocket"
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "other",
+            "op": "add",
+            "side": "none",
+            "amount": 1.0,
+            "unit": "none",
+            "basis": "total",
+            "quote": "Text [phone] when I can collect it."
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "repair",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "repair the right pocket",
+            "quoteStart": 200,
+            "quoteEnd": 223,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "repair",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "repair the right pocket",
+            "quoteStart": 200,
+            "quoteEnd": 223,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-two-jobs",
+    "read": "c1_read",
+    "garment": "coat",
+    "input": "Let out the chest by 1.75 cm + replace the lining",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "chest",
+            "op": "let_out",
+            "side": "none",
+            "amount": 1.75,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "Let out the chest by 1.75 cm"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "chest",
+            "op": "let_out",
+            "side": "none",
+            "amount": 1.75,
+            "inputText": "1.75",
+            "nm": 17500000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "Let out the chest by 1.75 cm",
+            "quoteStart": 0,
+            "quoteEnd": 28,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "chest",
+            "op": "let_out",
+            "side": "none",
+            "amount": 1.75,
+            "inputText": "1.75",
+            "nm": 17500000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "Let out the chest by 1.75 cm",
+            "quoteStart": 0,
+            "quoteEnd": 28,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-caps",
+    "read": "c1_read",
+    "garment": "jeans",
+    "input": "LET OUT THE SEAT BY 3.25 CM",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "seat",
+            "op": "let_out",
+            "side": "none",
+            "amount": 3.25,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "LET OUT THE SEAT BY 3.25 CM"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "seat",
+            "op": "let_out",
+            "side": "none",
+            "amount": 3.25,
+            "inputText": "3.25",
+            "nm": 32500000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "LET OUT THE SEAT BY 3.25 CM",
+            "quoteStart": 0,
+            "quoteEnd": 27,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "seat",
+            "op": "let_out",
+            "side": "none",
+            "amount": 3.25,
+            "inputText": "3.25",
+            "nm": 32500000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "LET OUT THE SEAT BY 3.25 CM",
+            "quoteStart": 0,
+            "quoteEnd": 27,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-emoji",
+    "read": "c1_read",
+    "garment": "shirt",
+    "input": "🧵 Repair both cuffs 🪡 📦",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "cuff",
+            "op": "repair",
+            "side": "both",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Repair both cuffs🪡📦"
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "cuff",
+            "op": "repair",
+            "side": "both",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Repair both cuffs🪡📦"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "cuff",
+            "op": "repair",
+            "side": "both",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Repair both cuffs 🪡 📦",
+            "quoteStart": 3,
+            "quoteEnd": 26,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "cuff",
+            "op": "repair",
+            "side": "both",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Repair both cuffs 🪡 📦",
+            "quoteStart": 3,
+            "quoteEnd": 26,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "right"
+  },
+  {
+    "id": "s3-note-mixed",
+    "read": "c1_read",
+    "garment": "jacket",
+    "input": "La chaqueta es para mañana; take in the chest by 1.25 cm, sin tocar las mangas.",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "chest",
+            "op": "take_in",
+            "side": "none",
+            "amount": 1.25,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "take in the chest by 1.25 cm"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "chest",
+            "op": "take_in",
+            "side": "none",
+            "amount": 1.25,
+            "inputText": "1.25",
+            "nm": 12500000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "take in the chest by 1.25 cm",
+            "quoteStart": 28,
+            "quoteEnd": 56,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "chest",
+            "op": "take_in",
+            "side": "none",
+            "amount": 1.25,
+            "inputText": "1.25",
+            "nm": 12500000,
+            "unit": "cm",
+            "basis": "unstated",
+            "quote": "take in the chest by 1.25 cm",
+            "quoteStart": 28,
+            "quoteEnd": 56,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-number-typos",
+    "read": "c1_read",
+    "garment": "dress",
+    "input": "Lengthen the hem by sevn and a haf centimetres",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "lengthen",
+            "side": "none",
+            "amount": 7.5,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "Lengthen the hem by sevn and a haf centimetres"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "lengthen",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Lengthen the hem by sevn and a haf centimetres",
+            "quoteStart": 0,
+            "quoteEnd": 46,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "leg_hem",
+            "op": "lengthen",
+            "side": "none",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Lengthen the hem by sevn and a haf centimetres",
+            "quoteStart": 0,
+            "quoteEnd": 46,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-repeated",
+    "read": "c1_read",
+    "garment": "skirt",
+    "input": "Let out the waist: 1.8 cm total / 4.2 cm total",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "let_out",
+            "side": "none",
+            "amount": 1.8,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "Let out the waist: 1.8 cm total"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "let_out",
+            "side": "none",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Let out the waist: 1.8 cm total",
+            "quoteStart": 0,
+            "quoteEnd": 31,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "let_out",
+            "side": "none",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Let out the waist: 1.8 cm total",
+            "quoteStart": 0,
+            "quoteEnd": 31,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-one-word",
+    "read": "c1_read",
+    "garment": "jeans",
+    "input": "Waistband",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "waist",
+            "op": "take_in",
+            "side": "none",
+            "amount": 10.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "Waistband"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [],
+        "dropped": [],
+        "readBy": "device",
+        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+      },
+      "android": {
+        "lines": [],
+        "dropped": [],
+        "readBy": "device",
+        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+      }
+    },
+    "verdict": "refused"
+  },
+  {
+    "id": "s3-note-forwarded",
+    "read": "c1_read",
+    "garment": "jacket",
+    "input": "Fwd from Lumo Brindle <lumo.brindle@seamroom.invalid>\n> Remove the right pocket.\nSent from my phone",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "remove",
+            "side": "right",
+            "unit": "none",
+            "basis": "total",
+            "quote": "Remove the right pocket."
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "left",
+            "amount": 2.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "2cm"
+          }
+        ]
+      },
+      {
+        "lines": [
+          {
+            "part": "sleeve_hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 2.0,
+            "unit": "cm",
+            "basis": "total",
+            "quote": "2cm"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "remove",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Remove the right pocket",
+            "quoteStart": 34,
+            "quoteEnd": 57,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [
+          {
+            "reason": "quote_not_in_note",
+            "quote": "2cm"
+          }
+        ],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "pocket",
+            "op": "remove",
+            "side": "right",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Remove the right pocket",
+            "quoteStart": 34,
+            "quoteEnd": 57,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [
+          {
+            "reason": "quote_not_in_note",
+            "quote": "2cm"
+          }
+        ],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-note-unsigned-unit",
+    "read": "c1_read",
+    "garment": "dress",
+    "input": "fitting slip // finished hem length: 91 // lost the unit off the edge",
+    "unit": "cm",
+    "raw": [
+      {
+        "lines": [
+          {
+            "part": "hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 91.0,
+            "unit": "none",
+            "basis": "finished",
+            "quote": "finished hem length: 91"
+          }
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "lines": [
+          {
+            "part": "hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 91.0,
+            "inputText": "91",
+            "unit": "none",
+            "basis": "finished",
+            "quote": "finished hem length: 91",
+            "quoteStart": 16,
+            "quoteEnd": 39,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      },
+      "android": {
+        "lines": [
+          {
+            "part": "hem",
+            "op": "shorten",
+            "side": "none",
+            "amount": 91.0,
+            "inputText": "91",
+            "unit": "none",
+            "basis": "finished",
+            "quote": "finished hem length: 91",
+            "quoteStart": 16,
+            "quoteEnd": 39,
+            "status": "proposed",
+            "origin": "device"
+          }
+        ],
+        "dropped": [],
+        "readBy": "device",
+        "message": ""
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-ramble",
+    "read": "c7_copy",
+    "garment": "jacket",
+    "input": "I kept trying this on with the thick jumper and then with the thin one and now I have a bunch of scribbles that probably make no sense, so please use the marked change on the sheet. The other scribbles are about the fitting room and the dark buttons I was looking at while I waited. If you need me, text 555-0187.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "chest",
+        "op": "let_out",
+        "side": "none",
+        "amount": "2.75",
+        "unit": "cm"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Sortez la poitrine de 2.75 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Let out the chest by 2.75 cm."
+        ],
+        "sentences": [
+          "Sortez la poitrine de 2.75 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Let out the chest by 2.75 cm."
+        ],
+        "sentences": [
+          "Sortez la poitrine de 2.75 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-two-jobs",
+    "read": "c7_copy",
+    "garment": "shirt",
+    "input": "Take in chest 1.6 cm + remove left pocket",
+    "language": "es",
+    "lines": [
+      {
+        "part": "chest",
+        "op": "take_in",
+        "side": "none",
+        "amount": "1.6",
+        "unit": "cm"
+      },
+      {
+        "part": "pocket",
+        "op": "remove",
+        "side": "left"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Toma el pecho por 1.6 cm."
+        ]
+      },
+      {
+        "sentences": [
+          "Quítate el bolsillo izquierdo."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Take in the chest by 1.6 cm.",
+          "Remove the left pocket."
+        ],
+        "sentences": [
+          "Toma el pecho por 1.6 cm.",
+          "Quítate el bolsillo izquierdo."
+        ]
+      },
+      "android": {
+        "source": [
+          "Take in the chest by 1.6 cm.",
+          "Remove the left pocket."
+        ],
+        "sentences": [
+          "Toma el pecho por 1.6 cm.",
+          "Quítate el bolsillo izquierdo."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-caps",
+    "read": "c7_copy",
+    "garment": "trousers",
+    "input": "LET OUT THE WAIST BY 2.4 CM",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "waist",
+        "op": "let_out",
+        "side": "none",
+        "amount": "2.4",
+        "unit": "cm"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Sortez la taille de 2.4 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Let out the waist by 2.4 cm."
+        ],
+        "sentences": [
+          "Sortez la taille de 2.4 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Let out the waist by 2.4 cm."
+        ],
+        "sentences": [
+          "Sortez la taille de 2.4 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-emoji",
+    "read": "c7_copy",
+    "garment": "dress",
+    "input": "🪡 Replace zipper ✅ 🛍️",
+    "language": "es",
+    "lines": [
+      {
+        "part": "zipper",
+        "op": "replace",
+        "side": "none"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Reemplace la cremallera."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Replace the zipper."
+        ],
+        "sentences": [
+          "Reemplace la cremallera."
+        ]
+      },
+      "android": {
+        "source": [
+          "Replace the zipper."
+        ],
+        "sentences": [
+          "Reemplace la cremallera."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-mixed",
+    "read": "c7_copy",
+    "garment": "shirt",
+    "input": "Répare le col please, garde les boutons comme ça.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "collar",
+        "op": "repair",
+        "side": "none"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Réparer le col."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Repair the collar."
+        ],
+        "sentences": [
+          "Réparer le col."
+        ]
+      },
+      "android": {
+        "source": [
+          "Repair the collar."
+        ],
+        "sentences": [
+          "Réparer le col."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-number-typos",
+    "read": "c7_copy",
+    "garment": "jacket",
+    "input": "Shorten the left sleeve by thuree eights of an inch pls",
+    "language": "es",
+    "lines": [
+      {
+        "part": "sleeve_hem",
+        "op": "shorten",
+        "side": "left",
+        "amount": "3/8",
+        "unit": "in"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Acorta la longitud de la manga izquierda en 3/8 in."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Shorten the left sleeve length by 3/8 in."
+        ],
+        "sentences": [
+          "Acorta la longitud de la manga izquierda en 3/8 in."
+        ]
+      },
+      "android": {
+        "source": [
+          "Shorten the left sleeve length by 3/8 in."
+        ],
+        "sentences": [
+          "Acorta la longitud de la manga izquierda en 3/8 in."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-repeated",
+    "read": "c7_copy",
+    "garment": "skirt",
+    "input": "Let out waist. Amount: 1.75 cm. Amount: 2.25 cm.",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "waist",
+        "op": "let_out",
+        "side": "none",
+        "amount": "2.25",
+        "unit": "cm"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Sortez la taille de 2.25 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Let out the waist by 2.25 cm."
+        ],
+        "sentences": [
+          "Sortez la taille de 2.25 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Let out the waist by 2.25 cm."
+        ],
+        "sentences": [
+          "Sortez la taille de 2.25 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-one-word",
+    "read": "c7_copy",
+    "garment": "trousers",
+    "input": "Inseam",
+    "language": "es",
+    "lines": [
+      {
+        "part": "leg_hem",
+        "op": "lengthen",
+        "side": "right",
+        "amount": "1.25",
+        "unit": "cm"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Alarga el dobladillo de la pierna derecha por 1.25 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Lengthen the right leg hem by 1.25 cm."
+        ],
+        "sentences": [
+          "Alarga el dobladillo de la pierna derecha por 1.25 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Lengthen the right leg hem by 1.25 cm."
+        ],
+        "sentences": [
+          "Alarga el dobladillo de la pierna derecha por 1.25 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-chat-quote",
+    "read": "c7_copy",
+    "garment": "jacket",
+    "input": "Message from Tavi Mottle: \"can you add a right pocket?\"\nReply: \"keeping the right as is; add the left pocket only.\"\nReceipt address: tavi.mottle@stitchpad.invalid",
+    "language": "fr",
+    "lines": [
+      {
+        "part": "pocket",
+        "op": "add",
+        "side": "left"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Ajouter : poche gauche."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Add: left pocket."
+        ],
+        "sentences": [
+          "Ajouter : poche gauche."
+        ]
+      },
+      "android": {
+        "source": [
+          "Add: left pocket."
+        ],
+        "sentences": [
+          "Ajouter : poche gauche."
+        ]
+      }
+    },
+    "verdict": "accepted"
+  },
+  {
+    "id": "s3-copy-table-paste",
+    "read": "c7_copy",
+    "garment": "dress",
+    "input": "item\tcheck\tcomment\nhem\tfinished\t82.4 cm\nbust\twait\task at next fitting",
+    "language": "es",
+    "lines": [
+      {
+        "part": "hem",
+        "op": "shorten",
+        "side": "none",
+        "amount": "82.4",
+        "unit": "cm",
+        "basis": "finished"
+      }
+    ],
+    "unit": "cm",
+    "raw": [
+      {
+        "sentences": [
+          "Borde terminado: 82.4 cm."
+        ]
+      }
+    ],
+    "shown": {
+      "web": {
+        "source": [
+          "Finished hem: 82.4 cm."
+        ],
+        "sentences": [
+          "Borde terminado: 82.4 cm."
+        ]
+      },
+      "android": {
+        "source": [
+          "Finished hem: 82.4 cm."
+        ],
+        "sentences": [
+          "Borde terminado: 82.4 cm."
+        ]
+      }
+    },
+    "verdict": "accepted"
   }
 ]

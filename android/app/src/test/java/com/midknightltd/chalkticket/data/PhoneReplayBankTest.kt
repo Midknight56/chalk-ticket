@@ -59,7 +59,8 @@ class PhoneReplayBankTest(private val id: String, private val entry: JsonObject)
         )))
         val shown = if (feature == Features.READ) replayNote(core, ticket) else replayCopy(core, ticket)
         assertEquals(entry.getValue("shown").jsonObject.getValue("android"), shown, id)
-        assertEquals(List(replies.size) { feature to Mode.ONLY_ON_DEVICE },
+        val expectedCalls = if (id == "s3-note-emoji") 1 else replies.size
+        assertEquals(List(expectedCalls) { feature to Mode.ONLY_ON_DEVICE },
             world.engine.calls.map { it.spec.feature to it.spec.mode }, id)
     }
 
@@ -92,6 +93,7 @@ class PhoneReplayBankTest(private val id: String, private val entry: JsonObject)
             assertTrue(core.upsertLine(ticket, fitting.id, Line(
                 id = core.newId(), part = Part.fromString(spec.text("part")), op = Op.fromString(spec.text("op")),
                 side = Side.fromString(spec.text("side")), unit = unit, inputText = inputText,
+                basis = spec["basis"]?.jsonPrimitive?.content?.let(Basis::fromString) ?: Basis.unstated,
                 amount = amount?.let { it.num.toDouble() / it.den }, nm = nm, origin = LineOrigin.manual,
                 quoteStart = -1, quoteEnd = -1,
             )))

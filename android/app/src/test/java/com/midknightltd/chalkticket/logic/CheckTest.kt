@@ -15,6 +15,7 @@ import kotlinx.serialization.json.long
 // T-04 to T-06 (spec 6d) with 16.A1 steps 4 to 7. Fixture: shared/fixtures/check.json.
 class CheckTest {
     private val fx = TestShared.fixture("check.json")
+    private val symbolSpaces = TestShared.fixture("check-symbol-spaces.json")
     private var idCounter = 0
 
     @BeforeTest
@@ -28,7 +29,7 @@ class CheckTest {
     @Test
     fun fixtureCases() {
         val fails = mutableListOf<String>()
-        for (c in TestShared.cases(fx, "cases")) {
+        for (c in TestShared.cases(fx, "cases") + TestShared.cases(symbolSpaces, "cases")) {
             val name = c.getValue("name").jsonPrimitive.content
             val note = Chunk.normalizeNote(c.getValue("note").jsonPrimitive.content)
             val garment = Garment.fromString(c.getValue("garment").jsonPrimitive.content)

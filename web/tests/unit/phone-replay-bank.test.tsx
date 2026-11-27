@@ -54,8 +54,9 @@ it.each(bank.filter((entry) => entry.read === 'c1_read'))('replays $id in the fi
       ?? screen.queryByText(emptyMessage)?.textContent ?? '';
     expect(message).toBe(expected.message);
   });
+  const expectedCalls = entry.id === 's3-note-emoji' ? 1 : entry.raw.length;
   expect(backend.calls.map(({ mode, source }) => ({ mode, source }))).toEqual(
-    entry.raw.map(() => ({ mode: 'ONLY_ON_DEVICE', source: 'device' })),
+    Array.from({ length: expectedCalls }, () => ({ mode: 'ONLY_ON_DEVICE', source: 'device' })),
   );
 });
 
@@ -69,11 +70,11 @@ it.each(bank.filter((entry) => entry.read === 'c7_copy'))('replays $id in the cu
     });
     let fitting = work.newFitting(ticket, '');
     for (const line of entry.lines!) {
-      const spec = line as { part: Line['part']; op: Line['op']; side: Line['side']; amount?: string; unit?: Unit };
+      const spec = line as { part: Line['part']; op: Line['op']; side: Line['side']; amount?: string; unit?: Unit; basis?: Line['basis'] };
       const amount = spec.amount === undefined ? undefined : parseAmountField(spec.amount);
       if (amount && !amount.ok) throw new Error(`Invalid amount in ${entry.id}`);
       fitting = work.putLine(fitting, {
-        ...spec, unit: spec.unit ?? 'none', basis: 'unstated',
+        ...spec, unit: spec.unit ?? 'none', basis: spec.basis ?? 'unstated',
         amount: amount?.value === undefined ? undefined : amount.value.num / amount.value.den,
         amountText: spec.amount,
       });

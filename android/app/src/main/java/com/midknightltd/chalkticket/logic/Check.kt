@@ -35,6 +35,15 @@ object Check {
 
     private val damageReport = Regex("""\b(?:jammed|stuck|broken|torn|ripped|cracked|frayed)\b""", RegexOption.IGNORE_CASE)
     private val repairAction = Regex("""\b(?:repair|fix|mend|patch|stitch|sew|darn|reattach)\b""", RegexOption.IGNORE_CASE)
+    private val contactRequest = Regex("""\b(?:text|call|email|phone|collect|pick[\s-]*up)\b""", RegexOption.IGNORE_CASE)
+    private val partPrefix = Regex("""^(?:(?:the|left|right|both)\s+)+""")
+    // "up", "new" and "drop" are everyday words, so beside a contact request they show no work by themselves.
+    private val weakWorkWords = setOf("up", "new", "drop")
+    private val countBreak = Regex("""[,;]\s*$""")
+    private val betweenAmounts = Regex(
+        """^\s*(?:cms?|centimet(?:er|re)s?|in(?:s|ch(?:es)?)?|["\u2033]|'')?\s*(?:total|in all)?\s*(?:[/,;]|or|vs\.?|instead of|to|[-\u2013\u2014])\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
     private val negatedWork = Regex(
         """^(?:please\s+)?(?:do\s+not|don['\u2019]?t|never|no\s+longer|skip|cancel|hold\s+off)\b(?!\s+(?:only|just)\b)""",
         RegexOption.IGNORE_CASE,
@@ -85,6 +94,29 @@ object Check {
         res = res.replace(Regex("""^[\s.,;:!?]+"""), "")
         res = res.replace(Regex("""[\s.,;:!?]+$"""), "")
         return res
+    }
+
+    private fun isSymbol(codePoint: Int): Boolean {
+        val type = Character.getType(codePoint)
+        return codePoint != ' '.code && !Character.isLetterOrDigit(codePoint) &&
+            type != Character.LETTER_NUMBER.toInt() && type != Character.OTHER_NUMBER.toInt()
+    }
+
+    /** Ignore spaces next to symbols while keeping each remaining offset in the original note. */
+    private fun foldSymbolSpaces(text: String, positions: List<Int>? = null): NormResult {
+        val folded = StringBuilder()
+        val map = mutableListOf<Int>()
+        for (i in text.indices) {
+            val c = text[i]
+            val nextToSymbol = c == ' ' && (
+                (i > 0 && isSymbol(text.codePointBefore(i))) ||
+                    (i + 1 < text.length && isSymbol(text.codePointAt(i + 1)))
+                )
+            if (nextToSymbol) continue
+            folded.append(c)
+            if (positions != null) map.add(positions[i])
+        }
+        return NormResult(folded.toString(), map)
     }
 
     private fun allPlaces(hay: String, needle: String): List<Int> {
@@ -163,6 +195,45 @@ object Check {
         return if (other !in kept && sideWords.any { Units.hasWord(quote.lowercase(), it) }) Side.fromString(other) else Side.none
     }
 
+    private fun namesNoWork(quote: String, op: String): Boolean {
+        val lower = normQuote(quote)
+        val partName = partPrefix.replaceFirst(lower, "")
+        val partWords = parts.getValue("parts").jsonObject.values.flatMap { strs(it.jsonObject["words"]) }
+        if (partName in partWords && !opNamed(lower, op)) return true
+        val request = contactRequest.replace(lower, " ")
+        if (request == lower) return false
+        val shorthand = strs(ops["shorthandWords"])
+        val workWords = ops.getValue("ops").jsonObject.keys.flatMap(::opWords)
+            .filter { it !in shorthand && it !in weakWorkWords }
+        // A part or a work word beside the request keeps the line for review.
+        return !repairAction.containsMatchIn(request) && (partWords + workWords).none { Units.hasWord(request, it) }
+    }
+
+    private fun differentAmount(note: String, a: FoundNumber, aEnd: Int, b: FoundNumber, bEnd: Int): Boolean {
+        val aUnit = Units.unitAfter(note, aEnd)
+        val bUnit = Units.unitAfter(note, bEnd)
+        if (aUnit == "none" || bUnit == "none" || aUnit == bUnit) return a.value != b.value
+        fun nm(number: FoundNumber, unit: String): Long {
+            val lengthUnit = if (unit == "cm") LengthUnit.CM else LengthUnit.IN
+            return Units.nmOf(Rational(number.num, number.den), lengthUnit).nm
+        }
+        return nm(a, aUnit) != nm(b, bUnit)
+    }
+
+    private fun conflictingAmount(note: String, amounts: List<FoundNumber>, start: Int, end: Int): Boolean {
+        val here = amounts.indexOfFirst { it.start == start && it.end == end }
+        if (here < 0) return false
+        // The separator can carry units and "total", but no new work or side.
+        return listOfNotNull(amounts.getOrNull(here - 1), amounts.getOrNull(here + 1)).any { other ->
+            val gap = note.substring(minOf(end, other.end), maxOf(start, other.start))
+            // After a comma, a bare number counts something else ("2 cm, 3 buttons").
+            val bareCount = countBreak.containsMatchIn(gap) &&
+                listOf(end, other.end).any { Units.unitAfter(note, it) == "none" }
+            !bareCount && betweenAmounts.matches(gap) && !damagedNumberTail.containsMatchIn(note.substring(other.end)) &&
+                differentAmount(note, amounts[here], end, other, other.end)
+        }
+    }
+
     /** Decision D9: the quote's words settle a wrong op. Never for cancel or other, never through a negation word. */
     fun settleOp(op: String, quote: String): String {
         val lower = quote.lowercase()
@@ -202,34 +273,41 @@ object Check {
     fun checkRead(input: CheckInput): CheckResult {
         val chunk = input.chunk
         val note = input.note
-        val hay = normWithMap(chunk.text)
+        val normalized = normWithMap(chunk.text)
+        val hay = foldSymbolSpaces(normalized.text, normalized.map)
         val taken = mutableMapOf<String, MutableSet<Int>>()
         val lines = mutableListOf<Line>()
         val dropped = mutableListOf<Dropped>()
         val places = mutableMapOf<String, Int>()
+        val amounts = Units.parseNumbers(note)
 
         for (w in input.answer) {
-            var nq = normQuote(w.quote)
+            val nq = normQuote(w.quote)
             if (nq.isEmpty()) {
                 dropped.add(Dropped(reason = "bad_shape", quote = w.quote))
                 continue
             }
-            var found = allPlaces(hay.text, nq)
+            var needle = foldSymbolSpaces(nq).text
+            var found = allPlaces(hay.text, needle)
             val own = sidePart(nq, w.side, w.amount, found.isNotEmpty())
-            if (own != null && allPlaces(hay.text, own).isNotEmpty()) {
-                nq = own
-                found = allPlaces(hay.text, own)
+            if (own != null) {
+                val ownNeedle = foldSymbolSpaces(own).text
+                val ownPlaces = allPlaces(hay.text, ownNeedle)
+                if (ownPlaces.isNotEmpty()) {
+                    needle = ownNeedle
+                    found = ownPlaces
+                }
             }
             if (found.isEmpty()) {
                 dropped.add(Dropped(reason = "quote_not_in_note", quote = w.quote))
                 continue
             }
-            val used = taken.getOrPut(nq) { mutableSetOf() }
+            val used = taken.getOrPut(needle) { mutableSetOf() }
             val at = found.firstOrNull { it !in used } ?: found[0]
             used.add(at)
 
             val quoteStart = chunk.start + hay.map[at]
-            val quoteEnd = chunk.start + hay.map[at + nq.length - 1] + 1
+            val quoteEnd = chunk.start + hay.map[at + needle.length - 1] + 1
             val quote = note.substring(quoteStart, quoteEnd)
             val sourceClauseIds = if (found.size == 1) {
                 input.clauses.filter { c -> c.start < quoteEnd && quoteStart < c.end }.map { it.id }
@@ -243,6 +321,7 @@ object Check {
             }
 
             val opName = settleOp(w.op, quote)
+            if (namesNoWork(quote, opName)) continue
             // The editor's explicit cancel operation can drop an earlier plan.
             if (w.op != "cancel" && isNegatedWork(opName, clauseText)) continue
             if (opName == "repair" && damageReport.containsMatchIn(quote) && !repairAction.containsMatchIn(clauseText)) continue
@@ -267,7 +346,8 @@ object Check {
                 val n = nums.firstOrNull()
                 // The number reader can find a valid prefix in a damaged token such as "2.O".
                 if (n != null && distinct.size == 1 && !nums.any { it.ambiguous } &&
-                    !damagedNumberTail.containsMatchIn(note.substring(quoteStart + n.end))
+                    !damagedNumberTail.containsMatchIn(note.substring(quoteStart + n.end)) &&
+                    !conflictingAmount(note, amounts, quoteStart + n.start, quoteStart + n.end)
                 ) {
                     val unitStr = Units.unitAfter(note, quoteStart + n.end)
                     val lineUnit = LineUnit.fromString(unitStr)

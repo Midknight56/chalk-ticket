@@ -4,7 +4,7 @@ import parts from '../rules/parts.json';
 import words from '../rules/words.json';
 import garments from '../rules/garments.json';
 import type { Basis, Clause, Garment, Line, LineUnit, Op, Part, Side } from './types';
-import { hasWord, nmOf, parseAmountField, parseNumbers, sideIn, sideWordsAsWritten, unitAfter } from './units';
+import { hasWord, nmOf, parseAmountField, parseNumbers, sideIn, sideWordsAsWritten, unitAfter, type FoundNumber } from './units';
 
 export interface WireLine { part: string; op: string; side: string; amount?: number; unit: string; basis: string; quote: string }
 export interface Dropped { reason: 'quote_not_in_note' | 'bad_shape' | 'duplicate'; quote: string }
@@ -85,6 +85,19 @@ export function normQuote(q: string): string {
   return normWithMap(q.normalize('NFC')).text.replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
 }
 
+/** Ignore spaces next to symbols while keeping each remaining offset in the original note. */
+function foldSymbolSpaces(text: string, positions?: readonly number[]): { text: string; map: number[] } {
+  const spaces = new Set(Array.from(text.matchAll(/ (?=[^ \p{L}\p{N}])|(?<=[^ \p{L}\p{N}]) /gu), (m) => m.index));
+  let folded = '';
+  const map: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (spaces.has(i)) continue;
+    folded += text[i];
+    if (positions) map.push(positions[i]);
+  }
+  return { text: folded, map };
+}
+
 function allPlaces(hay: string, needle: string): number[] {
   const out: number[] = [];
   for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) out.push(i);
@@ -126,6 +139,13 @@ function sidePart(quote: string, side: string, amount: number | undefined, inNot
 const BASIS_CLASSES = Object.entries(words.basisWords) as [Exclude<Basis, 'unstated'>, string[]][];
 const DAMAGE_REPORT = /\b(?:jammed|stuck|broken|torn|ripped|cracked|frayed)\b/i;
 const REPAIR_ACTION = /\b(?:repair|fix|mend|patch|stitch|sew|darn|reattach)\b/i;
+const CONTACT_REQUEST = /\b(?:text|call|email|phone|collect|pick[\s-]*up)\b/gi;
+const PART_PREFIX = /^(?:(?:the|left|right|both)\s+)+/;
+const BETWEEN_AMOUNTS = /^\s*(?:cms?|centimet(?:er|re)s?|in(?:s|ch(?:es)?)?|["\u2033]|'')?\s*(?:total|in all)?\s*(?:[/,;]|or|vs\.?|instead of|to|[-\u2013\u2014])\s*$/i;
+const PART_WORDS = Object.values(PARTS).flatMap(({ words }) => words);
+// "up", "new" and "drop" are everyday words, so beside a contact request they show no work by themselves.
+const WORK_WORDS = Object.values(OPS).flatMap(({ words }) => words)
+  .filter((word) => !SHORTHAND.includes(word) && !['up', 'new', 'drop'].includes(word));
 const NEGATED_WORK = /^(?:please\s+)?(?:do\s+not|don['\u2019]?t|never|no\s+longer|skip|cancel|hold\s+off)\b(?!\s+(?:only|just)\b)/i;
 const CANCELLED_WORK = /\b(?:is|was)\s+cancell?ed\b/i;
 const AMOUNT_DOUBT = /\b(?:smudged|illegible|unreadable|unclear|unsure|uncertain|not\s+sure|hard\s+to\s+read)\b/i;
@@ -150,6 +170,37 @@ function checkedSide(quote: string, clause: string): Side {
   return !kept.has(other) && words.sideWords[other].some((word) => hasWord(quote.toLowerCase(), word)) ? other : 'none';
 }
 
+function namesNoWork(quote: string, op: Op): boolean {
+  const lower = normQuote(quote);
+  const partName = lower.replace(PART_PREFIX, '');
+  if (PART_WORDS.includes(partName) && !opNamed(lower, op)) return true;
+  const request = lower.replace(CONTACT_REQUEST, ' ');
+  if (request === lower) return false;
+  // A part or a work word beside the request keeps the line for review.
+  return !REPAIR_ACTION.test(request) && ![...PART_WORDS, ...WORK_WORDS].some((word) => hasWord(request, word));
+}
+
+function differentAmount(note: string, a: FoundNumber, aEnd: number, b: FoundNumber, bEnd: number): boolean {
+  const aUnit = unitAfter(note, aEnd);
+  const bUnit = unitAfter(note, bEnd);
+  if (aUnit === 'none' || bUnit === 'none' || aUnit === bUnit) return a.value !== b.value;
+  return nmOf(a, aUnit).nm !== nmOf(b, bUnit).nm;
+}
+
+function conflictingAmount(note: string, amounts: FoundNumber[], start: number, end: number): boolean {
+  const here = amounts.findIndex((amount) => amount.start === start && amount.end === end);
+  if (here < 0) return false;
+  // The separator can carry units and "total", but no new work or side.
+  return [amounts[here - 1], amounts[here + 1]].some((other) => {
+    if (!other) return false;
+    const gap = note.slice(Math.min(end, other.end), Math.max(start, other.start));
+    // After a comma, a bare number counts something else ("2 cm, 3 buttons").
+    if (/[,;]\s*$/.test(gap) && [end, other.end].some((at) => unitAfter(note, at) === 'none')) return false;
+    return BETWEEN_AMOUNTS.test(gap) && !DAMAGED_NUMBER_TAIL.test(note.slice(other.end))
+      && differentAmount(note, amounts[here], end, other, other.end);
+  });
+}
+
 /** The basis written in the clause; several classes or none give `unstated` (16.A1 step 7). */
 export function basisIn(text: string): Basis {
   const lower = text.toLowerCase();
@@ -159,25 +210,32 @@ export function basisIn(text: string): Basis {
 
 export function checkRead(input: CheckInput): CheckResult {
   const { chunk, note } = input;
-  const hay = normWithMap(chunk.text);
+  const normalized = normWithMap(chunk.text);
+  const hay = foldSymbolSpaces(normalized.text, normalized.map);
   const taken = new Map<string, Set<number>>();
   const lines: Line[] = [];
   const dropped: Dropped[] = [];
   const places: Record<string, number> = {};
+  const amounts = parseNumbers(note);
 
   for (const w of input.answer) {
-    let nq = normQuote(w.quote);
+    const nq = normQuote(w.quote);
     if (!nq) { dropped.push({ reason: 'bad_shape', quote: w.quote }); continue; }
-    let found = allPlaces(hay.text, nq);
+    let needle = foldSymbolSpaces(nq).text;
+    let found = allPlaces(hay.text, needle);
     const own = sidePart(nq, w.side, w.amount, found.length > 0);
-    if (own && allPlaces(hay.text, own).length) { nq = own; found = allPlaces(hay.text, own); }
+    if (own) {
+      const ownNeedle = foldSymbolSpaces(own).text;
+      const ownPlaces = allPlaces(hay.text, ownNeedle);
+      if (ownPlaces.length) { needle = ownNeedle; found = ownPlaces; }
+    }
     if (!found.length) { dropped.push({ reason: 'quote_not_in_note', quote: w.quote }); continue; }
-    const used = taken.get(nq) ?? new Set<number>();
+    const used = taken.get(needle) ?? new Set<number>();
     const at = found.find((p) => !used.has(p)) ?? found[0];
     used.add(at);
-    taken.set(nq, used);
+    taken.set(needle, used);
     const quoteStart = chunk.start + hay.map[at];
-    const quoteEnd = chunk.start + hay.map[at + nq.length - 1] + 1;
+    const quoteEnd = chunk.start + hay.map[at + needle.length - 1] + 1;
     const quote = note.slice(quoteStart, quoteEnd);
     const sourceClauseIds = found.length === 1
       ? input.clauses.filter((c) => c.start < quoteEnd && quoteStart < c.end).map((c) => c.id)
@@ -188,6 +246,7 @@ export function checkRead(input: CheckInput): CheckResult {
 
     // The model proposes the op and part; the tailor's words settle them where they can (D9).
     const op = settleOp(w.op, quote) as Op;
+    if (namesNoWork(quote, op)) continue;
     // The editor's explicit cancel operation can drop an earlier plan.
     if (w.op !== 'cancel' && isNegatedWork(op, clauseText)) continue;
     if (op === 'repair' && DAMAGE_REPORT.test(quote) && !REPAIR_ACTION.test(clauseText)) continue;
@@ -210,7 +269,8 @@ export function checkRead(input: CheckInput): CheckResult {
       const distinct = new Set(nums.map((n) => n.value));
       const n = nums[0];
       // The number reader can find a valid prefix in a damaged token such as "2.O".
-      if (n && distinct.size === 1 && !nums.some((n) => n.ambiguous) && !DAMAGED_NUMBER_TAIL.test(note.slice(quoteStart + n.end))) {
+      if (n && distinct.size === 1 && !nums.some((n) => n.ambiguous) && !DAMAGED_NUMBER_TAIL.test(note.slice(quoteStart + n.end))
+        && !conflictingAmount(note, amounts, quoteStart + n.start, quoteStart + n.end)) {
         const unit = unitAfter(note, quoteStart + n.end) as LineUnit;
         line.amount = n.value;
         line.inputText = n.text;
