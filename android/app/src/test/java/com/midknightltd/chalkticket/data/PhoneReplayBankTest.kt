@@ -92,6 +92,7 @@ class PhoneReplayBankTest(private val id: String, private val entry: JsonObject)
             assertTrue(core.upsertLine(ticket, fitting.id, Line(
                 id = core.newId(), part = Part.fromString(spec.text("part")), op = Op.fromString(spec.text("op")),
                 side = Side.fromString(spec.text("side")), unit = unit, inputText = inputText,
+                basis = spec["basis"]?.jsonPrimitive?.content?.let(Basis::fromString) ?: Basis.unstated,
                 amount = amount?.let { it.num.toDouble() / it.den }, nm = nm, origin = LineOrigin.manual,
                 quoteStart = -1, quoteEnd = -1,
             )))
