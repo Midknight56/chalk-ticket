@@ -23,7 +23,7 @@ key.
    open `chalk-ticket.apk` again. Some phone makers word this a little differently.
 3. "Do you want to install this app?" Press **Install**.
 4. "App installed." Press **Open**.
-5. The first card reads "Type the fitting note. The phone reads it." The test steps below are the same on Android.
+5. The first card reads "Type the fitting note. This device reads it." The test steps below are the same on Android.
 
 The cloud steps check that the app runs on a real phone with Google Play services (Firebase App Check with Play
 Integrity). They do not run on an Android emulator. Everything on the phone itself still works there.
