@@ -1,3 +1,14 @@
 {
-  "edits": []
+  "edits": [
+    {
+      "path": "ios/Kit/Sources/HybridKit/ModelGate.swift",
+      "sha256": "4bcdbf5427cf12179538e1f0fb3ca8f753099ca7f02921a26deef7ebe3a2766b",
+      "why": "Device neutral model gate sentences for iPad (hybrid-kit dfdf941), carried onto this app's older kit copy."
+    },
+    {
+      "path": "ios/Kit/Sources/HybridKitFirebase/FirebaseBackend.swift",
+      "sha256": "f4af8763c4bd871035b83361e30f8d6f891c10f507dcfb2d1b62ed80da374433",
+      "why": "Greedy sampling for device reads (hybrid-kit e8843e6), carried onto this app's older kit copy so the same text gives the same answer every time."
+    }
+  ]
 }
