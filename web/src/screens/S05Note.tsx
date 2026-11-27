@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { ReadModelNotice } from './S00ModelGate';
+import { NotePreview } from './S17WhatGoesUp';
+import { readPromptFor } from '../ai/read';
 import { t } from '../strings';
 import { Ask, BottomBar, Empty, TopBar } from '../ui/parts';
 import limits from '@shared/rules/limits.json';
@@ -18,6 +20,7 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [ask, setAsk] = useState(false);
   const [over, setOver] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -83,7 +86,12 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
   const title = t('s5.title', { n: f.seq });
   const chips = t('s5.chips').split('|');
   const whoLine = who === 'device' ? <p>{t('s5.who.device')}</p>
-    : who === 'cloud' ? <p>{t('s5.who.cloud')} <a href="#/sent?preview=1">{t('s5.who.cloudLink')}</a></p>
+    : who === 'cloud' ? <p>{t('s5.who.cloud')} {text.trim() && (
+      <button type="button" class="btn link" onClick={() => {
+        const note = a.work.prepareNote(tk, text);
+        setPreview(readPromptFor(tk.garment, a.work.stateLines(id), note, shop.unit, true));
+      }}>{t('s5.who.cloudLink')}</button>
+    )}</p>
       : who === 'deviceOnly' ? <p>{t('s5.who.deviceOnly')}</p>
         : <ReadModelNotice missing={online ? 'err.deviceMissing' : 's5.who.none'} />;
   const queued = who === 'none' && !shop.deviceOnly && !online && cloudOk;
@@ -112,6 +120,7 @@ export function S05Note({ id, fid }: { id: string; fid: string }) {
           </div>
         </BottomBar>
       </div>
+      {preview !== null && <NotePreview text={preview} onClose={() => setPreview(null)} />}
       {ask && (
         <Ask text={t('s5.keepAsk')} yes={t('s5.keep')} no={t('s5.discard')} onClose={() => setAsk(false)}
           onYes={async () => { setAsk(false); await persist(text); a.back(`/t/${id}`); }}

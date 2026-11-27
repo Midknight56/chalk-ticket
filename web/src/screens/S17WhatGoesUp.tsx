@@ -1,18 +1,19 @@
 // S17. What goes up: the exact text that will leave the device, and its size, before it leaves.
-// The route shows the read only form (the last thing sent). The sending form is the WhatGoesUp sheet.
+// Settings shows sent history. The note preview and the sending sheet show pending text.
 import { useState } from 'preact/hooks';
 import { useApp } from '../app/app';
 import { t } from '../strings';
 import { Sheet, TopBar } from '../ui/parts';
 import { timeText } from '../ui/format';
+import { repairShown } from '../ai/sheet';
 
 export const bytesOf = (text: string) => new TextEncoder().encode(text).length;
 
-function Body({ text, repair, fallback }: { text: string; repair?: string | undefined; fallback?: boolean | undefined }) {
+function Body({ text, repair, intro = 's17.intro' }: { text: string; repair?: string | undefined; intro?: string }) {
   const n = bytesOf(text);
   return (
     <>
-      <p>{t(fallback ? 's17.introFallback' : 's17.intro')}</p>
+      <p>{t(intro)}</p>
       <pre class="payload mono" tabIndex={0} data-testid="payload">{text}</pre>
       <p>{t('s17.size', { n })}</p>
       {repair && <>
@@ -32,7 +33,7 @@ export function WhatGoesUp({ text, repair, fallback, canRemember, onSend, onSkip
   const [dontShow, setDontShow] = useState(false);
   return (
     <Sheet title={t('s17.title')} onClose={onSkip}>
-      <Body text={text} repair={repair} fallback={fallback} />
+      <Body text={text} repair={repair} intro={fallback ? 's17.introFallback' : 's17.intro'} />
       {canRemember && (
         <label class="row">
           <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow((e.target as HTMLInputElement).checked)} />
@@ -44,6 +45,15 @@ export function WhatGoesUp({ text, repair, fallback, canRemember, onSend, onSkip
         <button type="button" class="btn" onClick={onSkip}>{t('s17.notThisTime')}</button>
         <button type="button" class="btn main" onClick={() => onSend(dontShow)}>{t(fallback ? 's17.sendIfNeeded' : 's17.send')}</button>
       </div>
+    </Sheet>
+  );
+}
+
+export function NotePreview({ text, onClose }: { text: string; onClose: () => void }) {
+  return (
+    <Sheet title={t('s17.title')} onClose={onClose}>
+      <Body text={text} repair={repairShown('c4_read_whole')} intro="s17.introPreview" />
+      <div class="row end"><button type="button" class="btn main" onClick={onClose}>{t('common.close')}</button></div>
     </Sheet>
   );
 }

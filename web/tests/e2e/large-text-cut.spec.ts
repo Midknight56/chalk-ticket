@@ -100,7 +100,7 @@ for (const width of [320, 390]) {
     await page.emulateMedia({ media: 'screen' });
   });
 
-  test(`the ledger shows every column and model name at ${width} px`, async ({ page }) => {
+  test(`the ledger shows every column and plain call labels at ${width} px`, async ({ page }) => {
     await open(page, width);
     await seed(page, 'queue');
     await page.evaluate(([text]) => {
@@ -117,14 +117,16 @@ for (const width of [320, 390]) {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByTestId('line-card').first()).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => { location.hash = '#/ledger'; });
-    await expect(page.getByText(/gemini-/).first()).toBeVisible();
+    const recent = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Last 20 calls' }) });
+    await expect(recent.getByText('Read note', { exact: true }).first()).toBeVisible();
+    await expect(recent.getByText(/gemini-/)).toHaveCount(0);
     await largest(page);
     expect(await cutWords(page, '.page')).toEqual([]);
     const shown = await page.locator('table').first().evaluate(tableWords);
     for (const head of ['On this device', 'In the cloud', 'Waiting']) expect(shown).toContain(head);
   });
 
-  for (const [screen, there] of [['settings', /gemini-/], ['about', /tour_start/], ['prices', /./]] as const) {
+  for (const [screen, there] of [['settings', /cloud models configured/i], ['about', /started the tour/i], ['prices', /./]] as const) {
     test(`${screen} shows every word at ${width} px`, async ({ page }) => {
       await open(page, width);
       await seed(page, screen);

@@ -23,11 +23,14 @@ describe('C12 the shared job ticket page on web', { timeout: 20_000 }, () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     const { repo, s, vid } = await paper();
     const v = repo.versions(s.approved.id).find((x) => x.id === vid)!;
+    expect(screen.getByText(t('s10.version', { n: v.n, code: v.code }))).toBeTruthy();
+    expect(screen.queryByText(vid)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: t('common.print') }));
     expect(print).toHaveBeenCalledTimes(1);
     const html = printed();
     expect(html).toContain(`<p class="number mono">${v.ticketSnapshot.number}</p>`);
     expect(html).toContain(t('s10.version', { n: v.n, code: v.code }));
+    expect(html).not.toContain(vid);
     expect(html.match(/<div class="row"><span class="c part">/g)?.length).toBe(v.lines.length);
     print.mockRestore();
   });

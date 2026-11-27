@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,10 +42,10 @@ import androidx.compose.ui.graphics.vector.PathParser
 import com.midknightltd.chalkticket.data.pinResult
 import com.midknightltd.chalkticket.logic.GarmentMarkers
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextDecoration
@@ -70,6 +69,7 @@ import com.midknightltd.chalkticket.logic.LineStatus
 import com.midknightltd.chalkticket.logic.Price
 import com.midknightltd.chalkticket.logic.Sentences
 import com.midknightltd.hybridkit.gate.GateState
+import com.midknightltd.hybridkit.preview.Payload
 import kotlinx.coroutines.delay
 
 fun money(core: Core, minor: Long): String = Price.formatMoney(minor, core.shop?.currency ?: "USD")
@@ -294,6 +294,8 @@ fun GarmentMap(garment: String, lines: List<GarmentMarkers.MapLine>) {
 
 // ---- S5. Fitting note ----
 
+private const val NOTE_MAX = 2000
+
 @Composable
 fun NoteScreen(core: Core, nav: Nav, id: String) {
     val w by core.workspace.collectAsState()
@@ -301,7 +303,12 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
     val online by core.env.signal.online.collectAsState()
     val t = w.tickets[id] ?: run { nav.back(); return }
     val seq = (w.fittingsOf(id).filter { it.confirmed }.maxOfOrNull { it.seq } ?: 0) + 1
-    var field by remember { mutableStateOf(TextFieldValue(w.drafts[id] ?: core.openFitting(id)?.noteText.orEmpty())) }
+    var field by remember(id) {
+        val note = w.drafts[id] ?: core.openFitting(id)?.noteText.orEmpty()
+        mutableStateOf(TextFieldValue(note, TextRange(note.length)))
+    }
+    val focus = LocalFocusManager.current
+    var preview by remember(id) { mutableStateOf<Payload?>(null) }
     var saved by remember { mutableStateOf<Boolean?>(null) }
     var tooLong by remember { mutableStateOf(false) }
     var askKeep by remember { mutableStateOf(false) }
@@ -330,10 +337,13 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
             ) {
                 for (c in S.list("s5.chips")) {
                     ChoiceChip(c, false, {
-                        val ins = "$c "
-                        val start = field.selection.start.coerceIn(0, field.text.length)
-                        val text = (field.text.substring(0, start) + ins + field.text.substring(start)).take(2000)
-                        field = TextFieldValue(text, TextRange((start + ins.length).coerceAtMost(text.length)))
+                        val start = field.selection.min
+                        val prefix = field.text.substring(0, start)
+                        val space = if (prefix.lastOrNull()?.isWhitespace() == false) " " else ""
+                        val insertion = "$space$c "
+                        val next = prefix + insertion + field.text.substring(field.selection.max)
+                        tooLong = next.length > NOTE_MAX
+                        field = TextFieldValue(next.take(NOTE_MAX), TextRange((start + insertion.length).coerceAtMost(NOTE_MAX)))
                     }, tag = "short:$c")
                 }
             }
@@ -344,11 +354,14 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
             if (big) Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { ByHand(Modifier.fillMaxWidth()); if (!pinned) Read(Modifier.fillMaxWidth()) }
             else Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) { ByHand(Modifier.weight(1f)); if (!pinned) Read(Modifier.weight(1f)) }
         }) {
-        InkField(field.text, { v ->
-            tooLong = v.length > 2000
-            field = field.copy(text = v.take(2000), selection = TextRange(minOf(v.length, 2000)))
-        }, S("s5.title", "n" to seq), hint = S("s5.hint"), singleLine = false, minLines = 6, tag = "note",
-            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        NoteInkField(field, { next ->
+            if (next.text != field.text) tooLong = next.text.length > NOTE_MAX
+            field = if (next.text.length <= NOTE_MAX) next else next.copy(
+                text = next.text.take(NOTE_MAX),
+                selection = TextRange(next.selection.start.coerceAtMost(NOTE_MAX), next.selection.end.coerceAtMost(NOTE_MAX)),
+                composition = null,
+            )
+        }, S("s5.title", "n" to seq), hint = S("s5.hint"),
             error = if (tooLong) S("s5.tooLong") else null)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(S("s5.count", "n" to field.text.length), style = Type.monoSmall, modifier = Modifier.weight(1f).testTag("s5:count"))
@@ -362,12 +375,16 @@ fun NoteScreen(core: Core, nav: Nav, id: String) {
             Reader.DEVICE -> Text(S("s5.who.device"), style = Type.body.copy(color = Tokens.leaf), modifier = Modifier.testTag("s5:who"))
             Reader.CLOUD, Reader.QUEUE -> FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(S("s5.who.cloud"), style = Type.body.copy(color = Tokens.thread), modifier = Modifier.testTag("s5:who"))
-                LinkButton(S("s5.who.cloudLink"), { nav.go(Route.Sent) })
+                if (field.text.isNotBlank()) LinkButton(S("s5.who.cloudLink"), {
+                    focus.clearFocus()
+                    preview = core.notePreview(id, field.text)
+                })
             }
             Reader.NONE, Reader.DEVICE_ONLY_WAIT -> ReadModelNotice(core, gate, if (online) "err.deviceMissing" else "s5.who.none")
         }
         if (!online && reader == Reader.QUEUE) Text(S("s0.noSignalMissing"), style = Type.small)
     }
+    preview?.let { NotePreviewSheet(core, it) { preview = null } }
     if (askKeep) AskDialog(S("s5.keepAsk"), { askKeep = false; nav.back() }, { askKeep = false; core.discardDraft(id); nav.back() }, yes = S("s5.keep"), no = S("s5.discard"))
 }
 

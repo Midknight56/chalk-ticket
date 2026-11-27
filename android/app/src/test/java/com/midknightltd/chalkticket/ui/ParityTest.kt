@@ -50,8 +50,12 @@ class ParityTest {
         rule.waitForIdle()
         val events = Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }
         assertEquals(48, events.size)
-        val missing = events.filter { rule.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty() }
+        val labels = events.map { S("s16.count.$it") }
+        assertEquals(48, labels.toSet().size)
+        val missing = labels.filter { rule.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty() }
         assertEquals(emptyList(), missing)
+        val raw = events.filter { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(emptyList(), raw)
     }
 
     /** A6. S17 read only form with nothing sent says so in its own words (web: s17.nothing). */

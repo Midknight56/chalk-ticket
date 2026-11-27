@@ -43,7 +43,14 @@ test('happy path: read, answer both pins, confirm, approve, print, then a second
   await fake(page, 'answer', 'Take in waist 2 cm', [{ text: wire('g01', 0), source: 'cloud' }, { text: wire('g01', 0), source: 'cloud' }]);
   await newTicketNote(page, G01);
   await expect(page.getByText('The cloud will read it.')).toBeVisible();
+  await page.getByRole('button', { name: 'See what goes up.' }).click();
+  const firstPreview = await page.getByTestId('payload').textContent();
+  expect(firstPreview).toContain(G01);
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Fitting 1' })).toHaveValue(G01);
   await page.getByRole('button', { name: 'Read note' }).click();
+  await expect(page.getByTestId('payload')).toHaveText(firstPreview!);
   await send(page);
 
   await expect(page.getByText('In the cloud', { exact: true })).toHaveCount(3, { timeout: 15_000 });
@@ -60,8 +67,11 @@ test('happy path: read, answer both pins, confirm, approve, print, then a second
 
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   const cut = page.getByRole('button', { name: 'Cut', exact: true });
-  for (let i = 0; i < await cut.count(); i++) await cut.nth(i).click();
   const hold = page.getByRole('button', { name: 'Hold to approve' });
+  await expect(cut).toHaveCount(2);
+  await cut.first().click();
+  await expect(hold).toBeDisabled();
+  await cut.nth(1).click();
   await expect(hold).toBeEnabled();
   await hold.hover(); // scrolls it into view and puts the pointer on it
   await page.mouse.down();
@@ -77,6 +87,10 @@ test('happy path: read, answer both pins, confirm, approve, print, then a second
   await fake(page, 'answer', 'Waist now 1 in total', [{ text: wire('g02', 1), source: 'cloud' }]);
   await page.getByRole('button', { name: 'New fitting' }).click();
   await page.getByRole('textbox', { name: 'Fitting 2' }).fill(G02);
+  await page.getByRole('button', { name: 'See what goes up.' }).click();
+  await expect(page.getByTestId('payload')).toContainText(G02);
+  await expect(page.getByTestId('payload')).not.toContainText(G01);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Read note' }).click();
   await send(page);
   await expect(page.getByText(/^Last time: 2 cm\. Now: 1 in/)).toBeVisible({ timeout: 15_000 });

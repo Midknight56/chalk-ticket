@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -443,24 +445,49 @@ fun InkField(
             isError = error != null,
             textStyle = style,
             keyboardOptions = keyboard,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Tokens.ink,
-                unfocusedBorderColor = Tokens.ink.copy(alpha = 0.5f),
-                errorBorderColor = Tokens.pinRed,
-                focusedContainerColor = Tokens.card,
-                unfocusedContainerColor = Tokens.card,
-                cursorColor = Tokens.ink,
-                focusedLabelColor = Tokens.ink,
-                unfocusedLabelColor = Tokens.inkSoft,
-            ),
+            colors = inkFieldColors(),
             modifier = Modifier.fillMaxWidth().testTag("field:$tag"),
         )
         val below = error ?: helper
-        if (below != null) {
-            Text(below, style = Type.small.copy(color = if (error != null) Tokens.pinRed else Tokens.inkSoft), modifier = Modifier.padding(start = 4.dp, top = 4.dp))
-        }
+        if (below != null) InkFieldMessage(below, error != null)
     }
 }
+
+@Composable
+fun NoteInkField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label: String, hint: String, error: String?) {
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text(label, style = Type.small) },
+            placeholder = { Text(hint, style = Type.body.copy(color = Tokens.inkSoft)) },
+            minLines = 6,
+            isError = error != null,
+            textStyle = Type.body,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            colors = inkFieldColors(),
+            modifier = Modifier.fillMaxWidth().testTag("field:note"),
+        )
+        if (error != null) InkFieldMessage(error, true)
+    }
+}
+
+@Composable
+private fun InkFieldMessage(text: String, error: Boolean) {
+    Text(text, style = Type.small.copy(color = if (error) Tokens.pinRed else Tokens.inkSoft), modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+}
+
+@Composable
+private fun inkFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = Tokens.ink,
+    unfocusedBorderColor = Tokens.ink.copy(alpha = 0.5f),
+    errorBorderColor = Tokens.pinRed,
+    focusedContainerColor = Tokens.card,
+    unfocusedContainerColor = Tokens.card,
+    cursorColor = Tokens.ink,
+    focusedLabelColor = Tokens.ink,
+    unfocusedLabelColor = Tokens.inkSoft,
+)
 
 /** A row with a label and a switch. The whole row is the touch target. */
 @Composable

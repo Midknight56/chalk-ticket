@@ -8,7 +8,7 @@ import { useStackTable } from '../ui/fit';
 import { waitMessageKey } from '../ui/waitMessage';
 
 export interface LedgerRow { feature: 'read' | 'second' | 'prices' | 'copy'; device: number; cloud: number; waiting: number }
-export interface LedgerCall { at: string; feature: string; source: 'device' | 'cloud'; model?: string; ms: number }
+export interface LedgerCall { at: string; feature: LedgerRow['feature']; source: 'device' | 'cloud'; model?: string; ms: number }
 export interface LedgerView { rows: LedgerRow[]; last: LedgerCall[]; bytesUp: number }
 
 /** Filled by the kit ledger once the model calls are set up. */
@@ -57,8 +57,8 @@ export function S14Ledger() {
           <section class="card">
             <h2>{t('s14.last')}</h2>
             {v.last.slice(0, 20).map((c, i) => (
-              <p key={i} class="row"><span class="soft">{timeText(c.at)}</span><span>{c.feature}</span>
-                <span class={`chip ${c.source}`}>{t(`chip.source.${c.source}`)}</span>{c.model && <span class="mono name-wrap">{c.model}</span>}<span class="mono">{c.ms} ms</span></p>
+              <p key={i} class="row"><span class="soft">{timeText(c.at)}</span><span>{t(`s14.f.${c.feature}`)}</span>
+                <span class={`chip ${c.source}`}>{t(`chip.source.${c.source}`)}</span><span class="mono">{c.ms} ms</span></p>
             ))}
           </section>
         )}

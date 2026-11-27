@@ -622,7 +622,7 @@ class Core(env0: Env) {
 
     /** Makes the next fitting from a note (masked here), or reuses the open draft. */
     fun newFitting(ticketId: String, rawNote: String, readBy: String): StoredFitting? {
-        val note = Chunk.normalizeNote(Mask.mask(rawNote, customerName(ticketId)))
+        val note = prepareNote(ticketId, rawNote)
         val fs = ws.value.fittingsOf(ticketId)
         val open = fs.lastOrNull { !it.confirmed }
         val t = now()
@@ -759,6 +759,12 @@ class Core(env0: Env) {
             .replace("{EARLIER}", earlierLines(ticketId, text, if (small) com.midknightltd.chalkticket.logic.Earlier.SMALL else com.midknightltd.chalkticket.logic.Earlier.WHOLE, uptoSeq))
             .replace("{TEXT}", text)
     }
+
+    private fun prepareNote(ticketId: String, rawNote: String): String =
+        Chunk.normalizeNote(Mask.mask(rawNote, customerName(ticketId)))
+
+    fun notePreview(ticketId: String, rawNote: String): Payload =
+        Payload(Features.READ, promptFor(ticketId, prepareNote(ticketId, rawNote), small = false))
 
     /**
      * Batch proof (spec P-A4): reads [note] as a device read does (the spec's small chunks, this app's read prompt,

@@ -105,7 +105,6 @@ object TicketPaper {
         }
         put("total", "${S("s4.total")}: ${Price.formatMoney(v.totalMinor, v.currency)}")
         put("version", S("s10.version", "n" to v.n, "code" to v.code))
-        put("versionId", v.id)
         put("approved", S("s10.approvedAt", "time" to timeText(v.approvedAt)))
         if (v.customerAgreedAt == null) put("agreement", S("s10.noAgreement"))
         put("secondReader", secondReaderLine(core, t.id, v))

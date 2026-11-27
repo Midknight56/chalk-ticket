@@ -74,7 +74,9 @@ try {
       const n = text.split(`row ${String(i).padStart(2, '0')}`).length - 1;
       if (n === 0) missing.push(i); else if (n > 1) doubled.push(i);
     }
-    for (const must of [data.number, data.versionId]) if (!text.includes(must)) fails.push(`${p.name}: "${must}" is not on the paper`);
+    const code = data.version.trim().split(/\s+/).at(-1);
+    for (const must of [data.number, code]) if (!text.includes(must)) fails.push(`${p.name}: "${must}" is not on the paper`);
+    if (text.includes(data.versionId)) fails.push(`${p.name}: the internal version ID is on the paper`);
     if (missing.length) fails.push(`${p.name}: rows missing ${missing.join(', ')}`);
     if (doubled.length) fails.push(`${p.name}: rows doubled ${doubled.join(', ')}`);
     console.log(`${p.name}: ${pages.trim()} pages, ${ROWS - missing.length} of ${ROWS} rows, ${wide > 1 ? `${wide}px too wide` : 'fits the width'}`);

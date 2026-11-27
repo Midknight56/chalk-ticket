@@ -47,7 +47,7 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
    "Left 1.5 cm, right 2 cm. On purpose?". Press **Yes**. A red pin on the right leg line says "Check what should be
    done.", because "right leg 2 cm" does not say shorten. Press **Shorten**. Then press **Confirm lines**. The second
    reader asks the same way in a **What goes up** box. Press **Send**, or **Not this time**. The ticket opens.
-7. Press **Approve**. Choose **Cut** or **Turn up, keep cloth**. Hold **Hold to approve**. The **Ticket** opens.
+7. Press **Approve**. For each leg, choose **Cut** or **Turn up, keep cloth**. Then hold **Hold to approve**. The **Ticket** opens.
    Press **Print**. Then press **Back** to return to the ticket.
 8. On the ticket, press **New fitting**. Type `Waist now 1 in total.` Press **Read note**, then **Send**. It shows
    two pins: one for the changed unit, "Last time: 2 cm. Now: 1 in (2.54 cm).", and "Check what should be done.", because the
@@ -59,7 +59,7 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
 | Path | When | What you see |
 | --- | --- | --- |
 | On the device | Chrome with the model ready | The note screen says "This device will read it." Lines carry the chip **On this device**. Turn the network off and read another note to see it work with no signal. |
-| In the cloud | No model on this computer, and signal | The note screen says "The cloud will read it." and links to **See what goes up.**, the exact words sent. Lines carry the chip **In the cloud**. |
+| In the cloud | No model on this computer, and signal | The note screen says "The cloud will read it." After typing, press **See what goes up.** to preview what the current note would send. Lines carry the chip **In the cloud**. |
 | By hand | No model and no signal | The note screen says "No model and no signal. Add lines by hand." The note is kept. **Save. Read when signal returns** reads it later. |
 | Second reader | After you confirm lines | **Approve** shows whether a second cloud reading agrees: "Second reader matches these lines.", "Second reader differs: see 1", or "Second reader: Waiting for the cloud" ("Second reader is waiting for signal" when there is no signal). When the first reader's model had to read again, it adds "Repeat reading with the same model." |
 | Dropped lines | The model returned a line whose words are not in the note, or a line twice | The footer counts them. Press it to see each dropped quote and why. |

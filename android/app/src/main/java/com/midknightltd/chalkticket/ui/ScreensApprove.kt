@@ -113,8 +113,8 @@ private fun shown(core: Core, l: StateLine): String {
     val nm = l.nm ?: return "—"
     val shop = core.unit
     val typed = if (l.unit.name == "in") LengthUnit.IN else if (l.unit.name == "cm") LengthUnit.CM else shop
-    val a = "${Units.amountText(nm, typed)} ${typed.word}"
-    return if (typed == shop) a else "$a (${Units.amountText(nm, shop)} ${shop.word})"
+    val a = Units.amountText(nm, typed)
+    return if (typed == shop) a else "$a (${Units.amountText(nm, shop)})"
 }
 
 @Composable
@@ -325,7 +325,6 @@ fun JobTicketScreen(core: Core, nav: Nav, id: String, versionId: String) {
                 for (r in v.remarks) Text(r, style = Type.small)
             }
             Text(S("s10.version", "n" to v.n, "code" to v.code), style = Type.amount)
-            Text(v.id, style = Type.idTiny)
             Text(S("s10.lastChecked", "time" to timeText(core.now())), style = Type.small)
             if (!online) Text(S("s10.offline"), style = Type.small.copy(color = Tokens.pinRed))
             if (core.approvedOffline(id, v.id)) Text(S("s10.offlineApproval"), style = Type.small.copy(color = Tokens.pinRed))

@@ -89,7 +89,6 @@ export function S10Paper({ id, vid }: { id: string; vid: string }) {
           <p class="amount"><span>{t('s4.total')}:</span> <span>{money(v.totalMinor, v.currency)}</span></p>
           <p class="soft">{t('s10.lastChecked', { time: timeText(checked) })}</p>
           <p class="mono">{t('s10.version', { n: v.n, code: v.code })}</p>
-          <p class="mono soft tiny whole-value">{v.id}</p>
           {!a.online.value && <p class="err">{t('s10.offline')}</p>}
           {a.offlineApprovals.value.includes(v.id) && <p class="err">{t('s10.offlineApproval')}</p>}
         </article>

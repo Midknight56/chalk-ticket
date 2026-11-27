@@ -80,6 +80,7 @@ import com.midknightltd.hybridkit.base.SignInState
 import com.midknightltd.hybridkit.core.Side
 import com.midknightltd.hybridkit.ledger.FeatureCounts
 import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.hybridkit.queue.JobStatus
 import kotlinx.coroutines.launch
@@ -355,7 +356,6 @@ fun LedgerScreen(core: Core, nav: Nav) {
                 Text(S(featureKey(e.feature)), style = Type.small, modifier = Modifier.weight(1f))
                 Text(when (e.side) { Side.DEVICE -> S("s14.device"); Side.CLOUD -> S("s14.cloud"); else -> S("s14.app") } + " · ${e.ms} ms", style = Type.small, modifier = Modifier.weight(1.2f))
             }
-            e.cloudModel?.let { Text(it, style = Type.monoSmall) }
         }
     }
 }
@@ -453,11 +453,8 @@ fun SettingsScreen(core: Core, nav: Nav) {
         SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || regionOff, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } }, enabled = !regionOff,
             note = if (unknown) S("common.needsSignal") else if (regionOff) S("s15.cloudOffRegion") else null)
         SwitchRow(S("s15.secondReader"), shop.secondReader, { on -> core.updateShop { it.copy(secondReader = on) } }, enabled = cloud == CloudState.ON)
-        val models = core.config.models("model_step_down")
-        if (largeText()) Column(Modifier.fillMaxWidth()) {
-            Text(S("s15.cloudModels"), style = Type.body)
-            models.forEach { FitText(it, Type.monoBody, Modifier.fillMaxWidth()) }
-        } else MoneyRow(S("s15.cloudModels"), models.joinToString(", "))
+        val modelCount = core.config.models("model_step_down").size
+        if (modelCount > 0) Text(S("s15.cloudModelCount", "n" to modelCount), style = Type.body)
         MoneyRow(S("s15.cloudSteps"), if (cloud == CloudState.ON) S("s15.cloudOn") else if (unknown) S("common.needsSignal") else if (regionOff) S("s15.cloudOffRegion") else S("chip.model.deviceOnly"))
         if (regionOff) Text(S("s15.cloudNotOffered"), style = Type.small, modifier = Modifier.testTag("s15:notOffered"))
         HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))
@@ -605,8 +602,9 @@ fun AboutScreen(core: Core, nav: Nav) {
         Text(S("app.maker"), style = Type.body)
         for (k in listOf("s16.model", "s16.code", "s16.you", "s16.appCheck", "s16.data", "s16.terms")) Text(S(k), style = Type.body)
         SectionTitle(S("s16.usage"))
-        // An event name is one long word: drawn smaller when it is wider than the screen, never broken.
-        for (e in com.midknightltd.chalkticket.logic.Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }) FitText(e, Type.monoSmall, Modifier.fillMaxWidth())
+        for (e in com.midknightltd.chalkticket.logic.Shared.json("rules/events.json").keys.filter { !it.startsWith("$") }) {
+            Text(S("s16.count.$e"), style = Type.small)
+        }
         NavRow(S("s16.licences"), { licences = !licences })
         if (licences) Text(LICENCES, style = Type.small)
         NavRow(S("s16.codeLink"), { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CODE_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
@@ -639,9 +637,39 @@ fun SentScreen(core: Core, nav: Nav) {
 }
 
 @Composable
-private fun PayloadBox(text: String) {
+private fun PayloadBox(text: String, tag: String = "payload") {
     Text(text, style = Type.monoSmall, modifier = Modifier.fillMaxWidth().heightIn(max = Tokens.panelMax).verticalScroll(rememberScrollState())
-        .background(Tokens.card, RoundedCornerShape(Tokens.corner)).border(Tokens.hair, Tokens.ink, RoundedCornerShape(Tokens.corner)).padding(Tokens.gap).testTag("payload"))
+        .background(Tokens.card, RoundedCornerShape(Tokens.corner)).border(Tokens.hair, Tokens.ink, RoundedCornerShape(Tokens.corner)).padding(Tokens.gap).testTag(tag))
+}
+
+@Composable
+private fun PreviewPayload(payload: Payload, repair: String?, intro: String) {
+    Text(S(intro), style = Type.body)
+    PayloadBox(payload.text)
+    Text(S("s17.size", "n" to payload.totalBytes), style = Type.body)
+    if (repair != null) {
+        Text(S("s17.repair"), style = Type.body)
+        PayloadBox(repair, tag = "payload-repair")
+        Text(S("s17.repairFill"), style = Type.small)
+    }
+    Text(S("s17.notSent"), style = Type.small)
+    Text(S("s17.check"), style = Type.small.copy(color = Tokens.pinRed))
+    Text(S("s17.appText", "n" to payload.textBytes + (repair?.toByteArray()?.size ?: 0)), style = Type.small)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotePreviewSheet(core: Core, payload: Payload, onClose: () -> Unit) {
+    ThemedSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+        ) {
+            Text(S("s17.title"), style = Type.title)
+            PreviewPayload(payload, core.repairShown(payload.feature), "s17.introPreview")
+            TapeButton(S("common.close"), onClose, Modifier.fillMaxWidth())
+        }
+    }
 }
 
 /** The sheet shown before anything leaves the phone. The answer is bound to the exact text shown. */
@@ -660,18 +688,7 @@ fun WhatGoesUpSheet(core: Core, req: SheetRequest) {
     ThemedSheet(onDismissRequest = { answer(Decision.NOT_NOW) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tokens.paper) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.edge).navigationBarsPadding().testTag("screen:S17sheet"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Text(S("s17.title"), style = Type.title)
-            Text(S(if (fallback) "s17.introFallback" else "s17.intro"), style = Type.body)
-            PayloadBox(req.payload.text)
-            Text(S("s17.size", "n" to req.payload.totalBytes), style = Type.body)
-            val repair = core.repairShown(req.payload.feature)
-            if (repair != null) {
-                Text(S("s17.repair"), style = Type.body)
-                PayloadBox(repair)
-                Text(S("s17.repairFill"), style = Type.small)
-            }
-            Text(S("s17.notSent"), style = Type.small)
-            Text(S("s17.check"), style = Type.small.copy(color = Tokens.pinRed))
-            Text(S("s17.appText", "n" to req.payload.textBytes + (repair?.toByteArray()?.size ?: 0)), style = Type.small)
+            PreviewPayload(req.payload, core.repairShown(req.payload.feature), if (fallback) "s17.introFallback" else "s17.intro")
             if (allowSkip) SwitchRow(S("s17.dontShow"), dontShow, { dontShow = it })
             TapeButton(S(if (fallback) "s17.sendIfNeeded" else "s17.send"), { answer(Decision.SEND) }, Modifier.fillMaxWidth())
             ButtonRow {

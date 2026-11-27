@@ -36,6 +36,10 @@ export function readPrompt(garment: Garment | string, earlier: string, text: str
   return readTxt.replace('{GARMENT}', () => String(garment)).replace('{EARLIER}', () => earlier).replace('{TEXT}', () => text);
 }
 
+export function readPromptFor(garment: Garment | string, earlier: EarlierLine[], text: string, unit: Unit, whole: boolean): string {
+  return readPrompt(garment, earlierText(earlier, text, whole ? EARLIER_CAP.whole : EARLIER_CAP.small, unit), text);
+}
+
 export interface ReadInput {
   note: string;
   clauses: Clause[];
@@ -75,7 +79,7 @@ export async function readNote(router: Router, i: ReadInput): Promise<ReadResult
   for (let n = 0; n < chunks.length; n++) {
     i.onProgress?.(n + 1, chunks.length);
     const chunk = chunks[n];
-    const prompt = readPrompt(i.garment, earlierText(i.earlier, chunk.text, whole ? EARLIER_CAP.whole : EARLIER_CAP.small, i.unit), chunk.text);
+    const prompt = readPromptFor(i.garment, i.earlier, chunk.text, i.unit, whole);
     const base = { ...(i.signal ? { signal: i.signal } : {}), ...(i.consentGiven ? { consentGiven: true } : {}), ...(!whole && i.mode === 'ONLY_ON_DEVICE' ? { mode: i.mode } : {}) };
     // The same side again, with no second sheet: the person already said yes to this read, and a repair adds only
     // the model's own quotes.
@@ -187,7 +191,7 @@ const WAIT = new Set(['rate_limited', 'server_busy', 'offline', 'timeout', 'decl
 export async function secondRead(router: Router, i: SecondInput): Promise<SecondReaderRec> {
   const note = i.f.noteText;
   const chunk = wholeChunk(note)[0];
-  const prompt = readPrompt(i.garment, earlierText(i.earlier, note, EARLIER_CAP.whole, i.unit), note);
+  const prompt = readPromptFor(i.garment, i.earlier, note, i.unit, true);
   i.quiet?.add(prompt);
   try {
     for (let attempt = 0; attempt < 2; attempt++) {

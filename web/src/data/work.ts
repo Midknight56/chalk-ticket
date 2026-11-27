@@ -56,6 +56,11 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
     return computeState(repo.fittings(ticketId), { shopUnit: unit(), uptoSeq }).lines;
   }
 
+  function prepareNote(tk: Ticket, raw: string): string {
+    const name = tk.customerRef ? repo.customer(tk.customerRef)?.name : undefined;
+    return normalizeNote(mask(raw.slice(0, limits.noteMaxChars), name));
+  }
+
   function cutOf(tk: Ticket, l: StateLine): 'cut' | 'turn_up' | null {
     if (l.nm === undefined) return null;
     const found = l.keys.map((k) => tk.cutChoices.find((c) => c.key === k && c.nm === l.nm && c.instructionDigest === cutDigest(k, l.op, l.nm!))?.choice);
@@ -65,6 +70,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
 
   const work = {
     stamp,
+    prepareNote,
     defaultDue: () => addDays(today(), 7),
     freeNumber: () => newNumber(new Set(repo.tickets().map((x) => x.number)), o.pickNumber),
 
@@ -230,8 +236,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
     },
     /** Masks and normalizes the note, then cuts it into clauses again. Lines are kept. */
     setNote(tk: Ticket, f: FittingRec, raw: string): FittingRec {
-      const name = tk.customerRef ? repo.customer(tk.customerRef)?.name : undefined;
-      const note = normalizeNote(mask(raw.slice(0, limits.noteMaxChars), name));
+      const note = prepareNote(tk, raw);
       const clauses = splitClauses(note).map((c) => ({ id: id(), start: c.start, end: c.end, decision: 'pending' as const, lineIds: [] }));
       return { ...f, noteText: note, review: { noteDigest: sha256Hex(note), clauses } };
     },

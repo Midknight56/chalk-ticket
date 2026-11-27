@@ -63,7 +63,6 @@ export function ticketData(a: App, tk: Ticket, v: VersionRec, o: TicketPageOpts)
     ...(v.remarks.length ? { notesTitle: t('s10.notes'), notes: v.remarks } : {}),
     total: `${t('s4.total')}: ${money(v.totalMinor, v.currency)}`,
     version: t('s10.version', { n: v.n, code: v.code }),
-    versionId: v.id,
     approved: t('s10.approvedAt', { time: timeText(v.approvedAt) }),
     ...(!v.customerAgreedAt ? { agreement: t('s10.noAgreement') } : {}),
     secondReader: secondReaderLine(a, tk.id, v),

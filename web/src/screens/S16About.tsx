@@ -25,9 +25,8 @@ export function S16About() {
         </section>
         <section class="card">
           <h2>{t('s16.usage')}</h2>
-          {names.length ? <ul class="name-wrap" aria-label={t('s16.usage')}>
-            {/* A long name breaks after an underscore first. */}
-            {names.map((n) => <li key={n} class="mono">{n.split(/(?<=_)/).map((part, i) => <>{i > 0 && <wbr />}{part}</>)}</li>)}
+          {names.length ? <ul aria-label={t('s16.usage')}>
+            {names.map((n) => <li key={n}>{t(`s16.count.${n}`)}</li>)}
           </ul> : null}
         </section>
         <section class="card">
