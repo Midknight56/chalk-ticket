@@ -51,6 +51,32 @@ const cutWords = (page: Page, scope: string) => page.evaluate((scope) => {
   return [...new Set(out)];
 }, scope);
 
+const cloudModels = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+
+async function checkModelRows(page: Page, names: string[]) {
+  for (const name of names) {
+    const model = page.getByText(name, { exact: true });
+    await expect(model).toBeVisible();
+    const layout = await model.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const siblings = [...el.parentElement!.children].filter((other) => other !== el);
+      const sharesLine = siblings.some((other) => {
+        const sibling = other.getBoundingClientRect();
+        return sibling.top < box.bottom && sibling.bottom > box.top;
+      });
+      const range = document.createRange();
+      const node = el.firstChild as Text;
+      const splitsWord = [...node.data.matchAll(/[^-]+-?/g)].some(({ 0: word, index }) => {
+        range.setStart(node, index!);
+        range.setEnd(node, index! + word.length);
+        return range.getClientRects().length !== 1;
+      });
+      return { sharesLine, splitsWord };
+    });
+    expect(layout, name).toEqual({ sharesLine: false, splitsWord: false });
+  }
+}
+
 for (const width of [320, 390]) {
   test(`the Model screen shows every word at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
@@ -100,7 +126,7 @@ for (const width of [320, 390]) {
     await page.emulateMedia({ media: 'screen' });
   });
 
-  test(`the ledger shows every column and plain call labels at ${width} px`, async ({ page }) => {
+  test(`the ledger shows every column, plain call labels and model names at ${width} px`, async ({ page }) => {
     await open(page, width);
     await seed(page, 'queue');
     await page.evaluate(([text]) => {
@@ -119,20 +145,22 @@ for (const width of [320, 390]) {
     await page.evaluate(() => { location.hash = '#/ledger'; });
     const recent = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Last 20 calls' }) });
     await expect(recent.getByText('Read note', { exact: true }).first()).toBeVisible();
-    await expect(recent.getByText(/gemini-/)).toHaveCount(0);
+    await expect(recent.getByText(cloudModels[0]!, { exact: true })).toBeVisible();
     await largest(page);
     expect(await cutWords(page, '.page')).toEqual([]);
+    if (width === 320) await checkModelRows(page, cloudModels.slice(0, 1));
     const shown = await page.locator('table').first().evaluate(tableWords);
     for (const head of ['On this device', 'In the cloud', 'Waiting']) expect(shown).toContain(head);
   });
 
-  for (const [screen, there] of [['settings', /cloud models configured/i], ['about', /started the tour/i], ['prices', /./]] as const) {
+  for (const [screen, there] of [['settings', /^gemini-3\.5-flash-lite$/], ['about', /started the tour/i], ['prices', /./]] as const) {
     test(`${screen} shows every word at ${width} px`, async ({ page }) => {
       await open(page, width);
       await seed(page, screen);
       await expect(page.locator('.page').getByText(there).first()).toBeVisible();
       await largest(page);
       expect(await cutWords(page, '.page')).toEqual([]);
+      if (screen === 'settings' && width === 320) await checkModelRows(page, cloudModels);
     });
   }
 }

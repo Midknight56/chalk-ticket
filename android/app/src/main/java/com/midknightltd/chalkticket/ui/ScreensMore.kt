@@ -43,6 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.midknightltd.chalkticket.BuildConfig
@@ -356,9 +360,19 @@ fun LedgerScreen(core: Core, nav: Nav) {
                 Text(S(featureKey(e.feature)), style = Type.small, modifier = Modifier.weight(1f))
                 Text(when (e.side) { Side.DEVICE -> S("s14.device"); Side.CLOUD -> S("s14.cloud"); else -> S("s14.app") } + " · ${e.ms} ms", style = Type.small, modifier = Modifier.weight(1.2f))
             }
-            e.cloudModel?.let { Text(it, style = Type.monoSmall) }
+            e.cloudModel?.let { CloudModelName(it, Type.monoSmall) }
         }
     }
+}
+
+@Composable
+private fun CloudModelName(name: String, style: TextStyle) {
+    // Mark each existing hyphen as a wrap point. Keep the original name for accessibility.
+    Text(
+        name.replace("-", "-\u200B"),
+        style = style,
+        modifier = Modifier.fillMaxWidth().semantics { text = AnnotatedString(name) },
+    )
 }
 
 private fun kindToFeature(kind: String) = when (kind) {
@@ -458,7 +472,7 @@ fun SettingsScreen(core: Core, nav: Nav) {
         if (models.isNotEmpty()) {
             if (largeText()) Column(Modifier.fillMaxWidth()) {
                 Text(S("s15.cloudModels"), style = Type.body)
-                models.forEach { FitText(it, Type.monoBody, Modifier.fillMaxWidth()) }
+                models.forEach { CloudModelName(it, Type.monoBody) }
             } else MoneyRow(S("s15.cloudModels"), models.joinToString(", "))
         }
         MoneyRow(S("s15.cloudSteps"), if (cloud == CloudState.ON) S("s15.cloudOn") else if (unknown) S("common.needsSignal") else if (regionOff) S("s15.cloudOffRegion") else S("chip.model.deviceOnly"))

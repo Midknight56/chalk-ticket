@@ -268,8 +268,11 @@ textarea.input, .field textarea { min-height: 160px; resize: vertical; }
 }
 /* A settings address in a sentence breaks where it must: it never pushes the page sideways. */
 .link-wrap { overflow-wrap: anywhere; }
-/* A model name or a usage count name wraps in its box rather than sit off the side. */
-.name-wrap { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+/* Model names use the hyphens already in the name as line breaks. */
+.name-wrap { min-width: 0; max-width: 100%; overflow-wrap: normal; }
+@media (max-width: 390px) {
+  .row > .name-wrap { flex-basis: 100%; }
+}
 /* A table that does not fit stacks (useStackTable). On screen only: a printed page has the width for its columns. */
 @media screen {
   .table-wrap.stacked table, .table-wrap.stacked tbody, .table-wrap.stacked tr, .table-wrap.stacked td { display: block; width: auto; }

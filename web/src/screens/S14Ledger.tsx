@@ -58,7 +58,7 @@ export function S14Ledger() {
             <h2>{t('s14.last')}</h2>
             {v.last.slice(0, 20).map((c, i) => (
               <p key={i} class="row"><span class="soft">{timeText(c.at)}</span><span>{t(`s14.f.${c.feature}`)}</span>
-                <span class={`chip ${c.source}`}>{t(`chip.source.${c.source}`)}</span>{c.model && <span class="mono name-wrap">{c.model}</span>}<span class="mono">{c.ms} ms</span></p>
+                <span class={`chip ${c.source}`}>{t(`chip.source.${c.source}`)}</span><span class="mono">{c.ms} ms</span>{c.model && <span class="mono name-wrap">{c.model}</span>}</p>
             ))}
           </section>
         )}

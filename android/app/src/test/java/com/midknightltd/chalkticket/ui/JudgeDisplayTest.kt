@@ -103,24 +103,25 @@ class JudgeDisplayTest : AndroidPathKit() {
         assertFalse(hasText("note_read_start"))
     }
 
-    @Test fun settingsShowsTheNumberOfCloudModels() {
+    @Test fun settingsShowsTheCloudModelNames() {
         val w = world()
         val models = w.core.config.allowList.sorted().take(2)
         w.config["model_step_down"] = models.joinToString(",")
         rule.setContent { ChalkApp(w.core, Route.Settings) }
-        assertTrue(hasText("2 cloud models configured."))
-        for (model in models) assertFalse(hasText(model))
+        assertTrue(hasText(S("s15.cloudModels")))
+        for (model in models) assertTrue(hasText(model))
     }
 
-    @Test fun ledgerShowsTheCallLabelWithoutTheModelId() {
+    @Test fun ledgerShowsTheCallLabelAndCloudModelName() {
         val w = world()
+        val model = "gemini-3.5-flash-lite"
         runBlocking {
             w.env.ledgerStore.add(LedgerEntry("read_note", com.midknightltd.hybridkit.core.Side.CLOUD, true,
-                null, null, 1000, "internal-model-one", 0, w.clock.nowMs()))
+                null, null, 1000, model, 0, w.clock.nowMs()))
         }
         rule.setContent { ChalkApp(w.core, Route.Ledger) }
         waitFor("the call is listed") { has("call") }
         assertTrue(hasText(S("s14.f.read")))
-        assertFalse(hasText("internal-model-one"))
+        assertTrue(hasText(model))
     }
 }
