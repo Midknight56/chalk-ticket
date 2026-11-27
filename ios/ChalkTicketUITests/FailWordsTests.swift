@@ -30,7 +30,7 @@ final class FailWordsTests: XCTestCase {
 
   func testAPhoneAtItsLimitOffersLinesByHandAndNoCloudInDeviceOnly() {
     let app = read("device_quota", ["-deviceOnly"])
-    XCTAssertTrue(error(app).label.contains("This phone has read all it can for now."))
+    XCTAssertTrue(error(app).label.contains("This device has read all it can for now."))
     XCTAssertTrue(app.buttons["by-hand"].exists)
     XCTAssertFalse(app.buttons["use-cloud"].exists, "Use the cloud shows in Device model only")
     checkNoSlots(app, "S6 device quota")
@@ -50,7 +50,7 @@ final class FailWordsTests: XCTestCase {
 
   func testABusyPhoneSaysTryAgainInAMinute() {
     let app = read("device_busy", ["-deviceOnly"])
-    XCTAssertTrue(error(app).label.contains("This phone is busy. Try again in a minute."))
+    XCTAssertTrue(error(app).label.contains("This device is busy. Try again in a minute."))
     checkNoSlots(app, "S6 device busy")
   }
 }
