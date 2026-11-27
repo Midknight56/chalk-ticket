@@ -94,7 +94,12 @@ export function S15Settings() {
           <div class="row"><span class="grow">{t('s0.title')}</span><button type="button" class="btn" onClick={() => a.go('/model')}>{t('s15.open')}</button></div>
           <Switch label={t('s15.deviceOnly')} checked={shop.deviceOnly || cloudOff} disabled={cloudOff} help={cloudOff ? t('s15.cloudOffRegion') : unknown ? t('common.needsSignal') : undefined} onChange={(v) => { if (v) a.usage.count('private_on'); else a.usage.count('private_off'); set({ deviceOnly: v }); }} />
           <Switch label={t('s15.secondReader')} checked={shop.secondReader} onChange={(v) => set({ secondReader: v })} />
-          {a.cloudModels.value.length > 0 && <p>{t('s15.cloudModelCount', { n: a.cloudModels.value.length })}</p>}
+          {a.cloudModels.value.length > 0 && (
+            <div class="stack tight">
+              <p>{t('s15.cloudModels')}:</p>
+              {a.cloudModels.value.map((model) => <p key={model} class="mono name-wrap">{model}</p>)}
+            </div>
+          )}
           <p>{t('s15.cloudSteps')}: {unknown ? t('common.needsSignal') : cloudOff ? t('s15.cloudNotOffered') : t('s15.cloudOn')}</p>
         </section>
         <section class="card">

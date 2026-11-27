@@ -356,6 +356,7 @@ fun LedgerScreen(core: Core, nav: Nav) {
                 Text(S(featureKey(e.feature)), style = Type.small, modifier = Modifier.weight(1f))
                 Text(when (e.side) { Side.DEVICE -> S("s14.device"); Side.CLOUD -> S("s14.cloud"); else -> S("s14.app") } + " · ${e.ms} ms", style = Type.small, modifier = Modifier.weight(1.2f))
             }
+            e.cloudModel?.let { Text(it, style = Type.monoSmall) }
         }
     }
 }
@@ -453,8 +454,13 @@ fun SettingsScreen(core: Core, nav: Nav) {
         SwitchRow(S("s15.deviceOnly"), shop.deviceOnly || regionOff, { on -> if (on) core.usage.count("private_on") else core.usage.count("private_off"); core.updateShop { it.copy(deviceOnly = on) } }, enabled = !regionOff,
             note = if (unknown) S("common.needsSignal") else if (regionOff) S("s15.cloudOffRegion") else null)
         SwitchRow(S("s15.secondReader"), shop.secondReader, { on -> core.updateShop { it.copy(secondReader = on) } }, enabled = cloud == CloudState.ON)
-        val modelCount = core.config.models("model_step_down").size
-        if (modelCount > 0) Text(S("s15.cloudModelCount", "n" to modelCount), style = Type.body)
+        val models = core.config.models("model_step_down")
+        if (models.isNotEmpty()) {
+            if (largeText()) Column(Modifier.fillMaxWidth()) {
+                Text(S("s15.cloudModels"), style = Type.body)
+                models.forEach { FitText(it, Type.monoBody, Modifier.fillMaxWidth()) }
+            } else MoneyRow(S("s15.cloudModels"), models.joinToString(", "))
+        }
         MoneyRow(S("s15.cloudSteps"), if (cloud == CloudState.ON) S("s15.cloudOn") else if (unknown) S("common.needsSignal") else if (regionOff) S("s15.cloudOffRegion") else S("chip.model.deviceOnly"))
         if (regionOff) Text(S("s15.cloudNotOffered"), style = Type.small, modifier = Modifier.testTag("s15:notOffered"))
         HorizontalDivider(color = Tokens.ink.copy(alpha = 0.2f))

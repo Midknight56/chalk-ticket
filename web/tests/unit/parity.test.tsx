@@ -43,12 +43,11 @@ describe('S15 Account (spec S15: the linked address and Sign out)', () => {
 });
 
 describe('S15 Models', () => {
-  it('shows the number of configured cloud models', async () => {
+  it('shows configured cloud model names', async () => {
     const b = await boot('/settings');
     await act(async () => { b.app.cloudModels.value = ['gemini-4-hydrogen', 'gemini-3.8-flash']; });
-    expect(screen.getByText('2 cloud models configured.')).toBeTruthy();
-    expect(screen.queryByText('gemini-4-hydrogen')).toBeNull();
-    expect(screen.queryByText('gemini-3.8-flash')).toBeNull();
+    expect(screen.getByText('gemini-4-hydrogen')).toBeTruthy();
+    expect(screen.getByText('gemini-3.8-flash')).toBeTruthy();
   });
 });
 

@@ -2,6 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createLedger, createMemoryLedgerStore } from '@kit/index';
 import { ledgerViewOf } from '../../src/ai/ledger';
+import { screen } from '@testing-library/preact';
+import { t } from '../../src/strings';
+import { boot } from './helpers';
 
 describe('ledger view', () => {
   it('counts answers by feature and side, adds the waiting work, and lists the last calls', async () => {
@@ -26,6 +29,23 @@ describe('ledger view', () => {
 });
 
 describe('ledger in the app', () => {
+  it('shows the cloud model name beside its translated feature label', async () => {
+    const { ledgerView } = await import('../../src/screens/S14Ledger');
+    const previous = ledgerView.value;
+    ledgerView.value = {
+      rows: [{ feature: 'second', device: 0, cloud: 1, waiting: 0 }],
+      last: [{ at: '2026-11-17T16:00:00.000Z', feature: 'second', source: 'cloud', model: 'gemini-3.5-flash-lite', ms: 2100 }],
+      bytesUp: 0,
+    };
+    try {
+      await boot('/ledger');
+      const call = screen.getByText('gemini-3.5-flash-lite').closest('p');
+      expect(call?.textContent).toContain(t('s14.f.second'));
+    } finally {
+      ledgerView.value = previous;
+    }
+  });
+
   it('a model call through the app moves the S14 numbers', async () => {
     const { createFakeBackend } = await import('@kit/testing');
     const { createMemoryStore } = await import('@kit/index');
