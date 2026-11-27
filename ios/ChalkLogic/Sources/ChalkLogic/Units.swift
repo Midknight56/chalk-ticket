@@ -279,11 +279,15 @@ public struct Units: Sendable {
     return cmWords.contains(w) ? .cm : .in
   }
 
+  static func wordPattern(_ word: String) -> NSRegularExpression? {
+    let pattern = "(?<![\\p{L}0-9])\(NSRegularExpression.escapedPattern(for: word))(?![\\p{L}0-9])"
+    return try? NSRegularExpression(pattern: pattern)
+  }
+
   /// True when `word` stands alone in `lower` (no letter or digit on either side).
   public static func hasWord(_ lower: String, _ word: String) -> Bool {
-    let pattern = "(?<![\\p{L}0-9])\(NSRegularExpression.escapedPattern(for: word))(?![\\p{L}0-9])"
-    guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
-    return regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)) != nil
+    guard let regex = wordPattern(word) else { return false }
+    return Chunker.matches(regex, lower)
   }
 
   /// Side words in a text.
