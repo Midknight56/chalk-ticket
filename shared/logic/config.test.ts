@@ -1,23 +1,27 @@
-// The Remote Config template agrees with the rule files (spec 8e, lead ruling 17 Nov: cloud only in free tier countries).
+// The Remote Config template agrees with the shared rule files.
 import { describe, expect, it } from 'vitest';
 import template from '../../firebase/remoteconfig.template.json';
 import regions from '../rules/cloud-regions.json';
 import models from '../rules/models.allow.json';
-import { cloudAllowed, regionCodesOf } from './config';
+import { cloudAllowed } from './config';
 
 describe('Remote Config template', () => {
-  it('the allow condition holds exactly the codes of cloud-regions.json', () => {
+  it('the allow condition matches the rules in order and case', () => {
     const cond = template.conditions.find((c) => c.name === 'cloud_allow_region');
-    expect(cond).toBeTruthy();
-    expect(regionCodesOf(cond!.expression).sort()).toEqual([...regions.codes].sort());
+    expect(cond?.expression).toBe(`device.country in [${regions.codes.map((code) => `'${code}'`).join(', ')}]`);
   });
   it('cloud is off by default and on only under the allow condition', () => {
     const p = template.parameters.cloud_enabled;
     expect(p.defaultValue.value).toBe('false');
     expect(p.conditionalValues).toEqual({ cloud_allow_region: { value: 'true' } });
   });
-  it('no EEA, Swiss or UK code is on the list', () => {
-    const banned = ['at', 'be', 'bg', 'hr', 'cy', 'cz', 'dk', 'ee', 'fi', 'fr', 'de', 'gr', 'hu', 'ie', 'it', 'lv', 'lt', 'lu', 'mt', 'nl', 'pl', 'pt', 'ro', 'sk', 'si', 'es', 'se', 'is', 'li', 'no', 'ch', 'gb', 'uk'];
+  it('lists 196 unique regions in lower case with the five original countries first', () => {
+    expect(regions.codes).toHaveLength(196);
+    expect(new Set(regions.codes).size).toBe(196);
+    expect(regions.codes.every((code) => /^[a-z]{2}$/.test(code))).toBe(true);
+    expect(regions.codes.slice(0, 5)).toEqual(['us', 'ca', 'au', 'nz', 'jm']);
+    expect(regions.codes).toEqual(expect.arrayContaining(['in', 'jp', 'br', 'ng', 'kr']));
+    const banned = ['at', 'be', 'bg', 'hr', 'cy', 'cz', 'dk', 'ee', 'fi', 'fr', 'de', 'gr', 'hu', 'ie', 'it', 'lv', 'lt', 'lu', 'mt', 'nl', 'pl', 'pt', 'ro', 'sk', 'si', 'es', 'se', 'is', 'li', 'no', 'ch', 'gb', 'uk', 'gf', 're', 'ax'];
     expect(regions.codes.filter((c) => banned.includes(c))).toEqual([]);
   });
   it('every model name in the template is on the allow list', () => {

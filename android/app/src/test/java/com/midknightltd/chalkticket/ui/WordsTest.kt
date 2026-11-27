@@ -1,7 +1,10 @@
 package com.midknightltd.chalkticket.ui
 
+import com.midknightltd.chalkticket.logic.Shared
 import com.midknightltd.chalkticket.logic.TestShared
 import java.time.ZoneId
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,6 +13,15 @@ import kotlin.test.assertTrue
 /** The one and many form and the one date style. */
 class WordsTest {
     @BeforeTest fun setUp() = TestShared.install()
+
+    @Test fun everyCloudCountryHasAnEnglishName() {
+        val countries = Shared.json("rules/cloud-regions.json").getValue("codes").jsonArray
+        for (country in countries) {
+            val code = country.jsonPrimitive.content
+            val key = "country.$code"
+            assertTrue(S.has(key) && S(key).length > 2, "Missing country name for $code")
+        }
+    }
 
     @Test fun theFooterCountsZeroOneAndTwo() {
         assertEquals("0 lines. 0 pins left. 0 dropped.", S("s6.footer", "lines" to 0, "pins" to 0, "dropped" to 0))

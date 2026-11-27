@@ -31,8 +31,6 @@ const STORED = schemaNames(SCHEMAS).filter((s) => !(s in NOT_STORED));
 
 // Read 18 Nov 2026: `firebase firestore:databases:get "(default)" --project chalk-ticket-mk` gave "locationId": "nam5".
 const FIRESTORE_LOCATION = 'nam5';
-// The country names for the codes in shared/rules/cloud-regions.json. A new code fails until it is named here and there.
-const COUNTRY: Record<string, string> = { us: 'United States', ca: 'Canada', au: 'Australia', nz: 'New Zealand', jm: 'Jamaica' };
 
 describe('the privacy policy names every stored record and field, and where the cloud runs', () => {
   it('every schema is either a stored record or listed here as never stored', () => {
@@ -53,8 +51,13 @@ describe('the privacy policy names every stored record and field, and where the 
   });
 
   it('names every country where the cloud is on, the Firestore location, the cloud model and its terms, and App Check', () => {
-    expect(Object.keys(COUNTRY).sort()).toEqual([...regions.codes].sort());
-    for (const c of regions.codes) expect(privacy, c).toContain(COUNTRY[c]);
+    const listedRegions = privacy.split('- The cloud steps are available to shop owners aged 18 or over in these countries and territories:')[1]
+      ?.split('Elsewhere the app reads on the device or by hand.')[0].replace(/\s+/g, ' ');
+    for (const code of regions.codes) {
+      const name = strings[`country.${code}`];
+      expect(name, code).toMatch(/.{3,}/);
+      expect(listedRegions, code).toContain(name);
+    }
     expect(privacy).toContain(FIRESTORE_LOCATION);
     expect(privacy).toContain('Gemini Developer API');
     for (const m of models.models) expect(privacy, m).toContain(`\`${m}\``);

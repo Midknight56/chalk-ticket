@@ -45,8 +45,31 @@ Customer names, phones and emails never leave the device, except in a backup fil
   global pool (https://firebase.google.com/docs/ai-logic/locations, read 18 Nov 2026).
 - The app uses the free tier. It shows this warning before you use the cloud: "Cloud model terms: text sent to the
   free cloud tier may be used by Google to improve its products. Check every request before you send it."
-- The cloud steps are on only in the United States, Canada, Australia, New Zealand and Jamaica, for shop owners aged
-  18 or over. Elsewhere the app reads on the device or by hand.
+- The cloud steps are available to shop owners aged 18 or over in these countries and territories:
+  United States, Canada, Australia, New Zealand, Jamaica, Albania, Algeria, American Samoa, Andorra, Angola,
+  Anguilla, Antarctica, Antigua and Barbuda, Argentina, Armenia, Aruba, Azerbaijan, The Bahamas, Bahrain,
+  Bangladesh, Barbados, Belize, Benin, Bermuda, Bhutan, Bolivia, Bosnia and Herzegovina, Botswana, Brazil, British
+  Indian Ocean Territory, British Virgin Islands, Brunei, Burkina Faso, Burundi, Cabo Verde, Cambodia, Cameroon,
+  Caribbean Netherlands, Cayman Islands, Central African Republic, Chad, Chile, Christmas Island, Cocos (Keeling)
+  Islands, Colombia, Comoros, Cook Islands, Costa Rica, Côte d'Ivoire, Curaçao, Democratic Republic of the Congo,
+  Djibouti, Dominica, Dominican Republic, Ecuador, Egypt, El Salvador, Equatorial Guinea, Eritrea, Eswatini,
+  Ethiopia, Falkland Islands (Islas Malvinas), Faroe Islands, Fiji, Gabon, The Gambia, Georgia, Ghana, Gibraltar,
+  Greenland, Grenada, Guam, Guatemala, Guernsey, Guinea, Guinea-Bissau, Guyana, Haiti, Heard Island and McDonald
+  Islands, Honduras, India, Indonesia, Iraq, Isle of Man, Israel, Japan, Jersey, Jordan, Kazakhstan, Kenya,
+  Kiribati, Kosovo, Kuwait, Kyrgyzstan, Laos, Lebanon, Lesotho, Liberia, Libya, Madagascar, Malawi, Malaysia,
+  Maldives, Mali, Marshall Islands, Mauritania, Mauritius, Mexico, Micronesia, Moldova, Monaco, Mongolia,
+  Montenegro, Montserrat, Morocco, Mozambique, Namibia, Nauru, Nepal, New Caledonia, Nicaragua, Niger, Nigeria,
+  Niue, Norfolk Island, North Macedonia, Northern Mariana Islands, Oman, Pakistan, Palau, Palestine, Panama, Papua
+  New Guinea, Paraguay, Peru, Philippines, Pitcairn Islands, Puerto Rico, Qatar, Republic of the Congo, Rwanda,
+  Saint Barthélemy, Saint Helena, Ascension and Tristan da Cunha, Saint Kitts and Nevis, Saint Lucia, Saint Pierre
+  and Miquelon, Saint Vincent and the Grenadines, Samoa, San Marino, São Tomé and Príncipe, Saudi Arabia, Senegal,
+  Serbia, Seychelles, Sierra Leone, Singapore, Solomon Islands, Somalia, South Africa, South Georgia and the South
+  Sandwich Islands, South Korea, South Sudan, Sri Lanka, Sudan, Suriname, Syria, Taiwan, Tajikistan, Tanzania,
+  Thailand, Timor-Leste, Togo, Tokelau, Tonga, Trinidad and Tobago, Tunisia, Türkiye, Turkmenistan, Turks and
+  Caicos Islands, Tuvalu, U.S. Virgin Islands, Uganda, Ukraine, United Arab Emirates, United States Minor Outlying
+  Islands, Uruguay, Uzbekistan, Vanuatu, Vatican City, Venezuela, Vietnam, Wallis and Futuna, Western Sahara,
+  Yemen, Zambia, and Zimbabwe.
+  Elsewhere the app reads on the device or by hand.
 - Firebase App Check checks that each cloud call comes from this app. On the web it uses reCAPTCHA Enterprise.
 
 ## What the usage counts keep
