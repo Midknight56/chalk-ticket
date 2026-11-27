@@ -152,6 +152,72 @@ public struct Checker: Sendable {
     (rules.ops[op]?.words ?? []).contains { !rules.shorthandWords.contains($0) && Units.hasWord(lower, $0) }
   }
 
+  // Keep the word boundaries and whitespace of the JavaScript checks.
+  private static func checkPattern(_ pattern: String, options: NSRegularExpression.Options = []) -> NSRegularExpression {
+    let boundary = #"(?:(?<![a-zA-Z0-9_])(?=[a-zA-Z0-9_])|(?<=[a-zA-Z0-9_])(?![a-zA-Z0-9_]))"#
+    let space = #"[\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]"#
+    return try! NSRegularExpression(pattern: pattern
+      .replacingOccurrences(of: #"\b"#, with: boundary)
+      .replacingOccurrences(of: #"\s"#, with: space), options: options)
+  }
+
+  private static let damageReport = checkPattern(#"\b(?:jammed|stuck|broken|torn|ripped|cracked|frayed)\b"#, options: .caseInsensitive)
+  private static let repairAction = checkPattern(#"\b(?:repair|fix|mend|patch|stitch|sew|darn|reattach)\b"#, options: .caseInsensitive)
+  private static let negatedWork = checkPattern(
+    #"^(?:please\s+)?(?:do\s+not|don['’]?t|never|no\s+longer|skip|cancel|hold\s+off)\b(?!\s+(?:only|just)\b)"#,
+    options: .caseInsensitive
+  )
+  private static let cancelledWork = checkPattern(#"\b(?:is|was)\s+cancell?ed\b"#, options: .caseInsensitive)
+  private static let workPieces = checkPattern(#"[,;!?]|\.(?=\s|\z)|\bbut\b"#)
+  private static let keptSide = checkPattern(#"\b(?:keep|leave)\s+(?:the\s+)?(left|right)\b"#, options: .caseInsensitive)
+  private static let sideSuffix = checkPattern(#"^\s+sides?(?![\p{L}0-9])"#)
+  private static let amountDoubtWords = #"\b(?:smudged|illegible|unreadable|unclear|unsure|uncertain|not\s+sure|hard\s+to\s+read)\b"#
+  private static let amountDoubt = checkPattern(amountDoubtWords, options: .caseInsensitive)
+  private static let amountDoubtNext = checkPattern(
+    #"^\s*[?!.;,]\s*(?:(?:the\s+)?(?:digits?|number|amount|measurement)\s+(?:(?:is|are|was|were)\s+)?)?"# + amountDoubtWords,
+    options: .caseInsensitive
+  )
+  private static let damagedNumberTail = try! NSRegularExpression(pattern: #"^[.,/][\p{L}0-9?]"#)
+
+  private func isNegatedWork(_ op: String, _ clause: String) -> Bool {
+    let pieces = Chunker.split(clause.lowercased(), Self.workPieces).map(jsTrim).filter { !$0.isEmpty }
+    let named = pieces.filter { opNamed($0, op) }
+    let relevant = named.isEmpty ? pieces : named
+    return !relevant.isEmpty && relevant.allSatisfy {
+      Chunker.matches(Self.negatedWork, $0) || Chunker.matches(Self.cancelledWork, $0)
+    }
+  }
+
+  private func checkedSide(_ quote: String, _ clause: String) -> Side {
+    let side = units.sideIn(quote)
+    guard side == .both else { return side }
+    let text = clause as NSString
+    let kept = Set(Self.keptSide.matches(in: clause, range: NSRange(location: 0, length: text.length))
+      .map { text.substring(with: $0.range(at: 1)).lowercased() })
+    guard !kept.isEmpty else { return side }
+    let other: Side = kept.contains("left") ? .right : .left
+    let lower = quote.lowercased()
+    guard !kept.contains(other.rawValue),
+          (rules.words.sideWords[other.rawValue] ?? []).contains(where: { Units.hasWord(lower, $0) }) else { return .none }
+    return other
+  }
+
+  /// Preserve the tailor's wording from the first side word to the last, including a following "side" or "sides".
+  private func sideWordsAsWritten(_ quote: String) -> String? {
+    let lower = quote.lowercased()
+    let text = lower as NSString
+    let range = NSRange(location: 0, length: text.length)
+    let sideWords = ["both", "bothPlurals", "left", "right"].flatMap { rules.words.sideWords[$0] ?? [] }
+    let matches = sideWords.compactMap(Units.wordPattern).flatMap { $0.matches(in: lower, range: range) }
+    guard let start = matches.map({ $0.range.location }).min(),
+          let end = matches.map({ NSMaxRange($0.range) }).max() else { return nil }
+    let rest = text.substring(from: end)
+    let suffixLength = Self.sideSuffix.firstMatch(in: rest, range: NSRange(location: 0, length: (rest as NSString).length))?
+      .range.length ?? 0
+    let written = quote.utf16.dropFirst(start).prefix(min(end + suffixLength - start, 120))
+    return String(decoding: written, as: UTF16.self)
+  }
+
   /// Decision D9: the line's own quote settles the op when the model's op is not named there and exactly one op is.
   /// Never for cancel or other, and never when the quote has a negation word: "Do not shorten" must not become work.
   public func settleOp(_ op: String, _ quote: String) -> String {
@@ -214,13 +280,12 @@ public struct Checker: Sendable {
 
       // The model proposes the op and part; the tailor's words settle them where they can (D9).
       let op = settleOp(w.op, quote)
+      // The editor's explicit cancel operation can drop an earlier plan.
+      if w.op != "cancel" && isNegatedWork(op, clauseText) { continue }
+      if op == "repair" && Chunker.matches(Self.damageReport, quote) && !Chunker.matches(Self.repairAction, clauseText) { continue }
       let part = settlePart(w.part, op, quote)
       let sided = rules.parts[part]?.sided ?? "may"
-      var side = Side.none
-      if sided != "never" {
-        let e = units.sideIn(quote)
-        if w.side != "none" && w.side == e.rawValue { side = e } else if e != .none { side = e }
-      }
+      let side = sided == "never" ? .none : checkedSide(quote, clauseText)
 
       let basis = basisIn(clauseText)
       var line = Line(id: newId(), part: part, op: op, side: side, unit: "none", basis: basis, status: "proposed",
@@ -229,10 +294,14 @@ public struct Checker: Sendable {
       line.quoteStart = quoteStart
       line.quoteEnd = quoteEnd
       line.sourceClauseIds = sourceClauseIds
-      if basis != "same_as_before" {
+      if sided == "never" { line.remark = sideWordsAsWritten(quote) }
+      if basis != "same_as_before", !Chunker.matches(Self.amountDoubt, clauseText),
+         !Chunker.matches(Self.amountDoubtNext, noteNS.substring(from: quoteEnd)) {
         let nums = units.parseNumbers(quote)
         let distinct = Set(nums.map(\.value))
-        if let n = nums.first, distinct.count == 1, !nums.contains(where: \.ambiguous) {
+        // The number reader can find a valid prefix in a damaged token such as "2.O".
+        if let n = nums.first, distinct.count == 1, !nums.contains(where: \.ambiguous),
+           !Chunker.matches(Self.damagedNumberTail, noteNS.substring(from: quoteStart + n.end)) {
           let unit = units.unitAfter(note, quoteStart + n.end)
           line.amount = n.value
           line.inputText = n.text
