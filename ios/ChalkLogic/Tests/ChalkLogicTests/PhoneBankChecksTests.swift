@@ -51,4 +51,57 @@ struct PhoneBankChecksTests {
     #expect(line.nm == nil)
     #expect(line.unit == "none")
   }
+
+  @Test func pickupRequestMakesNoLine() {
+    let note = "Text [phone] when I can collect it"
+    let lines = checked(note, "trousers", [
+      WireLine(part: "other", op: "add", side: "none", unit: "cm", basis: "unstated", quote: note),
+    ])
+    #expect(lines.isEmpty)
+  }
+
+  @Test func barePartNameMakesNoLine() {
+    // s3-note-one-word
+    let lines = checked("Waistband", "jeans", [
+      WireLine(part: "waist", op: "take_in", side: "none", amount: 10, unit: "cm", basis: "total", quote: "Waistband"),
+    ])
+    #expect(lines.isEmpty)
+  }
+
+  @Test(arguments: [
+    ("Let out the waist: 1.8 cm total / 4.2 cm total", "Let out the waist: 1.8 cm total"),
+    ("Let out waist 2 cm, 3 cm", "Let out waist 2 cm"),
+  ])
+  func twoTotalsLeaveAmountBlank(note: String, quote: String) throws {
+    let lines = checked(note, "trousers", [
+      WireLine(part: "waist", op: "let_out", side: "none", unit: "cm", basis: "unstated", quote: quote),
+    ])
+    let line = try #require(lines.first)
+    #expect(line.amount == nil)
+    #expect(line.inputText == nil)
+    #expect(line.nm == nil)
+    #expect(line.unit == "none")
+  }
+
+  @Test(arguments: [
+    ("Waist in 2 cm, collect Friday", "waist", "take_in"),
+    ("Pick up the sleeves 2 cm", "sleeve_hem", "shorten"),
+    ("Phone pocket inside, left", "pocket", "add"),
+    ("Call it 2 cm shorter", "leg_hem", "shorten"),
+  ])
+  func workBesideARequestStays(note: String, part: String, op: String) {
+    let lines = checked(note, "trousers", [
+      WireLine(part: part, op: op, side: "none", unit: "cm", basis: "unstated", quote: note),
+    ])
+    #expect(lines.count == 1)
+  }
+
+  @Test(arguments: ["Let out waist 2 cm, 3 buttons loose", "Let out waist 2 cm; 1 zip broken"])
+  func countAfterASeparatorKeepsTheAmount(note: String) throws {
+    let lines = checked(note, "trousers", [
+      WireLine(part: "waist", op: "let_out", side: "none", unit: "cm", basis: "unstated", quote: "Let out waist 2 cm"),
+    ])
+    let line = try #require(lines.first)
+    #expect(line.amount == 2)
+  }
 }

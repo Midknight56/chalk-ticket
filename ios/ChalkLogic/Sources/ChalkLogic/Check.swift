@@ -56,10 +56,19 @@ public struct CheckResult: Sendable {
 public struct Checker: Sendable {
   let rules: Rules
   let units: Units
+  private let partWords: Set<String>
+  private let requestWorkWords: Set<String>
 
   public init(_ rules: Rules) {
     self.rules = rules
     units = Units(rules)
+    partWords = Set(rules.parts.values.flatMap(\.words))
+    // These common words alone do not show work beside a contact request.
+    let weakWorkWords: Set<String> = ["up", "new", "drop"]
+    let workWords = rules.ops.values.flatMap(\.words).filter {
+      !rules.shorthandWords.contains($0) && !weakWorkWords.contains($0)
+    }
+    requestWorkWords = partWords.union(workWords)
   }
 
   static let curly: [unichar: unichar] = [0x2018: 39, 0x2019: 39, 0x201C: 34, 0x201D: 34]
@@ -163,6 +172,16 @@ public struct Checker: Sendable {
 
   private static let damageReport = checkPattern(#"\b(?:jammed|stuck|broken|torn|ripped|cracked|frayed)\b"#, options: .caseInsensitive)
   private static let repairAction = checkPattern(#"\b(?:repair|fix|mend|patch|stitch|sew|darn|reattach)\b"#, options: .caseInsensitive)
+  private static let contactRequest = checkPattern(
+    #"\b(?:text|call|email|phone|collect|pick(?:\s|-)*up)\b"#,
+    options: .caseInsensitive
+  )
+  private static let partPrefix = checkPattern(#"^(?:(?:the|left|right|both)\s+)+"#)
+  private static let countBreak = checkPattern(#"[,;]\s*\z"#)
+  private static let betweenAmounts = checkPattern(
+    #"^\s*(?:cms?|centimet(?:er|re)s?|in(?:s|ch(?:es)?)?|["″]|'')?\s*(?:total|in all)?\s*(?:[/,;]|or|vs\.?|instead of|to|[-–—])\s*\z"#,
+    options: .caseInsensitive
+  )
   private static let negatedWork = checkPattern(
     #"^(?:please\s+)?(?:do\s+not|don['’]?t|never|no\s+longer|skip|cancel|hold\s+off)\b(?!\s+(?:only|just)\b)"#,
     options: .caseInsensitive
@@ -178,6 +197,41 @@ public struct Checker: Sendable {
     options: .caseInsensitive
   )
   private static let damagedNumberTail = try! NSRegularExpression(pattern: #"^[.,/][\p{L}0-9?]"#)
+
+  private func namesNoWork(_ quote: String, _ op: String) -> Bool {
+    let lower = Self.normQuote(quote)
+    let range = NSRange(location: 0, length: lower.utf16.count)
+    let partName = Self.partPrefix.stringByReplacingMatches(in: lower, range: range, withTemplate: "")
+    if partWords.contains(partName) && !opNamed(lower, op) { return true }
+    let request = Self.contactRequest.stringByReplacingMatches(in: lower, range: range, withTemplate: " ")
+    guard request != lower else { return false }
+    return !Chunker.matches(Self.repairAction, request)
+      && !requestWorkWords.contains { Units.hasWord(request, $0) }
+  }
+
+  private func differentAmount(_ amount: FoundNumber, _ unit: Unit?, _ other: FoundNumber, _ otherUnit: Unit?) -> Bool {
+    guard let unit, let otherUnit, unit != otherUnit else { return amount.value != other.value }
+    return Units.nmOf(Rational(num: amount.num, den: amount.den), unit).nm
+      != Units.nmOf(Rational(num: other.num, den: other.den), otherUnit).nm
+  }
+
+  private func conflictingAmount(_ note: String, _ amounts: [FoundNumber], _ start: Int, _ end: Int) -> Bool {
+    guard let here = amounts.firstIndex(where: { $0.start == start && $0.end == end }) else { return false }
+    let noteNS = note as NSString
+    let unit = units.unitAfter(note, end)
+    // The separator can carry units and "total", but no new work or side.
+    return [here - 1, here + 1].filter { amounts.indices.contains($0) }.contains { index in
+      let other = amounts[index]
+      let gapStart = min(end, other.end)
+      let gap = noteNS.substring(with: NSRange(location: gapStart, length: max(start, other.start) - gapStart))
+      let otherUnit = units.unitAfter(note, other.end)
+      // A bare number after a comma or semicolon can count something else.
+      if Chunker.matches(Self.countBreak, gap) && (unit == nil || otherUnit == nil) { return false }
+      return Chunker.matches(Self.betweenAmounts, gap)
+        && !Chunker.matches(Self.damagedNumberTail, noteNS.substring(from: other.end))
+        && differentAmount(amounts[here], unit, other, otherUnit)
+    }
+  }
 
   private func isNegatedWork(_ op: String, _ clause: String) -> Bool {
     let pieces = Chunker.split(clause.lowercased(), Self.workPieces).map(jsTrim).filter { !$0.isEmpty }
@@ -249,6 +303,7 @@ public struct Checker: Sendable {
     var lines: [Line] = []
     var dropped: [Dropped] = []
     var places: [String: Int] = [:]
+    let amounts = units.parseNumbers(note)
 
     for w in answer {
       var nq = Self.normQuote(w.quote)
@@ -280,6 +335,7 @@ public struct Checker: Sendable {
 
       // The model proposes the op and part; the tailor's words settle them where they can (D9).
       let op = settleOp(w.op, quote)
+      if namesNoWork(quote, op) { continue }
       // The editor's explicit cancel operation can drop an earlier plan.
       if w.op != "cancel" && isNegatedWork(op, clauseText) { continue }
       if op == "repair" && Chunker.matches(Self.damageReport, quote) && !Chunker.matches(Self.repairAction, clauseText) { continue }
@@ -301,7 +357,8 @@ public struct Checker: Sendable {
         let distinct = Set(nums.map(\.value))
         // The number reader can find a valid prefix in a damaged token such as "2.O".
         if let n = nums.first, distinct.count == 1, !nums.contains(where: \.ambiguous),
-           !Chunker.matches(Self.damagedNumberTail, noteNS.substring(from: quoteStart + n.end)) {
+           !Chunker.matches(Self.damagedNumberTail, noteNS.substring(from: quoteStart + n.end)),
+           !conflictingAmount(note, amounts, quoteStart + n.start, quoteStart + n.end) {
           let unit = units.unitAfter(note, quoteStart + n.end)
           line.amount = n.value
           line.inputText = n.text

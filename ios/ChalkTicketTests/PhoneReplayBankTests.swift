@@ -112,7 +112,7 @@ final class PhoneReplayBankTests: XCTestCase {
       let unit = spec["unit"] ?? "none"
       var line = Line(id: ULID.make(), part: try XCTUnwrap(spec["part"]), op: try XCTUnwrap(spec["op"]),
                       side: try XCTUnwrap(spec["side"].flatMap(Side.init(rawValue:))), unit: unit,
-                      basis: "unstated", status: "confirmed")
+                      basis: spec["basis"] ?? "unstated", status: "confirmed")
       if let text = spec["amount"] {
         let units = Units(app.rules)
         let lengthUnit = try XCTUnwrap(ChalkLogic.Unit(rawValue: unit))
