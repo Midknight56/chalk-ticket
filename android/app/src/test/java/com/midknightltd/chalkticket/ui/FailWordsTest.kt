@@ -42,8 +42,8 @@ class FailWordsTest : AndroidPathKit() {
 
     @Test fun eachFailureSaysItsOwnSentence() {
         assertEquals("This sentence was not read.", failureText(FailureKind.TIMEOUT))
-        assertEquals("This phone is busy. Try again in a minute.", failureText(FailureKind.DEVICE_BUSY))
-        assertEquals("This phone has read all it can for now.", failureText(FailureKind.DEVICE_QUOTA))
+        assertEquals("This device is busy. Try again in a minute.", failureText(FailureKind.DEVICE_BUSY))
+        assertEquals("This device has read all it can for now.", failureText(FailureKind.DEVICE_QUOTA))
         assertEquals("The model is not ready on this device.", failureText(FailureKind.DEVICE_MISSING))
         assertEquals(S("s6.readFailed"), failureText(FailureKind.OTHER))
     }
@@ -59,7 +59,7 @@ class FailWordsTest : AndroidPathKit() {
     @Test fun aPhoneAtItsLimitOffersTheCloudAndLinesByHand() {
         val w = world("device_quota")
         readAndOpen(w)
-        waitFor("the words") { hasText("This phone has read all it can for now.") }
+        waitFor("the words") { hasText("This device has read all it can for now.") }
         assertTrue(has("btn:${S("s6.useCloud")}"), "Use the cloud for this note")
         assertTrue(has("btn:${S("s5.byHand")}"), "Add lines by hand")
         val before = calls(w).count { it.spec.feature == Features.READ }
@@ -70,7 +70,7 @@ class FailWordsTest : AndroidPathKit() {
     @Test fun inDeviceModelOnlyThereIsNoCloudButton() {
         val w = world("device_quota", deviceOnly = true)
         readAndOpen(w)
-        waitFor("the words") { hasText("This phone has read all it can for now.") }
+        waitFor("the words") { hasText("This device has read all it can for now.") }
         assertFalse(has("btn:${S("s6.useCloud")}"))
         assertTrue(has("btn:${S("s5.byHand")}"))
     }

@@ -13,8 +13,8 @@ describe('errorKey', () => {
   it('spec 5c: a timeout, a busy phone, a phone at its limit and a missing model each say their own sentence', () => {
     const words = strings as Record<string, string>;
     expect(words[errorKey(new HybridError('timeout', 't'))]).toBe('This sentence was not read.');
-    expect(words[errorKey(new HybridError('device_busy', 'b'))]).toBe('This phone is busy. Try again in a minute.');
-    expect(words[errorKey(new HybridError('device_quota', 'q'))]).toBe('This phone has read all it can for now.');
+    expect(words[errorKey(new HybridError('device_busy', 'b'))]).toBe('This device is busy. Try again in a minute.');
+    expect(words[errorKey(new HybridError('device_quota', 'q'))]).toBe('This device has read all it can for now.');
     expect(words[errorKey(new HybridError('device_missing', 'm'))]).toBe('The model is not ready on this device.');
   });
   it('a schema refusal, a 403 or any other error says the read failed', () => {

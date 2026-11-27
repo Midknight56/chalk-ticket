@@ -26,7 +26,7 @@ async function review(err: string, deviceOnly = false) {
 describe('5c failure actions on S6', { timeout: 20_000 }, () => {
   it('a phone at its limit: Use the cloud for this note reads in the cloud; Add lines by hand opens the editor', async () => {
     const r = await review('err.deviceQuota');
-    expect(screen.getByTestId('read-error').textContent).toContain('This phone has read all it can for now.');
+    expect(screen.getByTestId('read-error').textContent).toContain('This device has read all it can for now.');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Use the cloud for this note' })); });
     expect(r.startRead).toHaveBeenCalledWith(r.tid, r.fid, { cloud: true });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: t('s5.byHand') })); });
