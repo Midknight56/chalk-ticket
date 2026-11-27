@@ -9,6 +9,7 @@ with a held press and print the ticket.
 - Web: `https://chalk-ticket-mk.web.app` in Chrome on a computer or a phone.
   On a phone the steps are the same, and the cloud reads the notes.
 - Android: The `chalk-ticket.apk` file is uploaded with the entry. It runs on Android 8 or newer. See **Install on Android** below.
+- iPhone: there is no TestFlight link. Build the app from this repo on a Mac with Xcode, as **iPhone** in README.md.
 
 ## Logins
 
