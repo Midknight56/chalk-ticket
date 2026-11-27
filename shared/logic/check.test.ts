@@ -1,6 +1,7 @@
 // T-04 to T-06 (spec 6d) with 16.A1 steps 4 to 7. Fixture: shared/fixtures/check.json.
 import { describe, expect, it } from 'vitest';
 import fx from '../fixtures/check.json';
+import symbolSpaces from '../fixtures/check-symbol-spaces.json';
 import { checkRead, type WireLine } from './check';
 import { normalizeNote, splitClauses } from './chunk';
 
@@ -26,7 +27,7 @@ describe('checkRead', () => {
       expect(r.lines[0].part).toBe(c.expected);
     });
   }
-  for (const c of fx.cases) {
+  for (const c of [...fx.cases, ...symbolSpaces.cases]) {
     it(c.name, () => {
       const note = normalizeNote(c.note);
       const clauses = splitClauses(note).map((k, i) => ({ ...k, id: `c${i}` }));

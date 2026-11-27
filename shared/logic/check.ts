@@ -85,6 +85,19 @@ export function normQuote(q: string): string {
   return normWithMap(q.normalize('NFC')).text.replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
 }
 
+/** Ignore spaces next to symbols while keeping each remaining offset in the original note. */
+function foldSymbolSpaces(text: string, positions?: readonly number[]): { text: string; map: number[] } {
+  const spaces = new Set(Array.from(text.matchAll(/ (?=[^ \p{L}\p{N}])|(?<=[^ \p{L}\p{N}]) /gu), (m) => m.index));
+  let folded = '';
+  const map: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (spaces.has(i)) continue;
+    folded += text[i];
+    if (positions) map.push(positions[i]);
+  }
+  return { text: folded, map };
+}
+
 function allPlaces(hay: string, needle: string): number[] {
   const out: number[] = [];
   for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) out.push(i);
@@ -197,7 +210,8 @@ export function basisIn(text: string): Basis {
 
 export function checkRead(input: CheckInput): CheckResult {
   const { chunk, note } = input;
-  const hay = normWithMap(chunk.text);
+  const normalized = normWithMap(chunk.text);
+  const hay = foldSymbolSpaces(normalized.text, normalized.map);
   const taken = new Map<string, Set<number>>();
   const lines: Line[] = [];
   const dropped: Dropped[] = [];
@@ -205,18 +219,23 @@ export function checkRead(input: CheckInput): CheckResult {
   const amounts = parseNumbers(note);
 
   for (const w of input.answer) {
-    let nq = normQuote(w.quote);
+    const nq = normQuote(w.quote);
     if (!nq) { dropped.push({ reason: 'bad_shape', quote: w.quote }); continue; }
-    let found = allPlaces(hay.text, nq);
+    let needle = foldSymbolSpaces(nq).text;
+    let found = allPlaces(hay.text, needle);
     const own = sidePart(nq, w.side, w.amount, found.length > 0);
-    if (own && allPlaces(hay.text, own).length) { nq = own; found = allPlaces(hay.text, own); }
+    if (own) {
+      const ownNeedle = foldSymbolSpaces(own).text;
+      const ownPlaces = allPlaces(hay.text, ownNeedle);
+      if (ownPlaces.length) { needle = ownNeedle; found = ownPlaces; }
+    }
     if (!found.length) { dropped.push({ reason: 'quote_not_in_note', quote: w.quote }); continue; }
-    const used = taken.get(nq) ?? new Set<number>();
+    const used = taken.get(needle) ?? new Set<number>();
     const at = found.find((p) => !used.has(p)) ?? found[0];
     used.add(at);
-    taken.set(nq, used);
+    taken.set(needle, used);
     const quoteStart = chunk.start + hay.map[at];
-    const quoteEnd = chunk.start + hay.map[at + nq.length - 1] + 1;
+    const quoteEnd = chunk.start + hay.map[at + needle.length - 1] + 1;
     const quote = note.slice(quoteStart, quoteEnd);
     const sourceClauseIds = found.length === 1
       ? input.clauses.filter((c) => c.start < quoteEnd && quoteStart < c.end).map((c) => c.id)

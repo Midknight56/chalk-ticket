@@ -2126,29 +2126,45 @@
     ],
     "shown": {
       "web": {
-        "lines": [],
-        "dropped": [
+        "lines": [
           {
-            "reason": "quote_not_in_note",
-            "quote": "Repair both cuffs🪡📦"
+            "part": "cuff",
+            "op": "repair",
+            "side": "both",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Repair both cuffs 🪡 📦",
+            "quoteStart": 3,
+            "quoteEnd": 26,
+            "status": "proposed",
+            "origin": "device"
           }
         ],
+        "dropped": [],
         "readBy": "device",
-        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+        "message": ""
       },
       "android": {
-        "lines": [],
-        "dropped": [
+        "lines": [
           {
-            "reason": "quote_not_in_note",
-            "quote": "Repair both cuffs🪡📦"
+            "part": "cuff",
+            "op": "repair",
+            "side": "both",
+            "unit": "none",
+            "basis": "unstated",
+            "quote": "Repair both cuffs 🪡 📦",
+            "quoteStart": 3,
+            "quoteEnd": 26,
+            "status": "proposed",
+            "origin": "device"
           }
         ],
+        "dropped": [],
         "readBy": "device",
-        "message": "Nothing was read. Add lines by hand, or mark the sentences as remarks."
+        "message": ""
       }
     },
-    "verdict": "refused"
+    "verdict": "right"
   },
   {
     "id": "s3-note-mixed",

@@ -96,6 +96,29 @@ object Check {
         return res
     }
 
+    private fun isSymbol(codePoint: Int): Boolean {
+        val type = Character.getType(codePoint)
+        return codePoint != ' '.code && !Character.isLetterOrDigit(codePoint) &&
+            type != Character.LETTER_NUMBER.toInt() && type != Character.OTHER_NUMBER.toInt()
+    }
+
+    /** Ignore spaces next to symbols while keeping each remaining offset in the original note. */
+    private fun foldSymbolSpaces(text: String, positions: List<Int>? = null): NormResult {
+        val folded = StringBuilder()
+        val map = mutableListOf<Int>()
+        for (i in text.indices) {
+            val c = text[i]
+            val nextToSymbol = c == ' ' && (
+                (i > 0 && isSymbol(text.codePointBefore(i))) ||
+                    (i + 1 < text.length && isSymbol(text.codePointAt(i + 1)))
+                )
+            if (nextToSymbol) continue
+            folded.append(c)
+            if (positions != null) map.add(positions[i])
+        }
+        return NormResult(folded.toString(), map)
+    }
+
     private fun allPlaces(hay: String, needle: String): List<Int> {
         val out = mutableListOf<Int>()
         var i = hay.indexOf(needle)
@@ -250,7 +273,8 @@ object Check {
     fun checkRead(input: CheckInput): CheckResult {
         val chunk = input.chunk
         val note = input.note
-        val hay = normWithMap(chunk.text)
+        val normalized = normWithMap(chunk.text)
+        val hay = foldSymbolSpaces(normalized.text, normalized.map)
         val taken = mutableMapOf<String, MutableSet<Int>>()
         val lines = mutableListOf<Line>()
         val dropped = mutableListOf<Dropped>()
@@ -258,27 +282,32 @@ object Check {
         val amounts = Units.parseNumbers(note)
 
         for (w in input.answer) {
-            var nq = normQuote(w.quote)
+            val nq = normQuote(w.quote)
             if (nq.isEmpty()) {
                 dropped.add(Dropped(reason = "bad_shape", quote = w.quote))
                 continue
             }
-            var found = allPlaces(hay.text, nq)
+            var needle = foldSymbolSpaces(nq).text
+            var found = allPlaces(hay.text, needle)
             val own = sidePart(nq, w.side, w.amount, found.isNotEmpty())
-            if (own != null && allPlaces(hay.text, own).isNotEmpty()) {
-                nq = own
-                found = allPlaces(hay.text, own)
+            if (own != null) {
+                val ownNeedle = foldSymbolSpaces(own).text
+                val ownPlaces = allPlaces(hay.text, ownNeedle)
+                if (ownPlaces.isNotEmpty()) {
+                    needle = ownNeedle
+                    found = ownPlaces
+                }
             }
             if (found.isEmpty()) {
                 dropped.add(Dropped(reason = "quote_not_in_note", quote = w.quote))
                 continue
             }
-            val used = taken.getOrPut(nq) { mutableSetOf() }
+            val used = taken.getOrPut(needle) { mutableSetOf() }
             val at = found.firstOrNull { it !in used } ?: found[0]
             used.add(at)
 
             val quoteStart = chunk.start + hay.map[at]
-            val quoteEnd = chunk.start + hay.map[at + nq.length - 1] + 1
+            val quoteEnd = chunk.start + hay.map[at + needle.length - 1] + 1
             val quote = note.substring(quoteStart, quoteEnd)
             val sourceClauseIds = if (found.size == 1) {
                 input.clauses.filter { c -> c.start < quoteEnd && quoteStart < c.end }.map { it.id }

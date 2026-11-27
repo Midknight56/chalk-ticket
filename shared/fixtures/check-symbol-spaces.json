@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "name": "spaces missing from an emoji quote keep the note span",
+      "note": "\ud83e\uddf5 Repair both cuffs \ud83e\udea1 \ud83d\udce6",
+      "garment": "shirt",
+      "answer": [
+        {
+          "part": "cuff",
+          "op": "repair",
+          "side": "both",
+          "unit": "none",
+          "basis": "total",
+          "quote": "Repair both cuffs\ud83e\udea1\ud83d\udce6"
+        }
+      ],
+      "expect": [{
+        "part": "cuff", "op": "repair", "side": "both",
+        "quote": "Repair both cuffs \ud83e\udea1 \ud83d\udce6", "quoteStart": 3, "quoteEnd": 26
+      }],
+      "dropped": 0
+    },
+    {
+      "name": "extra spaces in the quote beside symbols keep the note span",
+      "note": "Repair   both\u00a7cuffs\ud83e\udea1",
+      "garment": "shirt",
+      "answer": [
+        {
+          "part": "cuff",
+          "op": "repair",
+          "side": "both",
+          "unit": "none",
+          "basis": "unstated",
+          "quote": "Repair both \u00a7 cuffs \ud83e\udea1"
+        }
+      ],
+      "expect": [{"quote": "Repair   both\u00a7cuffs\ud83e\udea1", "quoteStart": 0, "quoteEnd": 21}],
+      "dropped": 0
+    },
+    {
+      "name": "spaces between letters and digits cannot be added or removed",
+      "note": "Repair both cuffs 1 2 \u00a7",
+      "garment": "shirt",
+      "answer": [
+        {"part": "cuff", "op": "repair", "side": "both", "unit": "none", "basis": "unstated", "quote": "Repair bothcuffs 1 2\u00a7"},
+        {"part": "cuff", "op": "repair", "side": "both", "unit": "none", "basis": "unstated", "quote": "Repair both cuffs 12\u00a7"},
+        {"part": "cuff", "op": "repair", "side": "both", "unit": "none", "basis": "unstated", "quote": "Repair both cuffs 1 3\u00a7"}
+      ],
+      "expect": [],
+      "dropped": 3
+    }
+  ]
+}
