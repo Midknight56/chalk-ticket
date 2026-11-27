@@ -1,22 +1,23 @@
-// Spec 5c "App Check refused": the read says the copy could not be checked (err.appCheck, as Android failureText),
-// and a second reader refused by App Check stays saved (waiting) with no retry until the next app start.
+// A refused cloud read shows the browser message. A refused second read stays waiting until the next app start.
 import { describe, expect, it, vi } from 'vitest';
-import { createKitConfig, createRouter, createManualSignal, createMemoryStore, HybridError } from '@kit/index';
+import { h } from 'preact';
+import { render, screen } from '@testing-library/preact';
+import { createKitConfig, createRouter, createManualSignal, createMemoryStore } from '@kit/index';
 import { createFakeBackend } from '@kit/testing';
 import { guard } from '../../src/data/schemas';
 import { FEATURES } from '../../src/ai/read';
-import { createAiHooks, errorKey } from '../../src/ai/hooks';
+import { createAiHooks } from '../../src/ai/hooks';
 import { createRepo } from '../../src/data/repo';
 import { createWork } from '../../src/data/work';
 import { makeApp } from '../../src/app/app';
-import strings from '@shared/rules/strings.en.json';
+import { Root } from '../../src/app/Root';
 
 let n = 0;
 const newId = () => `01JE${String(++n).padStart(22, '0')}`;
 const gate = { current: () => ({ kind: 'no_api' }), refresh: async () => ({ kind: 'no_api' }), get: async () => ({ kind: 'no_api' }), check: async () => ({ kind: 'no_api' }), subscribe: () => () => {} } as never;
 const refused = { error: { status: 403, message: 'Firebase App Check token is invalid.' } };
 
-async function confirmedWithRefusal() {
+async function fittingWithRefusal(confirmed = false) {
   const backend = createFakeBackend();
   backend.setDeviceState('unavailable');
   const config = createKitConfig({
@@ -32,23 +33,31 @@ async function confirmedWithRefusal() {
   await work.startShop({ unit: 'cm', currency: 'USD' });
   const tk = await work.newTicket({ garment: 'trousers', label: '', dueDate: '2026-11-24', rush: false });
   let f = work.newFitting(tk, 'Take in waist 2 cm.');
-  const c0 = f.review.clauses[0]!;
-  f = work.putLine(f, { part: 'waist', op: 'take_in', side: 'none', amount: 2, unit: 'cm', basis: 'unstated', quoteStart: c0.start, quoteEnd: c0.end - 1 });
+  if (confirmed) {
+    const c0 = f.review.clauses[0]!;
+    f = work.putLine(f, { part: 'waist', op: 'take_in', side: 'none', amount: 2, unit: 'cm', basis: 'unstated', quoteStart: c0.start, quoteEnd: c0.end - 1 });
+  }
   await work.saveFitting(tk, f);
-  await work.confirm(repo.ticket(tk.id)!, repo.fittings(tk.id)[0]!);
+  if (confirmed) await work.confirm(repo.ticket(tk.id)!, f);
   const app = makeApp(repo, work, { online: true });
   app.cloudAllowed.value = true;
   return { backend, router, repo, app, tid: tk.id, fid: repo.fittings(tk.id)[0]!.id };
 }
 
 describe('App Check refused (spec 5c)', () => {
-  it('the read says this copy could not be checked', () => {
-    expect(errorKey(new HybridError('app_check', 'x'))).toBe('err.appCheck');
-    expect((strings as Record<string, string>)['err.appCheck']).toBe('This copy of the app could not be checked. Update the app.');
+  it('a refused cloud read shows the browser message', async () => {
+    const { app, router, tid, fid } = await fittingWithRefusal();
+    app.ai.value = createAiHooks(app, router, gate, { newId });
+    app.go(`/t/${tid}/review/${fid}?read=1`);
+    render(h(Root, null));
+
+    expect((await screen.findByTestId('read-error')).textContent).toBe(
+      'The cloud check did not pass in this browser. Try another browser.',
+    );
   });
 
   it('a second reader refused by App Check stays saved and is not tried again until the next start', async () => {
-    const { backend, router, repo, app, tid, fid } = await confirmedWithRefusal();
+    const { backend, router, repo, app, tid, fid } = await fittingWithRefusal(true);
     expect(backend.calls.length).toBe(0);
     // The app start pass runs the waiting second reader once.
     const hooks = createAiHooks(app, router, gate, { newId });

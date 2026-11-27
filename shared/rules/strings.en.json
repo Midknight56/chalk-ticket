@@ -470,6 +470,7 @@
   "err.serviceQuota": "Account sync is busy. Work is saved on this device.",
   "err.quota": "Waiting for the cloud",
   "err.appCheck": "This copy of the app could not be checked. Update the app.",
+  "err.appCheck_web": "The cloud check did not pass in this browser. Try another browser.",
   "err.timeout": "This sentence was not read.",
   "err.deviceBusy": "This phone is busy. Try again in a minute.",
   "err.deviceQuota": "This phone has read all it can for now.",

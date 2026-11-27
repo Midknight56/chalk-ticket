@@ -34,7 +34,7 @@ export function errorKey(e: unknown): string {
   const kind = e instanceof HybridError ? e.kind : '';
   if (kind === 'rate_limited' || kind === 'server_busy') return 'err.quota';
   if (kind === 'offline') return 's6.waitingCloud';
-  if (kind === 'app_check') return 'err.appCheck';
+  if (kind === 'app_check') return 'err.appCheck_web';
   // Spec 5c "Other failures": each says its own sentence.
   if (kind === 'timeout') return 'err.timeout';
   if (kind === 'device_busy') return 'err.deviceBusy';
