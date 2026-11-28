@@ -447,6 +447,7 @@
   "s9.sr.off": "Second reader is off",
   "s9.sr.failed": "Second reader could not complete the check.",
   "s9.sr.notChecked": "Second reader has not checked this version.",
+  "s9.sr.notAsked": "Second reader: not asked",
   "s9.sr.sameModel": "Repeat reading with the same model.",
   "s9.sr.matches": "Second reader matches these lines.",
   "s9.sr.missing": "Second reader did not find this line.",

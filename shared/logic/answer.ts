@@ -2,6 +2,7 @@
 // Answers that need a screen return `ui` and leave the fitting as it was.
 import words from '../rules/words.json';
 import { cutDigest, type CutChoice } from './approve';
+import { quotePlaces } from './check';
 import { keysOf, parseKey } from './state';
 import type { Fitting, Line, Op, Scope } from './types';
 import { hasWord, nmOf, parseAmountField, parseNumbers, unitAfter, type Unit } from './units';
@@ -27,12 +28,6 @@ const MEASURED = ['LENGTH', 'WIDTH', 'TAPER'];
 function nmFor(l: Line, unit: Unit): number | undefined {
   const p = parseAmountField(l.inputText ?? (l.amount !== undefined ? String(l.amount) : ''));
   return p.ok ? nmOf(p.value, unit).nm : undefined;
-}
-
-function nthIndex(text: string, part: string, n: number): number {
-  let at = text.indexOf(part);
-  for (let i = 0; i < n && at >= 0; i++) at = text.indexOf(part, at + 1);
-  return at;
 }
 
 export function applyAnswer(input: AnswerInput): AnswerResult {
@@ -172,10 +167,10 @@ export function applyAnswer(input: AnswerInput): AnswerResult {
     case 'R24': {
       const i = head === 'place' ? Number(arg) : NaN;
       const l = need();
-      const start = Number.isInteger(i) ? nthIndex(f.noteText, l.quote, i) : -1;
-      if (start < 0) throw bad();
-      l.quoteStart = start; l.quoteEnd = start + l.quote.length;
-      l.sourceClauseIds = input.clauses.filter((k) => k.start < l.quoteEnd && start < k.end).map((k) => k.id);
+      const place = quotePlaces(f.noteText, l.quote)[i];
+      if (!place) throw bad();
+      l.quote = place.text; l.quoteStart = place.start; l.quoteEnd = place.end;
+      l.sourceClauseIds = input.clauses.filter((k) => k.start < place.end && place.start < k.end).map((k) => k.id);
       return done();
     }
     case 'R25': {

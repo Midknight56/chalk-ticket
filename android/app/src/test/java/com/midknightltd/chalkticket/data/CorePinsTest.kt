@@ -10,6 +10,7 @@ import com.midknightltd.chalkticket.logic.Op
 import com.midknightltd.chalkticket.logic.Part
 import com.midknightltd.chalkticket.logic.Side
 import com.midknightltd.chalkticket.logic.TestShared
+import com.midknightltd.chalkticket.ui.Seed
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -24,6 +25,36 @@ class CorePinsTest {
 
     /** The clause a quote starts in, as the reader links it (logic/Check.kt). */
     private fun Core.clauseAt(id: String, fid: String, start: Int) = listOf(fitting(id, fid).review!!.clauses.first { start >= it.start && start < it.end }.id)
+
+    @Test fun editingTheOnlySkirtHemDoesNotAskWhichWords() = runTest {
+        val core = DebugWorld(backgroundScope).core
+        Seed.shop(core)
+        val id = Seed.ticket(core, garment = "skirt")
+        val note = "Shorten hem 6 cm."
+        val fitting = core.newFitting(id, note, "device")!!
+        val read = Seed.line(core, note, "Shorten hem 6 cm", Part.leg_hem, Op.shorten, Side.none, 6)
+        assertTrue(core.upsertLine(id, fitting.id, read))
+
+        assertTrue(core.upsertLine(id, fitting.id, read.copy(part = Part.hem, status = LineStatus.edited, unitConfirmed = true)))
+
+        assertEquals(Part.hem, core.fitting(id, fitting.id).lines.single().part)
+        assertEquals(emptyList(), core.pinsOf(id, fitting.id).filter { it.rule == "R24" }.map { it.answers.map { answer -> answer.label } })
+    }
+
+    @Test fun distinctNoteWordsKeepTheirOriginalPlaceWhenChosen() = runTest {
+        val core = DebugWorld(backgroundScope).core
+        Seed.shop(core)
+        val id = Seed.ticket(core, garment = "skirt")
+        val note = "Shorten hem 6 cm. Shorten hem 6 cm. Lining hem 6 cm"
+        val fitting = core.newFitting(id, note, "device")!!
+        val read = Seed.line(core, note, "hem 6 cm", Part.hem, Op.shorten, Side.none, 6)
+        assertTrue(core.upsertLine(id, fitting.id, read))
+
+        val pin = core.pinsOf(id, fitting.id).single { it.rule == "R24" }
+        assertEquals(listOf("Shorten hem 6 cm.", "Lining hem 6 cm"), pin.answers.map { it.label })
+        assertEquals(PinOutcome.Stored, core.answerPin(id, fitting.id, pin, pin.answers.last().id))
+        assertEquals(note.lastIndexOf("hem 6 cm"), core.fitting(id, fitting.id).lines.single().quoteStart)
+    }
 
     @Test fun anAmountWithNoUnitPinsTheLineUntilAnswered() = runTest {
         val core = DebugWorld(backgroundScope).core

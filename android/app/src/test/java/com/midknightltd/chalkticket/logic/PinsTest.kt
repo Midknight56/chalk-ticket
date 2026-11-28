@@ -140,7 +140,7 @@ class PinsTest {
                 )
 
                 // Check expect
-                val expectObj = c.getValue("expect").jsonObject
+                val expectObj = (c["expectDistinctWords"] ?: c.getValue("expect")).jsonObject
                 val wantExpect = expectObj.entries.associate { (k, v) ->
                     k to v.jsonArray.map { it.jsonPrimitive.content }
                 }

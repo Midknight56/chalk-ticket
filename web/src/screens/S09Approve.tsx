@@ -56,8 +56,11 @@ export function S09Approve({ id }: { id: string }) {
   const block = a.work.approvalBlock(tk) ?? (tie ? t('s9.chooseRow') : null);
   const last = a.repo.fittings(id).filter((f) => f.status === 'confirmed').pop();
   const sr = last?.secondReader;
-  const srText = !sr || sr.status === 'off' ? t('s9.sr.off') : sr.status === 'agreed' ? t('s9.sr.matches')
+  const srText = !sr ? t('s9.sr.off')
+    : sr.status === 'off' ? t(sr.at && shop.secondReader && !shop.deviceOnly ? 's9.sr.notAsked' : 's9.sr.off')
+    : sr.status === 'agreed' ? t('s9.sr.matches')
     : sr.status === 'differs' ? t('s9.sr.differs', { n: sr.diffs.filter((d) => !d.kept).length }) : sr.status === 'failed' ? t('s9.sr.failed')
+    : !sr.at ? t('s9.sr.notChecked')
     : a.online.value ? t('s10.sr', { state: t(waitMessageKey(a)) }) : t('s9.sr.waiting');
 
   async function keepMine(diffId: string) {

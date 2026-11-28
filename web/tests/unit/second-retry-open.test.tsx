@@ -2,7 +2,7 @@
 // when its ticket opens. Opening a ticket never shows the sheet by itself: before, a reading that never got a yes
 // popped What goes up over the ticket and covered its buttons.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { waitFor } from '@testing-library/preact';
+import { screen, waitFor } from '@testing-library/preact';
 import { createFakeBackend, type FakeStep } from '@kit/testing';
 import { boot } from './helpers';
 import { startAi } from '../../src/ai/setup';
@@ -38,8 +38,9 @@ async function rig(o: { steps: FakeStep[]; answer?: 'send' | 'not_now'; cloudLat
   if (!o.cloudLater) await waitFor(() => expect(b.app.cloudAllowed.value).toBe(true));
   const status = () => b.repo.fittings(tid)[0]!.secondReader.status;
   const open = () => { window.location.hash = `/t/${tid}`; };
+  const approve = () => { window.location.hash = `/t/${tid}/approve`; };
   const confirmLines = () => hooks.afterConfirm!(tid, fid);
-  return { ...b, backend, asked, status, open, start, confirmLines, arrive: () => arrive() };
+  return { ...b, backend, asked, status, open, approve, start, confirmLines, arrive: () => arrive() };
 }
 
 describe('a waiting second reading and the ticket screen', () => {
@@ -88,6 +89,10 @@ describe('a waiting second reading and the ticket screen', () => {
     await pause();
     expect(r.asked.count).toBe(1);
     expect(r.backend.calls.length).toBe(0);
+    r.app.account.value = { email: null };
+    r.approve();
+    const line = await screen.findByTestId('second-reader');
+    expect(line.textContent).toBe('Second reader: not asked');
   });
 
   it('asks nothing for a reading that already came in', async () => {

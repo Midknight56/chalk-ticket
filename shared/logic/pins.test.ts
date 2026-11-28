@@ -34,7 +34,7 @@ describe('pinsFor', () => {
       const { fitting, clauses } = build(c.current as unknown as RawFitting);
       const r = pinsFor({ fitting, earlier, clauses, ticket: c.ticket as PinInput['ticket'], shopUnit: c.shopUnit as 'cm' | 'in' });
       const got = Object.fromEntries(fitting.lines.map((l) => [l.id, (r.lines[l.id] ?? []).map((p) => p.rule)]));
-      expect(got).toEqual(c.expect);
+      expect(got).toEqual('expectDistinctWords' in c ? c.expectDistinctWords : c.expect);
       const boxed = Object.keys(r.clauses).map((id) => {
         const k = clauses.find((x) => x.id === id)!;
         return fitting.noteText.slice(k.start, k.end);
@@ -48,6 +48,17 @@ describe('pinsFor', () => {
       }
     });
   }
+  it('keeps one choice for repeated words and keeps the index of different words', () => {
+    const c = fx.cases.find((x) => x.name === 'R24: quote at two places')!;
+    const { fitting, clauses } = build({
+      ...c.current as unknown as RawFitting,
+      noteText: 'Hem 2 cm. Hem 2 cm. Lining hem 2 cm',
+    });
+    const pins = pinsFor({ fitting, earlier: [], clauses, ticket: { garment: 'skirt', allowances: [] }, shopUnit: 'cm' });
+    const choice = pins.lines.a.find((p) => p.rule === 'R24')!;
+    expect(choice.answers).toEqual(['place:0', 'place:2']);
+    expect(choice.answers.map((id) => choice.vars[id])).toEqual(['Hem 2 cm.', 'Lining hem 2 cm']);
+  });
   it('counts red pins and blocks confirm', () => {
     const c = fx.cases.find((x) => x.name.startsWith('R2 and R3'))!;
     const { fitting, clauses } = build(c.current as unknown as RawFitting);

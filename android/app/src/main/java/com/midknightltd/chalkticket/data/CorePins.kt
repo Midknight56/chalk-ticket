@@ -105,7 +105,7 @@ private fun Core.answerLabel(id: String, p: Pin, lineId: String?, f: StoredFitti
         "op" -> opWord(arg)
         "target" -> arg.split('|').let { k -> listOfNotNull(partWord(k.getOrElse(0) { arg }), k.getOrNull(1)?.takeIf { it != "none" }?.let { S("side.$it") }).joinToString(" ") }
         "num" -> line?.let { Units.parseNumbers(it.quote).getOrNull(arg.toIntOrNull() ?: 0)?.text } ?: arg
-        "place" -> S("ans.place", "n" to ((arg.toIntOrNull() ?: 0) + 1)).takeIf { S.has("ans.place") } ?: "${(arg.toIntOrNull() ?: 0) + 1}"
+        "place" -> p.vars[id] ?: line?.quote.orEmpty()
         // R27 chips (spec line 3274): "Whole part", "From knee", "Other".
         "extent" -> S(if (arg == "whole") "extent.whole" else if (arg == "knee") "extent.knee" else "extent.other")
         "scope" -> Shared.json("rules/pins.json")["scopeWords"]?.jsonObject?.get(if (arg == "total") "total_reduction" else arg)?.jsonPrimitive?.content ?: arg
@@ -177,7 +177,12 @@ fun Core.secondReaderState(ticketId: String, signal: Boolean = online): SecondRe
         "agreed" -> SecondReader("agreed", if (same) S("s9.sr.sameModel") else S("s9.sr.matches"))
         "differs" -> SecondReader("differs", S("s9.sr.differs", "n" to ((f.secondReader?.get("diffs") as? JsonArray)?.size ?: 1)))
         "failed" -> SecondReader("failed", S("s9.sr.failed"))
-        "waiting" -> SecondReader("waiting", if (signal) S("s10.sr", "state" to S("s6.waitingCloud")) else S("s9.sr.waiting"))
+        "waiting" -> SecondReader("waiting", when {
+            f.secondReader["at"] == null -> S("s9.sr.notChecked")
+            signal -> S("s10.sr", "state" to S("s6.waitingCloud"))
+            else -> S("s9.sr.waiting")
+        })
+        "off" -> SecondReader("off", S("s9.sr.notAsked"))
         else -> SecondReader("off", S("s9.sr.notChecked"))
     }
 }

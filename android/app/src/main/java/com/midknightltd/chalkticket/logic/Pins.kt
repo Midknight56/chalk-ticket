@@ -203,7 +203,14 @@ object Pins {
             }
 
             if (l.origin != LineOrigin.manual && l.quoteStart >= 0 && input.clauses.isNotEmpty() && (l.sourceClauseIds ?: emptyList()).isEmpty()) {
-                add(l, pin("R24", emptyMap(), listOf("place:0", "place:1")))
+                val seen = mutableSetOf<String>()
+                val choices = linkedMapOf<String, String>()
+                Check.quotePlaces(note, l.quote).forEachIndexed { index, place ->
+                    val label = input.clauses.filter { it.start < place.end && place.start < it.end }
+                        .joinToString(" ") { note.substring(it.start, it.end) }.trim().ifEmpty { place.text }
+                    if (seen.add(Check.normQuote(label))) choices["place:$index"] = label
+                }
+                if (choices.size > 1) add(l, pin("R24", choices, choices.keys.toList()))
             }
 
             if (needsAmount && l.amount == null && basis != Basis.same_as_before && l.op != Op.cancel && !r22 && !r23) {

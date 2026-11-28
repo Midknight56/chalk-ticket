@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import com.midknightltd.chalkticket.data.Features
+import com.midknightltd.chalkticket.data.secondReaderState
 import com.midknightltd.chalkticket.debug.DebugWorld
 import com.midknightltd.chalkticket.logic.TestShared
 import com.midknightltd.hybridkit.fake.FakeAnswer
@@ -31,6 +32,33 @@ class ApproveWaitingTest {
     @Before fun setUp() = TestShared.install()
 
     private val note = "take in the waist 2 cm"
+
+    @Test fun approveSaysNotAskedAfterDecline() {
+        val w = DebugWorld(
+            CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            config = mutableMapOf("cloud_enabled" to "true", "model_second_reader" to "gemini-4-hydrogen"),
+        )
+        val core = w.core
+        Seed.shop(core)
+        runBlocking { core.start() }
+        val id = Seed.ticket(core)
+        var beforeDecision: String? = null
+        core.whatGoesUp.presenter = PreviewPresenter {
+            beforeDecision = core.secondReaderState(id).line
+            Decision.NOT_NOW
+        }
+        val f = core.newFitting(id, note, "device")!!
+        core.upsertLine(id, f.id, Seed.line(core, note, note, com.midknightltd.chalkticket.logic.Part.waist, com.midknightltd.chalkticket.logic.Op.take_in,
+            com.midknightltd.chalkticket.logic.Side.none, 2, clauses = listOf(f.review!!.clauses.first().id)))
+        core.confirmLines(id, f.id)
+        rule.setContent { ChalkApp(core, Route.Approve(id)) }
+        rule.waitUntil(5_000) { beforeDecision != null }
+        org.junit.Assert.assertEquals("Second reader has not checked this version.", beforeDecision)
+
+        val line = rule.onNodeWithTag("s9:sr")
+        runCatching { line.performScrollTo() }
+        line.assertTextEquals("Second reader: not asked")
+    }
 
     @Test fun approveFollowsTheSignalForAWaitingReading() {
         val w = DebugWorld(

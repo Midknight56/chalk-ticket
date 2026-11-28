@@ -24,7 +24,7 @@ export function answerLabel(id: string, p: Pin, line?: Pick<Line, 'quote'>): str
   const [head, arg] = id.includes(':') ? [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)] : [id, ''];
   switch (head) {
     case 'num': return parseNumbers(line?.quote ?? '')[Number(arg)]?.text ?? arg;
-    case 'place': return `${line?.quote ?? ''} (${Number(arg) + 1})`;
+    case 'place': return p.vars[id] ?? line?.quote ?? '';
     case 'op': return OPS[arg]?.shown ?? arg;
     case 'target': { const k = parseKey(arg); return whereOf(k.part, k.side); }
     // R27 chips (spec line 3274): "Whole part", "From knee", "Other".

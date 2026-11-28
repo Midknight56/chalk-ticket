@@ -6,6 +6,7 @@ import garments from '../rules/garments.json';
 import pinsTable from '../rules/pins.json';
 import words from '../rules/words.json';
 import { sha256Hex } from './digest';
+import { normQuote, quotePlaces } from './check';
 import {
   applyFitting, effectiveBasis, entriesAfter, familyOf, isMeasured, keysOf, parseKey, sidedOf, signOf,
   type Entry, type StateIssue,
@@ -112,7 +113,18 @@ export function pinsFor(input: PinInput): PinResult {
     }
     if (r23) add(l, pin('R23', {}, ['two_lines']));
     if (l.origin !== 'manual' && l.quoteStart >= 0 && input.clauses.length && !(l.sourceClauseIds ?? []).length) {
-      add(l, pin('R24', {}, ['place:0', 'place:1']));
+      const seen = new Set<string>();
+      const choices: Record<string, string> = {};
+      quotePlaces(note, l.quote).forEach(({ start, end, text }, index) => {
+        const label = input.clauses.filter((c) => c.start < end && start < c.end)
+          .map((c) => note.slice(c.start, c.end)).join(' ').trim() || text;
+        const words = normQuote(label);
+        if (seen.has(words)) return;
+        seen.add(words);
+        choices[`place:${index}`] = label;
+      });
+      const answers = Object.keys(choices);
+      if (answers.length > 1) add(l, pin('R24', choices, answers));
     }
     const needs = OPS[l.op]?.needsAmount ?? false;
     if (needs && l.amount === undefined && basis !== 'same_as_before' && l.op !== 'cancel' && !r22 && !r23) add(l, pin('R2'));

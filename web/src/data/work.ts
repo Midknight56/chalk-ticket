@@ -258,6 +258,7 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       const line: Line = {
         id: old?.id ?? id(), part: p.part, op: p.op, side: p.side, unit: p.unit, basis: p.basis,
         quote: start >= 0 ? f.noteText.slice(start, end) : (p.quote ?? ''), quoteStart: start, quoteEnd: end,
+        ...(old?.sourceClauseIds && start === old.quoteStart && end === old.quoteEnd ? { sourceClauseIds: old.sourceClauseIds } : {}),
         ...(p.amount !== undefined ? { amount: p.amount, inputText: p.amountText ?? String(p.amount), valueConfirmed: true } : {}),
         ...(nm !== undefined ? { nm } : {}), ...(p.remark ? { remark: p.remark.slice(0, 120) } : {}),
         // 16.A2: a taper keeps its extent and scope through an edit; another op has neither.
@@ -270,7 +271,8 @@ export function createWork(repo: Repo, o: WorkOptions = {}) {
       // 16.A15 S6: at 40 lines a new line is refused (S6 turns "Add line" off and says so); none is pushed out.
       if (!old && f.lines.length >= limits.linesPerFitting) return f;
       const lines = old ? f.lines.map((l) => (l.id === old.id ? line : l)) : [...f.lines, line];
-      const clauses = f.review.clauses.map((c) => (start >= 0 && start < c.end && c.start < end && c.decision === 'pending' ? { ...c, lineIds: [...c.lineIds, line.id] } : c));
+      const clauses = f.review.clauses.map((c) => (start >= 0 && start < c.end && c.start < end && c.decision === 'pending'
+        ? { ...c, lineIds: [...new Set([...c.lineIds, line.id])] } : c));
       return { ...f, lines, review: { ...f.review, clauses } };
     },
     /**

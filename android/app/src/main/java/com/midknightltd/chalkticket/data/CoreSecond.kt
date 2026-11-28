@@ -75,10 +75,10 @@ fun Core.ticketOpened(ticketId: String) {
     }
 }
 
-/** Called once a fitting is confirmed. Marks it waiting and starts the read; the "what goes up" sheet comes first. */
+/** Called once a fitting is confirmed. The "what goes up" sheet comes before the read. */
 fun Core.startSecondRead(ticketId: String, fittingId: String) {
     if (!secondReaderAllowed()) return
-    setSecondReader(ticketId, fittingId, status = "waiting")
+    setSecondReader(ticketId, fittingId, status = "waiting", at = null)
     // Marked here, before the launch: a ticket opened in the same moment does not ask too.
     secondRunning.add(fittingId)
     env.scope.launch { runSecondRead(ticketId, fittingId, ask = true) }
@@ -121,6 +121,7 @@ private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, a
         saveRaw({ it.copy(lastSent = SentRecord(Features.SECOND, payload.text, payload.totalBytes, now())) })
         if (!online) {
             queue.enqueue("second_read", payload = null, target = target, approved = true).also { keepJobReceipt(it.id, payload) }
+            setSecondReader(ticketId, fittingId, status = "waiting")
             return HandlerResult.Done(null)
         }
     }
@@ -132,9 +133,9 @@ private suspend fun Core.runSecondReadRaw(ticketId: String, fittingId: String, a
     return when (r) {
         is Mapped.Failed -> when (r.kind) {
             FailureKind.OFFLINE, FailureKind.RATE_LIMITED, FailureKind.SERVER_BUSY, FailureKind.TIMEOUT -> {
-                setSecondReader(ticketId, fittingId, status = "waiting")
                 if (ask) {
                     queue.enqueue("second_read", payload = null, target = target, approved = true).also { keepJobReceipt(it.id, Payload(Features.SECOND, prompt)) }
+                    setSecondReader(ticketId, fittingId, status = "waiting")
                     HandlerResult.Done(null)
                 } else {
                     HandlerResult.Retry(KitFailure(r.kind, "second reader"))
@@ -200,11 +201,12 @@ fun Core.secondReaderBlocks(ticketId: String): Boolean =
 
 private fun Core.setSecondReader(
     ticketId: String, fittingId: String, status: String, model: String? = null, sameModel: Boolean = false, diffs: List<Diff> = emptyList(),
+    at: String? = now(),
 ): Boolean {
     val obj = buildJsonObject {
         put("status", status)
         model?.let { put("model", it.take(60)) }
-        put("at", now())
+        at?.let { put("at", it) }
         if (sameModel) put("sameModel", true)
         put("diffs", JsonArray(diffs.take(24).map { diffRecord(it) }))
     }

@@ -50,16 +50,6 @@ object Answer {
         return if (p is FieldResult.Ok) Units.nmOf(p.value, unit).nm else null
     }
 
-    private fun nthIndex(text: String, part: String, n: Int): Int {
-        var at = text.indexOf(part)
-        var i = 0
-        while (i < n && at >= 0) {
-            at = text.indexOf(part, at + 1)
-            i++
-        }
-        return at
-    }
-
     fun applyAnswer(input: AnswerInput): AnswerResult {
         val pin = input.pin
         val answer = input.answer
@@ -358,16 +348,15 @@ object Answer {
                 return done()
             }
             "R24" -> {
-                val i = if (head == "place") arg.toIntOrNull() else null
+                val i = (if (head == "place") arg.toIntOrNull() else null) ?: throw bad()
                 val l = need()
-                val start = if (i != null) nthIndex(input.fitting.noteText, l.quote, i) else -1
-                if (start < 0) throw bad()
-                val quoteEnd = start + l.quote.length
-                val sourceClauseIds = input.clauses.filter { it.start < quoteEnd && start < it.end }.map { it.id }
+                val place = Check.quotePlaces(input.fitting.noteText, l.quote).getOrNull(i) ?: throw bad()
+                val sourceClauseIds = input.clauses.filter { it.start < place.end && place.start < it.end }.map { it.id }
                 updateLine(l.id) {
                     it.copy(
-                        quoteStart = start,
-                        quoteEnd = quoteEnd,
+                        quote = place.text,
+                        quoteStart = place.start,
+                        quoteEnd = place.end,
                         sourceClauseIds = sourceClauseIds,
                     )
                 }

@@ -104,6 +104,19 @@ function allPlaces(hay: string, needle: string): number[] {
   return out;
 }
 
+/** Match a saved quote by the same rules used to ground a model answer. */
+export function quotePlaces(note: string, quote: string) {
+  const needle = foldSymbolSpaces(normQuote(quote)).text;
+  if (!needle) return [];
+  const normalized = normWithMap(note);
+  const hay = foldSymbolSpaces(normalized.text, normalized.map);
+  return allPlaces(hay.text, needle).map((at) => {
+    const start = hay.map[at];
+    const end = hay.map[at + needle.length - 1] + 1;
+    return { start, end, text: note.slice(start, end) };
+  });
+}
+
 /**
  * A left or right line's own part of a quote, in normalized words, or null to leave the quote as it is. The on device
  * model quotes a pair of sides in two ways that lose one (real answers of 25 Nov 2026 to "Shorten left leg 1.5 cm,
