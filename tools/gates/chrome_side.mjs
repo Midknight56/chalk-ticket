@@ -1,5 +1,5 @@
 // chrome_side: a real Chrome (for Chrome's built-in model), muted, with its own test profile, that never takes the
-// foreground from the owner's game. Start every real Chrome run through this file.
+// foreground from the window in use. Start every real Chrome run through this file.
 //
 // Use from a script (Playwright attaches over CDP):
 //   import { startSideChrome, deviceCheck } from '../tools/gates/chrome_side.mjs';
@@ -13,12 +13,12 @@
 //   Logs the foreground window every 250 ms and on every change (focus_log.ps1) for the whole run, while the run
 //   opens tabs, navigates, asks for focus from the page and takes screenshots. PASS = 0 log lines with this Chrome in
 //   front, the window on the side monitor (windowed ways), and no process left.
-// Methods: headless (default) has no window at all: 0 focus changes in 60 s while a game ran (17 Nov), and the
+// Methods: headless (default) has no window at all: 0 focus changes in 60 s while a full screen app ran (17 Nov), and the
 //   built-in model downloads and answers in it. The windowed ways (direct = node spawns chrome.exe, nowindow = from a
 //   hidden conhost, cdpwindow = --no-startup-window then a CDP window, task = Task Scheduler) each logged one
-//   foreground change when the window was made (under 250 ms, the game back by the next sample), so they FAIL the
-//   proof: use one only when no game is up.
-// Exit 3: NOT RUN (a game is up without GAME_GUARD_ALLOW=1, or free memory under 8 GB).
+//   foreground change when the window was made (under 250 ms, that app back by the next sample), so they FAIL the
+//   proof: use one only when no full screen app is up.
+// Exit 3: NOT RUN (a full screen app is up without GAME_GUARD_ALLOW=1, or free memory under 8 GB).
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir, freemem } from 'node:os';
