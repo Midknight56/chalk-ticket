@@ -26,17 +26,12 @@ lists dropped lines with a reason. App Check is set up for Firebase AI Logic. On
 HTTP 401 without App Check and HTTP 200 with App Check on two models. The app can sign in as a guest, keep tickets
 on the device without signal and sync them to Firestore. Remote Config sets the cloud model lists.
 
-Proof: 41 of 41 Firestore rules tests pass, and 33 of them fail against a
-rules file that allows everything; 842 web and shared logic, 833 Android and 81 browser tests pass.
-
+Proof: 41 of 41 Firestore rules tests pass, and 33 of them fail against a rules file that allows everything. 931 web and shared logic, 904 Android app, 324 Android kit and 99 browser tests pass, with 0 failed. 
 **Design:** "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?"
 It is a full shop tool. A work queue, a ticket for each garment, a note for each fitting, a review screen with each
 line beside the words it came from, a compare view between fittings, an approval sheet, a printed ticket, prices,
 pickup, history, customers and settings. Pins flag problems and give the tailor choices. Approval offers a held
-press or a separate confirmation. On 18 Nov we
-followed that day's testing steps word for word, as a new judge would, and passed all 9, on a computer and on a phone,
-with the first lines back in 5.5 to 12.7 seconds and no console errors.
-
+press or a separate confirmation. On 27 Nov we followed the judge walk on desktop and passed all 9 steps. The first answer took 5.6 seconds. The run had 0 console errors. The phone run checked layout only. 
 **Potential Impact:** "Does the project make a credible, specific case for solving a real problem for a real audience, and does the solution address it based on what's demonstrated?"
 A wrong cut cannot be undone. In a New Zealand Disputes Tribunal case, a shop cut 6 cm off a new kilt while hemming
 it. The tribunal found "it was the shop's responsibility to make it clear that the hem would be cut", and ordered the
@@ -46,6 +41,9 @@ nationwide", "a 30% decline from a decade earlier" ([Associated Press via WTOP](
 turn up the cloth before approving a measured shortening change. It flags when the same measurement used a different
 unit in an earlier fitting.
 A ticket of 60 lines prints every line on 80 mm shop paper, A6, A5 and Letter.
+We ran it on the kilt case above, as a skirt with the note "Shorten hem 6 cm.". The device model first read it as a leg
+hem, and the app flagged "Skirts have no leg hem. Check this line." After that fix, **Approve** would not go on until
+the shop chose: "Choose Cut or Turn up for the hem."
 
 **Quality of the Idea:** "Is this a creative, non-obvious use of Firebase AI Logic, and does the team show genuine understanding of the problem space?"
 Here the device is first because the note is written at the fitting, where signal is weak and a mistake costs the
