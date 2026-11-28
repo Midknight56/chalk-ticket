@@ -131,6 +131,21 @@ public struct Checker: Sendable {
     return out
   }
 
+  /// Match a saved quote using the same normalization as a model answer.
+  static func quotePlaces(in note: String, quote: String) -> [TextSpan] {
+    let needle = foldSymbolSpaces(normQuote(quote)).text
+    guard !needle.isEmpty else { return [] }
+    let normalized = normWithMap(note)
+    let hay = foldSymbolSpaces(normalized.text, positions: normalized.map)
+    let noteNS = note as NSString
+    let length = needle.utf16.count
+    return allPlaces(hay.text, needle).map { at in
+      let start = hay.map[at]
+      let end = hay.map[at + length - 1] + 1
+      return TextSpan(text: noteNS.substring(with: NSRange(location: start, length: end - start)), start: start, end: end)
+    }
+  }
+
   // Match the ASCII digit and word boundaries used by check.ts.
   private static let sideSeparators = try! NSRegularExpression(pattern: #"[,;]|\.(?![0-9])|(?<![a-zA-Z0-9_])and(?![a-zA-Z0-9_])"#)
 

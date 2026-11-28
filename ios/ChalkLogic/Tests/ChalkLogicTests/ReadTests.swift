@@ -160,7 +160,7 @@ struct PinsTests {
     let c = cases("pins.json", "cases").first { $0["name"] as! String == name }!
     let (r, fitting, clauses) = run(c)
     let got = Dictionary(uniqueKeysWithValues: fitting.lines.map { ($0.id, (r.lines[$0.id] ?? []).map(\.rule)) })
-    #expect(got == c["expect"] as! [String: [String]])
+    #expect(got == (c["expectDistinctWords"] ?? c["expect"]) as! [String: [String]])
     let note = (fitting.noteText ?? "") as NSString
     let boxed = clauses.filter { r.clauses[$0.id] != nil }.map { note.substring(with: NSRange(location: $0.start, length: $0.end - $0.start)) }
     #expect(boxed == c["boxed"] as! [String])

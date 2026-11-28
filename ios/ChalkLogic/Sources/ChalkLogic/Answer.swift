@@ -45,19 +45,6 @@ public struct Answers: Sendable {
     return Units.nmOf(v, unit).nm
   }
 
-  /// The place of the n-th copy of `part` in the text, in UTF-16 units; -1 when there is none.
-  static func nthIndex(_ text: String, _ part: String, _ n: Int) -> Int {
-    let t = text as NSString
-    var at = t.range(of: part).location
-    var i = 0
-    while i < n && at != NSNotFound {
-      let from = at + 1
-      at = from > t.length ? NSNotFound : t.range(of: part, range: NSRange(location: from, length: t.length - from)).location
-      i += 1
-    }
-    return at == NSNotFound ? -1 : at
-  }
-
   func keys(_ l: Line) -> [String] {
     state.keysOf(part: l.part, side: l.side, op: l.op, basis: l.basis, basisResolved: l.basisResolved)
   }
@@ -225,13 +212,13 @@ public struct Answers: Sendable {
       return done()
     case "R24":
       let i = try need()
-      let quote = f.lines[i].quote ?? ""
-      let start = head == "place" ? Int(arg).map { Self.nthIndex(f.noteText ?? "", quote, $0) } ?? -1 : -1
-      guard start >= 0 else { throw bad }
-      let end = start + (quote as NSString).length
-      f.lines[i].quoteStart = start
-      f.lines[i].quoteEnd = end
-      f.lines[i].sourceClauseIds = clauses.filter { $0.start < end && start < $0.end }.map(\.id)
+      let places = Checker.quotePlaces(in: f.noteText ?? "", quote: f.lines[i].quote ?? "")
+      guard head == "place", let index = Int(arg), places.indices.contains(index) else { throw bad }
+      let place = places[index]
+      f.lines[i].quote = place.text
+      f.lines[i].quoteStart = place.start
+      f.lines[i].quoteEnd = place.end
+      f.lines[i].sourceClauseIds = clauses.filter { $0.start < place.end && place.start < $0.end }.map(\.id)
       return done()
     case "R25":
       guard answer == "use_finished" || answer == "use_change" else { throw bad }

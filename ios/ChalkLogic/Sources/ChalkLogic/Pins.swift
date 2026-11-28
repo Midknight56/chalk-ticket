@@ -203,7 +203,20 @@ public struct Pins: Sendable {
       if r22 { add(l, pin("R22", [:], quoteNums.indices.map { "num:\($0)" } + ["edit"])) }
       if r23 { add(l, pin("R23", [:], ["two_lines"])) }
       if !manual, let qs = l.quoteStart, qs >= 0, !clauses.isEmpty, (l.sourceClauseIds ?? []).isEmpty {
-        add(l, pin("R24", [:], ["place:0", "place:1"]))
+        var seen: Set<String> = []
+        var labels: [String: String] = [:]
+        var answers: [String] = []
+        for (index, match) in Checker.quotePlaces(in: note as String, quote: quote).enumerated() {
+          let context = clauses.filter { $0.start < match.end && match.start < $0.end }
+            .map { note.substring(with: NSRange(location: $0.start, length: $0.end - $0.start)) }.joined(separator: " ")
+          let words = jsTrim(context)
+          let label = words.isEmpty ? match.text : words
+          guard seen.insert(Checker.normQuote(label)).inserted else { continue }
+          let answer = "place:\(index)"
+          labels[answer] = label
+          answers.append(answer)
+        }
+        if answers.count > 1 { add(l, pin("R24", labels, answers)) }
       }
       let needs = rules.ops[l.op]?.needsAmount ?? false
       if needs && l.amount == nil && basis != "same_as_before" && l.op != "cancel" && !r22 && !r23 { add(l, pin("R2")) }

@@ -308,7 +308,7 @@ enum PinAnswers {
       return Sentences(rules).whereOf(part: k.part, side: k.side)
     case "extent": return T("extent.\(parts[1])")
     case "scope": return T("scope.\(parts[1])")
-    case "place": return "Place \((Int(parts[1]) ?? 0) + 1)"
+    case "place": return pin.vars[code] ?? line.quote ?? ""
     default: return code
     }
   }

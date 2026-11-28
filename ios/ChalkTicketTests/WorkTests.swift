@@ -108,6 +108,49 @@ struct WorkTests {
     #expect(app.fittings(hem.id)[0].lines.first { $0.id == line.id }?.side == .both)
   }
 
+  @Test(arguments: ["Shorten hem 6 cm.", "Shorten hem 6 cm. Shorten hem 6 cm."])
+  func whichWordsNeedsDifferentChoices(note: String) {
+    let app = seeded()
+    let t = ticket(app, .dress)
+    var f = app.newFitting(t, note: note)
+    var line = Line(id: ULID.make(), part: "hem", op: "shorten", side: .none, nm: 60_000_000, unit: "cm",
+                    basis: "unstated", status: "edited")
+    line.origin = "device"
+    line.amount = 6
+    line.quote = "Shorten hem 6 cm"
+    line.quoteStart = 0
+    line.quoteEnd = 16
+    f.lines = [line]
+
+    #expect(app.pins(t, f).lines[line.id]?.contains { $0.rule == "R24" } != true)
+  }
+
+  @Test func whichWordsShowsAndLinksTheDistinctNoteText() throws {
+    let app = seeded()
+    let t = ticket(app, .dress)
+    let first = "Shorten hem 6 cm."
+    let last = "Lining: Shorten HEM 6 cm."
+    var f = app.newFitting(t, note: "\(first) \(first) \(last)")
+    var line = Line(id: ULID.make(), part: "hem", op: "shorten", side: .none, nm: 60_000_000, unit: "cm",
+                    basis: "unstated", status: "proposed", origin: "device")
+    line.amount = 6
+    line.quote = "Shorten hem 6 cm"
+    line.quoteStart = 0
+    line.quoteEnd = 16
+    f.lines = [line]
+
+    let pin = try #require(app.pins(t, f).lines[line.id]?.first { $0.rule == "R24" })
+    let labels = pin.answers.map { PinAnswers.label($0, pin, line: line, rules: app.rules, units: app.units) }
+    #expect(labels == [first, last])
+    let answer = try #require(pin.answers.last)
+    let clauses = try #require(f.review?.clauses)
+    let result = try Answers(app.rules).apply(fitting: f, pin: AnswerPin(rule: pin.rule, vars: pin.vars, lineId: line.id),
+                                              answer: answer, clauses: clauses.map { ($0.id, $0.start, $0.end) }) { ULID.make() }
+    #expect(result.fitting.lines[0].quote == "Shorten HEM 6 cm")
+    #expect(result.fitting.lines[0].sourceClauseIds == [clauses[2].id])
+    #expect(app.pins(t, result.fitting).lines[line.id]?.contains { $0.rule == "R24" } != true)
+  }
+
   @Test func aCutChoiceIsStoredForEachSide() {
     let app = seeded()
     let shirt = ticket(app, .shirt)
